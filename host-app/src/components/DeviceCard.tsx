@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Battery, Lock, Unlock, Sliders, Keyboard } from "lucide-react";
+import { Lock, Unlock, Sliders, Keyboard } from "lucide-react";
 import { ButtonBox } from "../hooks/useSerialHub";
 
 interface DeviceCardProps {
@@ -60,12 +60,6 @@ export function DeviceCard({
           <span className="font-mono text-[10px] text-zinc-500">
             Box Hardware ID: {box.id}
           </span>
-        </div>
-
-        {/* Battery Status */}
-        <div className="flex items-center gap-1.5 text-zinc-400 bg-zinc-950 px-2 py-0.5 rounded text-[10px] border border-zinc-800 font-mono">
-          <Battery className="w-3.5 h-3.5 text-emerald-400" />
-          <span>{box.battery}%</span>
         </div>
       </div>
 

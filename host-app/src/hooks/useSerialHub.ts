@@ -5,7 +5,6 @@ import { listen } from "@tauri-apps/api/event";
 export interface ButtonBox {
   id: number;
   name: string;
-  battery: number;
   color: string;
   isLocked: boolean;
   lastEvent: string;
@@ -27,7 +26,6 @@ export function useSerialHub() {
     {
       id: 1,
       name: "Default Box 1",
-      battery: 89,
       color: "#007acc",
       isLocked: false,
       lastEvent: "IDLE",
@@ -93,7 +91,6 @@ export function useSerialHub() {
                 {
                   id: box_id,
                   name: `Button Box ${box_id}`,
-                  battery: 100,
                   color: "#007acc",
                   isLocked: status === "LOCKED",
                   lastEvent: status,
