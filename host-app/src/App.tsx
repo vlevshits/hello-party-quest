@@ -17,6 +17,9 @@ function App() {
     handleColorChange,
     toggleLock,
     saveHotkey,
+    lastPingTime,
+    showRawLogs,
+    setShowRawLogs
   } = useSerialHub();
 
   return (
@@ -30,6 +33,9 @@ function App() {
         toggleConnection={toggleConnection}
         scanPorts={scanPorts}
         logs={logs}
+        lastPingTime={lastPingTime}
+        showRawLogs={showRawLogs}
+        setShowRawLogs={setShowRawLogs}
       />
 
       <DeviceGrid

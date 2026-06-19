@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
@@ -16,6 +16,14 @@ export function useSerialHub() {
   const [selectedPort, setSelectedPort] = useState<string>("");
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
+  
+  const [lastPingTime, setLastPingTime] = useState<number | null>(null);
+  const [showRawLogs, setShowRawLogs] = useState<boolean>(false);
+  
+  const showRawLogsRef = useRef(showRawLogs);
+  useEffect(() => {
+    showRawLogsRef.current = showRawLogs;
+  }, [showRawLogs]);
   
   const [logs, setLogs] = useState<string[]>([
     "System: Welcome to Quest Hub.",
@@ -122,7 +130,15 @@ export function useSerialHub() {
       );
 
       const unlistenRx = await listen<string>("serial-rx", (event) => {
-        addLog(`RX: ${event.payload}`);
+        const rawLine = event.payload;
+        setLastPingTime(Date.now());
+        
+        const isHeartbeat = rawLine.includes("listening") || rawLine.includes("heartbeat");
+        if (showRawLogsRef.current) {
+          addLog(`RX: ${rawLine}`);
+        } else if (!isHeartbeat && (rawLine.startsWith("SYSTEM_MSG:") || rawLine.startsWith("ERROR:"))) {
+          addLog(`System: ${rawLine.replace("SYSTEM_MSG:", "")}`);
+        }
       });
 
       const unlistenDisconnect = await listen("serial-disconnected", () => {
@@ -244,6 +260,9 @@ export function useSerialHub() {
     handleColorChange,
     toggleLock,
     saveHotkey,
-    addLog
+    addLog,
+    lastPingTime,
+    showRawLogs,
+    setShowRawLogs
   };
 }

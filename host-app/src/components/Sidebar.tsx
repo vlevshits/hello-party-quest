@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Zap, RefreshCw, Unlink, Link } from "lucide-react";
 import { Console } from "./Console";
 
@@ -10,6 +11,9 @@ interface SidebarProps {
   toggleConnection: () => void;
   scanPorts: () => void;
   logs: string[];
+  lastPingTime: number | null;
+  showRawLogs: boolean;
+  setShowRawLogs: (val: boolean) => void;
 }
 
 export function Sidebar({
@@ -21,7 +25,24 @@ export function Sidebar({
   toggleConnection,
   scanPorts,
   logs,
+  lastPingTime,
+  showRawLogs,
+  setShowRawLogs,
 }: SidebarProps) {
+  const [secondsSinceLastPing, setSecondsSinceLastPing] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (lastPingTime === null) {
+      setSecondsSinceLastPing(null);
+      return;
+    }
+    const interval = setInterval(() => {
+      setSecondsSinceLastPing(Math.round((Date.now() - lastPingTime) / 1000));
+    }, 1000);
+    setSecondsSinceLastPing(Math.round((Date.now() - lastPingTime) / 1000));
+    return () => clearInterval(interval);
+  }, [lastPingTime]);
+
   return (
     <aside className="w-80 glass flex flex-col justify-between border-r border-zinc-800/80">
       <div className="p-5 flex flex-col gap-5 overflow-y-auto">
@@ -101,6 +122,17 @@ export function Sidebar({
               {isConnected ? "Receiver Connected (115200)" : "Inactive"}
             </span>
           </div>
+          {isConnected && (
+            <div className="text-[10px] text-zinc-500 mt-1.5 font-mono pl-4 flex items-center gap-1.5 animate-fade-in">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-sky-500"></span>
+              </span>
+              <span>
+                Last Ping: {secondsSinceLastPing !== null ? `${secondsSinceLastPing}s ago` : "Waiting..."}
+              </span>
+            </div>
+          )}
         </div>
 
         <hr className="border-zinc-800" />
@@ -127,7 +159,7 @@ export function Sidebar({
         </div>
       </div>
 
-      <Console logs={logs} />
+      <Console logs={logs} showRawLogs={showRawLogs} setShowRawLogs={setShowRawLogs} />
     </aside>
   );
 }
