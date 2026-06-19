@@ -1,6 +1,6 @@
-# Antigravity: Wireless Hotkey Box Ecosystem
+# Quest Hub: Wireless Hotkey Box Ecosystem
 
-Antigravity is an ultra-low-latency, zero-configuration hardware-software ecosystem that maps wireless button boxes to system-wide macOS macros. 
+Quest Hub is an ultra-low-latency, zero-configuration hardware-software ecosystem that maps wireless button boxes to system-wide macOS macros. 
 
 It leverages a dedicated wired **ESP32 Receiver** connected via USB to bypass local Wi-Fi router configurations, using **ESP-NOW** to communicate directly with battery-powered **ESP32-C3 Button Boxes**.
 
