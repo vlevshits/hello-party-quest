@@ -5,9 +5,10 @@ interface ConsoleProps {
   logs: string[];
   showRawLogs: boolean;
   setShowRawLogs: (val: boolean) => void;
+  t: (key: any) => string;
 }
 
-export function Console({ logs, showRawLogs, setShowRawLogs }: ConsoleProps) {
+export function Console({ logs, showRawLogs, setShowRawLogs, t }: ConsoleProps) {
   const consoleEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -20,7 +21,7 @@ export function Console({ logs, showRawLogs, setShowRawLogs }: ConsoleProps) {
         <div className="flex items-center gap-2">
           <TerminalIcon className="w-3.5 h-3.5 text-zinc-500" />
           <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider font-mono">
-            Live Serial Console
+            {t("liveSerialConsole")}
           </span>
         </div>
         
@@ -31,7 +32,7 @@ export function Console({ logs, showRawLogs, setShowRawLogs }: ConsoleProps) {
             onChange={(e) => setShowRawLogs(e.target.checked)}
             className="w-3.5 h-3.5 bg-zinc-900 border-zinc-800 rounded focus:ring-0 focus:ring-offset-0 text-sky-500 accent-sky-500 cursor-pointer"
           />
-          <span>Verbose logs</span>
+          <span>{t("verboseLogs")}</span>
         </label>
       </div>
       <div className="flex-1 overflow-y-auto font-mono text-[10px] text-zinc-400 flex flex-col gap-1 pr-1">

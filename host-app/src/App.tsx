@@ -1,4 +1,5 @@
 import { useSerialHub } from "./hooks/useSerialHub";
+import { useI18n } from "./hooks/useI18n";
 import { Sidebar } from "./components/Sidebar";
 import { DeviceGrid } from "./components/DeviceGrid";
 
@@ -22,6 +23,8 @@ function App() {
     setShowRawLogs
   } = useSerialHub();
 
+  const { language, setLanguage, t } = useI18n();
+
   return (
     <div className="flex h-screen w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
       <Sidebar
@@ -36,6 +39,9 @@ function App() {
         lastPingTime={lastPingTime}
         showRawLogs={showRawLogs}
         setShowRawLogs={setShowRawLogs}
+        language={language}
+        setLanguage={setLanguage}
+        t={t}
       />
 
       <DeviceGrid
@@ -44,6 +50,7 @@ function App() {
         onColorChange={handleColorChange}
         onToggleLock={toggleLock}
         onSaveHotkey={saveHotkey}
+        t={t}
       />
     </div>
   );

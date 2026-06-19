@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Zap, RefreshCw, Unlink, Link } from "lucide-react";
 import { Console } from "./Console";
+import { Language } from "../hooks/useI18n";
 
 interface SidebarProps {
   ports: string[];
@@ -14,6 +15,9 @@ interface SidebarProps {
   lastPingTime: number | null;
   showRawLogs: boolean;
   setShowRawLogs: (val: boolean) => void;
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  t: (key: any) => string;
 }
 
 export function Sidebar({
@@ -28,6 +32,9 @@ export function Sidebar({
   lastPingTime,
   showRawLogs,
   setShowRawLogs,
+  language,
+  setLanguage,
+  t,
 }: SidebarProps) {
   const [secondsSinceLastPing, setSecondsSinceLastPing] = useState<number | null>(null);
 
@@ -46,14 +53,36 @@ export function Sidebar({
   return (
     <aside className="w-80 glass flex flex-col justify-between border-r border-zinc-800/80">
       <div className="p-5 flex flex-col gap-5 overflow-y-auto">
-        {/* Logo / Header */}
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-            <Zap className="w-5 h-5 text-white animate-pulse" />
+        {/* Logo & Language Switcher Header */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+              <Zap className="w-5 h-5 text-white animate-pulse" />
+            </div>
+            <div>
+              <h1 className="font-semibold text-sm tracking-wide text-zinc-200">QUEST HUB</h1>
+              <p className="text-[10px] text-zinc-500 font-mono">{t("logoSub")}</p>
+            </div>
           </div>
-          <div>
-            <h1 className="font-semibold text-sm tracking-wide text-zinc-200">QUEST HUB</h1>
-            <p className="text-[10px] text-zinc-500 font-mono">MACRO ROUTER V1.0</p>
+
+          {/* Lang Selector */}
+          <div className="flex items-center gap-0.5 bg-zinc-900 border border-zinc-800 rounded-md p-0.5 text-[9px] font-mono select-none">
+            <button
+              onClick={() => setLanguage("en")}
+              className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
+                language === "en" ? "bg-zinc-800 text-sky-400 font-bold" : "text-zinc-500 hover:text-zinc-300"
+              }`}
+            >
+              EN
+            </button>
+            <button
+              onClick={() => setLanguage("ru")}
+              className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
+                language === "ru" ? "bg-zinc-800 text-sky-400 font-bold" : "text-zinc-500 hover:text-zinc-300"
+              }`}
+            >
+              RU
+            </button>
           </div>
         </div>
 
@@ -63,7 +92,7 @@ export function Sidebar({
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
-              USB Receiver Port
+              {t("usbReceiverPort")}
             </span>
             <button
               onClick={scanPorts}
@@ -81,7 +110,7 @@ export function Sidebar({
             disabled={isConnected}
           >
             {ports.length === 0 ? (
-              <option value="">No ports found</option>
+              <option value="">{t("noPortsFound")}</option>
             ) : (
               ports.map((port) => (
                 <option key={port} value={port}>
@@ -94,7 +123,7 @@ export function Sidebar({
           <button
             onClick={toggleConnection}
             disabled={isConnecting}
-            className={`w-full flex items-center justify-center gap-2 p-2.5 rounded-lg text-xs font-semibold tracking-wide transition-all ${
+            className={`w-full flex items-center justify-center gap-2 p-2.5 rounded-lg text-xs font-semibold tracking-wide transition-all cursor-pointer ${
               isConnected
                 ? "bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700"
                 : "bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-lg shadow-sky-500/10"
@@ -102,11 +131,11 @@ export function Sidebar({
           >
             {isConnected ? (
               <>
-                <Unlink className="w-3.5 h-3.5" /> Disconnect Dongle
+                <Unlink className="w-3.5 h-3.5" /> {t("disconnectDongle")}
               </>
             ) : (
               <>
-                <Link className="w-3.5 h-3.5" /> {isConnecting ? "Connecting..." : "Connect Receiver"}
+                <Link className="w-3.5 h-3.5" /> {isConnecting ? t("connecting") : t("connectReceiver")}
               </>
             )}
           </button>
@@ -119,7 +148,7 @@ export function Sidebar({
               }`}
             />
             <span className={isConnected ? "text-emerald-400 font-medium" : "text-zinc-500"}>
-              {isConnected ? "Receiver Connected (115200)" : "Inactive"}
+              {isConnected ? t("receiverConnected") : t("inactive")}
             </span>
           </div>
           {isConnected && (
@@ -129,7 +158,7 @@ export function Sidebar({
                 <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-sky-500"></span>
               </span>
               <span>
-                Last Ping: {secondsSinceLastPing !== null ? `${secondsSinceLastPing}s ago` : "Waiting..."}
+                {t("lastPing")}{secondsSinceLastPing !== null ? `${secondsSinceLastPing}s ${t("waiting") ? (language === "ru" ? "назад" : "ago") : ""}` : t("waiting")}
               </span>
             </div>
           )}
@@ -140,26 +169,26 @@ export function Sidebar({
         {/* Quick Info / Hardware Docs */}
         <div className="flex flex-col gap-2.5 text-xs text-zinc-400">
           <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
-            Ecosystem Pins
+            {t("ecosystemPins")}
           </span>
           <div className="bg-zinc-900/60 rounded-lg p-3 border border-zinc-800/80 flex flex-col gap-1.5 font-mono text-[11px]">
             <div className="flex justify-between">
-              <span>Onboard LED:</span>
+              <span>{t("onboardLed")}</span>
               <span className="text-sky-400">GPIO 8</span>
             </div>
             <div className="flex justify-between">
-              <span>BOOT Button:</span>
+              <span>{t("bootButtonLabel")}</span>
               <span className="text-sky-400">GPIO 9</span>
             </div>
             <div className="flex justify-between">
-              <span>Receiver MAC:</span>
+              <span>{t("receiverMacLabel")}</span>
               <span className="text-zinc-500">DE:AD:BE...</span>
             </div>
           </div>
         </div>
       </div>
 
-      <Console logs={logs} showRawLogs={showRawLogs} setShowRawLogs={setShowRawLogs} />
+      <Console logs={logs} showRawLogs={showRawLogs} setShowRawLogs={setShowRawLogs} t={t} />
     </aside>
   );
 }

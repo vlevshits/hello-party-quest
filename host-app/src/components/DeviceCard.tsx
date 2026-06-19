@@ -8,6 +8,7 @@ interface DeviceCardProps {
   onColorChange: (boxId: number, hexColor: string) => void;
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
+  t: (key: any) => string;
 }
 
 export function DeviceCard({
@@ -16,6 +17,7 @@ export function DeviceCard({
   onColorChange,
   onToggleLock,
   onSaveHotkey,
+  t,
 }: DeviceCardProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingBuffer, setRecordingBuffer] = useState("");
@@ -48,6 +50,12 @@ export function DeviceCard({
     setIsRecording(false);
   };
 
+  // Determine localized display name (translates default name and dynamically prefixes others)
+  const displayName = 
+    box.id === 1 && box.name === "Default Box 1" 
+      ? t("defaultBoxName") 
+      : `${t("buttonBoxPrefix")} ${box.id}`;
+
   return (
     <div
       id={`box-card-${box.id}`}
@@ -56,9 +64,9 @@ export function DeviceCard({
       {/* Card Header */}
       <div className="flex justify-between items-start">
         <div className="flex flex-col gap-1">
-          <h3 className="font-semibold text-zinc-200 text-sm">{box.name}</h3>
+          <h3 className="font-semibold text-zinc-200 text-sm">{displayName}</h3>
           <span className="font-mono text-[10px] text-zinc-500">
-            Box Hardware ID: {box.id}
+            {t("boxHardwareId")}{box.id}
           </span>
         </div>
       </div>
@@ -66,7 +74,7 @@ export function DeviceCard({
       {/* Status Info */}
       <div className="bg-zinc-950/80 rounded-xl p-3 border border-zinc-900 flex flex-col gap-2 text-xs">
         <div className="flex justify-between">
-          <span className="text-zinc-500">Lock Status:</span>
+          <span className="text-zinc-500">{t("lockStatus")}</span>
           <span
             className={`font-semibold flex items-center gap-1 ${
               box.isLocked ? "text-red-400" : "text-emerald-400"
@@ -74,19 +82,19 @@ export function DeviceCard({
           >
             {box.isLocked ? (
               <>
-                <Lock className="w-3 h-3" /> Locked
+                <Lock className="w-3 h-3" /> {t("locked")}
               </>
             ) : (
               <>
-                <Unlock className="w-3 h-3" /> Enabled
+                <Unlock className="w-3 h-3" /> {t("enabled")}
               </>
             )}
           </span>
         </div>
         <div className="flex justify-between items-center">
-          <span className="text-zinc-500">Last Broadcast:</span>
+          <span className="text-zinc-500">{t("lastBroadcast")}</span>
           <span className="font-mono text-[11px] text-zinc-300">
-            {box.lastEvent} ({box.lastEventTime})
+            {box.lastEvent === "IDLE" ? (box.lastEvent) : (box.lastEvent === "PRESSED" ? (t("recordKey") ? (displayName.includes("пульт") ? "НАЖАТА" : "PRESSED") : "PRESSED") : (box.lastEvent === "LOCKED" ? t("locked").toUpperCase() : box.lastEvent))} ({box.lastEventTime})
           </span>
         </div>
       </div>
@@ -96,7 +104,7 @@ export function DeviceCard({
         {/* Color Pick Control */}
         <div className="flex items-center justify-between text-xs">
           <span className="text-zinc-400 flex items-center gap-1.5">
-            <Sliders className="w-3.5 h-3.5 text-sky-400" /> Idle color
+            <Sliders className="w-3.5 h-3.5 text-sky-400" /> {t("idleColor")}
           </span>
           <div className="flex items-center gap-2">
             <input
@@ -114,13 +122,13 @@ export function DeviceCard({
         {/* Hotkey Configuration */}
         <div className="flex items-center justify-between text-xs">
           <span className="text-zinc-400 flex items-center gap-1.5">
-            <Keyboard className="w-3.5 h-3.5 text-sky-400" /> Macro Action
+            <Keyboard className="w-3.5 h-3.5 text-sky-400" /> {t("macroAction")}
           </span>
           {isRecording ? (
             <div className="flex items-center gap-1">
               <input
                 type="text"
-                placeholder="Press hotkey..."
+                placeholder={t("pressHotkey")}
                 onKeyDown={handleKeyDown}
                 value={recordingBuffer}
                 readOnly
@@ -128,9 +136,9 @@ export function DeviceCard({
               />
               <button
                 onClick={handleSave}
-                className="bg-sky-600 hover:bg-sky-500 text-white rounded px-2 py-1 text-[10px] font-semibold"
+                className="bg-sky-600 hover:bg-sky-500 text-white rounded px-2 py-1 text-[10px] font-semibold cursor-pointer"
               >
-                Save
+                {t("save")}
               </button>
             </div>
           ) : (
@@ -139,9 +147,9 @@ export function DeviceCard({
                 setIsRecording(true);
                 setRecordingBuffer(hotkey || "");
               }}
-              className="bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700 rounded px-2.5 py-1 font-mono text-[11px] font-medium transition-colors"
+              className="bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700 rounded px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer"
             >
-              {hotkey || "Record Key"}
+              {hotkey || t("recordKey")}
             </button>
           )}
         </div>
@@ -151,7 +159,7 @@ export function DeviceCard({
       <div className="flex gap-3 mt-1">
         <button
           onClick={() => onToggleLock(box.id)}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition-all ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
             box.isLocked
               ? "bg-zinc-800 hover:bg-zinc-750 text-zinc-300 border-zinc-700"
               : "bg-red-950/20 hover:bg-red-950/40 text-red-400 border-red-900/60"
@@ -159,11 +167,11 @@ export function DeviceCard({
         >
           {box.isLocked ? (
             <>
-              <Unlock className="w-3.5 h-3.5" /> Unlock Box
+              <Unlock className="w-3.5 h-3.5" /> {t("unlockBox")}
             </>
           ) : (
             <>
-              <Lock className="w-3.5 h-3.5" /> Lock Macro
+              <Lock className="w-3.5 h-3.5" /> {t("lockMacro")}
             </>
           )}
         </button>
