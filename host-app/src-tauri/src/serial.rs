@@ -1,4 +1,4 @@
-use tauri::{AppHandle, State, Emitter};
+use tauri::{AppHandle, State, Emitter, Manager};
 use serialport::{SerialPort, available_ports};
 use std::sync::{Arc, Mutex};
 use std::io::{BufRead, BufReader, Write};
