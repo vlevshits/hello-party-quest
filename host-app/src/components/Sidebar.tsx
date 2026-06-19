@@ -32,7 +32,7 @@ export function Sidebar({
           </div>
           <div>
             <h1 className="font-semibold text-sm tracking-wide text-zinc-200">QUEST HUB</h1>
-            <p className="text-[10px] text-zinc-500 font-mono">MACRO ROUTER V2.0</p>
+            <p className="text-[10px] text-zinc-500 font-mono">MACRO ROUTER V1.0</p>
           </div>
         </div>
 
