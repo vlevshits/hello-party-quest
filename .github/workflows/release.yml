@@ -39,13 +39,18 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Build Tauri App
+      - name: Build Tauri App (dry run for commits)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          cd host-app
+          npx tauri build --no-bundle
+
+      - name: Build and Release Tauri App (for version tags)
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Quest Hub ${{ github.ref_name }}'
+          tagName: v__VERSION__
+          releaseName: 'Quest Hub v__VERSION__'
           projectPath: './host-app'
-          # Only create a release and upload assets if we pushed a tag matching v*
-          includeRelease: ${{ startsWith(github.ref, 'refs/tags/v') }}
