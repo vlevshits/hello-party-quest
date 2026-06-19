@@ -29,6 +29,13 @@ void setup() {
 
 void loop() {
     handleSerialInput();
+    
+    // Print heartbeat every 3 seconds to verify communication
+    static unsigned long lastHeartbeat = 0;
+    if (millis() - lastHeartbeat > 3000) {
+        Serial.println("SYSTEM_MSG:Receiver hub is active and listening...");
+        lastHeartbeat = millis();
+    }
 }
 
 void initWiFi() {
