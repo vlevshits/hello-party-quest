@@ -1,6 +1,12 @@
 mod macros;
 mod serial;
 
+use tauri::{
+    Manager, 
+    menu::{Menu, MenuItem}, 
+    tray::{TrayIconBuilder, TrayIconEvent, MouseButton}
+};
+
 use serial::{
     AppState, list_serial_ports, connect_serial_port, 
     disconnect_serial_port, send_serial_cmd, update_hotkey_map, get_hotkey_map
@@ -19,6 +25,52 @@ pub fn run() {
             update_hotkey_map,
             get_hotkey_map
         ])
+        .setup(|app| {
+            // Create menu items for the system tray
+            let quit_i = MenuItem::with_id(app, "quit", "Quit Quest Hub", true, None::<&str>)?;
+            let show_i = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
+
+            // Build Tray Icon if default icon is available
+            if let Some(icon) = app.default_window_icon() {
+                let _tray = TrayIconBuilder::new()
+                    .icon(icon.clone())
+                    .menu(menu)
+                    .on_menu_event(|app, event| {
+                        match event.id.as_ref() {
+                            "quit" => {
+                                std::process::exit(0);
+                            }
+                            "show" => {
+                                if let Some(window) = app.get_webview_window("main") {
+                                    let _ = window.show();
+                                    let _ = window.focus();
+                                }
+                            }
+                            _ => {}
+                        }
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click { button: MouseButton::Left, .. } = event {
+                            let app = tray.app_handle();
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.focus();
+                            }
+                        }
+                    })
+                    .build(app)?;
+            }
+
+            Ok(())
+        })
+        // Intercept close button clicks to hide window in tray instead of quitting
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
