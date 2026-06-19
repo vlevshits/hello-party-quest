@@ -30,20 +30,9 @@ export function useSerialHub() {
     "System: Ready to scan serial ports."
   ]);
   
-  const [boxes, setBoxes] = useState<ButtonBox[]>([
-    {
-      id: 1,
-      name: "Default Box 1",
-      color: "#007acc",
-      isLocked: false,
-      lastEvent: "IDLE",
-      lastEventTime: "None"
-    }
-  ]);
+  const [boxes, setBoxes] = useState<ButtonBox[]>([]);
   
-  const [hotkeys, setHotkeys] = useState<Record<number, string>>({
-    1: "Cmd+Space"
-  });
+  const [hotkeys, setHotkeys] = useState<Record<number, string>>({});
 
   const addLog = (msg: string) => {
     const timestamp = new Date().toLocaleTimeString();

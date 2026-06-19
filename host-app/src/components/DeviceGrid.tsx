@@ -36,18 +36,30 @@ export function DeviceGrid({
       </header>
 
       {/* Device Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {boxes.map((box) => (
-          <DeviceCard
-            key={box.id}
-            box={box}
-            hotkey={hotkeys[box.id] || ""}
-            onColorChange={onColorChange}
-            onToggleLock={onToggleLock}
-            onSaveHotkey={onSaveHotkey}
-          />
-        ))}
-      </div>
+      {boxes.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center p-8 border border-dashed border-zinc-800/80 rounded-3xl bg-zinc-900/10 min-h-[300px] my-auto">
+          <div className="w-12 h-12 rounded-2xl bg-zinc-900/80 border border-zinc-800 flex items-center justify-center mb-4 text-zinc-500 shadow-inner">
+            <Cpu className="w-6 h-6 animate-pulse text-zinc-400" />
+          </div>
+          <h3 className="text-zinc-300 font-semibold text-sm">Awaiting Device Connections</h3>
+          <p className="text-zinc-500 text-[11px] mt-1.5 text-center max-w-xs leading-relaxed font-sans">
+            No boxes are registered. Press any physical button box to pair and register it dynamically over the air.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {boxes.map((box) => (
+            <DeviceCard
+              key={box.id}
+              box={box}
+              hotkey={hotkeys[box.id] || ""}
+              onColorChange={onColorChange}
+              onToggleLock={onToggleLock}
+              onSaveHotkey={onSaveHotkey}
+            />
+          ))}
+        </div>
+      )}
     </main>
   );
 }
