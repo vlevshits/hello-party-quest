@@ -156,9 +156,14 @@ fn handle_serial_line(line: &str, app_handle: &AppHandle) {
             
             // Execute OS keystrokes on click
             if status == "PRESSED" {
-                let hotkeys = app_handle.state::<AppState>().hotkeys.lock().unwrap();
-                if let Some(macro_str) = hotkeys.get(&box_id) {
-                    trigger_macro(macro_str);
+                let macro_str = {
+                    let app_state = app_handle.state::<AppState>();
+                    let hotkeys = app_state.hotkeys.lock().unwrap();
+                    hotkeys.get(&box_id).cloned()
+                };
+                
+                if let Some(m) = macro_str {
+                    trigger_macro(&m);
                 } else {
                     // Fallback to numeric key corresponding to ID
                     trigger_macro(&box_id.to_string());
