@@ -1,0 +1,55 @@
+#ifndef MAIN_H
+#define MAIN_H
+
+#include <Arduino.h>
+#include <esp_now.h>
+#include <FastLED.h>
+
+// Hardware Pinout (ESP32-C3 SuperMini defaults)
+#define BUTTON_PIN 9      // Onboard Boot Button (Active LOW)
+#define LED_PIN 8         // Onboard WS2812 Smart LED
+#define NUM_LEDS 1
+#define BOX_HARDWARE_ID 1 // Assigned Box ID (can be configured per device)
+
+// Serial Speed
+#define SERIAL_BAUD 115200
+
+// Inactivity timeout before entering deep sleep (milliseconds)
+#define INACTIVITY_TIMEOUT 8000 
+
+// ESP-NOW / WiFi settings
+extern uint8_t receiverMac[];
+
+// Upstream Packet: Button Box -> Receiver
+typedef struct __attribute__((packed)) {
+    uint8_t box_id;
+    uint8_t status; // 1 = PRESSED, 2 = LOCKED_ATTEMPT
+} button_box_packet_t;
+
+// Downstream Packet: Receiver -> Button Box
+typedef struct __attribute__((packed)) {
+    uint8_t command; // 1 = SET_COLOR, 2 = LOCK, 3 = UNLOCK, 4 = CONFIRM_SUCCESS
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+} receiver_packet_t;
+
+// Visual Status Engine states
+enum LedState {
+    STATE_IDLE,
+    STATE_PRESSED,
+    STATE_LOCKED,
+    STATE_SUCCEEDED,
+    STATE_FAILED
+};
+
+// Function declarations
+void initWiFi();
+void initESPNow();
+void sendPressEvent();
+void handleLEDAnimation();
+void goToSleep();
+void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len);
+void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status);
+
+#endif // MAIN_H

@@ -1,0 +1,32 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# PlatformIO build directories
+.pio/
+.clang_complete
+.gcc-flags.json
+*.bin
+*.elf
+
+# CLion & CMake / VSCode
+.idea/
+.vscode/
+cmake-build-*/
+CMakeListsPrivate.txt
+.idx/
+
+# Node.js
+node_modules/
+dist/
+out/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.eslintcache
+
+# Tauri & Rust
+/host-app/src-tauri/target/
+target/
+Cargo.lock
+**/tauri.conf.json.user
