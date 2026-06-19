@@ -121,6 +121,10 @@ export function useSerialHub() {
         }
       );
 
+      const unlistenRx = await listen<string>("serial-rx", (event) => {
+        addLog(`RX: ${event.payload}`);
+      });
+
       const unlistenDisconnect = await listen("serial-disconnected", () => {
         setIsConnected(false);
         addLog("Error: Serial dongle disconnected from macOS Host.");
@@ -128,6 +132,7 @@ export function useSerialHub() {
 
       return () => {
         unlistenButton();
+        unlistenRx();
         unlistenDisconnect();
       };
     };

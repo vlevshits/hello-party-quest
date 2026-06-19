@@ -84,6 +84,7 @@ pub fn connect_serial_port(
                     if bytes_read > 0 {
                         let trimmed = line.trim();
                         if !trimmed.is_empty() {
+                            let _ = app_handle_clone.emit("serial-rx", trimmed.to_string());
                             handle_serial_line(trimmed, &app_handle_clone);
                         }
                         line.clear();
