@@ -27,10 +27,6 @@ uint8_t ledR = 0;
 uint8_t ledG = 128; // Default: elegant teal/cyan
 uint8_t ledB = 255;
 
-#include <Preferences.h>
-
-// Global Preferences instance for non-volatile storage (persists assigned ID across reboots)
-Preferences preferences;
 uint8_t boxId = 0;
 
 uint8_t receiverMac[] = {0xDE, 0xAD, 0xBE, 0xEF, 0x32, 0x01};
@@ -45,11 +41,7 @@ void setup() {
     Serial.println("=========================================");
     Serial.println("SYSTEM: Waveshare ESP32-C6-LCD-1.47 Booting...");
 
-    // Initialize Preferences
-    preferences.begin("button-box", false);
-    boxId = preferences.getUChar("box_id", 0);
-    Serial.printf("SYSTEM: Loaded Box ID from NVS: %d\n", boxId);
-    
+
     // Initialize BOOT button (GPIO9) as tap input — active-LOW with internal pull-up
     pinMode(BOOT_BTN, INPUT_PULLUP);
     
@@ -241,13 +233,16 @@ void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
 #endif
     sendAckReceived = true;
     sendAckSuccess = (status == ESP_NOW_SEND_SUCCESS);
+    bool prevConnection = connectionEstablished;
     connectionEstablished = sendAckSuccess;
     
     if (!sendAckSuccess && (currentStatus == STATUS_PRESSED)) {
         currentStatus = STATUS_FAILED;
         stateTimer = millis();
+        needsRedraw = true;
+    } else if (connectionEstablished != prevConnection) {
+        needsRedraw = true;
     }
-    needsRedraw = true;
 }
 
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
@@ -263,38 +258,55 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     memcpy(&packet, incomingData, sizeof(receiver_packet_t));
     
     responseReceived = true;
+    bool prevConnection = connectionEstablished;
     connectionEstablished = true;
+    if (connectionEstablished != prevConnection) {
+        needsRedraw = true;
+    }
     lastActivityTime = millis();
     
     // Process incoming commands from receiver
     if (packet.command == 1 || packet.command == 4) { // SET_COLOR or CONFIRM_SUCCESS
-        ledR = packet.r;
-        ledG = packet.g;
-        ledB = packet.b;
+        if (ledR != packet.r || ledG != packet.g || ledB != packet.b) {
+            ledR = packet.r;
+            ledG = packet.g;
+            ledB = packet.b;
+            needsRedraw = true;
+        }
     }
     
     if (packet.command == 2) { // LOCK
-        isLocked = true;
-        currentStatus = STATUS_LOCKED;
-        stateTimer = millis();
+        if (!isLocked || currentStatus != STATUS_LOCKED) {
+            isLocked = true;
+            currentStatus = STATUS_LOCKED;
+            stateTimer = millis();
+            needsRedraw = true;
+        }
     } else if (packet.command == 3) { // UNLOCK
-        isLocked = false;
-        currentStatus = STATUS_SUCCEEDED;
-        stateTimer = millis();
+        if (isLocked || currentStatus != STATUS_SUCCEEDED) {
+            isLocked = false;
+            currentStatus = STATUS_SUCCEEDED;
+            stateTimer = millis();
+            needsRedraw = true;
+        }
     } else if (packet.command == 4) { // CONFIRM_SUCCESS
-        isLocked = false; // Just in case
-        currentStatus = STATUS_SUCCEEDED;
-        stateTimer = millis();
+        if (isLocked) {
+            isLocked = false;
+            needsRedraw = true;
+        }
+        if (currentStatus == STATUS_PRESSED) {
+            currentStatus = STATUS_SUCCEEDED;
+            stateTimer = millis();
+            needsRedraw = true;
+        }
     }
 
     // Update boxId if assigned_id is different from current
     if (packet.assigned_id != 0 && packet.assigned_id != boxId) {
         boxId = packet.assigned_id;
-        preferences.putUChar("box_id", boxId);
-        Serial.printf("SYSTEM: Received and saved new Box ID: %d\n", boxId);
+        Serial.printf("SYSTEM: Received new Box ID: %d\n", boxId);
+        needsRedraw = true;
     }
-
-    needsRedraw = true;
 }
 
 void drawUI() {
@@ -351,7 +363,7 @@ void drawUI() {
             break;
         case STATUS_IDLE:
         default:
-            if (!connectionEstablished) {
+            if (!connectionEstablished && boxId == 0) {
                 btnColor = gfx->color565(40, 45, 60); // Sleek dark steel blue
                 btnText = "CONNECT";
                 textColor = gfx->color565(180, 180, 200);
@@ -414,9 +426,15 @@ void drawUI() {
         case STATUS_IDLE:
         default:
             if (!connectionEstablished) {
-                statusLabel = "CONNECTING";
-                labelColor = gfx->color565(245, 158, 11); // Amber
-                labelOffset = 26; // 10 chars
+                if (boxId == 0) {
+                    statusLabel = "CONNECTING";
+                    labelColor = gfx->color565(245, 158, 11); // Amber
+                    labelOffset = 26; // 10 chars
+                } else {
+                    statusLabel = "RECONNECT";
+                    labelColor = gfx->color565(245, 158, 11); // Amber
+                    labelOffset = 32; // 9 chars -> 86 - 54 = 32
+                }
             } else if (isLocked) {
                 statusLabel = "LOCKED";
                 labelColor = gfx->color565(239, 68, 68);
