@@ -119,13 +119,23 @@ export function RoundControlCenter({
             </button>
           )
         ) : (
-          <button
-            onClick={resetRound}
-            className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-semibold text-xs py-2 px-5 rounded-xl shadow-lg shadow-sky-600/10 transition-all cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            {t("resetRound")}
-          </button>
+          roundStatus === RoundStatus.Active ? (
+            <button
+              onClick={resetRound}
+              className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-semibold text-xs py-2 px-5 rounded-xl shadow-lg shadow-sky-600/10 transition-all cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {t("restartRound")}
+            </button>
+          ) : (
+            <button
+              onClick={startRound}
+              className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-semibold text-xs py-2 px-5 rounded-xl shadow-lg shadow-sky-600/10 transition-all cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" />
+              {t("startRound")}
+            </button>
+          )
         )}
       </div>
     </section>

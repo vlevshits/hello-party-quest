@@ -257,8 +257,9 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
                 registry[idx].locked = true;
                 saveDevice(idx);
                 sendConfigToBox(idx);
-                
+
                 Serial.printf("BOX_ID:%d:STATUS:PRESSED\n", assigned_id);
+                Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
                 
                 // Check if all active buttons are pressed (locked)
                 bool allPressed = true;

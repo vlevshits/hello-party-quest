@@ -24,6 +24,9 @@
 // RST button is wired to EN pin and cannot be used as GPIO
 #define BOOT_BTN 9
 
+// Onboard RGB LED (GPIO8)
+#define RGB_CONTROL 8
+
 // Upstream Packet: Button Box -> Receiver
 typedef struct __attribute__((packed)) {
     uint8_t box_id;
@@ -57,6 +60,7 @@ void handleTouchPress();
 void sendPressEvent();
 void sendAnnounce();
 void drawUI();
+void updateRGBLED();
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
 void onDataRecv(const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len);
 #else

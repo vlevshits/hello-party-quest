@@ -31,6 +31,7 @@ export function DeviceCard({
 }: DeviceCardProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingBuffer, setRecordingBuffer] = useState("");
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     e.preventDefault();
@@ -110,17 +111,33 @@ export function DeviceCard({
           )}
 
           {/* Trash/delete action to unregister */}
-          <button
-            onClick={() => {
-              if (window.confirm(t("unregisterConfirm"))) {
-                onUnregister(box.id);
-              }
-            }}
-            className="p-1 rounded hover:bg-red-950/40 hover:text-red-400 text-zinc-500 transition-all cursor-pointer"
-            title={t("deleteDevice")}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          {showConfirm ? (
+            <div className="flex items-center gap-1 bg-red-950/30 border border-red-900/40 rounded-lg p-0.5 animate-in fade-in duration-200">
+              <button
+                onClick={() => {
+                  onUnregister(box.id);
+                  setShowConfirm(false);
+                }}
+                className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+              >
+                OK
+              </button>
+              <button
+                onClick={() => setShowConfirm(false)}
+                className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer"
+              >
+                X
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setShowConfirm(true)}
+              className="p-1 rounded hover:bg-red-950/40 hover:text-red-400 text-zinc-500 transition-all cursor-pointer"
+              title={t("deleteDevice")}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

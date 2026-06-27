@@ -22,6 +22,7 @@ bool sendAckReceived = false;
 bool sendAckSuccess = false;
 bool lastBtnState = false;     // Last debounced BOOT button state
 bool needsRedraw = true;
+bool expectingResponse = false;
 
 uint8_t ledR = 0;
 uint8_t ledG = 128; // Default: elegant teal/cyan
@@ -49,6 +50,10 @@ void setup() {
     Serial.println("SYSTEM: Initializing LCD (ST7789)...");
     initLCD();
     Serial.println("SYSTEM: LCD Initialized successfully.");
+    
+    // Initialize RGB LED
+    Serial.println("SYSTEM: Initializing Onboard RGB LED...");
+    updateRGBLED();
     
     // Initialize Wi-Fi
     Serial.println("SYSTEM: Initializing Wi-Fi STA mode...");
@@ -91,6 +96,7 @@ void loop() {
         if (millis() - stateTimer > 1500) {
             currentStatus = isLocked ? STATUS_LOCKED : STATUS_IDLE;
             needsRedraw = true;
+            expectingResponse = false;
         }
     }
     
@@ -168,6 +174,10 @@ void initLCD() {
     gfx->fillScreen(RGB565_BLACK);
 }
 
+void updateRGBLED() {
+    rgbLedWrite(RGB_CONTROL, ledR, ledG, ledB);
+}
+
 
 
 
@@ -198,12 +208,14 @@ void sendPressEvent() {
     
     responseReceived = false;
     sendAckReceived = false;
+    expectingResponse = true;
     
     esp_err_t result = esp_now_send(receiverMac, (uint8_t *)&packet, sizeof(packet));
     if (result != ESP_OK) {
         currentStatus = STATUS_FAILED;
         stateTimer = millis();
         needsRedraw = true;
+        expectingResponse = false;
     }
 }
 
@@ -213,6 +225,8 @@ void sendAnnounce() {
     button_box_packet_t packet;
     packet.box_id = boxId;
     packet.status = 0; // ANNOUNCE / PING
+    
+    expectingResponse = false;
     
     esp_err_t result = esp_now_send(receiverMac, (uint8_t *)&packet, sizeof(packet));
     if (result == ESP_OK) {
@@ -236,10 +250,13 @@ void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
     bool prevConnection = connectionEstablished;
     connectionEstablished = sendAckSuccess;
     
-    if (!sendAckSuccess && (currentStatus == STATUS_PRESSED)) {
-        currentStatus = STATUS_FAILED;
-        stateTimer = millis();
-        needsRedraw = true;
+    if (!sendAckSuccess) {
+        expectingResponse = false;
+        if (currentStatus == STATUS_PRESSED) {
+            currentStatus = STATUS_FAILED;
+            stateTimer = millis();
+            needsRedraw = true;
+        }
     } else if (connectionEstablished != prevConnection) {
         needsRedraw = true;
     }
@@ -272,6 +289,7 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
             ledG = packet.g;
             ledB = packet.b;
             needsRedraw = true;
+            updateRGBLED();
         }
     }
     
@@ -283,10 +301,14 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
             needsRedraw = true;
         }
     } else if (packet.command == 3) { // UNLOCK
-        if (isLocked || currentStatus != STATUS_SUCCEEDED) {
-            isLocked = false;
+        bool wasLocked = isLocked;
+        isLocked = false;
+        if (expectingResponse) {
             currentStatus = STATUS_SUCCEEDED;
             stateTimer = millis();
+            needsRedraw = true;
+        } else if (wasLocked) {
+            currentStatus = STATUS_IDLE;
             needsRedraw = true;
         }
     } else if (packet.command == 4) { // CONFIRM_SUCCESS
@@ -294,7 +316,7 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
             isLocked = false;
             needsRedraw = true;
         }
-        if (currentStatus == STATUS_PRESSED) {
+        if (expectingResponse) {
             currentStatus = STATUS_SUCCEEDED;
             stateTimer = millis();
             needsRedraw = true;
@@ -307,6 +329,8 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
         Serial.printf("SYSTEM: Received new Box ID: %d\n", boxId);
         needsRedraw = true;
     }
+    
+    expectingResponse = false;
 }
 
 void drawUI() {
