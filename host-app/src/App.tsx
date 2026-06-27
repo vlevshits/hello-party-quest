@@ -20,7 +20,9 @@ function App() {
     saveHotkey,
     lastPingTime,
     showRawLogs,
-    setShowRawLogs
+    setShowRawLogs,
+    hasAccessibilityPermission,
+    openAccessibilitySettings
   } = useSerialHub();
 
   const { language, setLanguage, t } = useI18n();
@@ -44,14 +46,38 @@ function App() {
         t={t}
       />
 
-      <DeviceGrid
-        boxes={boxes}
-        hotkeys={hotkeys}
-        onColorChange={handleColorChange}
-        onToggleLock={toggleLock}
-        onSaveHotkey={saveHotkey}
-        t={t}
-      />
+      <div className="flex flex-col flex-1 overflow-hidden">
+        {hasAccessibilityPermission === false && (
+          <div className="bg-amber-950/40 border-b border-amber-900/60 px-6 py-4 flex items-center justify-between gap-4 animate-in slide-in-from-top duration-300">
+            <div className="flex items-center gap-3">
+              <div className="bg-amber-500/10 text-amber-500 p-2 rounded-lg border border-amber-500/20">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div>
+                <h4 className="font-semibold text-amber-200 text-sm">Accessibility Permissions Required</h4>
+                <p className="text-xs text-amber-400/80 mt-0.5">Quest Hub needs Accessibility permissions to trigger keyboard macros. Emulation is currently paused.</p>
+              </div>
+            </div>
+            <button
+              onClick={openAccessibilitySettings}
+              className="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-zinc-950 text-xs font-semibold px-4 py-2 rounded-lg transition shadow-lg shadow-amber-500/10"
+            >
+              Grant Permission
+            </button>
+          </div>
+        )}
+
+        <DeviceGrid
+          boxes={boxes}
+          hotkeys={hotkeys}
+          onColorChange={handleColorChange}
+          onToggleLock={toggleLock}
+          onSaveHotkey={saveHotkey}
+          t={t}
+        />
+      </div>
     </div>
   );
 }

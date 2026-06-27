@@ -19,6 +19,8 @@ export function useSerialHub() {
   
   const [lastPingTime, setLastPingTime] = useState<number | null>(null);
   const [showRawLogs, setShowRawLogs] = useState<boolean>(false);
+  const [hasAccessibilityPermission, setHasAccessibilityPermission] = useState<boolean | null>(null);
+  
   
   const showRawLogsRef = useRef(showRawLogs);
   useEffect(() => {
@@ -66,11 +68,35 @@ export function useSerialHub() {
     }
   };
 
+  const checkAccessibilityPermission = async () => {
+    try {
+      const trusted: boolean = await invoke("has_accessibility_permission");
+      setHasAccessibilityPermission(trusted);
+    } catch (e) {
+      console.error("Failed to check accessibility permission:", e);
+    }
+  };
+
+  const openAccessibilitySettings = async () => {
+    try {
+      await invoke("open_accessibility_settings");
+    } catch (e) {
+      console.error("Failed to open accessibility settings:", e);
+    }
+  };
+
   useEffect(() => {
     scanPorts();
     loadHotkeys();
+    checkAccessibilityPermission();
+
+    // Check accessibility status every 3 seconds to auto-detect permission changes
+    const permInterval = setInterval(() => {
+      checkAccessibilityPermission();
+    }, 3000);
 
     const setupListeners = async () => {
+
       const unlistenButton = await listen<{ box_id: number; status: string }>(
         "button-event",
         (event) => {
@@ -144,6 +170,7 @@ export function useSerialHub() {
 
     const unsubscribe = setupListeners();
     return () => {
+      clearInterval(permInterval);
       unsubscribe.then((unsub) => unsub());
     };
   }, []);
@@ -252,6 +279,9 @@ export function useSerialHub() {
     addLog,
     lastPingTime,
     showRawLogs,
-    setShowRawLogs
+    setShowRawLogs,
+    hasAccessibilityPermission,
+    checkAccessibilityPermission,
+    openAccessibilitySettings
   };
 }

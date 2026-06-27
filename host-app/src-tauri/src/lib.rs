@@ -9,7 +9,8 @@ use tauri::{
 
 use serial::{
     AppState, list_serial_ports, connect_serial_port, 
-    disconnect_serial_port, send_serial_cmd, update_hotkey_map, get_hotkey_map
+    disconnect_serial_port, send_serial_cmd, update_hotkey_map, get_hotkey_map,
+    has_accessibility_permission, open_accessibility_settings
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -23,7 +24,9 @@ pub fn run() {
             disconnect_serial_port,
             send_serial_cmd,
             update_hotkey_map,
-            get_hotkey_map
+            get_hotkey_map,
+            has_accessibility_permission,
+            open_accessibility_settings
         ])
         .setup(|app| {
             // Create menu items for the system tray

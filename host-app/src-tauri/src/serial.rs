@@ -3,6 +3,8 @@ use serialport::{SerialPort, available_ports};
 use std::sync::{Arc, Mutex};
 use std::io::{BufRead, BufReader, Write};
 use std::collections::HashMap;
+use std::panic::AssertUnwindSafe;
+use crate::macros::trigger_macro;
 
 // Application global state
 #[derive(Default)]
@@ -165,7 +167,7 @@ fn handle_serial_line(line: &str, app_handle: &AppHandle) {
             // Dispatch reactive event to React UI
             let _ = app_handle.emit("button-event", ButtonEventPayload { box_id, status: status.clone() });
             
-            // Execute OS keystrokes on click (emulation disabled for now to prevent crashes)
+            // Execute OS keystrokes on click if macro is configured
             if status == "PRESSED" {
                 let macro_str = {
                     let app_state = app_handle.state::<AppState>();
@@ -173,9 +175,56 @@ fn handle_serial_line(line: &str, app_handle: &AppHandle) {
                     hotkeys.get(&box_id).cloned()
                 };
                 
-                let key_to_press = macro_str.unwrap_or_else(|| box_id.to_string());
-                let _ = app_handle.emit("serial-rx", format!("SYSTEM_MSG: Keystroke emulation for Box {} ('{}') skipped (disabled for stability).", box_id, key_to_press));
+                if let Some(m) = macro_str {
+                    if !m.is_empty() {
+                        // Check accessibility permissions first to avoid SIGABRT/crashes on macOS
+                        if !has_accessibility_permission() {
+                            let _ = app_handle.emit("serial-rx",
+                                "ERROR: Keystroke emulation skipped. Quest Hub lacks Accessibility permissions. Please grant them in System Settings."
+                            );
+                            return;
+                        }
+
+                        let _ = app_handle.emit("serial-rx", format!("SYSTEM_MSG: Triggering macro '{}' for Box {}...", m, box_id));
+                        
+                        let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                            trigger_macro(&m);
+                        }));
+                        
+                        if let Err(_) = result {
+                            let _ = app_handle.emit("serial-rx",
+                                "ERROR: Macro trigger failed unexpectedly."
+                            );
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+#[tauri::command]
+pub fn has_accessibility_permission() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        #[link(name = "ApplicationServices", kind = "framework")]
+        extern "C" {
+            fn AXIsProcessTrusted() -> bool;
+        }
+        unsafe { AXIsProcessTrusted() }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        true
+    }
+}
+
+#[tauri::command]
+pub fn open_accessibility_settings() {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open")
+            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+            .spawn();
     }
 }
