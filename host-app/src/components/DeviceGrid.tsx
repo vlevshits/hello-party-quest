@@ -1,6 +1,8 @@
 import { Cpu } from "lucide-react";
 import { DeviceCard } from "./DeviceCard";
-import { ButtonBox } from "../hooks/useSerialHub";
+import { ModeSelector } from "./ModeSelector";
+import { RoundControlCenter } from "./RoundControlCenter";
+import { ButtonBox, OperatingMode, RoundStatus } from "../hooks/useSerialHub";
 
 interface DeviceGridProps {
   boxes: ButtonBox[];
@@ -9,6 +11,18 @@ interface DeviceGridProps {
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
   t: (key: any) => string;
+  
+  // Operating modes props
+  mode: OperatingMode;
+  roundStatus: RoundStatus;
+  winnerId: number | null;
+  timers: Record<number, number>;
+  handleModeChange: (mode: OperatingMode) => void;
+  startRound: () => void;
+  successRound: () => void;
+  skipRound: () => void;
+  resetRound: () => void;
+  unregisterDevice: (boxId: number) => void;
 }
 
 export function DeviceGrid({
@@ -18,10 +32,21 @@ export function DeviceGrid({
   onToggleLock,
   onSaveHotkey,
   t,
+  mode,
+  roundStatus,
+  winnerId,
+  timers,
+  handleModeChange,
+  startRound,
+  successRound,
+  skipRound,
+  resetRound,
+  unregisterDevice,
 }: DeviceGridProps) {
   return (
     <main className="flex-1 flex flex-col min-w-0 overflow-y-auto p-8">
-      <header className="flex justify-between items-center mb-8">
+      {/* Header */}
+      <header className="flex justify-between items-center mb-6">
         <div>
           <h2 className="text-2xl font-bold text-zinc-100 tracking-tight">
             {t("interactiveDevices")}
@@ -36,6 +61,22 @@ export function DeviceGrid({
           <span>{t("activeNodes")}{boxes.length}</span>
         </div>
       </header>
+
+      {/* Mode Selector */}
+      <ModeSelector mode={mode} handleModeChange={handleModeChange} t={t} />
+
+      {/* Round Control Center */}
+      <RoundControlCenter
+        mode={mode}
+        roundStatus={roundStatus}
+        winnerId={winnerId}
+        boxes={boxes}
+        startRound={startRound}
+        successRound={successRound}
+        skipRound={skipRound}
+        resetRound={resetRound}
+        t={t}
+      />
 
       {/* Device Cards Grid */}
       {boxes.length === 0 ? (
@@ -59,6 +100,11 @@ export function DeviceGrid({
               onToggleLock={onToggleLock}
               onSaveHotkey={onSaveHotkey}
               t={t}
+              mode={mode}
+              roundStatus={roundStatus}
+              winnerId={winnerId}
+              timerValue={timers[box.id] || 0}
+              onUnregister={unregisterDevice}
             />
           ))}
         </div>

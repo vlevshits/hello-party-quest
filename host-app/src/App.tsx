@@ -22,7 +22,19 @@ function App() {
     showRawLogs,
     setShowRawLogs,
     hasAccessibilityPermission,
-    openAccessibilitySettings
+    openAccessibilitySettings,
+    
+    // Operating modes states & functions
+    mode,
+    roundStatus,
+    winnerId,
+    timers,
+    handleModeChange,
+    startRound,
+    successRound,
+    skipRound,
+    resetRound,
+    unregisterDevice
   } = useSerialHub();
 
   const { language, setLanguage, t } = useI18n();
@@ -76,6 +88,16 @@ function App() {
           onToggleLock={toggleLock}
           onSaveHotkey={saveHotkey}
           t={t}
+          mode={mode}
+          roundStatus={roundStatus}
+          winnerId={winnerId}
+          timers={timers}
+          handleModeChange={handleModeChange}
+          startRound={startRound}
+          successRound={successRound}
+          skipRound={skipRound}
+          resetRound={resetRound}
+          unregisterDevice={unregisterDevice}
         />
       </div>
     </div>

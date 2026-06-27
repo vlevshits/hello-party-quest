@@ -2,6 +2,20 @@ import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+export enum OperatingMode {
+  Simple = 0,
+  FirstWin = 1,
+  PressAll = 2
+}
+
+export enum RoundStatus {
+  Idle = "IDLE",
+  Active = "ACTIVE",
+  Checking = "CHECKING",
+  Finished = "FINISHED",
+  AllPressed = "ALL_PRESSED"
+}
+
 export interface ButtonBox {
   id: number;
   name: string;
@@ -21,6 +35,11 @@ export function useSerialHub() {
   const [showRawLogs, setShowRawLogs] = useState<boolean>(false);
   const [hasAccessibilityPermission, setHasAccessibilityPermission] = useState<boolean | null>(null);
   
+  // Operating Modes State
+  const [mode, setMode] = useState<OperatingMode>(OperatingMode.Simple);
+  const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Active);
+  const [winnerId, setWinnerId] = useState<number | null>(null);
+  const [timers, setTimers] = useState<Record<number, number>>({});
   
   const showRawLogsRef = useRef(showRawLogs);
   useEffect(() => {
@@ -33,8 +52,43 @@ export function useSerialHub() {
   ]);
   
   const [boxes, setBoxes] = useState<ButtonBox[]>([]);
-  
   const [hotkeys, setHotkeys] = useState<Record<number, string>>({});
+
+  const boxesRef = useRef(boxes);
+  useEffect(() => {
+    boxesRef.current = boxes;
+  }, [boxes]);
+
+  const roundStatusRef = useRef(roundStatus);
+  useEffect(() => {
+    roundStatusRef.current = roundStatus;
+  }, [roundStatus]);
+
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  // Tick timers at 10ms resolution for active buttons in round modes
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const interval = setInterval(() => {
+      if (modeRef.current !== OperatingMode.Simple && roundStatusRef.current === RoundStatus.Active) {
+        setTimers((prev) => {
+          const next = { ...prev };
+          boxesRef.current.forEach((box) => {
+            if (!box.isLocked && box.lastEvent !== "PRESSED" && box.lastEvent !== "SUCCESS") {
+              next[box.id] = (next[box.id] || 0) + 10;
+            }
+          });
+          return next;
+        });
+      }
+    }, 10);
+
+    return () => clearInterval(interval);
+  }, [isConnected]);
 
   const addLog = (msg: string) => {
     const timestamp = new Date().toLocaleTimeString();
@@ -90,13 +144,11 @@ export function useSerialHub() {
     loadHotkeys();
     checkAccessibilityPermission();
 
-    // Check accessibility status every 3 seconds to auto-detect permission changes
     const permInterval = setInterval(() => {
       checkAccessibilityPermission();
     }, 3000);
 
     const setupListeners = async () => {
-
       const unlistenButton = await listen<{ box_id: number; status: string }>(
         "button-event",
         (event) => {
@@ -104,6 +156,16 @@ export function useSerialHub() {
           const time = new Date().toLocaleTimeString();
           
           addLog(`RX Serial event: BOX_ID:${box_id} -> STATUS:${status}`);
+
+          if (status === "UNREGISTERED") {
+            setBoxes((prev) => prev.filter((b) => b.id !== box_id));
+            setTimers((prev) => {
+              const next = { ...prev };
+              delete next[box_id];
+              return next;
+            });
+            return;
+          }
 
           setBoxes((prev) => {
             const exists = prev.some((b) => b.id === box_id);
@@ -115,7 +177,7 @@ export function useSerialHub() {
                   id: box_id,
                   name: `Button Box ${box_id}`,
                   color: "#007acc",
-                  isLocked: status === "LOCKED",
+                  isLocked: status === "LOCKED" || status === "SUCCESS",
                   lastEvent: status,
                   lastEventTime: time
                 }
@@ -123,7 +185,12 @@ export function useSerialHub() {
             } else {
               return prev.map((b) => 
                 b.id === box_id 
-                  ? { ...b, lastEvent: status, lastEventTime: time, isLocked: status === "LOCKED" ? true : b.isLocked } 
+                  ? { 
+                      ...b, 
+                      lastEvent: status, 
+                      lastEventTime: time, 
+                      isLocked: status === "LOCKED" || status === "SUCCESS" ? true : (status === "IDLE" ? false : b.isLocked)
+                    } 
                   : b
               );
             }
@@ -136,7 +203,7 @@ export function useSerialHub() {
             if (status === "PRESSED") {
               element.className = `${originalBg} ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]`;
               setTimeout(() => { element.className = originalBg; }, 600);
-            } else {
+            } else if (status === "LOCKED") {
               element.className = `${originalBg} ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]`;
               setTimeout(() => { element.className = originalBg; }, 600);
             }
@@ -153,6 +220,32 @@ export function useSerialHub() {
           addLog(`RX: ${rawLine}`);
         } else if (!isHeartbeat && (rawLine.startsWith("SYSTEM_MSG:") || rawLine.startsWith("ERROR:"))) {
           addLog(`System: ${rawLine.replace("SYSTEM_MSG:", "")}`);
+        }
+
+        // Parse operating modes and round statuses from serial output
+        if (rawLine.startsWith("CURRENT_MODE:")) {
+          const parsedMode = parseInt(rawLine.split(":")[1], 10);
+          if (!isNaN(parsedMode)) {
+            setMode(parsedMode as OperatingMode);
+          }
+        } else if (rawLine.startsWith("ROUND_STATUS:")) {
+          const statusStr = rawLine.substring("ROUND_STATUS:".length);
+          if (statusStr.startsWith("CHECKING:WINNER:")) {
+            const wId = parseInt(statusStr.split(":")[2], 10);
+            setRoundStatus(RoundStatus.Checking);
+            setWinnerId(wId);
+          } else {
+            const mappedStatus = statusStr as RoundStatus;
+            setRoundStatus(mappedStatus);
+            if (
+              mappedStatus === RoundStatus.Active ||
+              mappedStatus === RoundStatus.Idle ||
+              mappedStatus === RoundStatus.AllPressed ||
+              mappedStatus === RoundStatus.Finished
+            ) {
+              setWinnerId(null);
+            }
+          }
         }
       });
 
@@ -203,6 +296,18 @@ export function useSerialHub() {
     }
   };
 
+  // Dry Helper to transmit serial commands and handle status logging
+  const transmitCommand = async (cmd: string, errorPrefix: string) => {
+    addLog(`TX Command: ${cmd}`);
+    if (isConnected) {
+      try {
+        await invoke("send_serial_cmd", { cmd });
+      } catch (e: any) {
+        addLog(`${errorPrefix}: ${e.toString()}`);
+      }
+    }
+  };
+
   const handleColorChange = async (boxId: number, hexColor: string) => {
     setBoxes((prev) =>
       prev.map((b) => (b.id === boxId ? { ...b, color: hexColor } : b))
@@ -212,18 +317,7 @@ export function useSerialHub() {
     const g = parseInt(hexColor.slice(3, 5), 16);
     const b = parseInt(hexColor.slice(5, 7), 16);
 
-    const cmd = `SET_COLOR:${boxId}:${r},${g},${b}`;
-    addLog(`TX Command: ${cmd}`);
-
-    if (isConnected) {
-      try {
-        await invoke("send_serial_cmd", { cmd });
-      } catch (e: any) {
-        addLog(`Failed to send command: ${e.toString()}`);
-      }
-    } else {
-      addLog("Warning: Config cached locally. Connect serial to sync with receiver.");
-    }
+    await transmitCommand(`SET_COLOR:${boxId}:${r},${g},${b}`, "Failed to change color");
   };
 
   const toggleLock = async (boxId: number) => {
@@ -238,18 +332,7 @@ export function useSerialHub() {
       })
     );
 
-    const cmd = `${targetLocked ? "LOCK" : "UNLOCK"}:${boxId}`;
-    addLog(`TX Command: ${cmd}`);
-
-    if (isConnected) {
-      try {
-        await invoke("send_serial_cmd", { cmd });
-      } catch (e: any) {
-        addLog(`Failed to send lock command: ${e.toString()}`);
-      }
-    } else {
-      addLog("Warning: Lock state cached. Connect serial to sync with receiver.");
-    }
+    await transmitCommand(`${targetLocked ? "LOCK" : "UNLOCK"}:${boxId}`, "Failed to toggle lock");
   };
 
   const saveHotkey = async (boxId: number, hotkey: string) => {
@@ -259,6 +342,36 @@ export function useSerialHub() {
       addLog(`Mapped Box ${boxId} -> Key Action: [${hotkey}]`);
     } catch (e: any) {
       addLog(`Hotkey save failed: ${e.toString()}`);
+    }
+  };
+
+  const handleModeChange = async (newMode: OperatingMode) => {
+    setMode(newMode);
+    await transmitCommand(`SET_MODE:${newMode}`, "Failed to change mode");
+  };
+
+  const startRound = async () => {
+    setTimers({});
+    await transmitCommand("START_ROUND", "Failed to start round");
+  };
+
+  const successRound = async () => {
+    await transmitCommand("ROUND_SUCCESS", "Failed to approve round");
+  };
+
+  const skipRound = async () => {
+    await transmitCommand("ROUND_SKIP", "Failed to skip round");
+  };
+
+  const resetRound = async () => {
+    setTimers({});
+    await transmitCommand("RESET_ROUND", "Failed to reset round");
+  };
+
+  const unregisterDevice = async (boxId: number) => {
+    await transmitCommand(`UNREGISTER:${boxId}`, "Failed to unregister device");
+    if (!isConnected) {
+      setBoxes((prev) => prev.filter((b) => b.id !== boxId));
     }
   };
 
@@ -282,6 +395,18 @@ export function useSerialHub() {
     setShowRawLogs,
     hasAccessibilityPermission,
     checkAccessibilityPermission,
-    openAccessibilitySettings
+    openAccessibilitySettings,
+    
+    // Operating modes states & functions
+    mode,
+    roundStatus,
+    winnerId,
+    timers,
+    handleModeChange,
+    startRound,
+    successRound,
+    skipRound,
+    resetRound,
+    unregisterDevice
   };
 }

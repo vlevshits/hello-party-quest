@@ -175,7 +175,19 @@ fn handle_serial_line(line: &str, app_handle: &AppHandle) {
                     hotkeys.get(&box_id).cloned()
                 };
                 
-                if let Some(m) = macro_str {
+                // Default to box ID string if within 0-9 range and not explicitly configured
+                let final_macro = match macro_str {
+                    Some(m) => Some(m),
+                    None => {
+                        if box_id <= 9 {
+                            Some(box_id.to_string())
+                        } else {
+                            None
+                        }
+                    }
+                };
+                
+                if let Some(m) = final_macro {
                     if !m.is_empty() {
                         // Check accessibility permissions first to avoid SIGABRT/crashes on macOS
                         if !has_accessibility_permission() {

@@ -10,6 +10,35 @@ int deviceCount = 0;
 
 Preferences preferences;
 
+enum OperatingMode {
+    MODE_SIMPLE = 0,
+    MODE_FIRST_WIN = 1,
+    MODE_PRESS_ALL = 2
+};
+
+enum RoundState {
+    ROUND_IDLE = 0,
+    ROUND_ACTIVE = 1,
+    ROUND_CHECKING = 2,
+    ROUND_FINISHED = 3
+};
+
+OperatingMode currentMode = MODE_SIMPLE;
+RoundState roundState = ROUND_IDLE;
+int winnerBoxId = -1;
+
+void saveMode() {
+    preferences.begin("receiver-hub", false);
+    preferences.putUChar("mode", (uint8_t)currentMode);
+    preferences.end();
+}
+
+void loadMode() {
+    preferences.begin("receiver-hub", false);
+    currentMode = (OperatingMode)preferences.getUChar("mode", (uint8_t)MODE_SIMPLE);
+    preferences.end();
+}
+
 void saveDevice(int idx) {
     if (idx < 0 || idx >= deviceCount) return;
     preferences.begin("receiver-hub", false);
@@ -50,8 +79,8 @@ void loadRegistry() {
         registry[i].b = 255;
     }
     
-    // Load saved devices (scan possible IDs 1 to 255)
-    for (int box_id = 1; box_id <= 255; box_id++) {
+    // Load saved devices (scan possible IDs 0 to 255)
+    for (int box_id = 0; box_id <= 255; box_id++) {
         String keyActive = "act_" + String(box_id);
         if (preferences.isKey(keyActive.c_str())) {
             if (deviceCount < MAX_DEVICES) {
@@ -95,6 +124,7 @@ void setup() {
     
     // Load saved registry configuration from NVS
     loadRegistry();
+    loadMode();
 }
 
 void loop() {
@@ -170,19 +200,89 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     
     int idx = findDeviceIndex(assigned_id);
     if (idx != -1) {
-        // Emit Status back to host app
-        bool isLocked = registry[idx].locked;
-        const char* statusStr = "IDLE";
-        if (packet.status == 1) {
-            statusStr = "PRESSED";
-        } else if (packet.status == 2 || isLocked) {
-            statusStr = "LOCKED";
+        // If it's a ping/announcement (status == 0), just register and return config
+        if (packet.status == 0) {
+            sendConfigToBox(idx);
+            return;
         }
+
+        bool isLocked = registry[idx].locked;
         
-        Serial.printf("BOX_ID:%d:STATUS:%s\n", assigned_id, statusStr);
-        
-        // Respond to the Button Box immediately
-        sendConfigToBox(idx);
+        if (currentMode == MODE_SIMPLE) {
+            const char* statusStr = "IDLE";
+            if (packet.status == 1) {
+                statusStr = "PRESSED";
+            } else if (packet.status == 2 || isLocked) {
+                statusStr = "LOCKED";
+            }
+            Serial.printf("BOX_ID:%d:STATUS:%s\n", assigned_id, statusStr);
+            sendConfigToBox(idx);
+        }
+        else if (currentMode == MODE_FIRST_WIN) {
+            if (roundState == ROUND_ACTIVE && packet.status == 1 && !isLocked) {
+                // First win! Lock all other devices and set checking mode
+                winnerBoxId = assigned_id;
+                roundState = ROUND_CHECKING;
+                
+                // Print winner pressed status first
+                Serial.printf("BOX_ID:%d:STATUS:PRESSED\n", assigned_id);
+                
+                // Immediately respond success to winner
+                registry[idx].locked = false;
+                saveDevice(idx);
+                sendConfigToBox(idx);
+                
+                // Lock out all other active devices
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active && registry[i].box_id != winnerBoxId) {
+                        registry[i].locked = true;
+                        saveDevice(i);
+                        sendConfigToBox(i);
+                        Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
+                    }
+                }
+                
+                Serial.printf("ROUND_STATUS:CHECKING:WINNER:%d\n", assigned_id);
+            } else {
+                // Locked out or round inactive
+                // Tell the box it's locked
+                registry[idx].locked = true;
+                sendConfigToBox(idx);
+                Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
+            }
+        }
+        else if (currentMode == MODE_PRESS_ALL) {
+            if (packet.status == 1 && !isLocked) {
+                // Lock this device immediately (it has pressed)
+                registry[idx].locked = true;
+                saveDevice(idx);
+                sendConfigToBox(idx);
+                
+                Serial.printf("BOX_ID:%d:STATUS:PRESSED\n", assigned_id);
+                
+                // Check if all active buttons are pressed (locked)
+                bool allPressed = true;
+                int activeCount = 0;
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active) {
+                        activeCount++;
+                        if (!registry[i].locked) {
+                            allPressed = false;
+                        }
+                    }
+                }
+                
+                if (allPressed && activeCount > 0) {
+                    roundState = ROUND_FINISHED;
+                    Serial.println("ROUND_STATUS:ALL_PRESSED");
+                }
+            } else {
+                // Already pressed/locked
+                registry[idx].locked = true;
+                sendConfigToBox(idx);
+                Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
+            }
+        }
     }
 }
 
@@ -266,20 +366,138 @@ void processCommand(const String& cmd) {
                 }
             }
         }
+    } else if (cmd.startsWith("SET_MODE:")) {
+        int mode = cmd.substring(9).toInt();
+        currentMode = (OperatingMode)mode;
+        saveMode();
+        
+        roundState = ROUND_IDLE;
+        winnerBoxId = -1;
+        
+        // Reset all locks when changing mode to start fresh
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                registry[i].locked = false;
+                saveDevice(i);
+                sendConfigToBox(i);
+            }
+        }
+        
+        Serial.printf("SYSTEM_MSG:Operating Mode set to %d\n", currentMode);
+        Serial.printf("CURRENT_MODE:%d\n", currentMode);
+    } else if (cmd == "START_ROUND" || cmd == "RESET_ROUND" || cmd == "RESTART") {
+        roundState = ROUND_ACTIVE;
+        winnerBoxId = -1;
+        
+        // Unlock all active button boxes
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                registry[i].locked = false;
+                saveDevice(i);
+                sendConfigToBox(i);
+                
+                // Report status back to host
+                Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+            }
+        }
+        Serial.println("ROUND_STATUS:ACTIVE");
+    } else if (cmd == "ROUND_SUCCESS") {
+        if (currentMode == MODE_FIRST_WIN && roundState == ROUND_CHECKING) {
+            roundState = ROUND_FINISHED;
+            
+            // Lock the winner too now that they succeeded
+            if (winnerBoxId != -1) {
+                int wIdx = findDeviceIndex(winnerBoxId);
+                if (wIdx != -1) {
+                    registry[wIdx].locked = true;
+                    saveDevice(wIdx);
+                    sendConfigToBox(wIdx);
+                    Serial.printf("BOX_ID:%d:STATUS:SUCCESS\n", winnerBoxId);
+                }
+            }
+            Serial.println("ROUND_STATUS:FINISHED");
+        }
+    } else if (cmd == "ROUND_SKIP") {
+        if (currentMode == MODE_FIRST_WIN && roundState == ROUND_CHECKING) {
+            // Lock the current winner so they cannot press again in this round
+            if (winnerBoxId != -1) {
+                int wIdx = findDeviceIndex(winnerBoxId);
+                if (wIdx != -1) {
+                    registry[wIdx].locked = true;
+                    saveDevice(wIdx);
+                    sendConfigToBox(wIdx);
+                    Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", winnerBoxId);
+                }
+            }
+            
+            // Unlock all other active boxes so they can continue
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active && registry[i].box_id != winnerBoxId) {
+                    registry[i].locked = false;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                }
+            }
+            
+            roundState = ROUND_ACTIVE;
+            winnerBoxId = -1;
+            Serial.println("ROUND_STATUS:ACTIVE");
+        }
+    } else if (cmd.startsWith("UNREGISTER:")) {
+        int colon = cmd.indexOf(':');
+        if (colon != -1) {
+            int box_id = cmd.substring(colon + 1).toInt();
+            int idx = findDeviceIndex(box_id);
+            if (idx != -1) {
+                registry[idx].active = false;
+                memset(registry[idx].mac, 0, 6);
+                
+                // Clear from NVS preferences
+                preferences.begin("receiver-hub", false);
+                String keyActive = "act_" + String(box_id);
+                preferences.remove(keyActive.c_str());
+                String keyMac = "mac_" + String(box_id);
+                preferences.remove(keyMac.c_str());
+                preferences.end();
+                
+                Serial.printf("BOX_ID:%d:STATUS:UNREGISTERED\n", box_id);
+                Serial.printf("SYSTEM_MSG:Unregistered Box ID %d\n", box_id);
+            }
+        }
     } else if (cmd == "LIST_DEVICES") {
         // Dump all active registered devices so the host app can populate its UI on connect.
-        // Each active box produces one line: BOX_ID:X:STATUS:IDLE or BOX_ID:X:STATUS:LOCKED
         int reported = 0;
         for (int i = 0; i < deviceCount; i++) {
             if (registry[i].active) {
-                Serial.printf("BOX_ID:%d:STATUS:%s\n",
-                    registry[i].box_id,
-                    registry[i].locked ? "LOCKED" : "IDLE");
+                // If in buzzer checking state and this is the winner, report PRESSED
+                const char* statusStr = "IDLE";
+                if (registry[i].locked) {
+                    statusStr = "LOCKED";
+                } else if (currentMode == MODE_FIRST_WIN && roundState == ROUND_CHECKING && registry[i].box_id == winnerBoxId) {
+                    statusStr = "PRESSED";
+                }
+                Serial.printf("BOX_ID:%d:STATUS:%s\n", registry[i].box_id, statusStr);
                 reported++;
             }
         }
         if (reported == 0) {
             Serial.println("SYSTEM_MSG:No active devices in registry.");
+        }
+        
+        // Report operating mode and round status
+        Serial.printf("CURRENT_MODE:%d\n", currentMode);
+        
+        if (currentMode == MODE_FIRST_WIN) {
+            if (roundState == ROUND_IDLE) Serial.println("ROUND_STATUS:IDLE");
+            else if (roundState == ROUND_ACTIVE) Serial.println("ROUND_STATUS:ACTIVE");
+            else if (roundState == ROUND_CHECKING) Serial.printf("ROUND_STATUS:CHECKING:WINNER:%d\n", winnerBoxId);
+            else if (roundState == ROUND_FINISHED) Serial.println("ROUND_STATUS:FINISHED");
+        } else if (currentMode == MODE_PRESS_ALL) {
+            if (roundState == ROUND_FINISHED) Serial.println("ROUND_STATUS:ALL_PRESSED");
+            else Serial.println("ROUND_STATUS:ACTIVE");
+        } else {
+            Serial.println("ROUND_STATUS:IDLE");
         }
     }
 }
@@ -311,10 +529,10 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
         return registry[idx].box_id;
     }
 
-    // 2. If client_box_id is 0 or is already taken by another MAC, assign a new unique ID
+    // 2. If client_box_id is already taken by another MAC, assign a new unique ID starting from 0
     uint8_t assigned_id = client_box_id;
-    if (assigned_id == 0 || findDeviceIndex(assigned_id) != -1) {
-        assigned_id = 1;
+    if (findDeviceIndex(assigned_id) != -1) {
+        assigned_id = 0;
         while (findDeviceIndex(assigned_id) != -1) {
             assigned_id++;
         }
@@ -381,7 +599,7 @@ void sendConfigToBox(int devIdx) {
     if (registry[devIdx].locked) {
         packet.command = 2; // LOCK
     } else {
-        packet.command = 4; // CONFIRM_SUCCESS (sends default or assigned color)
+        packet.command = 3; // UNLOCK (unlocks box and sets color)
     }
     packet.r = registry[devIdx].r;
     packet.g = registry[devIdx].g;

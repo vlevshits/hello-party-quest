@@ -266,7 +266,7 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     lastActivityTime = millis();
     
     // Process incoming commands from receiver
-    if (packet.command == 1 || packet.command == 4) { // SET_COLOR or CONFIRM_SUCCESS
+    if (packet.command == 1 || packet.command == 3 || packet.command == 4) { // SET_COLOR, UNLOCK or CONFIRM_SUCCESS
         if (ledR != packet.r || ledG != packet.g || ledB != packet.b) {
             ledR = packet.r;
             ledG = packet.g;

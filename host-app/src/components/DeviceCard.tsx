@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Lock, Unlock, Sliders, Keyboard } from "lucide-react";
-import { ButtonBox } from "../hooks/useSerialHub";
+import { Lock, Unlock, Sliders, Keyboard, Trash2, Timer } from "lucide-react";
+import { ButtonBox, OperatingMode, RoundStatus } from "../hooks/useSerialHub";
 
 interface DeviceCardProps {
   box: ButtonBox;
@@ -9,6 +9,11 @@ interface DeviceCardProps {
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
   t: (key: any) => string;
+  mode: OperatingMode;
+  roundStatus: RoundStatus;
+  winnerId: number | null;
+  timerValue: number;
+  onUnregister: (boxId: number) => void;
 }
 
 export function DeviceCard({
@@ -18,6 +23,11 @@ export function DeviceCard({
   onToggleLock,
   onSaveHotkey,
   t,
+  mode,
+  roundStatus,
+  winnerId,
+  timerValue,
+  onUnregister,
 }: DeviceCardProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingBuffer, setRecordingBuffer] = useState("");
@@ -50,37 +60,80 @@ export function DeviceCard({
     setIsRecording(false);
   };
 
-  // Determine localized display name (translates default name and dynamically prefixes others)
   const displayName = 
     box.id === 1 && box.name === "Default Box 1" 
       ? t("defaultBoxName") 
       : `${t("buttonBoxPrefix")} ${box.id}`;
 
+  const isWinner = mode === OperatingMode.FirstWin && roundStatus === RoundStatus.Checking && box.id === winnerId;
+  const isLocked = box.isLocked;
+  const isSuccess = box.lastEvent === "SUCCESS";
+
+  let cardStyles = "bg-zinc-900/40 rounded-2xl border p-5 flex flex-col justify-between gap-5 transition-all duration-300 ";
+
+  if (isWinner) {
+    cardStyles += "border-amber-500/90 ring-1 ring-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.2)] bg-amber-950/10 hover:border-amber-400";
+  } else if (isSuccess) {
+    cardStyles += "border-emerald-500/90 ring-1 ring-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.2)] bg-emerald-950/10 hover:border-emerald-400";
+  } else if (isLocked) {
+    cardStyles += "border-red-950/40 opacity-55 bg-zinc-950/20 scale-[0.98]";
+  } else {
+    cardStyles += "border-zinc-850 hover:border-zinc-700/60 hover:shadow-lg hover:shadow-black/20";
+  }
+
   return (
-    <div
-      id={`box-card-${box.id}`}
-      className="bg-zinc-900/40 rounded-2xl border border-zinc-850 p-5 flex flex-col justify-between gap-5 transition-all duration-300 hover:border-zinc-700/60 hover:shadow-lg hover:shadow-black/20"
-    >
+    <div id={`box-card-${box.id}`} className={cardStyles}>
       {/* Card Header */}
-      <div className="flex justify-between items-start">
+      <div className="flex justify-between items-start w-full">
         <div className="flex flex-col gap-1">
-          <h3 className="font-semibold text-zinc-200 text-sm">{displayName}</h3>
+          <h3 className="font-semibold text-zinc-200 text-sm truncate max-w-[130px]" title={displayName}>
+            {displayName}
+          </h3>
           <span className="font-mono text-[10px] text-zinc-500">
             {t("boxHardwareId")}{box.id}
           </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Winner status badge */}
+          {isWinner && (
+            <span className="bg-amber-500/15 text-amber-400 text-[9px] font-bold px-2 py-0.5 rounded-full border border-amber-500/30 tracking-wider uppercase animate-pulse">
+              {t("winnerLabel")}
+            </span>
+          )}
+
+          {/* Success status badge */}
+          {isSuccess && (
+            <span className="bg-emerald-500/15 text-emerald-400 text-[9px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/30 tracking-wider uppercase">
+              {t("statusSuccess")}
+            </span>
+          )}
+
+          {/* Trash/delete action to unregister */}
+          <button
+            onClick={() => {
+              if (window.confirm(t("unregisterConfirm"))) {
+                onUnregister(box.id);
+              }
+            }}
+            className="p-1 rounded hover:bg-red-950/40 hover:text-red-400 text-zinc-500 transition-all cursor-pointer"
+            title={t("deleteDevice")}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
       {/* Status Info */}
       <div className="bg-zinc-950/80 rounded-xl p-3 border border-zinc-900 flex flex-col gap-2 text-xs">
-        <div className="flex justify-between">
-          <span className="text-zinc-500">{t("lockStatus")}</span>
+        <div className="flex justify-between items-center gap-2">
+          <span className="text-zinc-500 whitespace-nowrap">{t("lockStatus")}</span>
           <span
             className={`font-semibold flex items-center gap-1 ${
-              box.isLocked ? "text-red-400" : "text-emerald-400"
+              isLocked ? "text-red-400" : "text-emerald-400"
             }`}
           >
-            {box.isLocked ? (
+            {isLocked ? (
               <>
                 <Lock className="w-3 h-3" /> {t("locked")}
               </>
@@ -91,13 +144,32 @@ export function DeviceCard({
             )}
           </span>
         </div>
-        <div className="flex justify-between items-center">
-          <span className="text-zinc-500">{t("lastBroadcast")}</span>
-          <span className="font-mono text-[11px] text-zinc-300">
-            {box.lastEvent === "IDLE" ? (box.lastEvent) : (box.lastEvent === "PRESSED" ? (t("recordKey") ? (displayName.includes("пульт") ? "НАЖАТА" : "PRESSED") : "PRESSED") : (box.lastEvent === "LOCKED" ? t("locked").toUpperCase() : box.lastEvent))} ({box.lastEventTime})
+        <div className="flex justify-between items-center gap-2">
+          <span className="text-zinc-500 whitespace-nowrap">{t("lastBroadcast")}</span>
+          <span className="font-mono text-[10px] text-zinc-300 truncate" title={box.lastEvent}>
+            {box.lastEvent === "IDLE" ? t("statusIdle") : 
+             box.lastEvent === "PRESSED" ? t("statusPressed") : 
+             box.lastEvent === "LOCKED" ? t("statusLocked") : 
+             box.lastEvent === "SUCCESS" ? t("statusSuccess") : 
+             box.lastEvent} {box.lastEventTime ? `(${box.lastEventTime})` : ""}
           </span>
         </div>
       </div>
+
+      {/* Timer Readout (Buzzer Duel and Press All modes only) */}
+      {mode !== OperatingMode.Simple && (
+        <div className="bg-zinc-950/80 rounded-xl p-3 border border-zinc-900 flex items-center justify-between gap-3 text-xs">
+          <span className="text-zinc-505 text-zinc-500 flex items-center gap-1.5">
+            <Timer className="w-3.5 h-3.5 text-sky-400" />
+            {t("activeTime")}
+          </span>
+          <span className={`font-mono font-bold text-sm tracking-wider ${
+            isWinner ? "text-amber-400 text-base" : isSuccess ? "text-emerald-400" : isLocked ? "text-zinc-500" : "text-sky-400"
+          }`}>
+            {(timerValue / 1000).toFixed(2)}s
+          </span>
+        </div>
+      )}
 
       {/* Configurations Form */}
       <div className="flex flex-col gap-3.5 border-t border-zinc-800/80 pt-4">
@@ -145,37 +217,40 @@ export function DeviceCard({
             <button
               onClick={() => {
                 setIsRecording(true);
-                setRecordingBuffer(hotkey || "");
+                const defaultVal = hotkey || (box.id <= 9 ? String(box.id) : "");
+                setRecordingBuffer(defaultVal);
               }}
               className="bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700 rounded px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer"
             >
-              {hotkey || t("recordKey")}
+              {hotkey || (box.id <= 9 ? String(box.id) : t("recordKey"))}
             </button>
           )}
         </div>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex gap-3 mt-1">
-        <button
-          onClick={() => onToggleLock(box.id)}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-            box.isLocked
-              ? "bg-zinc-800 hover:bg-zinc-750 text-zinc-300 border-zinc-700"
-              : "bg-red-950/20 hover:bg-red-950/40 text-red-400 border-red-900/60"
-          }`}
-        >
-          {box.isLocked ? (
-            <>
-              <Unlock className="w-3.5 h-3.5" /> {t("unlockBox")}
-            </>
-          ) : (
-            <>
-              <Lock className="w-3.5 h-3.5" /> {t("lockMacro")}
-            </>
-          )}
-        </button>
-      </div>
+      {/* Action Buttons - Only in Simple Mode */}
+      {mode === OperatingMode.Simple && (
+        <div className="flex gap-3 mt-1">
+          <button
+            onClick={() => onToggleLock(box.id)}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+              isLocked
+                ? "bg-zinc-800 hover:bg-zinc-750 text-zinc-300 border-zinc-700"
+                : "bg-red-950/20 hover:bg-red-950/40 text-red-400 border-red-900/60"
+            }`}
+          >
+            {isLocked ? (
+              <>
+                <Unlock className="w-3.5 h-3.5" /> {t("unlockBox")}
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5" /> {t("lockMacro")}
+              </>
+            )}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

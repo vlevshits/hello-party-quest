@@ -108,11 +108,11 @@ void initESPNow() {
         return;
     }
     
-    esp_now_register_send_cb(onDataSent);
-    
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+    esp_now_register_send_cb(esp_now_send_cb_t(onDataSent));
     esp_now_register_recv_cb(esp_now_recv_cb_t(onDataRecv));
 #else
+    esp_now_register_send_cb(onDataSent);
     esp_now_register_recv_cb(onDataRecv);
 #endif
 
@@ -143,7 +143,11 @@ void sendPressEvent() {
     }
 }
 
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+void onDataSent(const esp_now_send_info_t *tx_info, esp_now_send_status_t status) {
+#else
 void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
+#endif
     sendAckReceived = true;
     sendAckSuccess = (status == ESP_NOW_SEND_SUCCESS);
     if (!sendAckSuccess && currentLedState == STATE_PRESSED) {
@@ -168,7 +172,7 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     lastActivityTime = millis();
     
     // Process commands
-    if (packet.command == 1 || packet.command == 4) { // SET_COLOR or CONFIRM_SUCCESS
+    if (packet.command == 1 || packet.command == 3 || packet.command == 4) { // SET_COLOR, UNLOCK or CONFIRM_SUCCESS
         ledR = packet.r;
         ledG = packet.g;
         ledB = packet.b;
@@ -183,6 +187,7 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
         currentLedState = STATE_SUCCEEDED;
         stateTimer = millis();
     } else if (packet.command == 4) { // CONFIRM_SUCCESS
+        isLocked = false;
         currentLedState = STATE_SUCCEEDED;
         stateTimer = millis();
     }
