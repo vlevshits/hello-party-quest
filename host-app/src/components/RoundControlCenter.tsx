@@ -49,33 +49,35 @@ export function RoundControlCenter({
             <span className="text-[11px] text-zinc-500">{t("statusRound")}:</span>
             {isFirstWin ? (
               roundStatus === RoundStatus.Active ? (
-                <span className="flex items-center gap-1.5 text-xs text-green-400 font-semibold uppercase tracking-wider bg-green-500/5 px-2 py-0.5 rounded-md border border-green-500/10">
+                <span className="flex items-center gap-1.5 text-xs text-green-400 font-semibold bg-green-500/5 px-2 py-0.5 rounded-md border border-green-500/10">
                   <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-ping" />
-                  {t("statusActive")}
+                  <span className="uppercase tracking-wider">{t("statusActive")}</span>
                 </span>
               ) : roundStatus === RoundStatus.Checking ? (
-                <span className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold uppercase tracking-wider bg-amber-500/5 px-2 py-0.5 rounded-md border border-amber-500/10">
+                <span className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold bg-amber-500/5 px-2 py-0.5 rounded-md border border-amber-500/10">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                  {t("statusChecking")} ({t("winnerLabel")}: #{winnerId})
+                  <span className="uppercase tracking-wider">{t("statusChecking")}</span>
+                  <span className="text-[10px] text-amber-400/85">({t("winnerLabel")}: #{winnerId})</span>
                 </span>
               ) : roundStatus === RoundStatus.Finished ? (
-                <span className="text-xs text-zinc-400 font-semibold uppercase tracking-wider bg-zinc-900 px-2 py-0.5 rounded-md border border-zinc-800">
-                  {t("statusFinished")}
+                <span className="text-xs text-zinc-400 font-semibold bg-zinc-900 px-2 py-0.5 rounded-md border border-zinc-800">
+                  <span className="uppercase tracking-wider">{t("statusFinished")}</span>
                 </span>
               ) : (
-                <span className="text-xs text-zinc-500 font-semibold uppercase tracking-wider bg-zinc-900/40 px-2 py-0.5 rounded-md border border-zinc-900/60">
-                  {t("statusIdle")}
+                <span className="text-xs text-zinc-500 font-semibold bg-zinc-900/40 px-2 py-0.5 rounded-md border border-zinc-900/60">
+                  <span className="uppercase tracking-wider">{t("statusIdle")}</span>
                 </span>
               )
             ) : (
               roundStatus === RoundStatus.Finished || roundStatus === RoundStatus.AllPressed ? (
-                <span className="text-xs text-emerald-400 font-semibold uppercase tracking-wider bg-emerald-500/5 px-2 py-0.5 rounded-md border border-emerald-500/10">
-                  {t("statusAllPressed")}
+                <span className="text-xs text-emerald-400 font-semibold bg-emerald-500/5 px-2 py-0.5 rounded-md border border-emerald-500/10">
+                  <span className="uppercase tracking-wider">{t("statusAllPressed")}</span>
                 </span>
               ) : (
-                <span className="flex items-center gap-1.5 text-xs text-sky-400 font-semibold uppercase tracking-wider bg-sky-500/5 px-2 py-0.5 rounded-md border border-sky-500/10">
+                <span className="flex items-center gap-1.5 text-xs text-sky-400 font-semibold bg-sky-500/5 px-2 py-0.5 rounded-md border border-sky-500/10">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping" />
-                  {t("statusActive")} ({lockedBoxesCount} / {boxes.length} {t("locked").toLowerCase()})
+                  <span className="uppercase tracking-wider">{t("statusActive")}</span>
+                  <span className="text-[10px] text-sky-400/85">({lockedBoxesCount} / {boxes.length} {t("locked").toLowerCase()})</span>
                 </span>
               )
             )}

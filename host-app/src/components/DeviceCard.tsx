@@ -86,8 +86,8 @@ export function DeviceCard({
     <div id={`box-card-${box.id}`} className={cardStyles}>
       {/* Card Header */}
       <div className="flex justify-between items-start w-full">
-        <div className="flex flex-col gap-1">
-          <h3 className="font-semibold text-zinc-200 text-sm truncate max-w-[130px]" title={displayName}>
+        <div className="flex flex-col gap-1 flex-1 min-w-0 pr-2">
+          <h3 className="font-semibold text-zinc-200 text-sm truncate" title={displayName}>
             {displayName}
           </h3>
           <span className="font-mono text-[10px] text-zinc-500">
