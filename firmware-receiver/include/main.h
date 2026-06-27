@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <esp_now.h>
+#include <esp_arduino_version.h>
 
 // Serial communication settings
 #define SERIAL_BAUD 115200
@@ -13,7 +14,7 @@
 // Upstream Packet: Button Box -> Receiver
 typedef struct __attribute__((packed)) {
     uint8_t box_id;
-    uint8_t status; // 1 = PRESSED, 2 = LOCKED_ATTEMPT
+    uint8_t status; // 0 = ANNOUNCE (boot), 1 = PRESSED, 2 = LOCKED_ATTEMPT
 } button_box_packet_t;
 
 // Downstream Packet: Receiver -> Button Box
@@ -22,6 +23,7 @@ typedef struct __attribute__((packed)) {
     uint8_t r;
     uint8_t g;
     uint8_t b;
+    uint8_t assigned_id; // Assigned ID for the button box
 } receiver_packet_t;
 
 // Registry entry for tracking button boxes
@@ -38,13 +40,18 @@ struct ButtonBoxDevice {
 // Function prototypes
 void initWiFi();
 void initESPNow();
+#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+void onDataRecv(const esp_now_recv_info_t * recv_info, const uint8_t *incomingData, int len);
+void onDataSent(const esp_now_send_info_t *tx_info, esp_now_send_status_t status);
+#else
 void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len);
 void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status);
+#endif
 void handleSerialInput();
 void processCommand(const String& cmd);
 int findDeviceIndex(uint8_t box_id);
 int findDeviceByMac(const uint8_t *mac);
-void registerDevice(uint8_t box_id, const uint8_t *mac);
+uint8_t registerDevice(uint8_t box_id, const uint8_t *mac);
 void sendConfigToBox(int devIdx);
 
 #endif // MAIN_H

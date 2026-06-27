@@ -23,7 +23,7 @@ extern uint8_t receiverMac[];
 // Upstream Packet: Button Box -> Receiver
 typedef struct __attribute__((packed)) {
     uint8_t box_id;
-    uint8_t status; // 1 = PRESSED, 2 = LOCKED_ATTEMPT
+    uint8_t status; // 0 = ANNOUNCE (boot), 1 = PRESSED, 2 = LOCKED_ATTEMPT
 } button_box_packet_t;
 
 // Downstream Packet: Receiver -> Button Box
@@ -32,6 +32,7 @@ typedef struct __attribute__((packed)) {
     uint8_t r;
     uint8_t g;
     uint8_t b;
+    uint8_t assigned_id; // Assigned ID for the button box
 } receiver_packet_t;
 
 // Visual Status Engine states

@@ -3,7 +3,6 @@ use serialport::{SerialPort, available_ports};
 use std::sync::{Arc, Mutex};
 use std::io::{BufRead, BufReader, Write};
 use std::collections::HashMap;
-use crate::macros::trigger_macro;
 
 // Application global state
 #[derive(Default)]
@@ -104,6 +103,16 @@ pub fn connect_serial_port(
         }
     });
 
+    // Send LIST_DEVICES to populate the host UI with already-paired button boxes.
+    // The receiver will respond with one BOX_ID:X:STATUS:Y line per active device.
+    {
+        let mut port_guard = state.port.lock().unwrap();
+        if let Some(ref mut port) = *port_guard {
+            let _ = port.write_all(b"LIST_DEVICES\n");
+            let _ = port.flush();
+        }
+    }
+
     Ok(format!("Successfully connected to {}", port_name))
 }
 
@@ -146,7 +155,8 @@ pub fn get_hotkey_map(state: State<'_, AppState>) -> HashMap<u8, String> {
 
 // Private helper to process events from the ESP32 Receiver
 fn handle_serial_line(line: &str, app_handle: &AppHandle) {
-    // Example frame: "BOX_ID:1:STATUS:PRESSED" or "BOX_ID:2:STATUS:LOCKED"
+    // Device discovery is handled via the LIST_DEVICES command sent on connect.
+    // The receiver responds with BOX_ID:X:STATUS:Y lines which are parsed below.
     let parts: Vec<&str> = line.split(':').collect();
     if parts.len() == 4 && parts[0] == "BOX_ID" && parts[2] == "STATUS" {
         if let Ok(box_id) = parts[1].parse::<u8>() {
@@ -155,7 +165,7 @@ fn handle_serial_line(line: &str, app_handle: &AppHandle) {
             // Dispatch reactive event to React UI
             let _ = app_handle.emit("button-event", ButtonEventPayload { box_id, status: status.clone() });
             
-            // Execute OS keystrokes on click
+            // Execute OS keystrokes on click (emulation disabled for now to prevent crashes)
             if status == "PRESSED" {
                 let macro_str = {
                     let app_state = app_handle.state::<AppState>();
@@ -163,12 +173,8 @@ fn handle_serial_line(line: &str, app_handle: &AppHandle) {
                     hotkeys.get(&box_id).cloned()
                 };
                 
-                if let Some(m) = macro_str {
-                    trigger_macro(&m);
-                } else {
-                    // Fallback to numeric key corresponding to ID
-                    trigger_macro(&box_id.to_string());
-                }
+                let key_to_press = macro_str.unwrap_or_else(|| box_id.to_string());
+                let _ = app_handle.emit("serial-rx", format!("SYSTEM_MSG: Keystroke emulation for Box {} ('{}') skipped (disabled for stability).", box_id, key_to_press));
             }
         }
     }

@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use enigo::{Enigo, Key, KeyboardControllable};
 
 pub fn trigger_macro(macro_str: &str) {
