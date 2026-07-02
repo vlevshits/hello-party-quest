@@ -11,6 +11,7 @@ RTC_DATA_ATTR bool isLocked = false;
 RTC_DATA_ATTR uint8_t ledR = 0;
 RTC_DATA_ATTR uint8_t ledG = 128; // Default: elegant teal/cyan
 RTC_DATA_ATTR uint8_t ledB = 255;
+RTC_DATA_ATTR uint8_t boxId = 0;   // Dynamically assigned box ID
 
 // LED frame buffer
 CRGB leds[NUM_LEDS];
@@ -19,35 +20,53 @@ LedState currentLedState = STATE_IDLE;
 uint8_t receiverMac[] = {0xDE, 0xAD, 0xBE, 0xEF, 0x32, 0x01};
 unsigned long lastActivityTime = 0;
 unsigned long stateTimer = 0;
+unsigned long lastAnnounceTime = 0;
 bool responseReceived = false;
 bool sendAckReceived = false;
 bool sendAckSuccess = false;
+bool connectionEstablished = false;
+bool expectingResponse = false;
 
 // Button debounce helpers
-bool lastButtonState = HIGH;
+bool lastRawButtonState = HIGH;
+bool debouncedButtonState = HIGH;
 unsigned long lastDebounceTime = 0;
 const unsigned long debounceDelay = 50;
 
 void setup() {
     Serial.begin(SERIAL_BAUD);
+    delay(500); // Give serial monitor time to connect
+    Serial.println("\n====================================");
+    Serial.println("Button Box Firmware Initializing...");
+    Serial.printf("Button Pin: %d\n", BUTTON_PIN);
+    Serial.printf("LED Pin: %d\n", LED_PIN);
+    Serial.printf("Number of LEDs: %d\n", NUM_LEDS);
     
     // Set up button pin
     pinMode(BUTTON_PIN, INPUT_PULLUP);
+    Serial.println("Button pin configured as INPUT_PULLUP.");
     
     // Initialize FastLED
     FastLED.addLeds<WS2812, LED_PIN, GRB>(leds, NUM_LEDS);
-    FastLED.setBrightness(100);
+    FastLED.setBrightness(50);
+    fill_solid(leds, NUM_LEDS, CRGB(ledR, ledG, ledB));
+    FastLED.show();
+    Serial.println("FastLED initialized. LEDs are now glowing.");
     
     // Check wakeup reason
     esp_sleep_wakeup_cause_t wakeup_reason = esp_sleep_get_wakeup_cause();
+    Serial.printf("Wakeup reason code: %d\n", wakeup_reason);
     
     initWiFi();
+    Serial.println("Wi-Fi initialized.");
     initESPNow();
+    Serial.println("ESP-NOW initialized.");
     
     lastActivityTime = millis();
     
     // If woken by GPIO (button press), trigger click immediately
     if (wakeup_reason == ESP_SLEEP_WAKEUP_GPIO || digitalRead(BUTTON_PIN) == LOW) {
+        Serial.println("Wakeup triggered by GPIO/Button press!");
         if (isLocked) {
             currentLedState = STATE_LOCKED;
             stateTimer = millis();
@@ -57,34 +76,55 @@ void setup() {
             stateTimer = millis();
             sendPressEvent(); // Send click event
         }
+    } else {
+        // Normal boot / power-on reset — announce presence
+        Serial.println("Normal boot detected. Sending registration announce packet...");
+        sendAnnounce();
+        lastAnnounceTime = millis();
     }
+    
+    Serial.println("Initialization complete. Entering loop...");
+    Serial.println("====================================\n");
 }
 
 void loop() {
+    // Send periodic announce/ping requests every 5 seconds
+    if (millis() - lastAnnounceTime > 5000) {
+        sendAnnounce();
+        lastAnnounceTime = millis();
+    }
+
     // Read and debounce physical button (for active mode)
     int reading = digitalRead(BUTTON_PIN);
-    if (reading != lastButtonState) {
+    if (reading != lastRawButtonState) {
         lastDebounceTime = millis();
     }
     
     if ((millis() - lastDebounceTime) > debounceDelay) {
-        if (reading == LOW && lastButtonState == HIGH) {
-            // Button pressed (falling edge)
-            lastActivityTime = millis();
-            if (currentLedState == STATE_IDLE) {
-                if (isLocked) {
-                    currentLedState = STATE_LOCKED;
-                    stateTimer = millis();
-                    sendPressEvent();
-                } else {
-                    currentLedState = STATE_PRESSED;
-                    stateTimer = millis();
-                    sendPressEvent();
+        if (reading != debouncedButtonState) {
+            debouncedButtonState = reading;
+            
+            if (debouncedButtonState == LOW) {
+                // Button pressed (falling edge)
+                Serial.println("Physical button pressed (active loop)!");
+                lastActivityTime = millis();
+                if (currentLedState == STATE_IDLE) {
+                    if (isLocked) {
+                        Serial.println("Device is locked; sending lock notification.");
+                        currentLedState = STATE_LOCKED;
+                        stateTimer = millis();
+                        sendPressEvent();
+                    } else {
+                        Serial.println("Sending button press event.");
+                        currentLedState = STATE_PRESSED;
+                        stateTimer = millis();
+                        sendPressEvent();
+                    }
                 }
             }
         }
-        lastButtonState = reading;
     }
+    lastRawButtonState = reading;
     
     // Handle status animations and timers
     handleLEDAnimation();
@@ -130,16 +170,40 @@ void initESPNow() {
 
 void sendPressEvent() {
     button_box_packet_t packet;
-    packet.box_id = BOX_HARDWARE_ID;
+    packet.box_id = boxId;
     packet.status = isLocked ? 2 : 1; // 1 = PRESSED, 2 = LOCKED_ATTEMPT
     
     responseReceived = false;
     sendAckReceived = false;
+    expectingResponse = true;
     
+    Serial.printf("Sending ESP-NOW press event... Box ID: %d, Status: %d\n", packet.box_id, packet.status);
     esp_err_t result = esp_now_send(receiverMac, (uint8_t *)&packet, sizeof(packet));
     if (result != ESP_OK) {
+        Serial.printf("ESP-NOW send failed with error: %d\n", result);
         currentLedState = STATE_FAILED;
         stateTimer = millis();
+        expectingResponse = false;
+    }
+}
+
+void sendAnnounce() {
+    button_box_packet_t packet;
+    packet.box_id = boxId;
+    packet.status = 0; // ANNOUNCE / PING
+    
+    expectingResponse = false;
+    
+    Serial.printf("Sending ESP-NOW announce/ping... Box ID: %d\n", packet.box_id);
+    esp_err_t result = esp_now_send(receiverMac, (uint8_t *)&packet, sizeof(packet));
+    if (result == ESP_OK) {
+        if (boxId == 0) {
+            Serial.println("SYSTEM: Announce packet sent to receiver.");
+        } else {
+            Serial.printf("SYSTEM: Ping sent to receiver (ID: %d).\n", boxId);
+        }
+    } else {
+        Serial.println("SYSTEM: Announce/Ping failed.");
     }
 }
 
@@ -150,9 +214,14 @@ void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
 #endif
     sendAckReceived = true;
     sendAckSuccess = (status == ESP_NOW_SEND_SUCCESS);
-    if (!sendAckSuccess && currentLedState == STATE_PRESSED) {
-        currentLedState = STATE_FAILED;
-        stateTimer = millis();
+    connectionEstablished = sendAckSuccess;
+    Serial.printf("ESP-NOW Tx Ack: %s\n", sendAckSuccess ? "SUCCESS" : "FAILURE");
+    if (!sendAckSuccess) {
+        expectingResponse = false;
+        if (currentLedState == STATE_PRESSED) {
+            currentLedState = STATE_FAILED;
+            stateTimer = millis();
+        }
     }
 }
 
@@ -162,6 +231,7 @@ void onDataRecv(const esp_now_recv_info_t * recv_info, const uint8_t *incomingDa
 void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
 #endif
     if (len < (int)sizeof(receiver_packet_t)) {
+        Serial.printf("Error: Received pack with invalid length (%d bytes)\n", len);
         return;
     }
     
@@ -169,7 +239,10 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     memcpy(&packet, incomingData, sizeof(receiver_packet_t));
     
     responseReceived = true;
+    connectionEstablished = true;
     lastActivityTime = millis();
+    
+    Serial.printf("ESP-NOW Rx: Command=%d, RGB=(%d, %d, %d)\n", packet.command, packet.r, packet.g, packet.b);
     
     // Process commands
     if (packet.command == 1 || packet.command == 3 || packet.command == 4) { // SET_COLOR, UNLOCK or CONFIRM_SUCCESS
@@ -179,18 +252,38 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     }
     
     if (packet.command == 2) { // LOCK
+        Serial.println("Command: LOCK");
         isLocked = true;
         currentLedState = STATE_LOCKED;
         stateTimer = millis();
     } else if (packet.command == 3) { // UNLOCK
+        Serial.println("Command: UNLOCK");
+        bool wasLocked = isLocked;
         isLocked = false;
-        currentLedState = STATE_SUCCEEDED;
-        stateTimer = millis();
+        if (expectingResponse) {
+            currentLedState = STATE_SUCCEEDED;
+            stateTimer = millis();
+        } else if (wasLocked) {
+            currentLedState = STATE_IDLE;
+        }
     } else if (packet.command == 4) { // CONFIRM_SUCCESS
-        isLocked = false;
-        currentLedState = STATE_SUCCEEDED;
-        stateTimer = millis();
+        Serial.println("Command: CONFIRM_SUCCESS");
+        if (isLocked) {
+            isLocked = false;
+        }
+        if (expectingResponse) {
+            currentLedState = STATE_SUCCEEDED;
+            stateTimer = millis();
+        }
     }
+
+    // Update boxId if assigned_id is different from current
+    if (packet.assigned_id != 0 && packet.assigned_id != boxId) {
+        boxId = packet.assigned_id;
+        Serial.printf("SYSTEM: Received new Box ID: %d\n", boxId);
+    }
+    
+    expectingResponse = false;
 }
 
 void handleLEDAnimation() {
@@ -198,53 +291,57 @@ void handleLEDAnimation() {
         case STATE_IDLE: {
             if (isLocked) {
                 // If somehow locked and idle, light up red
-                leds[0] = CRGB(255, 0, 0);
-                FastLED.setBrightness(100);
+                fill_solid(leds, NUM_LEDS, CRGB(255, 0, 0));
+                FastLED.setBrightness(50);
             } else {
                 // Breath effect
-                uint8_t breathVal = beatsin8(15, 30, 220); // 15 breaths per minute, brightness 30 to 220
-                leds[0] = CRGB(ledR, ledG, ledB);
+                uint8_t breathVal = beatsin8(15, 15, 110); // 15 breaths per minute, brightness 15 to 110
+                fill_solid(leds, NUM_LEDS, CRGB(ledR, ledG, ledB));
                 FastLED.setBrightness(breathVal);
             }
             break;
         }
         case STATE_PRESSED: {
             // Flash white/yellow during transition
-            leds[0] = CRGB(255, 230, 150);
-            FastLED.setBrightness(255);
+            fill_solid(leds, NUM_LEDS, CRGB(255, 230, 150));
+            FastLED.setBrightness(128);
             
             // Timeout if no ACK/response is received
             if (millis() - stateTimer > 1500) {
                 currentLedState = STATE_FAILED;
                 stateTimer = millis();
+                expectingResponse = false;
             }
             break;
         }
         case STATE_SUCCEEDED: {
             // High intensity green pulse
-            leds[0] = CRGB(0, 255, 0);
-            FastLED.setBrightness(255);
+            fill_solid(leds, NUM_LEDS, CRGB(0, 255, 0));
+            FastLED.setBrightness(128);
             if (millis() - stateTimer > 1000) {
                 currentLedState = STATE_IDLE;
+                expectingResponse = false;
             }
             break;
         }
         case STATE_FAILED: {
             // Quick red flash
-            leds[0] = CRGB(255, 0, 0);
-            FastLED.setBrightness(255);
+            fill_solid(leds, NUM_LEDS, CRGB(255, 0, 0));
+            FastLED.setBrightness(128);
             if (millis() - stateTimer > 1000) {
                 currentLedState = STATE_IDLE;
+                expectingResponse = false;
             }
             break;
         }
         case STATE_LOCKED: {
             // Solid red status
-            leds[0] = CRGB(255, 0, 0);
-            FastLED.setBrightness(180);
+            fill_solid(leds, NUM_LEDS, CRGB(255, 0, 0));
+            FastLED.setBrightness(90);
             if (millis() - stateTimer > 1500) {
                 // Return to idle state (it will display solid red if isLocked is true)
                 currentLedState = STATE_IDLE;
+                expectingResponse = false;
             }
             break;
         }

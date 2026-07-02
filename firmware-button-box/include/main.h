@@ -5,17 +5,17 @@
 #include <esp_now.h>
 #include <FastLED.h>
 
-// Hardware Pinout (ESP32-C3 SuperMini defaults)
-#define BUTTON_PIN 9      // Onboard Boot Button (Active LOW)
-#define LED_PIN 8         // Onboard WS2812 Smart LED
-#define NUM_LEDS 1
+// Hardware Pinout
+#define BUTTON_PIN 3      // External Button (Active LOW)
+#define LED_PIN 4         // External WS2812 Smart LED strip (4 blocks of 8 daisy chained)
+#define NUM_LEDS 32       // 4 blocks of 8 = 32 LEDs
 #define BOX_HARDWARE_ID 1 // Assigned Box ID (can be configured per device)
 
 // Serial Speed
 #define SERIAL_BAUD 115200
 
-// Inactivity timeout before entering deep sleep (milliseconds)
-#define INACTIVITY_TIMEOUT 8000 
+// Inactivity timeout before entering deep sleep (10 minutes = 600,000 milliseconds)
+#define INACTIVITY_TIMEOUT 600000
 
 // ESP-NOW / WiFi settings
 extern uint8_t receiverMac[];
@@ -48,6 +48,7 @@ enum LedState {
 void initWiFi();
 void initESPNow();
 void sendPressEvent();
+void sendAnnounce();
 void handleLEDAnimation();
 void goToSleep();
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
