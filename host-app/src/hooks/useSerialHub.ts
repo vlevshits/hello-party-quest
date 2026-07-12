@@ -600,15 +600,42 @@ export function useSerialHub() {
 
   // ── Simon Says ──────────────────────────────────────────────────────────────
   const startSimonRound = async () => {
-    const newRound = simonRound + 1;
+    // If the last round was not successful, or if we starting fresh, reset round counter to 1
+    const isSuccess = roundResult === "SUCCESS";
+    const newRound = isSuccess ? simonRound + 1 : 1;
     setSimonRound(newRound);
-    const stepCount = simonGrowSteps ? simonStartSteps + (newRound - 1) : simonStartSteps;
+    
     const activeBoxIds = boxes.map(b => b.id);
     if (activeBoxIds.length === 0) return;
-    const seq: number[] = [];
-    for (let i = 0; i < stepCount; i++) {
-      seq.push(activeBoxIds[Math.floor(Math.random() * activeBoxIds.length)]);
+    
+    const targetLength = simonGrowSteps ? simonStartSteps + (newRound - 1) : simonStartSteps;
+    let seq: number[] = [];
+    
+    // If resetting/starting fresh (or if we don't have an existing sequence), generate a new base sequence
+    if (newRound === 1 || simonSequence.length === 0) {
+      let lastId = -1;
+      for (let i = 0; i < targetLength; i++) {
+        const candidates = activeBoxIds.filter(id => id !== lastId);
+        const pickId = candidates.length > 0 
+          ? candidates[Math.floor(Math.random() * candidates.length)] 
+          : activeBoxIds[0];
+        seq.push(pickId);
+        lastId = pickId;
+      }
+    } else {
+      // Growing sequence: keep existing sequence and append new random non-sequential elements
+      seq = [...simonSequence];
+      let lastId = seq[seq.length - 1];
+      while (seq.length < targetLength) {
+        const candidates = activeBoxIds.filter(id => id !== lastId);
+        const pickId = candidates.length > 0 
+          ? candidates[Math.floor(Math.random() * candidates.length)] 
+          : activeBoxIds[0];
+        seq.push(pickId);
+        lastId = pickId;
+      }
     }
+    
     setSimonSequence(seq);
     setSimonCurrentStep(0);
     setSimonPhase("playback");

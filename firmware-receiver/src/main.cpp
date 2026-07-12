@@ -423,15 +423,21 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
                     winnerBoxId = -1;
                     Serial.printf("BOX_ID:%d:STATUS:FAILED\n", assigned_id);
                     lockAllActive();
+                    // Override the hot box to glow red
+                    registry[idx].locked = true;
+                    registry[idx].use_temp_color = true;
+                    registry[idx].temp_r = 255; registry[idx].temp_g = 0; registry[idx].temp_b = 0;
+                    saveDevice(idx);
+                    sendConfigToBox(idx);
                     for (int i = 0; i < deviceCount; i++) {
                         if (registry[i].active) Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
                     }
                     Serial.println("ROUND_STATUS:FINISHED:FAILED");
                 } else {
-                    // Safe box — lock it (eliminated from round)
+                    // Safe box — lock it (eliminated from round), glow green!
                     registry[idx].locked = true;
                     registry[idx].use_temp_color = true;
-                    registry[idx].temp_r = 0; registry[idx].temp_g = 0; registry[idx].temp_b = 0;
+                    registry[idx].temp_r = 0; registry[idx].temp_g = 255; registry[idx].temp_b = 0;
                     saveDevice(idx);
                     sendConfigToBox(idx);
                     Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
