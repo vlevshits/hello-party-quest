@@ -10,18 +10,24 @@ int deviceCount = 0;
 
 Preferences preferences;
 
-enum OperatingMode {
-    MODE_SIMPLE = 0,
-    MODE_FIRST_WIN = 1,
-    MODE_PRESS_ALL = 2
-};
+int targetBoxId = -1;
 
-enum RoundState {
-    ROUND_IDLE = 0,
-    ROUND_ACTIVE = 1,
-    ROUND_CHECKING = 2,
-    ROUND_FINISHED = 3
+// Predefined 12 bright, saturated colors
+const uint8_t BRIGHT_COLORS[][3] = {
+    {255, 0, 0},     // Red
+    {0, 255, 0},     // Green
+    {0, 0, 255},     // Blue
+    {255, 255, 0},   // Yellow
+    {255, 0, 255},   // Magenta
+    {0, 255, 255},   // Cyan
+    {255, 128, 0},   // Orange
+    {128, 0, 255},   // Purple
+    {255, 0, 128},   // Pink
+    {128, 255, 0},   // Lime
+    {0, 255, 128},   // Mint
+    {0, 128, 255}    // Sky Blue
 };
+const int NUM_BRIGHT_COLORS = 12;
 
 OperatingMode currentMode = MODE_SIMPLE;
 RoundState roundState = ROUND_IDLE;
@@ -77,6 +83,10 @@ void loadRegistry() {
         registry[i].r = 0;
         registry[i].g = 128;
         registry[i].b = 255;
+        registry[i].temp_r = 0;
+        registry[i].temp_g = 0;
+        registry[i].temp_b = 0;
+        registry[i].use_temp_color = false;
     }
     
     // Load saved devices (scan possible IDs 0 to 255)
@@ -284,6 +294,69 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
                 Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
             }
         }
+        else if (currentMode == MODE_COLOR_MATCH) {
+            if (roundState == ROUND_ACTIVE && packet.status == 1 && !isLocked) {
+                if (assigned_id == targetBoxId) {
+                    // Win!
+                    winnerBoxId = assigned_id;
+                    roundState = ROUND_FINISHED;
+                    
+                    // Respond with success to the winner
+                    registry[idx].locked = false;
+                    saveDevice(idx);
+                    // Send CONFIRM_SUCCESS
+                    receiver_packet_t resPacket;
+                    resPacket.command = 4; // CONFIRM_SUCCESS
+                    resPacket.r = registry[idx].temp_r;
+                    resPacket.g = registry[idx].temp_g;
+                    resPacket.b = registry[idx].temp_b;
+                    resPacket.assigned_id = assigned_id;
+                    esp_now_send(registry[idx].mac, (uint8_t *)&resPacket, sizeof(resPacket));
+                    
+                    Serial.printf("BOX_ID:%d:STATUS:SUCCESS\n", assigned_id);
+                    
+                    // Lock out all other active devices and turn off their LEDs
+                    for (int i = 0; i < deviceCount; i++) {
+                        if (registry[i].active && registry[i].box_id != winnerBoxId) {
+                            registry[i].locked = true;
+                            registry[i].temp_r = 0;
+                            registry[i].temp_g = 0;
+                            registry[i].temp_b = 0;
+                            saveDevice(i);
+                            sendConfigToBox(i);
+                            Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
+                        }
+                    }
+                    Serial.printf("ROUND_STATUS:FINISHED:WINNER:%d\n", winnerBoxId);
+                } else {
+                    // Fail!
+                    winnerBoxId = -1;
+                    roundState = ROUND_FINISHED;
+                    
+                    // Print failure for this box
+                    Serial.printf("BOX_ID:%d:STATUS:FAILED\n", assigned_id);
+                    
+                    // Lock all devices and turn off their LEDs
+                    for (int i = 0; i < deviceCount; i++) {
+                        if (registry[i].active) {
+                            registry[i].locked = true;
+                            registry[i].temp_r = 0;
+                            registry[i].temp_g = 0;
+                            registry[i].temp_b = 0;
+                            saveDevice(i);
+                            sendConfigToBox(i);
+                            Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
+                        }
+                    }
+                    Serial.println("ROUND_STATUS:FINISHED:FAILED");
+                }
+            } else {
+                // Ignore or respond locked
+                registry[idx].locked = true;
+                sendConfigToBox(idx);
+                Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
+            }
+        }
     }
 }
 
@@ -374,13 +447,30 @@ void processCommand(const String& cmd) {
         
         roundState = ROUND_IDLE;
         winnerBoxId = -1;
+        targetBoxId = -1;
         
-        // Reset all locks when changing mode to start fresh
+        // Reset all locks and temp colors when changing mode to start fresh
         for (int i = 0; i < deviceCount; i++) {
             if (registry[i].active) {
                 registry[i].locked = false;
+                if (currentMode == MODE_COLOR_MATCH) {
+                    registry[i].use_temp_color = true;
+                    registry[i].temp_r = 0;
+                    registry[i].temp_g = 0;
+                    registry[i].temp_b = 0;
+                } else {
+                    registry[i].use_temp_color = false;
+                }
                 saveDevice(i);
                 sendConfigToBox(i);
+                
+                // Report current color and status back to host
+                if (registry[i].use_temp_color) {
+                    Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].temp_r, registry[i].temp_g, registry[i].temp_b);
+                } else {
+                    Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+                }
+                Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
             }
         }
         
@@ -389,19 +479,88 @@ void processCommand(const String& cmd) {
     } else if (cmd == "START_ROUND" || cmd == "RESET_ROUND" || cmd == "RESTART") {
         roundState = ROUND_ACTIVE;
         winnerBoxId = -1;
+        targetBoxId = -1;
         
-        // Unlock all active button boxes
-        for (int i = 0; i < deviceCount; i++) {
-            if (registry[i].active) {
-                registry[i].locked = false;
-                saveDevice(i);
-                sendConfigToBox(i);
-                
-                // Report status back to host
-                Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+        if (currentMode == MODE_COLOR_MATCH) {
+            // Count active devices
+            int activeCount = 0;
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) activeCount++;
             }
+            
+            if (activeCount > 0) {
+                // Shuffle colors using Fisher-Yates and esp_random
+                int colorIndices[NUM_BRIGHT_COLORS];
+                for (int i = 0; i < NUM_BRIGHT_COLORS; i++) {
+                    colorIndices[i] = i;
+                }
+                for (int i = NUM_BRIGHT_COLORS - 1; i > 0; i--) {
+                    int j = esp_random() % (i + 1);
+                    int temp = colorIndices[i];
+                    colorIndices[i] = colorIndices[j];
+                    colorIndices[j] = temp;
+                }
+                
+                // Assign shuffled colors to active devices
+                int activeIdx = 0;
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active) {
+                        registry[i].use_temp_color = true;
+                        int colorIdx = colorIndices[activeIdx % NUM_BRIGHT_COLORS];
+                        registry[i].temp_r = BRIGHT_COLORS[colorIdx][0];
+                        registry[i].temp_g = BRIGHT_COLORS[colorIdx][1];
+                        registry[i].temp_b = BRIGHT_COLORS[colorIdx][2];
+                        activeIdx++;
+                    }
+                }
+                
+                // Select target box ID
+                int targetActiveIdx = esp_random() % activeCount;
+                int currentActiveIdx = 0;
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active) {
+                        if (currentActiveIdx == targetActiveIdx) {
+                            targetBoxId = registry[i].box_id;
+                            break;
+                        }
+                        currentActiveIdx++;
+                    }
+                }
+            }
+            
+            // Unlock and configure all active devices
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) {
+                    registry[i].locked = false;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    
+                    // Report color and status back to host
+                    Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].temp_r, registry[i].temp_g, registry[i].temp_b);
+                    Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                }
+            }
+            
+            if (targetBoxId != -1) {
+                Serial.printf("TARGET_BOX:%d\n", targetBoxId);
+            }
+            Serial.println("ROUND_STATUS:ACTIVE");
+        } else {
+            // Unlock all active button boxes and ensure use_temp_color is false
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) {
+                    registry[i].locked = false;
+                    registry[i].use_temp_color = false;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    
+                    // Report color and status back to host
+                    Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+                    Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                }
+            }
+            Serial.println("ROUND_STATUS:ACTIVE");
         }
-        Serial.println("ROUND_STATUS:ACTIVE");
     } else if (cmd == "ROUND_SUCCESS") {
         if (currentMode == MODE_FIRST_WIN && roundState == ROUND_CHECKING) {
             roundState = ROUND_FINISHED;
@@ -479,6 +638,14 @@ void processCommand(const String& cmd) {
                     statusStr = "PRESSED";
                 }
                 Serial.printf("BOX_ID:%d:STATUS:%s\n", registry[i].box_id, statusStr);
+                
+                if (currentMode == MODE_COLOR_MATCH) {
+                    if (registry[i].use_temp_color) {
+                        Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].temp_r, registry[i].temp_g, registry[i].temp_b);
+                    } else {
+                        Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+                    }
+                }
                 reported++;
             }
         }
@@ -497,6 +664,21 @@ void processCommand(const String& cmd) {
         } else if (currentMode == MODE_PRESS_ALL) {
             if (roundState == ROUND_FINISHED) Serial.println("ROUND_STATUS:ALL_PRESSED");
             else Serial.println("ROUND_STATUS:ACTIVE");
+        } else if (currentMode == MODE_COLOR_MATCH) {
+            if (roundState == ROUND_IDLE) {
+                Serial.println("ROUND_STATUS:IDLE");
+            } else if (roundState == ROUND_ACTIVE) {
+                if (targetBoxId != -1) {
+                    Serial.printf("TARGET_BOX:%d\n", targetBoxId);
+                }
+                Serial.println("ROUND_STATUS:ACTIVE");
+            } else if (roundState == ROUND_FINISHED) {
+                if (winnerBoxId != -1) {
+                    Serial.printf("ROUND_STATUS:FINISHED:WINNER:%d\n", winnerBoxId);
+                } else {
+                    Serial.println("ROUND_STATUS:FINISHED:FAILED");
+                }
+            }
         } else {
             Serial.println("ROUND_STATUS:IDLE");
         }
@@ -546,6 +728,11 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
             idx = deviceCount++;
             registry[idx].box_id = assigned_id;
             registry[idx].active = false;
+            registry[idx].locked = false;
+            registry[idx].temp_r = 0;
+            registry[idx].temp_g = 0;
+            registry[idx].temp_b = 0;
+            registry[idx].use_temp_color = false;
             memset(registry[idx].mac, 0, 6);
         } else {
             Serial.println("SYSTEM_MSG:ERROR - Device registry full, cannot register new box.");
@@ -602,9 +789,15 @@ void sendConfigToBox(int devIdx) {
     } else {
         packet.command = 3; // UNLOCK (unlocks box and sets color)
     }
-    packet.r = registry[devIdx].r;
-    packet.g = registry[devIdx].g;
-    packet.b = registry[devIdx].b;
+    if (registry[devIdx].use_temp_color) {
+        packet.r = registry[devIdx].temp_r;
+        packet.g = registry[devIdx].temp_g;
+        packet.b = registry[devIdx].temp_b;
+    } else {
+        packet.r = registry[devIdx].r;
+        packet.g = registry[devIdx].g;
+        packet.b = registry[devIdx].b;
+    }
     packet.assigned_id = registry[devIdx].box_id;
     
     esp_err_t result = esp_now_send(registry[devIdx].mac, (uint8_t *)&packet, sizeof(packet));

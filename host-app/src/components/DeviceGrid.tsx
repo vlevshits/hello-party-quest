@@ -11,12 +11,15 @@ interface DeviceGridProps {
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
   t: (key: any) => string;
+  language: "en" | "ru";
   
   // Operating modes props
   mode: OperatingMode;
   roundStatus: RoundStatus;
   winnerId: number | null;
   timers: Record<number, number>;
+  targetBoxId: number | null;
+  roundResult: "SUCCESS" | "FAILED" | null;
   handleModeChange: (mode: OperatingMode) => void;
   startRound: () => void;
   successRound: () => void;
@@ -32,10 +35,13 @@ export function DeviceGrid({
   onToggleLock,
   onSaveHotkey,
   t,
+  language,
   mode,
   roundStatus,
   winnerId,
   timers,
+  targetBoxId,
+  roundResult,
   handleModeChange,
   startRound,
   successRound,
@@ -76,6 +82,9 @@ export function DeviceGrid({
         skipRound={skipRound}
         resetRound={resetRound}
         t={t}
+        targetBoxId={targetBoxId}
+        roundResult={roundResult}
+        language={language}
       />
 
       {/* Device Cards Grid */}

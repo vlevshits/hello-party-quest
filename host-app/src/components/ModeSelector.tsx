@@ -1,4 +1,4 @@
-import { Zap, Trophy, ListTodo } from "lucide-react";
+import { Zap, Trophy, ListTodo, Palette } from "lucide-react";
 import { OperatingMode } from "../hooks/useSerialHub";
 
 interface ModeSelectorProps {
@@ -13,7 +13,7 @@ export function ModeSelector({ mode, handleModeChange, t }: ModeSelectorProps) {
       <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-3">
         {t("operatingMode")}
       </h3>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
             id: OperatingMode.Simple,
@@ -38,6 +38,14 @@ export function ModeSelector({ mode, handleModeChange, t }: ModeSelectorProps) {
             icon: ListTodo,
             color: "text-sky-400",
             selectedClass: "border-sky-500/85 shadow-[0_0_12px_rgba(14,165,233,0.15)]"
+          },
+          {
+            id: OperatingMode.ColorMatch,
+            label: t("modeColorMatch"),
+            desc: t("modeColorMatchDesc"),
+            icon: Palette,
+            color: "text-amber-400",
+            selectedClass: "border-amber-500/85 shadow-[0_0_12px_rgba(245,158,11,0.15)]"
           },
         ].map((m) => {
           const Icon = m.icon;

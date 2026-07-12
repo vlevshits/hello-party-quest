@@ -5,7 +5,8 @@ import { listen } from "@tauri-apps/api/event";
 export enum OperatingMode {
   Simple = 0,
   FirstWin = 1,
-  PressAll = 2
+  PressAll = 2,
+  ColorMatch = 3
 }
 
 export enum RoundStatus {
@@ -40,6 +41,8 @@ export function useSerialHub() {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Active);
   const [winnerId, setWinnerId] = useState<number | null>(null);
   const [timers, setTimers] = useState<Record<number, number>>({});
+  const [targetBoxId, setTargetBoxId] = useState<number | null>(null);
+  const [roundResult, setRoundResult] = useState<"SUCCESS" | "FAILED" | null>(null);
   
   const showRawLogsRef = useRef(showRawLogs);
   useEffect(() => {
@@ -234,6 +237,15 @@ export function useSerialHub() {
             const wId = parseInt(statusStr.split(":")[2], 10);
             setRoundStatus(RoundStatus.Checking);
             setWinnerId(wId);
+          } else if (statusStr.startsWith("FINISHED:WINNER:")) {
+            const wId = parseInt(statusStr.split(":")[2], 10);
+            setRoundStatus(RoundStatus.Finished);
+            setWinnerId(wId);
+            setRoundResult("SUCCESS");
+          } else if (statusStr === "FINISHED:FAILED" || statusStr === "FINISHED") {
+            setRoundStatus(RoundStatus.Finished);
+            setWinnerId(null);
+            setRoundResult(statusStr === "FINISHED" ? null : "FAILED");
           } else {
             const mappedStatus = statusStr as RoundStatus;
             setRoundStatus(mappedStatus);
@@ -244,6 +256,34 @@ export function useSerialHub() {
               mappedStatus === RoundStatus.Finished
             ) {
               setWinnerId(null);
+              if (mappedStatus === RoundStatus.Active) {
+                setRoundResult(null);
+              }
+            }
+          }
+        } else if (rawLine.startsWith("TARGET_BOX:")) {
+          const tId = parseInt(rawLine.split(":")[1], 10);
+          if (!isNaN(tId)) {
+            setTargetBoxId(tId);
+          }
+        } else if (rawLine.startsWith("BOX_ID:")) {
+          // Parse color update: BOX_ID:1:COLOR:255,0,255 or BOX_ID:1:STATUS:PRESSED
+          const colorParts = rawLine.split(":");
+          if (colorParts.length === 4 && colorParts[0] === "BOX_ID" && colorParts[2] === "COLOR") {
+            const boxId = parseInt(colorParts[1], 10);
+            const rgb = colorParts[3].split(",");
+            if (rgb.length === 3) {
+              const r = parseInt(rgb[0], 10);
+              const g = parseInt(rgb[1], 10);
+              const b = parseInt(rgb[2], 10);
+              const hexColor = "#" + [r, g, b].map(x => {
+                const hex = x.toString(16);
+                return hex.length === 1 ? "0" + hex : hex;
+              }).join("");
+              
+              setBoxes((prev) =>
+                prev.map((box) => box.id === boxId ? { ...box, color: hexColor } : box)
+              );
             }
           }
         }
@@ -352,6 +392,8 @@ export function useSerialHub() {
 
   const startRound = async () => {
     setTimers({});
+    setTargetBoxId(null);
+    setRoundResult(null);
     await transmitCommand("START_ROUND", "Failed to start round");
   };
 
@@ -365,6 +407,8 @@ export function useSerialHub() {
 
   const resetRound = async () => {
     setTimers({});
+    setTargetBoxId(null);
+    setRoundResult(null);
     await transmitCommand("RESET_ROUND", "Failed to reset round");
   };
 
@@ -402,6 +446,8 @@ export function useSerialHub() {
     roundStatus,
     winnerId,
     timers,
+    targetBoxId,
+    roundResult,
     handleModeChange,
     startRound,
     successRound,

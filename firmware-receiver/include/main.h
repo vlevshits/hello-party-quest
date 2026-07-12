@@ -26,6 +26,20 @@ typedef struct __attribute__((packed)) {
     uint8_t assigned_id; // Assigned ID for the button box
 } receiver_packet_t;
 
+enum OperatingMode {
+    MODE_SIMPLE = 0,
+    MODE_FIRST_WIN = 1,
+    MODE_PRESS_ALL = 2,
+    MODE_COLOR_MATCH = 3
+};
+
+enum RoundState {
+    ROUND_IDLE = 0,
+    ROUND_ACTIVE = 1,
+    ROUND_CHECKING = 2,
+    ROUND_FINISHED = 3
+};
+
 // Registry entry for tracking button boxes
 struct ButtonBoxDevice {
     uint8_t box_id;
@@ -35,6 +49,10 @@ struct ButtonBoxDevice {
     uint8_t r;
     uint8_t g;
     uint8_t b;
+    uint8_t temp_r;
+    uint8_t temp_g;
+    uint8_t temp_b;
+    bool use_temp_color;
 };
 
 // Function prototypes

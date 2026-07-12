@@ -29,6 +29,8 @@ function App() {
     roundStatus,
     winnerId,
     timers,
+    targetBoxId,
+    roundResult,
     handleModeChange,
     startRound,
     successRound,
@@ -88,10 +90,13 @@ function App() {
           onToggleLock={toggleLock}
           onSaveHotkey={saveHotkey}
           t={t}
+          language={language}
           mode={mode}
           roundStatus={roundStatus}
           winnerId={winnerId}
           timers={timers}
+          targetBoxId={targetBoxId}
+          roundResult={roundResult}
           handleModeChange={handleModeChange}
           startRound={startRound}
           successRound={successRound}

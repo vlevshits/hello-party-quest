@@ -66,7 +66,11 @@ export function DeviceCard({
       ? t("defaultBoxName") 
       : `${t("buttonBoxPrefix")} ${box.id}`;
 
-  const isWinner = mode === OperatingMode.FirstWin && roundStatus === RoundStatus.Checking && box.id === winnerId;
+  const isWinner = (
+    (mode === OperatingMode.FirstWin && roundStatus === RoundStatus.Checking && box.id === winnerId) ||
+    (mode === OperatingMode.ColorMatch && roundStatus === RoundStatus.Finished && box.id === winnerId)
+  );
+  const isFailed = mode === OperatingMode.ColorMatch && box.lastEvent === "FAILED";
   const isLocked = box.isLocked;
   const isSuccess = box.lastEvent === "SUCCESS";
 
@@ -76,6 +80,8 @@ export function DeviceCard({
     cardStyles += "border-amber-500/90 ring-1 ring-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.2)] bg-amber-950/10 hover:border-amber-400";
   } else if (isSuccess) {
     cardStyles += "border-emerald-500/90 ring-1 ring-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.2)] bg-emerald-950/10 hover:border-emerald-400";
+  } else if (isFailed) {
+    cardStyles += "border-red-500/90 ring-1 ring-red-500/30 shadow-[0_0_20px_rgba(239,68,68,0.2)] bg-red-950/10 hover:border-red-450";
   } else if (isLocked) {
     cardStyles += "border-red-950/40 opacity-55 bg-zinc-950/20 scale-[0.98]";
   } else {

@@ -51,6 +51,8 @@ const translations = {
     modeFirstWinDesc: "First press locks out all other buttons.",
     modePressAll: "All-Press Challenge",
     modePressAllDesc: "Each button must press once to lock. Reset when all finish.",
+    modeColorMatch: "Color Match Game",
+    modeColorMatchDesc: "Match the chosen target color displayed on screen!",
     roundControl: "Round Control Center",
     startRound: "Start Round",
     success: "Success",
@@ -68,7 +70,12 @@ const translations = {
     activeTime: "Active Time",
     statusSuccess: "SUCCESS",
     statusPressed: "PRESSED",
-    deleteDevice: "Unregister Device"
+    statusFailed: "FAILED",
+    deleteDevice: "Unregister Device",
+    targetColorLabel: "Target Color",
+    targetBoxLabel: "Target Box",
+    correctButtonPressed: "Correct button pressed! Winner!",
+    wrongButtonPressed: "Wrong button pressed! Failure."
   },
   ru: {
     // Sidebar
@@ -118,6 +125,8 @@ const translations = {
     modeFirstWinDesc: "Первое нажатие блокирует все остальные пульты.",
     modePressAll: "Нажатие всех",
     modePressAllDesc: "Каждый пульт нажимается один раз и блокируется.",
+    modeColorMatch: "Цветное совпадение",
+    modeColorMatchDesc: "Нажмите кнопку цвета, выбранного на экране!",
     roundControl: "Центр управления раундом",
     startRound: "Начать раунд",
     success: "Верно",
@@ -135,7 +144,12 @@ const translations = {
     activeTime: "Время активности",
     statusSuccess: "ВЕРНО",
     statusPressed: "НАЖАТА",
-    deleteDevice: "Удалить устройство"
+    statusFailed: "ОШИБКА",
+    deleteDevice: "Удалить устройство",
+    targetColorLabel: "Целевой цвет",
+    targetBoxLabel: "Целевой пульт",
+    correctButtonPressed: "Верная кнопка! Победа!",
+    wrongButtonPressed: "Неверная кнопка! Ошибка."
   }
 };
 
