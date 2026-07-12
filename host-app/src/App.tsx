@@ -2,8 +2,12 @@ import { useSerialHub } from "./hooks/useSerialHub";
 import { useI18n } from "./hooks/useI18n";
 import { Sidebar } from "./components/Sidebar";
 import { DeviceGrid } from "./components/DeviceGrid";
+import { ProjectorView } from "./components/ProjectorView";
 
 function App() {
+  const params = new URLSearchParams(window.location.search);
+  const isProjector = params.get("view") === "projector";
+
   const {
     ports,
     selectedPort,
@@ -79,9 +83,44 @@ function App() {
     elimWinnerId,
     elimEvaluate,
     elimStartNextRound,
-  } = useSerialHub();
+  } = useSerialHub(isProjector);
 
   const { language, setLanguage, t } = useI18n();
+
+  if (isProjector) {
+    return (
+      <ProjectorView
+        mode={mode}
+        roundStatus={roundStatus}
+        winnerId={winnerId}
+        timers={timers}
+        targetBoxId={targetBoxId}
+        roundResult={roundResult}
+        boxes={boxes}
+        language={language}
+        t={t}
+        simonSequence={simonSequence || []}
+        simonCurrentStep={simonCurrentStep || 0}
+        simonPhase={simonPhase || "idle"}
+        simonRound={simonRound || 0}
+        hotBoxId={hotBoxId}
+        ffPhase={ffPhase || "idle"}
+        ffDisqualified={ffDisqualified || []}
+        ffReactionMs={ffReactionMs}
+        moleBoxId={moleBoxId}
+        moleScore={moleScore || 0}
+        moleMisses={moleMisses || 0}
+        moleScoreLimit={moleScoreLimit || 10}
+        moleTimeLimit={moleTimeLimit || 60}
+        moleTimeRemaining={moleTimeRemaining || 60}
+        elimPressTimestamps={elimPressTimestamps || {}}
+        elimEliminatedIds={elimEliminatedIds || []}
+        elimRound={elimRound || 0}
+        elimWinnerId={elimWinnerId}
+        isConnected={isConnected}
+      />
+    );
+  }
 
   return (
     <div className="flex h-screen w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">

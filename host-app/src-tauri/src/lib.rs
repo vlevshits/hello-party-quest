@@ -13,6 +13,25 @@ use serial::{
     has_accessibility_permission, open_accessibility_settings
 };
 
+#[tauri::command]
+async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("projector") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    } else {
+        let _window = tauri::WebviewWindowBuilder::new(
+            &app,
+            "projector",
+            tauri::WebviewUrl::App("index.html?view=projector".into())
+        )
+        .title("Quest Hub - Projector Screen")
+        .inner_size(1024.0, 768.0)
+        .build()
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -26,7 +45,8 @@ pub fn run() {
             update_hotkey_map,
             get_hotkey_map,
             has_accessibility_permission,
-            open_accessibility_settings
+            open_accessibility_settings,
+            open_projector_window
         ])
         .setup(|app| {
             // Create menu items for the system tray

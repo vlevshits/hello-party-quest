@@ -120,7 +120,16 @@ const translations = {
     elimEvaluateBtn: "Eliminate Slowest",
     elimNextRoundBtn: "Next Round",
     elimWinnerLabel: "Last Standing!",
-    elimWaitingPress: "Waiting for all players to press..."
+    elimWaitingPress: "Waiting for all players to press...",
+    // Projector View
+    openProjector: "Open Projector Screen",
+    projectorTitle: "Projector Screen",
+    projectorWaiting: "Awaiting round start...",
+    projectorDisconnect: "Hub disconnected",
+    projectorDisqualified: "DISQUALIFIED",
+    projectorSafe: "SAFE",
+    projectorEliminated: "ELIMINATED",
+    projectorSlowest: "SLOWEST!"
   },
   ru: {
     // Sidebar
@@ -239,7 +248,16 @@ const translations = {
     elimEvaluateBtn: "Устранить медленнейшего",
     elimNextRoundBtn: "Следующий раунд",
     elimWinnerLabel: "Последний оставшийся!",
-    elimWaitingPress: "Ожидаем нажатия всех игроков..."
+    elimWaitingPress: "Ожидаем нажатия всех игроков...",
+    // Projector View
+    openProjector: "Открыть экран проектора",
+    projectorTitle: "Экран проектора",
+    projectorWaiting: "Ожидание начала раунда...",
+    projectorDisconnect: "Приемник отключен",
+    projectorDisqualified: "ДИСКВАЛИФИЦИРОВАН",
+    projectorSafe: "В БЕЗОПАСНОСТИ",
+    projectorEliminated: "ВЫБЫЛ",
+    projectorSlowest: "САМЫЙ МЕДЛЕННЫЙ!"
   }
 };
 

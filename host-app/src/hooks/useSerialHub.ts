@@ -32,7 +32,7 @@ export interface ButtonBox {
   lastEventTime: string;
 }
 
-export function useSerialHub() {
+export function useSerialHub(isProjector: boolean = false) {
   const [ports, setPorts] = useState<string[]>([]);
   const [selectedPort, setSelectedPort] = useState<string>("");
   const [isConnected, setIsConnected] = useState<boolean>(false);
@@ -205,6 +205,8 @@ export function useSerialHub() {
   };
 
   useEffect(() => {
+    if (isProjector) return;
+
     scanPorts();
     loadHotkeys();
     checkAccessibilityPermission();
@@ -713,6 +715,164 @@ export function useSerialHub() {
     setElimPressTimestamps({});
     await transmitCommand("START_ROUND", "Failed to start next Elimination round");
   };
+
+  // ── Projector Synchronization Hooks ─────────────────────────────────────────
+
+  // Projector: Listen for STATE_SYNC, update state
+  useEffect(() => {
+    if (!isProjector) return;
+
+    const channel = new BroadcastChannel("quest-hub-sync");
+    
+    channel.onmessage = (event) => {
+      if (event.data && event.data.type === "STATE_SYNC") {
+        const s = event.data.state;
+        if (s.mode !== undefined) setMode(s.mode);
+        if (s.roundStatus !== undefined) setRoundStatus(s.roundStatus);
+        if (s.winnerId !== undefined) setWinnerId(s.winnerId);
+        if (s.timers !== undefined) setTimers(s.timers);
+        if (s.targetBoxId !== undefined) setTargetBoxId(s.targetBoxId);
+        if (s.roundResult !== undefined) setRoundResult(s.roundResult);
+        if (s.boxes !== undefined) setBoxes(s.boxes);
+        
+        // Simon Says
+        if (s.simonSequence !== undefined) setSimonSequence(s.simonSequence);
+        if (s.simonCurrentStep !== undefined) setSimonCurrentStep(s.simonCurrentStep);
+        if (s.simonPhase !== undefined) setSimonPhase(s.simonPhase);
+        if (s.simonRound !== undefined) setSimonRound(s.simonRound);
+        
+        // Hot Potato
+        if (s.hotBoxId !== undefined) setHotBoxId(s.hotBoxId);
+        
+        // Fastest Finger
+        if (s.ffPhase !== undefined) setFfPhase(s.ffPhase);
+        if (s.ffDisqualified !== undefined) setFfDisqualified(s.ffDisqualified);
+        if (s.ffReactionMs !== undefined) setFfReactionMs(s.ffReactionMs);
+        
+        // Whack-a-Mole
+        if (s.moleBoxId !== undefined) setMoleBoxId(s.moleBoxId);
+        if (s.moleScore !== undefined) setMoleScore(s.moleScore);
+        if (s.moleMisses !== undefined) setMoleMisses(s.moleMisses);
+        if (s.moleTimeRemaining !== undefined) setMoleTimeRemaining(s.moleTimeRemaining);
+        
+        // Elimination
+        if (s.elimPressTimestamps !== undefined) setElimPressTimestamps(s.elimPressTimestamps);
+        if (s.elimEliminatedIds !== undefined) setElimEliminatedIds(s.elimEliminatedIds);
+        if (s.elimRound !== undefined) setElimRound(s.elimRound);
+        if (s.elimWinnerId !== undefined) setElimWinnerId(s.elimWinnerId);
+
+        // Connection status
+        if (s.isConnected !== undefined) setIsConnected(s.isConnected);
+        if (s.isConnecting !== undefined) setIsConnecting(s.isConnecting);
+      }
+    };
+
+    // Request initial state sync on mount
+    channel.postMessage({ type: "REQUEST_SYNC" });
+
+    return () => {
+      channel.close();
+    };
+  }, [isProjector]);
+
+  // Admin: Listen for REQUEST_SYNC, respond with current state
+  useEffect(() => {
+    if (isProjector) return;
+
+    const channel = new BroadcastChannel("quest-hub-sync");
+    
+    channel.onmessage = (event) => {
+      if (event.data && event.data.type === "REQUEST_SYNC") {
+        channel.postMessage({
+          type: "STATE_SYNC",
+          state: {
+            mode,
+            roundStatus,
+            winnerId,
+            timers,
+            targetBoxId,
+            roundResult,
+            boxes,
+            simonSequence,
+            simonCurrentStep,
+            simonPhase,
+            simonRound,
+            hotBoxId,
+            ffPhase,
+            ffDisqualified,
+            ffReactionMs,
+            moleBoxId,
+            moleScore,
+            moleMisses,
+            moleTimeRemaining,
+            elimPressTimestamps,
+            elimEliminatedIds,
+            elimRound,
+            elimWinnerId,
+            isConnected,
+            isConnecting
+          }
+        });
+      }
+    };
+
+    return () => {
+      channel.close();
+    };
+  }, [
+    isProjector, mode, roundStatus, winnerId, timers, targetBoxId, roundResult, boxes,
+    simonSequence, simonCurrentStep, simonPhase, simonRound, hotBoxId,
+    ffPhase, ffDisqualified, ffReactionMs, moleBoxId, moleScore, moleMisses,
+    moleTimeRemaining, elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId,
+    isConnected, isConnecting
+  ]);
+
+  // Admin: Broadcast state changes to projector (excluding timers to avoid lag)
+  useEffect(() => {
+    if (isProjector) return;
+
+    const channel = new BroadcastChannel("quest-hub-sync");
+    channel.postMessage({
+      type: "STATE_SYNC",
+      state: {
+        mode,
+        roundStatus,
+        winnerId,
+        timers, // Include current state of timers during events
+        targetBoxId,
+        roundResult,
+        boxes,
+        simonSequence,
+        simonCurrentStep,
+        simonPhase,
+        simonRound,
+        hotBoxId,
+        ffPhase,
+        ffDisqualified,
+        ffReactionMs,
+        moleBoxId,
+        moleScore,
+        moleMisses,
+        moleTimeRemaining,
+        elimPressTimestamps,
+        elimEliminatedIds,
+        elimRound,
+        elimWinnerId,
+        isConnected,
+        isConnecting
+      }
+    });
+
+    return () => {
+      channel.close();
+    };
+  }, [
+    isProjector, mode, roundStatus, winnerId, targetBoxId, roundResult, boxes,
+    simonSequence, simonCurrentStep, simonPhase, simonRound, hotBoxId,
+    ffPhase, ffDisqualified, ffReactionMs, moleBoxId, moleScore, moleMisses,
+    moleTimeRemaining, elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId,
+    isConnected, isConnecting
+  ]);
 
   return {
     ports,

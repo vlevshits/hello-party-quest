@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Zap, RefreshCw, Unlink, Link } from "lucide-react";
+import { Zap, RefreshCw, Unlink, Link, Tv } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import { Console } from "./Console";
 import { Language } from "../hooks/useI18n";
 
@@ -162,6 +163,21 @@ export function Sidebar({
               </span>
             </div>
           )}
+
+          {/* Projector Screen Button */}
+          <button
+            onClick={async () => {
+              try {
+                await invoke("open_projector_window");
+              } catch (e) {
+                console.error("Failed to open projector window:", e);
+              }
+            }}
+            className="w-full flex items-center justify-center gap-2 mt-3.5 p-2 bg-zinc-900 hover:bg-zinc-850 text-zinc-300 hover:text-zinc-100 border border-zinc-800 rounded-lg text-xs font-semibold tracking-wide transition duration-200 cursor-pointer shadow shadow-black/20"
+          >
+            <Tv className="w-3.5 h-3.5 text-sky-400" />
+            {t("openProjector")}
+          </button>
         </div>
 
         <hr className="border-zinc-800" />
