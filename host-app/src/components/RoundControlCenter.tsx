@@ -141,24 +141,24 @@ export function RoundControlCenter({
   const elimPressedIds = Object.keys(elimPressTimestamps).map(Number);
   // Render Simon config (pre-round)
   const simonConfig = (
-    <div className="flex flex-wrap items-center gap-3 py-1">
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] text-zinc-400">{t("simonStepsLabel")}:</span>
-        <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center gap-5 py-2.5 px-4 bg-zinc-950/40 border border-zinc-800/60 rounded-xl animate-in fade-in duration-200">
+      <div className="flex items-center gap-3">
+        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t("simonStepsLabel")}:</span>
+        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded-lg p-0.5">
           <button onClick={() => setSimonStartSteps?.(Math.max(1, simonStartSteps - 1))}
-            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">−</button>
-          <span className="text-xs font-bold text-zinc-100 w-5 text-center">{simonStartSteps}</span>
+            className="w-6 h-6 rounded-md text-xs font-bold text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-750 transition-all duration-150 active:scale-[0.9] flex items-center justify-center cursor-pointer">−</button>
+          <span className="text-xs font-mono font-bold text-zinc-200 w-6 text-center">{simonStartSteps}</span>
           <button onClick={() => setSimonStartSteps?.(Math.min(16, simonStartSteps + 1))}
-            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">+</button>
+            className="w-6 h-6 rounded-md text-xs font-bold text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-750 transition-all duration-150 active:scale-[0.9] flex items-center justify-center cursor-pointer">+</button>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] text-zinc-400">{t("simonGrowLabel")}:</span>
+      <div className="flex items-center gap-3">
+        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t("simonGrowLabel")}:</span>
         <button
           onClick={() => setSimonGrowSteps?.(!simonGrowSteps)}
-          className={`w-8 h-4 rounded-full transition-colors cursor-pointer relative ${simonGrowSteps ? "bg-violet-600" : "bg-zinc-700"}`}
+          className={`w-10 h-5.5 rounded-full transition-colors duration-200 cursor-pointer relative ${simonGrowSteps ? "bg-violet-600 shadow-[0_0_10px_rgba(139,92,246,0.3)]" : "bg-zinc-800 border border-zinc-750"}`}
         >
-          <span className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform ${simonGrowSteps ? "translate-x-4" : "translate-x-0.5"}`} />
+          <span className={`absolute top-0.5 w-4.5 h-4.5 rounded-full transition-all duration-200 ${simonGrowSteps ? "left-5 bg-white" : "left-0.5 bg-zinc-400"}`} />
         </button>
       </div>
     </div>
@@ -166,35 +166,35 @@ export function RoundControlCenter({
 
   // Whack-a-Mole config
   const moleConfig = (
-    <div className="flex flex-wrap items-center gap-4 py-1">
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] text-zinc-400">{t("moleScoreLimitLabel")}:</span>
-        <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center gap-5 py-2.5 px-4 bg-zinc-950/40 border border-zinc-800/60 rounded-xl animate-in fade-in duration-200">
+      <div className="flex items-center gap-3">
+        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t("moleScoreLimitLabel")}:</span>
+        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded-lg p-0.5">
           <button onClick={() => setMoleScoreLimit?.(Math.max(0, moleScoreLimit - 1))}
-            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">−</button>
-          <span className="text-xs font-bold text-zinc-100 w-8 text-center">{moleScoreLimit === 0 ? "∞" : moleScoreLimit}</span>
+            className="w-6 h-6 rounded-md text-xs font-bold text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-750 transition-all duration-150 active:scale-[0.9] flex items-center justify-center cursor-pointer">−</button>
+          <span className="text-xs font-mono font-bold text-zinc-200 w-8 text-center">{moleScoreLimit === 0 ? "∞" : moleScoreLimit}</span>
           <button onClick={() => setMoleScoreLimit?.(moleScoreLimit + 1)}
-            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">+</button>
+            className="w-6 h-6 rounded-md text-xs font-bold text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-750 transition-all duration-150 active:scale-[0.9] flex items-center justify-center cursor-pointer">+</button>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] text-zinc-400">{t("moleTimeLimitLabel")}:</span>
-        <div className="flex items-center gap-1">
+      <div className="flex items-center gap-3">
+        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t("moleTimeLimitLabel")}:</span>
+        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded-lg p-0.5">
           <button onClick={() => setMoleTimeLimit?.(Math.max(0, moleTimeLimit - 10))}
-            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">−</button>
-          <span className="text-xs font-bold text-zinc-100 w-8 text-center">{moleTimeLimit === 0 ? "∞" : moleTimeLimit}</span>
+            className="w-6 h-6 rounded-md text-xs font-bold text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-750 transition-all duration-150 active:scale-[0.9] flex items-center justify-center cursor-pointer">−</button>
+          <span className="text-xs font-mono font-bold text-zinc-200 w-8 text-center">{moleTimeLimit === 0 ? "∞" : moleTimeLimit}</span>
           <button onClick={() => setMoleTimeLimit?.(moleTimeLimit + 10)}
-            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">+</button>
+            className="w-6 h-6 rounded-md text-xs font-bold text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-750 transition-all duration-150 active:scale-[0.9] flex items-center justify-center cursor-pointer">+</button>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] text-zinc-400">{t("moleIntervalLabel")}:</span>
-        <div className="flex items-center gap-1">
+      <div className="flex items-center gap-3">
+        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t("moleIntervalLabel")}:</span>
+        <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 rounded-lg p-0.5">
           <button onClick={() => setMoleInterval?.(Math.max(0.5, Number((moleInterval - 0.5).toFixed(1))))}
-            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">−</button>
-          <span className="text-xs font-bold text-zinc-100 w-10 text-center">{moleInterval}s</span>
+            className="w-6 h-6 rounded-md text-xs font-bold text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-750 transition-all duration-150 active:scale-[0.9] flex items-center justify-center cursor-pointer">−</button>
+          <span className="text-xs font-mono font-bold text-zinc-200 w-10 text-center">{moleInterval}s</span>
           <button onClick={() => setMoleInterval?.(Math.min(10.0, Number((moleInterval + 0.5).toFixed(1))))}
-            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">+</button>
+            className="w-6 h-6 rounded-md text-xs font-bold text-zinc-300 hover:text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-750 transition-all duration-150 active:scale-[0.9] flex items-center justify-center cursor-pointer">+</button>
         </div>
       </div>
     </div>
@@ -253,118 +253,118 @@ export function RoundControlCenter({
           {/* First Win mode buttons */}
           {isFirstWin && roundStatus === RoundStatus.Checking && (
             <>
-              <button onClick={successRound} className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <button onClick={successRound} className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
                 <Check className="w-3.5 h-3.5" />{t("success")}
               </button>
-              <button onClick={skipRound} className="flex items-center gap-1.5 bg-amber-600/20 hover:bg-amber-650/40 border border-amber-500/30 text-amber-400 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <button onClick={skipRound} className="flex items-center gap-1.5 bg-amber-600/20 hover:bg-amber-650/40 border border-amber-500/30 text-amber-400 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
                 <SkipForward className="w-3.5 h-3.5" />{t("skip")}
               </button>
-              <button onClick={startRound} className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <button onClick={startRound} className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
                 <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
               </button>
             </>
           )}
           {isFirstWin && roundStatus !== RoundStatus.Checking && (
-            <button onClick={startRound} className="flex items-center gap-1.5 bg-green-600 hover:bg-green-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-green-600 hover:bg-green-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
           )}
 
           {/* Color Match mode buttons */}
           {isColorMatch && (roundStatus === RoundStatus.Active ? (
-            <button onClick={resetRound} className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           ) : (
-            <button onClick={startRound} className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
           ))}
 
           {/* Press All mode buttons */}
           {mode === OperatingMode.PressAll && (roundStatus === RoundStatus.Active ? (
-            <button onClick={resetRound} className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           ) : (
-            <button onClick={startRound} className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
           ))}
 
           {/* Simon Says buttons */}
           {isSimon && simonPhase === "idle" && (
-            <button onClick={startSimonRound} className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={startSimonRound} className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
           )}
           {isSimon && simonPhase === "playback" && (
-            <button onClick={simonAdvance} className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={simonAdvance} className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <ChevronRight className="w-3.5 h-3.5" />{t("simonNextStepBtn")}
             </button>
           )}
           {isSimon && (simonPhase === "player" || roundStatus === RoundStatus.Finished) && (
-            <button onClick={startSimonRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+            <button onClick={startSimonRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-650 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           )}
 
           {/* Hot Potato buttons */}
           {isHotPotato && (roundStatus === RoundStatus.Idle || roundStatus === RoundStatus.Finished) && (
-            <button onClick={startRound} className="flex items-center gap-1.5 bg-orange-600 hover:bg-orange-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-orange-600 hover:bg-orange-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
           )}
           {isHotPotato && roundStatus === RoundStatus.Active && (
-            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-650 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           )}
 
           {/* Fastest Finger buttons */}
           {isFastestFinger && (ffPhase === "idle" || ffPhase === "finished") && (
-            <button onClick={startFastestFinger} className="flex items-center gap-1.5 bg-yellow-600 hover:bg-yellow-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={startFastestFinger} className="flex items-center gap-1.5 bg-yellow-600 hover:bg-yellow-500 text-zinc-950 font-bold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
           )}
           {isFastestFinger && (ffPhase === "waiting" || ffPhase === "active") && (
-            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-650 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           )}
 
           {/* Whack-a-Mole buttons */}
           {isWhackMole && roundStatus !== RoundStatus.Active && (
-            <button onClick={startWhackMole} className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={startWhackMole} className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
           )}
           {isWhackMole && roundStatus === RoundStatus.Active && (
-            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-650 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           )}
 
           {/* Elimination buttons */}
           {isElimination && roundStatus !== RoundStatus.Active && roundStatus !== RoundStatus.AllPressed && (
-            <button onClick={startRound} className="flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold text-xs py-2 px-5 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
           )}
           {isElimination && roundStatus === RoundStatus.AllPressed && (
             <>
-              <button onClick={elimEvaluate} className="flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <button onClick={elimEvaluate} className="flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
                 <Zap className="w-3.5 h-3.5" />{t("elimEvaluateBtn")}
               </button>
             </>
           )}
           {isElimination && roundStatus === RoundStatus.Finished && elimWinnerId == null && (
-            <button onClick={elimStartNextRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+            <button onClick={elimStartNextRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-650 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <ChevronRight className="w-3.5 h-3.5" />{t("elimNextRoundBtn")}
             </button>
           )}
           {isElimination && roundStatus === RoundStatus.Active && (
-            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-650 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
               <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           )}

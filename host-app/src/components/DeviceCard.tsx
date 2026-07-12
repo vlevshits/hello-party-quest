@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Lock, Unlock, Sliders, Keyboard, Trash2, Timer } from "lucide-react";
+import { Lock, Unlock, Sliders, Keyboard, Trash2, Timer, Check, X } from "lucide-react";
 import { ButtonBox, OperatingMode, RoundStatus } from "../hooks/useSerialHub";
 
 interface DeviceCardProps {
@@ -74,18 +74,18 @@ export function DeviceCard({
   const isLocked = box.isLocked;
   const isSuccess = box.lastEvent === "SUCCESS";
 
-  let cardStyles = "bg-zinc-900/40 rounded-2xl border p-5 flex flex-col justify-between gap-5 transition-all duration-300 ";
+  let cardStyles = "bg-zinc-900/30 backdrop-blur-md rounded-2xl border p-5 flex flex-col justify-between gap-5 transition-all duration-300 hover:scale-[1.01] ";
 
   if (isWinner) {
-    cardStyles += "border-amber-500/90 ring-1 ring-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.2)] bg-amber-950/10 hover:border-amber-400";
+    cardStyles += "border-amber-500/90 ring-1 ring-amber-500/30 shadow-[0_0_25px_rgba(245,158,11,0.25)] bg-amber-950/10 hover:border-amber-400";
   } else if (isSuccess) {
-    cardStyles += "border-emerald-500/90 ring-1 ring-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.2)] bg-emerald-950/10 hover:border-emerald-400";
+    cardStyles += "border-emerald-500/90 ring-1 ring-emerald-500/30 shadow-[0_0_25px_rgba(16,185,129,0.25)] bg-emerald-950/10 hover:border-emerald-400";
   } else if (isFailed) {
-    cardStyles += "border-red-500/90 ring-1 ring-red-500/30 shadow-[0_0_20px_rgba(239,68,68,0.2)] bg-red-950/10 hover:border-red-450";
+    cardStyles += "border-red-500/90 ring-1 ring-red-500/30 shadow-[0_0_25px_rgba(239,68,68,0.25)] bg-red-950/10 hover:border-red-450";
   } else if (isLocked) {
-    cardStyles += "border-red-950/40 opacity-55 bg-zinc-950/20 scale-[0.98]";
+    cardStyles += "border-red-950/40 opacity-50 bg-zinc-950/10 scale-[0.98]";
   } else {
-    cardStyles += "border-zinc-850 hover:border-zinc-700/60 hover:shadow-lg hover:shadow-black/20";
+    cardStyles += "border-zinc-800/80 hover:border-zinc-700 hover:shadow-xl hover:shadow-black/25";
   }
 
   return (
@@ -118,27 +118,29 @@ export function DeviceCard({
 
           {/* Trash/delete action to unregister */}
           {showConfirm ? (
-            <div className="flex items-center gap-1 bg-red-950/30 border border-red-900/40 rounded-lg p-0.5 animate-in fade-in duration-200">
+            <div className="flex items-center gap-1 bg-red-950/30 border border-red-900/40 rounded-xl p-1 animate-in fade-in duration-200">
               <button
                 onClick={() => {
                   onUnregister(box.id);
                   setShowConfirm(false);
                 }}
-                className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                className="p-1 rounded-lg bg-red-600 hover:bg-red-500 hover:scale-[1.05] active:scale-[0.95] text-white transition-all cursor-pointer flex items-center justify-center"
+                title="Confirm"
               >
-                OK
+                <Check className="w-3 h-3" />
               </button>
               <button
                 onClick={() => setShowConfirm(false)}
-                className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer"
+                className="p-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 hover:scale-[1.05] active:scale-[0.95] text-zinc-300 transition-all cursor-pointer flex items-center justify-center"
+                title="Cancel"
               >
-                X
+                <X className="w-3 h-3" />
               </button>
             </div>
           ) : (
             <button
               onClick={() => setShowConfirm(true)}
-              className="p-1 rounded hover:bg-red-950/40 hover:text-red-400 text-zinc-500 transition-all cursor-pointer"
+              className="p-1 rounded hover:bg-red-950/40 hover:text-red-400 text-zinc-500 hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
               title={t("deleteDevice")}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -206,7 +208,7 @@ export function DeviceCard({
               type="color"
               value={box.color}
               onChange={(e) => onColorChange(box.id, e.target.value)}
-              className="w-7 h-7 bg-transparent border-0 rounded cursor-pointer [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-zinc-800"
+              className="w-7 h-7 bg-transparent border-0 rounded cursor-pointer transition-transform duration-200 hover:scale-[1.1] [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-md [&::-webkit-color-swatch]:border-zinc-800"
             />
             <span className="font-mono text-[11px] uppercase text-zinc-400">
               {box.color}
@@ -231,7 +233,7 @@ export function DeviceCard({
               />
               <button
                 onClick={handleSave}
-                className="bg-sky-600 hover:bg-sky-500 text-white rounded px-2 py-1 text-[10px] font-semibold cursor-pointer"
+                className="bg-sky-600 hover:bg-sky-500 text-white rounded px-2 py-1 text-[10px] font-semibold hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
               >
                 {t("save")}
               </button>
@@ -243,7 +245,7 @@ export function DeviceCard({
                 const defaultVal = hotkey || (box.id <= 9 ? String(box.id) : "");
                 setRecordingBuffer(defaultVal);
               }}
-              className="bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700 rounded px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer"
+              className="bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700 rounded px-2.5 py-1 font-mono text-[11px] font-medium transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
               {hotkey || (box.id <= 9 ? String(box.id) : t("recordKey"))}
             </button>
@@ -256,7 +258,7 @@ export function DeviceCard({
         <div className="flex gap-3 mt-1">
           <button
             onClick={() => onToggleLock(box.id)}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
               isLocked
                 ? "bg-zinc-800 hover:bg-zinc-750 text-zinc-300 border-zinc-700"
                 : "bg-red-950/20 hover:bg-red-950/40 text-red-400 border-red-900/60"

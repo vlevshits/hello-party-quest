@@ -57,8 +57,9 @@ export function Sidebar({
         {/* Logo & Language Switcher Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-              <Zap className="w-5 h-5 text-white animate-pulse" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center border border-sky-400/20 shadow-lg shadow-indigo-500/20 relative overflow-hidden">
+              <div className="absolute inset-0 bg-sky-400/10 blur-md animate-pulse" />
+              <Zap className="w-5 h-5 text-white animate-pulse relative z-10" />
             </div>
             <div>
               <h1 className="font-semibold text-sm tracking-wide text-zinc-200">QUEST HUB</h1>
@@ -67,19 +68,19 @@ export function Sidebar({
           </div>
 
           {/* Lang Selector */}
-          <div className="flex items-center gap-0.5 bg-zinc-900 border border-zinc-800 rounded-md p-0.5 text-[9px] font-mono select-none">
+          <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800/80 rounded-lg p-0.5 text-[9px] font-mono select-none shadow-inner">
             <button
               onClick={() => setLanguage("en")}
-              className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
-                language === "en" ? "bg-zinc-800 text-sky-400 font-bold" : "text-zinc-500 hover:text-zinc-300"
+              className={`px-2 py-1 rounded-md transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98] ${
+                language === "en" ? "bg-zinc-800 text-sky-400 font-bold shadow shadow-black/20" : "text-zinc-500 hover:text-zinc-300"
               }`}
             >
               EN
             </button>
             <button
               onClick={() => setLanguage("ru")}
-              className={`px-1.5 py-0.5 rounded transition-all cursor-pointer ${
-                language === "ru" ? "bg-zinc-800 text-sky-400 font-bold" : "text-zinc-500 hover:text-zinc-300"
+              className={`px-2 py-1 rounded-md transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98] ${
+                language === "ru" ? "bg-zinc-800 text-sky-400 font-bold shadow shadow-black/20" : "text-zinc-500 hover:text-zinc-300"
               }`}
             >
               RU
@@ -124,7 +125,7 @@ export function Sidebar({
           <button
             onClick={toggleConnection}
             disabled={isConnecting}
-            className={`w-full flex items-center justify-center gap-2 p-2.5 rounded-lg text-xs font-semibold tracking-wide transition-all cursor-pointer ${
+            className={`w-full flex items-center justify-center gap-2 p-2.5 rounded-lg text-xs font-semibold tracking-wide transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${
               isConnected
                 ? "bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700"
                 : "bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-lg shadow-sky-500/10"
@@ -145,7 +146,7 @@ export function Sidebar({
           <div className="flex items-center gap-2 mt-2 px-1 text-xs">
             <div
               className={`w-2 h-2 rounded-full ${
-                isConnected ? "bg-emerald-500 animate-ping" : "bg-zinc-600"
+                isConnected ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "bg-zinc-650"
               }`}
             />
             <span className={isConnected ? "text-emerald-400 font-medium" : "text-zinc-500"}>
@@ -173,7 +174,7 @@ export function Sidebar({
                 console.error("Failed to open projector window:", e);
               }
             }}
-            className="w-full flex items-center justify-center gap-2 mt-3.5 p-2 bg-zinc-900 hover:bg-zinc-850 text-zinc-300 hover:text-zinc-100 border border-zinc-800 rounded-lg text-xs font-semibold tracking-wide transition duration-200 cursor-pointer shadow shadow-black/20"
+            className="w-full flex items-center justify-center gap-2 mt-3.5 p-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-zinc-100 border border-zinc-800 rounded-lg text-xs font-semibold tracking-wide transition duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow shadow-black/20"
           >
             <Tv className="w-3.5 h-3.5 text-sky-400" />
             {t("openProjector")}
@@ -187,18 +188,18 @@ export function Sidebar({
           <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
             {t("ecosystemPins")}
           </span>
-          <div className="bg-zinc-900/60 rounded-lg p-3 border border-zinc-800/80 flex flex-col gap-1.5 font-mono text-[11px]">
+          <div className="bg-zinc-950/40 rounded-xl p-3 border border-zinc-800/60 flex flex-col gap-1.5 font-mono text-[11px] shadow-inner">
             <div className="flex justify-between">
-              <span>{t("onboardLed")}</span>
-              <span className="text-sky-400">GPIO 8</span>
+              <span className="text-zinc-500">{t("onboardLed")}</span>
+              <span className="text-sky-400 font-bold">GPIO 8</span>
             </div>
             <div className="flex justify-between">
-              <span>{t("bootButtonLabel")}</span>
-              <span className="text-sky-400">GPIO 9</span>
+              <span className="text-zinc-500">{t("bootButtonLabel")}</span>
+              <span className="text-sky-400 font-bold">GPIO 9</span>
             </div>
             <div className="flex justify-between">
-              <span>{t("receiverMacLabel")}</span>
-              <span className="text-zinc-500">DE:AD:BE...</span>
+              <span className="text-zinc-500">{t("receiverMacLabel")}</span>
+              <span className="text-zinc-400">DE:AD:BE...</span>
             </div>
           </div>
         </div>
