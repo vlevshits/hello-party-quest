@@ -26,28 +26,69 @@ interface DeviceGridProps {
   skipRound: () => void;
   resetRound: () => void;
   unregisterDevice: (boxId: number) => void;
+
+  // Simon Says
+  simonSequence?: number[];
+  simonCurrentStep?: number;
+  simonPhase?: "idle" | "playback" | "player";
+  setSimonPhase?: (p: "idle" | "playback" | "player") => void;
+  simonStartSteps?: number;
+  setSimonStartSteps?: (n: number) => void;
+  simonGrowSteps?: boolean;
+  setSimonGrowSteps?: (v: boolean) => void;
+  simonRound?: number;
+  startSimonRound?: () => void;
+  simonAdvance?: () => void;
+
+  // Hot Potato
+  hotBoxId?: number | null;
+
+  // Fastest Finger
+  ffPhase?: "idle" | "waiting" | "active" | "finished";
+  ffDisqualified?: number[];
+  ffReactionMs?: number | null;
+  startFastestFinger?: () => void;
+
+  // Whack-a-Mole
+  moleBoxId?: number | null;
+  moleScore?: number;
+  moleMisses?: number;
+  moleScoreLimit?: number;
+  setMoleScoreLimit?: (n: number) => void;
+  moleTimeLimit?: number;
+  setMoleTimeLimit?: (n: number) => void;
+  moleInterval?: number;
+  setMoleInterval?: (n: number) => void;
+  moleTimeRemaining?: number;
+  startWhackMole?: () => void;
+
+  // Elimination
+  elimPressTimestamps?: Record<number, number>;
+  elimEliminatedIds?: number[];
+  elimRound?: number;
+  elimWinnerId?: number | null;
+  elimEvaluate?: () => void;
+  elimStartNextRound?: () => void;
 }
 
 export function DeviceGrid({
-  boxes,
-  hotkeys,
-  onColorChange,
-  onToggleLock,
-  onSaveHotkey,
-  t,
-  language,
-  mode,
-  roundStatus,
-  winnerId,
-  timers,
-  targetBoxId,
-  roundResult,
-  handleModeChange,
-  startRound,
-  successRound,
-  skipRound,
-  resetRound,
-  unregisterDevice,
+  boxes, hotkeys, onColorChange, onToggleLock, onSaveHotkey,
+  t, language, mode, roundStatus, winnerId, timers, targetBoxId, roundResult,
+  handleModeChange, startRound, successRound, skipRound, resetRound, unregisterDevice,
+  // Simon
+  simonSequence, simonCurrentStep, simonPhase,
+  simonStartSteps, setSimonStartSteps, simonGrowSteps, setSimonGrowSteps,
+  simonRound, startSimonRound, simonAdvance,
+  // Hot Potato
+  hotBoxId,
+  // Fastest Finger
+  ffPhase, ffDisqualified, ffReactionMs, startFastestFinger,
+  // Whack-a-Mole
+  moleBoxId, moleScore, moleMisses, moleScoreLimit, setMoleScoreLimit,
+  moleTimeLimit, setMoleTimeLimit, moleInterval, setMoleInterval, moleTimeRemaining, startWhackMole,
+  // Elimination
+  elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId,
+  elimEvaluate, elimStartNextRound,
 }: DeviceGridProps) {
   return (
     <main className="flex-1 flex flex-col min-w-0 overflow-y-auto p-8">
@@ -85,6 +126,43 @@ export function DeviceGrid({
         targetBoxId={targetBoxId}
         roundResult={roundResult}
         language={language}
+        // Simon Says
+        simonSequence={simonSequence}
+        simonCurrentStep={simonCurrentStep}
+        simonPhase={simonPhase}
+        setSimonStartSteps={setSimonStartSteps}
+        simonStartSteps={simonStartSteps}
+        simonGrowSteps={simonGrowSteps}
+        setSimonGrowSteps={setSimonGrowSteps}
+        simonRound={simonRound}
+        startSimonRound={startSimonRound}
+        simonAdvance={simonAdvance}
+        // Hot Potato
+        hotBoxId={hotBoxId}
+        // Fastest Finger
+        ffPhase={ffPhase}
+        ffDisqualified={ffDisqualified}
+        ffReactionMs={ffReactionMs}
+        startFastestFinger={startFastestFinger}
+        // Whack-a-Mole
+        moleBoxId={moleBoxId}
+        moleScore={moleScore}
+        moleMisses={moleMisses}
+        moleScoreLimit={moleScoreLimit}
+        setMoleScoreLimit={setMoleScoreLimit}
+        moleTimeLimit={moleTimeLimit}
+        setMoleTimeLimit={setMoleTimeLimit}
+        moleInterval={moleInterval}
+        setMoleInterval={setMoleInterval}
+        moleTimeRemaining={moleTimeRemaining}
+        startWhackMole={startWhackMole}
+        // Elimination
+        elimPressTimestamps={elimPressTimestamps}
+        elimEliminatedIds={elimEliminatedIds}
+        elimRound={elimRound}
+        elimWinnerId={elimWinnerId}
+        elimEvaluate={elimEvaluate}
+        elimStartNextRound={elimStartNextRound}
       />
 
       {/* Device Cards Grid */}

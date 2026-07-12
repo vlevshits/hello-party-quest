@@ -3,18 +3,24 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 export enum OperatingMode {
-  Simple = 0,
-  FirstWin = 1,
-  PressAll = 2,
-  ColorMatch = 3
+  Simple          = 0,
+  FirstWin        = 1,
+  PressAll        = 2,
+  ColorMatch      = 3,
+  Simon           = 4,
+  HotPotato       = 5,
+  FastestFinger   = 6,
+  WhackMole       = 7,
+  Elimination     = 8
 }
 
 export enum RoundStatus {
-  Idle = "IDLE",
-  Active = "ACTIVE",
-  Checking = "CHECKING",
-  Finished = "FINISHED",
-  AllPressed = "ALL_PRESSED"
+  Idle        = "IDLE",
+  Active      = "ACTIVE",
+  Checking    = "CHECKING",
+  Finished    = "FINISHED",
+  AllPressed  = "ALL_PRESSED",
+  Waiting     = "WAITING"   // Fastest Finger get-ready phase
 }
 
 export interface ButtonBox {
@@ -43,6 +49,56 @@ export function useSerialHub() {
   const [timers, setTimers] = useState<Record<number, number>>({});
   const [targetBoxId, setTargetBoxId] = useState<number | null>(null);
   const [roundResult, setRoundResult] = useState<"SUCCESS" | "FAILED" | null>(null);
+
+  // Simon Says
+  const [simonSequence, setSimonSequence] = useState<number[]>([]);
+  const [simonCurrentStep, setSimonCurrentStep] = useState<number>(0);
+  const [simonPhase, setSimonPhase] = useState<"idle" | "playback" | "player">("idle");
+  const [simonStartSteps, setSimonStartSteps] = useState<number>(3);
+  const [simonGrowSteps, setSimonGrowSteps] = useState<boolean>(true);
+  const [simonRound, setSimonRound] = useState<number>(0);
+
+  // Hot Potato
+  const [hotBoxId, setHotBoxId] = useState<number | null>(null);
+
+  // Fastest Finger
+  const [ffPhase, setFfPhase] = useState<"idle" | "waiting" | "active" | "finished">("idle");
+  const [ffDisqualified, setFfDisqualified] = useState<number[]>([]);
+  const [ffReactionMs, setFfReactionMs] = useState<number | null>(null);
+  const ffGoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ffGoStartRef = useRef<number>(0);
+
+  // Whack-a-Mole
+  const [moleBoxId, setMoleBoxId] = useState<number | null>(null);
+  const [moleScore, setMoleScore] = useState<number>(0);
+  const [moleMisses, setMoleMisses] = useState<number>(0);
+  const [moleScoreLimit, setMoleScoreLimit] = useState<number>(10);
+  const [moleTimeLimit, setMoleTimeLimit] = useState<number>(60);
+  const [moleInterval, setMoleInterval] = useState<number>(2.0); // timeout per mole in seconds
+  const [moleTimeRemaining, setMoleTimeRemaining] = useState<number>(60);
+  const moleTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const molePerMoleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const moleScoreLimitRef = useRef(moleScoreLimit);
+  useEffect(() => {
+    moleScoreLimitRef.current = moleScoreLimit;
+  }, [moleScoreLimit]);
+
+  const moleTimeLimitRef = useRef(moleTimeLimit);
+  useEffect(() => {
+    moleTimeLimitRef.current = moleTimeLimit;
+  }, [moleTimeLimit]);
+
+  const moleIntervalRef = useRef(moleInterval);
+  useEffect(() => {
+    moleIntervalRef.current = moleInterval;
+  }, [moleInterval]);
+
+  // Elimination
+  const [elimPressTimestamps, setElimPressTimestamps] = useState<Record<number, number>>({});
+  const [elimEliminatedIds, setElimEliminatedIds] = useState<number[]>([]);
+  const [elimRound, setElimRound] = useState<number>(0);
+  const [elimWinnerId, setElimWinnerId] = useState<number | null>(null);
   
   const showRawLogsRef = useRef(showRawLogs);
   useEffect(() => {
@@ -77,7 +133,13 @@ export function useSerialHub() {
     if (!isConnected) return;
 
     const interval = setInterval(() => {
-      if (modeRef.current !== OperatingMode.Simple && roundStatusRef.current === RoundStatus.Active) {
+      const nonTimedModes = [
+        OperatingMode.Simon, OperatingMode.HotPotato,
+        OperatingMode.FastestFinger, OperatingMode.WhackMole, OperatingMode.Elimination
+      ];
+      if (!nonTimedModes.includes(modeRef.current) &&
+          modeRef.current !== OperatingMode.Simple &&
+          roundStatusRef.current === RoundStatus.Active) {
         setTimers((prev) => {
           const next = { ...prev };
           boxesRef.current.forEach((box) => {
@@ -206,10 +268,14 @@ export function useSerialHub() {
             if (status === "PRESSED") {
               element.className = `${originalBg} ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]`;
               setTimeout(() => { element.className = originalBg; }, 600);
-            } else if (status === "LOCKED") {
+            } else if (status === "LOCKED" || status === "DISQUALIFIED") {
               element.className = `${originalBg} ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]`;
               setTimeout(() => { element.className = originalBg; }, 600);
             }
+          }
+          // Track Fastest Finger disqualified list
+          if (status === "DISQUALIFIED") {
+            setFfDisqualified(prev => prev.includes(box_id) ? prev : [...prev, box_id]);
           }
         }
       );
@@ -263,9 +329,73 @@ export function useSerialHub() {
           }
         } else if (rawLine.startsWith("TARGET_BOX:")) {
           const tId = parseInt(rawLine.split(":")[1], 10);
-          if (!isNaN(tId)) {
-            setTargetBoxId(tId);
+          if (!isNaN(tId)) setTargetBoxId(tId);
+        } else if (rawLine.startsWith("HOT_BOX:")) {
+          const hId = parseInt(rawLine.split(":")[1], 10);
+          if (!isNaN(hId)) setHotBoxId(hId);
+        } else if (rawLine.startsWith("SIMON_STEP:")) {
+          const step = parseInt(rawLine.split(":")[1], 10);
+          if (!isNaN(step)) setSimonCurrentStep(step);
+        } else if (rawLine === "SIMON_PLAYER_TURN") {
+          setSimonPhase("player");
+          setSimonCurrentStep(0);
+        } else if (rawLine.startsWith("MOLE_BOX:")) {
+          const mId = parseInt(rawLine.split(":")[1], 10);
+          if (!isNaN(mId)) {
+            setMoleBoxId(mId);
+            if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
+            molePerMoleTimerRef.current = setTimeout(async () => {
+              await transmitCommand("MOLE_TIMEOUT", "Failed to timeout mole");
+            }, moleIntervalRef.current * 1000);
           }
+        } else if (rawLine === "MOLE_HIT") {
+          if (molePerMoleTimerRef.current) {
+            clearTimeout(molePerMoleTimerRef.current);
+            molePerMoleTimerRef.current = null;
+          }
+          setMoleScore(prev => {
+            const nextScore = prev + 1;
+            if (moleScoreLimitRef.current > 0 && nextScore >= moleScoreLimitRef.current) {
+              setRoundStatus(RoundStatus.Finished);
+              setRoundResult("SUCCESS");
+              transmitCommand("RESET_ROUND", "Mole score limit reached").catch(console.error);
+            } else {
+              setTimeout(async () => {
+                if (roundStatusRef.current === RoundStatus.Active) {
+                  await transmitCommand("MOLE_NEXT", "Failed to send next mole");
+                }
+              }, 500);
+            }
+            return nextScore;
+          });
+          setMoleBoxId(null);
+        } else if (rawLine === "MOLE_MISSED") {
+          if (molePerMoleTimerRef.current) {
+            clearTimeout(molePerMoleTimerRef.current);
+            molePerMoleTimerRef.current = null;
+          }
+          setMoleMisses(prev => prev + 1);
+          setMoleBoxId(null);
+          setTimeout(async () => {
+            if (roundStatusRef.current === RoundStatus.Active) {
+              await transmitCommand("MOLE_NEXT", "Failed to send next mole");
+            }
+          }, 500);
+        } else if (rawLine.startsWith("MOLE_WRONG:")) {
+          const wId = parseInt(rawLine.split(":")[1], 10);
+          // Unlock after 1.5s penalty
+          setTimeout(() => {
+            invoke("send_serial_cmd", { cmd: `UNLOCK:${wId}` }).catch(console.error);
+          }, 1500);
+        } else if (rawLine.startsWith("ELIM_ROUND:")) {
+          const r = parseInt(rawLine.split(":")[1], 10);
+          if (!isNaN(r)) setElimRound(r);
+        } else if (rawLine.startsWith("ELIM_ELIMINATED:")) {
+          const eId = parseInt(rawLine.split(":")[1], 10);
+          if (!isNaN(eId)) setElimEliminatedIds(prev => [...prev, eId]);
+        } else if (rawLine === "ELIM_NEXT_ROUND") {
+          // Host resets for next elimination round
+          setElimPressTimestamps({});
         } else if (rawLine.startsWith("BOX_ID:")) {
           // Parse color update: BOX_ID:1:COLOR:255,0,255 or BOX_ID:1:STATUS:PRESSED
           const colorParts = rawLine.split(":");
@@ -280,10 +410,20 @@ export function useSerialHub() {
                 const hex = x.toString(16);
                 return hex.length === 1 ? "0" + hex : hex;
               }).join("");
-              
               setBoxes((prev) =>
                 prev.map((box) => box.id === boxId ? { ...box, color: hexColor } : box)
               );
+            }
+          } else if (colorParts.length >= 4 && colorParts[0] === "BOX_ID" && colorParts[2] === "PRESS_TIME") {
+            // Elimination / Fastest Finger press timestamp
+            const boxId = parseInt(colorParts[1], 10);
+            const ms = parseInt(colorParts[3], 10);
+            if (!isNaN(boxId) && !isNaN(ms)) {
+              setElimPressTimestamps(prev => ({ ...prev, [boxId]: ms }));
+              if (modeRef.current === OperatingMode.FastestFinger) {
+                const elapsed = ffGoStartRef.current > 0 ? Date.now() - ffGoStartRef.current : null;
+                if (elapsed !== null) setFfReactionMs(elapsed);
+              }
             }
           }
         }
@@ -387,6 +527,25 @@ export function useSerialHub() {
 
   const handleModeChange = async (newMode: OperatingMode) => {
     setMode(newMode);
+    // Reset all new-mode state
+    setHotBoxId(null);
+    setFfPhase("idle");
+    setFfDisqualified([]);
+    setFfReactionMs(null);
+    setMoleBoxId(null);
+    setMoleScore(0);
+    setMoleMisses(0);
+    setSimonSequence([]);
+    setSimonCurrentStep(0);
+    setSimonPhase("idle");
+    setSimonRound(0);
+    setElimPressTimestamps({});
+    setElimEliminatedIds([]);
+    setElimRound(0);
+    setElimWinnerId(null);
+    if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
+    if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
+    if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
     await transmitCommand(`SET_MODE:${newMode}`, "Failed to change mode");
   };
 
@@ -394,6 +553,16 @@ export function useSerialHub() {
     setTimers({});
     setTargetBoxId(null);
     setRoundResult(null);
+    setHotBoxId(null);
+    setFfDisqualified([]);
+    setFfReactionMs(null);
+    setMoleBoxId(null);
+    setMoleScore(0);
+    setMoleMisses(0);
+    setElimPressTimestamps({});
+    if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
+    if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
+    if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
     await transmitCommand("START_ROUND", "Failed to start round");
   };
 
@@ -409,6 +578,16 @@ export function useSerialHub() {
     setTimers({});
     setTargetBoxId(null);
     setRoundResult(null);
+    setHotBoxId(null);
+    setFfDisqualified([]);
+    setFfReactionMs(null);
+    setMoleBoxId(null);
+    setMoleScore(0);
+    setMoleMisses(0);
+    setElimPressTimestamps({});
+    if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
+    if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
+    if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
     await transmitCommand("RESET_ROUND", "Failed to reset round");
   };
 
@@ -417,6 +596,95 @@ export function useSerialHub() {
     if (!isConnected) {
       setBoxes((prev) => prev.filter((b) => b.id !== boxId));
     }
+  };
+
+  // ── Simon Says ──────────────────────────────────────────────────────────────
+  const startSimonRound = async () => {
+    const newRound = simonRound + 1;
+    setSimonRound(newRound);
+    const stepCount = simonGrowSteps ? simonStartSteps + (newRound - 1) : simonStartSteps;
+    const activeBoxIds = boxes.map(b => b.id);
+    if (activeBoxIds.length === 0) return;
+    const seq: number[] = [];
+    for (let i = 0; i < stepCount; i++) {
+      seq.push(activeBoxIds[Math.floor(Math.random() * activeBoxIds.length)]);
+    }
+    setSimonSequence(seq);
+    setSimonCurrentStep(0);
+    setSimonPhase("playback");
+    setRoundResult(null);
+    setTimers({});
+    await transmitCommand("START_ROUND", "Failed to start Simon round");
+    await transmitCommand(`SIMON_START:${seq.join(",")}`, "Failed to send Simon sequence");
+  };
+
+  const simonAdvance = async () => {
+    await transmitCommand("SIMON_ADVANCE", "Failed to advance Simon");
+  };
+
+  // ── Fastest Finger ──────────────────────────────────────────────────────────
+  const startFastestFinger = async () => {
+    setFfPhase("waiting");
+    setFfDisqualified([]);
+    setFfReactionMs(null);
+    setRoundResult(null);
+    await transmitCommand("START_ROUND", "Failed to start Fastest Finger");
+    // Random delay 1500–5000ms then send GO
+    const delay = 1500 + Math.random() * 3500;
+    ffGoTimerRef.current = setTimeout(async () => {
+      setFfPhase("active");
+      ffGoStartRef.current = Date.now();
+      await transmitCommand("FASTEST_FINGER_GO", "Failed to send GO");
+    }, delay);
+  };
+
+  // ── Whack-a-Mole ────────────────────────────────────────────────────────────
+  const startWhackMole = async () => {
+    setMoleScore(0);
+    setMoleMisses(0);
+    setMoleBoxId(null);
+    setRoundResult(null);
+    setMoleTimeRemaining(moleTimeLimit);
+    await transmitCommand("START_ROUND", "Failed to start Whack-a-Mole");
+    // Send first mole after short delay
+    setTimeout(async () => {
+      await transmitCommand("MOLE_NEXT", "Failed to send first mole");
+    }, 800);
+    // Countdown timer (if time limit > 0)
+    if (moleTimeLimit > 0) {
+      if (moleTimerRef.current) clearInterval(moleTimerRef.current);
+      moleTimerRef.current = setInterval(() => {
+        setMoleTimeRemaining(prev => {
+          if (prev <= 1) {
+            clearInterval(moleTimerRef.current!);
+            moleTimerRef.current = null;
+            setRoundStatus(RoundStatus.Finished);
+            transmitCommand("RESET_ROUND", "Mole time expired");
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+  };
+
+  const nextMole = async () => {
+    await transmitCommand("MOLE_NEXT", "Failed to send next mole");
+  };
+
+  // ── Elimination ─────────────────────────────────────────────────────────────
+  const elimEvaluate = async () => {
+    // Find which box was slowest (highest press timestamp)
+    const entries = Object.entries(elimPressTimestamps).map(([id, ts]) => ({ id: Number(id), ts }));
+    if (entries.length === 0) return;
+    entries.sort((a, b) => b.ts - a.ts); // descending
+    const slowestId = entries[0].id;
+    await transmitCommand(`ELIM_LOCK:${slowestId}`, "Failed to eliminate player");
+  };
+
+  const elimStartNextRound = async () => {
+    setElimPressTimestamps({});
+    await transmitCommand("START_ROUND", "Failed to start next Elimination round");
   };
 
   return {
@@ -453,6 +721,51 @@ export function useSerialHub() {
     successRound,
     skipRound,
     resetRound,
-    unregisterDevice
+    unregisterDevice,
+
+    // Simon Says
+    simonSequence,
+    simonCurrentStep,
+    simonPhase,
+    setSimonPhase,
+    simonStartSteps,
+    setSimonStartSteps,
+    simonGrowSteps,
+    setSimonGrowSteps,
+    simonRound,
+    startSimonRound,
+    simonAdvance,
+
+    // Hot Potato
+    hotBoxId,
+
+    // Fastest Finger
+    ffPhase,
+    ffDisqualified,
+    ffReactionMs,
+    startFastestFinger,
+
+    // Whack-a-Mole
+    moleBoxId,
+    moleScore,
+    moleMisses,
+    moleScoreLimit,
+    setMoleScoreLimit,
+    moleTimeLimit,
+    setMoleTimeLimit,
+    moleInterval,
+    setMoleInterval,
+    moleTimeRemaining,
+    startWhackMole,
+    nextMole,
+
+    // Elimination
+    elimPressTimestamps,
+    elimEliminatedIds,
+    elimRound,
+    elimWinnerId,
+    setElimWinnerId,
+    elimEvaluate,
+    elimStartNextRound,
   };
 }

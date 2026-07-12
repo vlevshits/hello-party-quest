@@ -36,7 +36,49 @@ function App() {
     successRound,
     skipRound,
     resetRound,
-    unregisterDevice
+    unregisterDevice,
+
+    // Simon Says
+    simonSequence,
+    simonCurrentStep,
+    simonPhase,
+    simonStartSteps,
+    setSimonStartSteps,
+    simonGrowSteps,
+    setSimonGrowSteps,
+    simonRound,
+    startSimonRound,
+    simonAdvance,
+
+    // Hot Potato
+    hotBoxId,
+
+    // Fastest Finger
+    ffPhase,
+    ffDisqualified,
+    ffReactionMs,
+    startFastestFinger,
+
+    // Whack-a-Mole
+    moleBoxId,
+    moleScore,
+    moleMisses,
+    moleScoreLimit,
+    setMoleScoreLimit,
+    moleTimeLimit,
+    setMoleTimeLimit,
+    moleInterval,
+    setMoleInterval,
+    moleTimeRemaining,
+    startWhackMole,
+
+    // Elimination
+    elimPressTimestamps,
+    elimEliminatedIds,
+    elimRound,
+    elimWinnerId,
+    elimEvaluate,
+    elimStartNextRound,
   } = useSerialHub();
 
   const { language, setLanguage, t } = useI18n();
@@ -103,6 +145,43 @@ function App() {
           skipRound={skipRound}
           resetRound={resetRound}
           unregisterDevice={unregisterDevice}
+          // Simon Says
+          simonSequence={simonSequence}
+          simonCurrentStep={simonCurrentStep}
+          simonPhase={simonPhase}
+          simonStartSteps={simonStartSteps}
+          setSimonStartSteps={setSimonStartSteps}
+          simonGrowSteps={simonGrowSteps}
+          setSimonGrowSteps={setSimonGrowSteps}
+          simonRound={simonRound}
+          startSimonRound={startSimonRound}
+          simonAdvance={simonAdvance}
+          // Hot Potato
+          hotBoxId={hotBoxId}
+          // Fastest Finger
+          ffPhase={ffPhase}
+          ffDisqualified={ffDisqualified}
+          ffReactionMs={ffReactionMs}
+          startFastestFinger={startFastestFinger}
+          // Whack-a-Mole
+          moleBoxId={moleBoxId}
+          moleScore={moleScore}
+          moleMisses={moleMisses}
+          moleScoreLimit={moleScoreLimit}
+          setMoleScoreLimit={setMoleScoreLimit}
+          moleTimeLimit={moleTimeLimit}
+          setMoleTimeLimit={setMoleTimeLimit}
+          moleInterval={moleInterval}
+          setMoleInterval={setMoleInterval}
+          moleTimeRemaining={moleTimeRemaining}
+          startWhackMole={startWhackMole}
+          // Elimination
+          elimPressTimestamps={elimPressTimestamps}
+          elimEliminatedIds={elimEliminatedIds}
+          elimRound={elimRound}
+          elimWinnerId={elimWinnerId}
+          elimEvaluate={elimEvaluate}
+          elimStartNextRound={elimStartNextRound}
         />
       </div>
     </div>

@@ -33,6 +33,26 @@ OperatingMode currentMode = MODE_SIMPLE;
 RoundState roundState = ROUND_IDLE;
 int winnerBoxId = -1;
 
+// ── Simon Says ────────────────────────────────────────────────────────────────
+uint8_t simonSequence[SIMON_MAX_SEQ];
+int     simonSeqLen        = 0;
+int     simonCurrentStep   = 0;
+bool    simonPlayerTurn    = false;  // false = playback, true = player replicates
+
+// ── Hot Potato ────────────────────────────────────────────────────────────────
+int hotBoxId = -1;
+
+// ── Fastest Finger ────────────────────────────────────────────────────────────
+bool ffWaiting = false;  // true = pre-GO (get-ready) phase
+
+// ── Whack-a-Mole ─────────────────────────────────────────────────────────────
+int moleBoxId = -1;
+
+// ── Elimination ──────────────────────────────────────────────────────────────
+// Press timestamps stored per-slot; 0 = not yet pressed this round
+unsigned long elimPressTime[MAX_DEVICES];
+int           elimRound = 0;
+
 void saveMode() {
     preferences.begin("receiver-hub", false);
     preferences.putUChar("mode", (uint8_t)currentMode);
@@ -80,6 +100,7 @@ void loadRegistry() {
         registry[i].box_id = 0;
         registry[i].active = false;
         registry[i].locked = false;
+        registry[i].eliminated = false;
         registry[i].r = 0;
         registry[i].g = 128;
         registry[i].b = 255;
@@ -353,13 +374,169 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
             } else {
                 // Ignore or respond locked
                 registry[idx].locked = true;
+                registry[idx].temp_r = 0; registry[idx].temp_g = 0; registry[idx].temp_b = 0;
+                registry[idx].use_temp_color = true;
+                saveDevice(idx);
                 sendConfigToBox(idx);
                 Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
             }
         }
+        else if (currentMode == MODE_SIMON) {
+            if (roundState == ROUND_ACTIVE && simonPlayerTurn && packet.status == 1 && !registry[idx].locked) {
+                uint8_t expected = simonSequence[simonCurrentStep];
+                if (assigned_id == expected) {
+                    // Correct step!
+                    registry[idx].use_temp_color = true;
+                    registry[idx].temp_r = 0; registry[idx].temp_g = 255; registry[idx].temp_b = 0;
+                    sendConfigToBox(idx);
+                    Serial.printf("BOX_ID:%d:COLOR:0,255,0\n", assigned_id);
+                    Serial.printf("BOX_ID:%d:STATUS:PRESSED\n", assigned_id);
+                    simonCurrentStep++;
+                    if (simonCurrentStep >= simonSeqLen) {
+                        // Sequence complete — player wins!
+                        winnerBoxId = assigned_id;
+                        roundState = ROUND_FINISHED;
+                        Serial.printf("ROUND_STATUS:FINISHED:WINNER:%d\n", winnerBoxId);
+                    } else {
+                        Serial.printf("SIMON_STEP:%d\n", simonCurrentStep);
+                    }
+                } else {
+                    // Wrong step — failure!
+                    roundState = ROUND_FINISHED;
+                    Serial.printf("BOX_ID:%d:STATUS:FAILED\n", assigned_id);
+                    lockAllActive();
+                    for (int i = 0; i < deviceCount; i++) {
+                        if (registry[i].active) Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
+                    }
+                    Serial.println("ROUND_STATUS:FINISHED:FAILED");
+                }
+            } else {
+                // During playback or already locked — just send config
+                sendConfigToBox(idx);
+            }
+        }
+        else if (currentMode == MODE_HOT_POTATO) {
+            if (roundState == ROUND_ACTIVE && packet.status == 1 && !registry[idx].locked) {
+                if (assigned_id == (uint8_t)hotBoxId) {
+                    // Pressed the hot potato — you lose!
+                    roundState = ROUND_FINISHED;
+                    winnerBoxId = -1;
+                    Serial.printf("BOX_ID:%d:STATUS:FAILED\n", assigned_id);
+                    lockAllActive();
+                    for (int i = 0; i < deviceCount; i++) {
+                        if (registry[i].active) Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
+                    }
+                    Serial.println("ROUND_STATUS:FINISHED:FAILED");
+                } else {
+                    // Safe box — lock it (eliminated from round)
+                    registry[idx].locked = true;
+                    registry[idx].use_temp_color = true;
+                    registry[idx].temp_r = 0; registry[idx].temp_g = 0; registry[idx].temp_b = 0;
+                    saveDevice(idx);
+                    sendConfigToBox(idx);
+                    Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
+                    // Check if only the hot box remains
+                    bool onlyHotLeft = true;
+                    for (int i = 0; i < deviceCount; i++) {
+                        if (registry[i].active && !registry[i].locked && registry[i].box_id != (uint8_t)hotBoxId) {
+                            onlyHotLeft = false;
+                            break;
+                        }
+                    }
+                    if (onlyHotLeft) {
+                        roundState = ROUND_FINISHED;
+                        winnerBoxId = hotBoxId;
+                        int hIdx = findDeviceIndex((uint8_t)hotBoxId);
+                        if (hIdx != -1) {
+                            registry[hIdx].locked = true;
+                            registry[hIdx].temp_r = 255; registry[hIdx].temp_g = 0; registry[hIdx].temp_b = 0;
+                            sendConfigToBox(hIdx);
+                            Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", hotBoxId);
+                        }
+                        Serial.printf("ROUND_STATUS:FINISHED:WINNER:%d\n", winnerBoxId);
+                    }
+                }
+            } else {
+                sendConfigToBox(idx);
+            }
+        }
+        else if (currentMode == MODE_FASTEST_FINGER) {
+            if (ffWaiting && packet.status == 1) {
+                // False start — permanent disqualification
+                registry[idx].locked = true;
+                registry[idx].use_temp_color = true;
+                registry[idx].temp_r = 255; registry[idx].temp_g = 0; registry[idx].temp_b = 0;
+                saveDevice(idx);
+                sendConfigToBox(idx);
+                Serial.printf("BOX_ID:%d:STATUS:DISQUALIFIED\n", assigned_id);
+            } else if (!ffWaiting && roundState == ROUND_ACTIVE && packet.status == 1 && !registry[idx].locked) {
+                // Valid press — this player wins!
+                unsigned long now = millis();
+                winnerBoxId = assigned_id;
+                roundState = ROUND_FINISHED;
+                Serial.printf("BOX_ID:%d:PRESS_TIME:%lu\n", assigned_id, now);
+                Serial.printf("BOX_ID:%d:STATUS:PRESSED\n", assigned_id);
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active && registry[i].box_id != (uint8_t)winnerBoxId) {
+                        registry[i].locked = true;
+                        registry[i].use_temp_color = true;
+                        registry[i].temp_r = 0; registry[i].temp_g = 0; registry[i].temp_b = 0;
+                        saveDevice(i);
+                        sendConfigToBox(i);
+                        Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
+                    }
+                }
+                Serial.printf("ROUND_STATUS:FINISHED:WINNER:%d\n", winnerBoxId);
+            }
+        }
+        else if (currentMode == MODE_WHACK_MOLE) {
+            if (roundState == ROUND_ACTIVE && packet.status == 1) {
+                if (assigned_id == (uint8_t)moleBoxId) {
+                    // Hit the mole!
+                    registry[idx].use_temp_color = true;
+                    registry[idx].temp_r = 0; registry[idx].temp_g = 0; registry[idx].temp_b = 0;
+                    sendConfigToBox(idx);
+                    Serial.printf("BOX_ID:%d:COLOR:0,0,0\n", assigned_id);
+                    Serial.printf("BOX_ID:%d:STATUS:PRESSED\n", assigned_id);
+                    moleBoxId = -1;
+                    Serial.println("MOLE_HIT");
+                } else {
+                    // Wrong box — brief lock penalty
+                    registry[idx].locked = true;
+                    registry[idx].use_temp_color = true;
+                    registry[idx].temp_r = 255; registry[idx].temp_g = 0; registry[idx].temp_b = 0;
+                    sendConfigToBox(idx);
+                    Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", assigned_id);
+                    Serial.printf("MOLE_WRONG:%d\n", assigned_id);
+                }
+            }
+        }
+        else if (currentMode == MODE_ELIMINATION) {
+            if (roundState == ROUND_ACTIVE && packet.status == 1 && !registry[idx].locked && !registry[idx].eliminated) {
+                unsigned long now = millis();
+                elimPressTime[idx] = now;
+                registry[idx].locked = true;
+                registry[idx].use_temp_color = true;
+                registry[idx].temp_r = 0; registry[idx].temp_g = 80; registry[idx].temp_b = 0;
+                saveDevice(idx);
+                sendConfigToBox(idx);
+                Serial.printf("BOX_ID:%d:PRESS_TIME:%lu\n", assigned_id, now);
+                Serial.printf("BOX_ID:%d:STATUS:PRESSED\n", assigned_id);
+                // Check if all non-eliminated active players have pressed
+                bool allPressed = true;
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active && !registry[i].eliminated && elimPressTime[i] == 0) {
+                        allPressed = false;
+                        break;
+                    }
+                }
+                if (allPressed) {
+                    Serial.println("ROUND_STATUS:ALL_PRESSED");
+                }
+            }
+        }
     }
 }
-
 void handleSerialInput() {
     static String inputBuffer = "";
     while (Serial.available()) {
@@ -448,25 +625,30 @@ void processCommand(const String& cmd) {
         roundState = ROUND_IDLE;
         winnerBoxId = -1;
         targetBoxId = -1;
+        hotBoxId    = -1;
+        moleBoxId   = -1;
+        ffWaiting   = false;
+        simonSeqLen = 0;
+        simonCurrentStep = 0;
+        simonPlayerTurn  = false;
+        memset(elimPressTime, 0, sizeof(elimPressTime));
         
-        // Reset all locks and temp colors when changing mode to start fresh
+        // Reset all locks and temp colors when changing mode
+        bool useTemp = (currentMode != MODE_SIMPLE && currentMode != MODE_FIRST_WIN && currentMode != MODE_PRESS_ALL);
         for (int i = 0; i < deviceCount; i++) {
             if (registry[i].active) {
                 registry[i].locked = false;
-                if (currentMode == MODE_COLOR_MATCH) {
-                    registry[i].use_temp_color = true;
+                registry[i].eliminated = false;
+                registry[i].use_temp_color = useTemp;
+                if (useTemp) {
                     registry[i].temp_r = 0;
                     registry[i].temp_g = 0;
                     registry[i].temp_b = 0;
-                } else {
-                    registry[i].use_temp_color = false;
                 }
                 saveDevice(i);
                 sendConfigToBox(i);
-                
-                // Report current color and status back to host
-                if (registry[i].use_temp_color) {
-                    Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].temp_r, registry[i].temp_g, registry[i].temp_b);
+                if (useTemp) {
+                    Serial.printf("BOX_ID:%d:COLOR:0,0,0\n", registry[i].box_id);
                 } else {
                     Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
                 }
@@ -480,7 +662,14 @@ void processCommand(const String& cmd) {
         roundState = ROUND_ACTIVE;
         winnerBoxId = -1;
         targetBoxId = -1;
-        
+        hotBoxId    = -1;
+        moleBoxId   = -1;
+        ffWaiting   = false;
+        simonSeqLen = 0;
+        simonCurrentStep = 0;
+        simonPlayerTurn  = false;
+        memset(elimPressTime, 0, sizeof(elimPressTime));
+
         if (currentMode == MODE_COLOR_MATCH) {
             // Count active devices
             int activeCount = 0;
@@ -491,17 +680,13 @@ void processCommand(const String& cmd) {
             if (activeCount > 0) {
                 // Shuffle colors using Fisher-Yates and esp_random
                 int colorIndices[NUM_BRIGHT_COLORS];
-                for (int i = 0; i < NUM_BRIGHT_COLORS; i++) {
-                    colorIndices[i] = i;
-                }
+                for (int i = 0; i < NUM_BRIGHT_COLORS; i++) colorIndices[i] = i;
                 for (int i = NUM_BRIGHT_COLORS - 1; i > 0; i--) {
                     int j = esp_random() % (i + 1);
                     int temp = colorIndices[i];
                     colorIndices[i] = colorIndices[j];
                     colorIndices[j] = temp;
                 }
-                
-                // Assign shuffled colors to active devices
                 int activeIdx = 0;
                 for (int i = 0; i < deviceCount; i++) {
                     if (registry[i].active) {
@@ -513,8 +698,6 @@ void processCommand(const String& cmd) {
                         activeIdx++;
                     }
                 }
-                
-                // Select target box ID
                 int targetActiveIdx = esp_random() % activeCount;
                 int currentActiveIdx = 0;
                 for (int i = 0; i < deviceCount; i++) {
@@ -527,24 +710,117 @@ void processCommand(const String& cmd) {
                     }
                 }
             }
-            
-            // Unlock and configure all active devices
             for (int i = 0; i < deviceCount; i++) {
                 if (registry[i].active) {
                     registry[i].locked = false;
                     saveDevice(i);
                     sendConfigToBox(i);
-                    
-                    // Report color and status back to host
                     Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].temp_r, registry[i].temp_g, registry[i].temp_b);
                     Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
                 }
             }
-            
-            if (targetBoxId != -1) {
-                Serial.printf("TARGET_BOX:%d\n", targetBoxId);
+            if (targetBoxId != -1) Serial.printf("TARGET_BOX:%d\n", targetBoxId);
+            Serial.println("ROUND_STATUS:ACTIVE");
+
+        } else if (currentMode == MODE_HOT_POTATO) {
+            // Pick a random active box as the "hot potato"
+            int activeCount = 0;
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) activeCount++;
+            }
+            if (activeCount > 0) {
+                int hotIdx = esp_random() % activeCount;
+                int cur = 0;
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active) {
+                        if (cur == hotIdx) { hotBoxId = registry[i].box_id; break; }
+                        cur++;
+                    }
+                }
+            }
+            // Turn all boxes white
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) {
+                    registry[i].locked = false;
+                    registry[i].use_temp_color = true;
+                    registry[i].temp_r = 255; registry[i].temp_g = 255; registry[i].temp_b = 255;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    Serial.printf("BOX_ID:%d:COLOR:255,255,255\n", registry[i].box_id);
+                    Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                }
+            }
+            if (hotBoxId != -1) Serial.printf("HOT_BOX:%d\n", hotBoxId);
+            Serial.println("ROUND_STATUS:ACTIVE");
+
+        } else if (currentMode == MODE_FASTEST_FINGER) {
+            // Get-ready phase: all boxes red
+            ffWaiting = true;
+            roundState = ROUND_WAITING;
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) {
+                    registry[i].locked = false;
+                    registry[i].use_temp_color = true;
+                    registry[i].temp_r = 255; registry[i].temp_g = 0; registry[i].temp_b = 0;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    Serial.printf("BOX_ID:%d:COLOR:255,0,0\n", registry[i].box_id);
+                    Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                }
+            }
+            Serial.println("ROUND_STATUS:WAITING");
+
+        } else if (currentMode == MODE_SIMON) {
+            // Host app generates sequence and will send SIMON_START; just reset and turn off
+            simonPlayerTurn = false;
+            simonSeqLen = 0;
+            simonCurrentStep = 0;
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) {
+                    registry[i].locked = false;
+                    registry[i].use_temp_color = true;
+                    registry[i].temp_r = 0; registry[i].temp_g = 0; registry[i].temp_b = 0;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    Serial.printf("BOX_ID:%d:COLOR:0,0,0\n", registry[i].box_id);
+                    Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                }
             }
             Serial.println("ROUND_STATUS:ACTIVE");
+
+        } else if (currentMode == MODE_WHACK_MOLE) {
+            // Unlock all, turn off; host will send MOLE_NEXT
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) {
+                    registry[i].locked = false;
+                    registry[i].use_temp_color = true;
+                    registry[i].temp_r = 0; registry[i].temp_g = 0; registry[i].temp_b = 0;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    Serial.printf("BOX_ID:%d:COLOR:0,0,0\n", registry[i].box_id);
+                    Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                }
+            }
+            Serial.println("ROUND_STATUS:ACTIVE");
+
+        } else if (currentMode == MODE_ELIMINATION) {
+            elimRound++;
+            memset(elimPressTime, 0, sizeof(elimPressTime));
+            // Unlock all non-eliminated active boxes; green
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active && !registry[i].eliminated) {
+                    registry[i].locked = false;
+                    registry[i].use_temp_color = true;
+                    registry[i].temp_r = 0; registry[i].temp_g = 200; registry[i].temp_b = 0;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    Serial.printf("BOX_ID:%d:COLOR:0,200,0\n", registry[i].box_id);
+                    Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                }
+            }
+            Serial.printf("ELIM_ROUND:%d\n", elimRound);
+            Serial.println("ROUND_STATUS:ACTIVE");
+
         } else {
             // Unlock all active button boxes and ensure use_temp_color is false
             for (int i = 0; i < deviceCount; i++) {
@@ -553,15 +829,158 @@ void processCommand(const String& cmd) {
                     registry[i].use_temp_color = false;
                     saveDevice(i);
                     sendConfigToBox(i);
-                    
-                    // Report color and status back to host
                     Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
                     Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
                 }
             }
             Serial.println("ROUND_STATUS:ACTIVE");
         }
-    } else if (cmd == "ROUND_SUCCESS") {
+    } else if (cmd == "FASTEST_FINGER_GO") {
+        if (currentMode == MODE_FASTEST_FINGER) {
+            ffWaiting = false;
+            roundState = ROUND_ACTIVE;
+            // Turn all non-disqualified (non-locked) boxes green
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active && !registry[i].locked) {
+                    registry[i].use_temp_color = true;
+                    registry[i].temp_r = 0; registry[i].temp_g = 255; registry[i].temp_b = 0;
+                    sendConfigToBox(i);
+                    Serial.printf("BOX_ID:%d:COLOR:0,255,0\n", registry[i].box_id);
+                }
+            }
+            Serial.println("ROUND_STATUS:ACTIVE");
+        }
+    } else if (cmd.startsWith("SIMON_START:")) {
+        // SIMON_START:<id1>,<id2>,...
+        String seqStr = cmd.substring(12);
+        simonSeqLen = 0;
+        simonCurrentStep = 0;
+        simonPlayerTurn = false;
+        int start = 0;
+        while (start < (int)seqStr.length() && simonSeqLen < SIMON_MAX_SEQ) {
+            int comma = seqStr.indexOf(',', start);
+            if (comma == -1) comma = seqStr.length();
+            int boxId = seqStr.substring(start, comma).toInt();
+            simonSequence[simonSeqLen++] = (uint8_t)boxId;
+            start = comma + 1;
+        }
+        // Light up the first box in the sequence
+        if (simonSeqLen > 0 && currentMode == MODE_SIMON) {
+            int firstIdx = findDeviceIndex(simonSequence[0]);
+            if (firstIdx != -1) {
+                // Light this box yellow (255,255,0)
+                registry[firstIdx].use_temp_color = true;
+                registry[firstIdx].temp_r = 255; registry[firstIdx].temp_g = 255; registry[firstIdx].temp_b = 0;
+                sendConfigToBox(firstIdx);
+                Serial.printf("BOX_ID:%d:COLOR:255,255,0\n", registry[firstIdx].box_id);
+            }
+            Serial.println("SIMON_STEP:0");
+        }
+    } else if (cmd == "SIMON_ADVANCE") {
+        // Advance to next step in Simon playback, or switch to player turn
+        if (currentMode == MODE_SIMON && !simonPlayerTurn) {
+            // Turn off current step's light
+            if (simonCurrentStep < simonSeqLen) {
+                int curIdx = findDeviceIndex(simonSequence[simonCurrentStep]);
+                if (curIdx != -1) {
+                    registry[curIdx].use_temp_color = true;
+                    registry[curIdx].temp_r = 0; registry[curIdx].temp_g = 0; registry[curIdx].temp_b = 0;
+                    sendConfigToBox(curIdx);
+                    Serial.printf("BOX_ID:%d:COLOR:0,0,0\n", registry[curIdx].box_id);
+                }
+            }
+            simonCurrentStep++;
+            if (simonCurrentStep < simonSeqLen) {
+                // Light next step
+                int nextIdx = findDeviceIndex(simonSequence[simonCurrentStep]);
+                if (nextIdx != -1) {
+                    registry[nextIdx].use_temp_color = true;
+                    registry[nextIdx].temp_r = 255; registry[nextIdx].temp_g = 255; registry[nextIdx].temp_b = 0;
+                    sendConfigToBox(nextIdx);
+                    Serial.printf("BOX_ID:%d:COLOR:255,255,0\n", registry[nextIdx].box_id);
+                }
+                Serial.printf("SIMON_STEP:%d\n", simonCurrentStep);
+            } else {
+                // Playback done — player's turn
+                simonPlayerTurn = true;
+                simonCurrentStep = 0;
+                Serial.println("SIMON_PLAYER_TURN");
+            }
+        }
+    } else if (cmd == "MOLE_NEXT") {
+        if (currentMode == MODE_WHACK_MOLE && roundState == ROUND_ACTIVE) {
+            // Turn off previous mole
+            if (moleBoxId != -1) {
+                int prevIdx = findDeviceIndex((uint8_t)moleBoxId);
+                if (prevIdx != -1) {
+                    registry[prevIdx].use_temp_color = true;
+                    registry[prevIdx].temp_r = 0; registry[prevIdx].temp_g = 0; registry[prevIdx].temp_b = 0;
+                    sendConfigToBox(prevIdx);
+                    Serial.printf("BOX_ID:%d:COLOR:0,0,0\n", registry[prevIdx].box_id);
+                }
+            }
+            // Pick a new random active non-locked box
+            int candidates[MAX_DEVICES], count = 0;
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active && !registry[i].locked) candidates[count++] = i;
+            }
+            if (count > 0) {
+                int pick = candidates[esp_random() % count];
+                moleBoxId = registry[pick].box_id;
+                registry[pick].use_temp_color = true;
+                registry[pick].temp_r = 255; registry[pick].temp_g = 200; registry[pick].temp_b = 0;
+                sendConfigToBox(pick);
+                Serial.printf("BOX_ID:%d:COLOR:255,200,0\n", registry[pick].box_id);
+                Serial.printf("MOLE_BOX:%d\n", moleBoxId);
+            } else {
+                moleBoxId = -1;
+            }
+        }
+    } else if (cmd == "MOLE_TIMEOUT") {
+        if (currentMode == MODE_WHACK_MOLE && moleBoxId != -1) {
+            int mIdx = findDeviceIndex((uint8_t)moleBoxId);
+            if (mIdx != -1) {
+                registry[mIdx].use_temp_color = true;
+                registry[mIdx].temp_r = 0; registry[mIdx].temp_g = 0; registry[mIdx].temp_b = 0;
+                sendConfigToBox(mIdx);
+                Serial.printf("BOX_ID:%d:COLOR:0,0,0\n", registry[mIdx].box_id);
+            }
+            moleBoxId = -1;
+            Serial.println("MOLE_MISSED");
+        }
+    } else if (cmd.startsWith("ELIM_LOCK:")) {
+        int box_id = cmd.substring(10).toInt();
+        int eIdx = findDeviceIndex((uint8_t)box_id);
+        if (eIdx != -1) {
+            registry[eIdx].eliminated = true;
+            registry[eIdx].locked = true;
+            registry[eIdx].use_temp_color = true;
+            registry[eIdx].temp_r = 0; registry[eIdx].temp_g = 0; registry[eIdx].temp_b = 0;
+            saveDevice(eIdx);
+            sendConfigToBox(eIdx);
+            Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", box_id);
+            Serial.printf("ELIM_ELIMINATED:%d\n", box_id);
+            // Check how many non-eliminated active players remain
+            int remaining = 0;
+            int lastId = -1;
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active && !registry[i].eliminated) {
+                    remaining++;
+                    lastId = registry[i].box_id;
+                }
+            }
+            if (remaining <= 1) {
+                roundState = ROUND_FINISHED;
+                winnerBoxId = lastId;
+                if (lastId != -1) {
+                    Serial.printf("ROUND_STATUS:FINISHED:WINNER:%d\n", lastId);
+                } else {
+                    Serial.println("ROUND_STATUS:FINISHED");
+                }
+            } else {
+                Serial.println("ELIM_NEXT_ROUND");
+            }
+        }
         if (currentMode == MODE_FIRST_WIN && roundState == ROUND_CHECKING) {
             roundState = ROUND_FINISHED;
             
@@ -729,6 +1148,7 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
             registry[idx].box_id = assigned_id;
             registry[idx].active = false;
             registry[idx].locked = false;
+            registry[idx].eliminated = false;
             registry[idx].temp_r = 0;
             registry[idx].temp_g = 0;
             registry[idx].temp_b = 0;
@@ -794,14 +1214,45 @@ void sendConfigToBox(int devIdx) {
         packet.g = registry[devIdx].temp_g;
         packet.b = registry[devIdx].temp_b;
     } else {
-        packet.r = registry[devIdx].r;
-        packet.g = registry[devIdx].g;
-        packet.b = registry[devIdx].b;
+        // For new game modes in standby, show off (0,0,0) instead of idle color
+        bool newModeStandby = (currentMode >= MODE_SIMON) &&
+                              (roundState == ROUND_IDLE || roundState == ROUND_FINISHED || roundState == ROUND_WAITING);
+        if (newModeStandby && !registry[devIdx].locked) {
+            packet.r = 0; packet.g = 0; packet.b = 0;
+        } else {
+            packet.r = registry[devIdx].r;
+            packet.g = registry[devIdx].g;
+            packet.b = registry[devIdx].b;
+        }
     }
     packet.assigned_id = registry[devIdx].box_id;
     
     esp_err_t result = esp_now_send(registry[devIdx].mac, (uint8_t *)&packet, sizeof(packet));
     if (result != ESP_OK) {
         // Handle send error if necessary
+    }
+}
+
+// ── Shared helpers ────────────────────────────────────────────────────────────
+
+void lockAllActive() {
+    for (int i = 0; i < deviceCount; i++) {
+        if (registry[i].active) {
+            registry[i].locked = true;
+            registry[i].temp_r = 0; registry[i].temp_g = 0; registry[i].temp_b = 0;
+            registry[i].use_temp_color = true;
+            saveDevice(i);
+            sendConfigToBox(i);
+        }
+    }
+}
+
+void turnOffAllActive() {
+    for (int i = 0; i < deviceCount; i++) {
+        if (registry[i].active) {
+            registry[i].use_temp_color = true;
+            registry[i].temp_r = 0; registry[i].temp_g = 0; registry[i].temp_b = 0;
+            sendConfigToBox(i);
+        }
     }
 }

@@ -1,4 +1,4 @@
-import { Cpu, Play, Check, SkipForward, RotateCcw } from "lucide-react";
+import { Cpu, Play, Check, SkipForward, RotateCcw, ChevronRight, Zap, Flame, Timer } from "lucide-react";
 import { ButtonBox, OperatingMode, RoundStatus } from "../hooks/useSerialHub";
 
 interface RoundControlCenterProps {
@@ -14,6 +14,48 @@ interface RoundControlCenterProps {
   targetBoxId: number | null;
   roundResult: "SUCCESS" | "FAILED" | null;
   language: "en" | "ru";
+
+  // Simon Says
+  simonSequence?: number[];
+  simonCurrentStep?: number;
+  simonPhase?: "idle" | "playback" | "player";
+  simonStartSteps?: number;
+  setSimonStartSteps?: (n: number) => void;
+  simonGrowSteps?: boolean;
+  setSimonGrowSteps?: (v: boolean) => void;
+  simonRound?: number;
+  startSimonRound?: () => void;
+  simonAdvance?: () => void;
+
+  // Hot Potato
+  hotBoxId?: number | null;
+
+  // Fastest Finger
+  ffPhase?: "idle" | "waiting" | "active" | "finished";
+  ffDisqualified?: number[];
+  ffReactionMs?: number | null;
+  startFastestFinger?: () => void;
+
+  // Whack-a-Mole
+  moleBoxId?: number | null;
+  moleScore?: number;
+  moleMisses?: number;
+  moleScoreLimit?: number;
+  setMoleScoreLimit?: (n: number) => void;
+  moleTimeLimit?: number;
+  setMoleTimeLimit?: (n: number) => void;
+  moleInterval?: number;
+  setMoleInterval?: (n: number) => void;
+  moleTimeRemaining?: number;
+  startWhackMole?: () => void;
+
+  // Elimination
+  elimPressTimestamps?: Record<number, number>;
+  elimEliminatedIds?: number[];
+  elimRound?: number;
+  elimWinnerId?: number | null;
+  elimEvaluate?: () => void;
+  elimStartNextRound?: () => void;
 }
 
 function getColorName(hex: string, lang: "en" | "ru"): string {
@@ -36,50 +78,133 @@ function getColorName(hex: string, lang: "en" | "ru"): string {
 }
 
 export function RoundControlCenter({
-  mode,
-  roundStatus,
-  winnerId,
-  boxes,
-  startRound,
-  successRound,
-  skipRound,
-  resetRound,
-  t,
-  targetBoxId,
-  roundResult,
-  language,
+  mode, roundStatus, winnerId, boxes,
+  startRound, successRound, skipRound, resetRound,
+  t, targetBoxId, roundResult, language,
+  // Simon
+  simonSequence = [], simonCurrentStep = 0, simonPhase = "idle",
+  simonStartSteps = 3, setSimonStartSteps, simonGrowSteps = true,
+  setSimonGrowSteps, simonRound = 0, startSimonRound, simonAdvance,
+  // Hot Potato
+  hotBoxId: _hotBoxId,
+  // Fastest Finger
+  ffPhase = "idle", ffDisqualified = [], ffReactionMs,
+  startFastestFinger,
+  // Whack-a-Mole
+  moleBoxId, moleScore = 0, moleMisses = 0,
+  moleScoreLimit = 10, setMoleScoreLimit,
+  moleTimeLimit = 60, setMoleTimeLimit,
+  moleInterval = 2.0, setMoleInterval,
+  moleTimeRemaining = 60,
+  startWhackMole,
+  // Elimination
+  elimPressTimestamps = {}, elimEliminatedIds = [], elimRound = 0,
+  elimWinnerId, elimEvaluate, elimStartNextRound,
 }: RoundControlCenterProps) {
   if (mode === OperatingMode.Simple) return null;
 
   const lockedBoxesCount = boxes.filter((b) => b.isLocked).length;
   const isFirstWin = mode === OperatingMode.FirstWin;
   const isColorMatch = mode === OperatingMode.ColorMatch;
+  const isSimon = mode === OperatingMode.Simon;
+  const isHotPotato = mode === OperatingMode.HotPotato;
+  const isFastestFinger = mode === OperatingMode.FastestFinger;
+  const isWhackMole = mode === OperatingMode.WhackMole;
+  const isElimination = mode === OperatingMode.Elimination;
 
-  let containerClass = "mb-6 glass rounded-2xl p-5 border flex flex-col md:flex-row justify-between items-center gap-4 animate-in fade-in slide-in-from-top-4 duration-300 ";
-  if (isFirstWin) {
-    containerClass += "border-green-800/30 bg-green-950/5 shadow-[0_0_15px_rgba(34,197,94,0.03)]";
-  } else if (isColorMatch) {
-    if (roundStatus === RoundStatus.Finished) {
-      if (roundResult === "SUCCESS") {
-        containerClass += "border-emerald-800/30 bg-emerald-950/5 shadow-[0_0_15px_rgba(16,185,129,0.03)]";
-      } else {
-        containerClass += "border-red-800/30 bg-red-950/5 shadow-[0_0_15px_rgba(239,68,68,0.03)]";
-      }
-    } else {
-      containerClass += "border-amber-850/30 bg-amber-950/5 shadow-[0_0_15px_rgba(245,158,11,0.03)]";
-    }
-  } else {
-    containerClass += "border-sky-850/30 bg-sky-950/5 shadow-[0_0_15px_rgba(14,165,233,0.03)]";
-  }
+  const themeClass = isFirstWin
+    ? "border-green-800/30 bg-green-950/5"
+    : isColorMatch
+      ? roundResult === "SUCCESS" ? "border-emerald-800/30 bg-emerald-950/5"
+        : roundResult === "FAILED" ? "border-red-800/30 bg-red-950/5"
+          : "border-amber-850/30 bg-amber-950/5"
+    : isSimon ? "border-violet-800/30 bg-violet-950/5"
+    : isHotPotato ? "border-orange-800/30 bg-orange-950/5"
+    : isFastestFinger ? "border-yellow-800/30 bg-yellow-950/5"
+    : isWhackMole ? "border-emerald-800/30 bg-emerald-950/5"
+    : isElimination ? "border-red-800/30 bg-red-950/5"
+    : "border-sky-850/30 bg-sky-950/5";
 
-  const cpuTextClass = isFirstWin ? "text-green-400" : isColorMatch ? "text-amber-400" : "text-sky-400";
+  const cpuTextClass = isFirstWin ? "text-green-400"
+    : isColorMatch ? "text-amber-400"
+    : isSimon ? "text-violet-400"
+    : isHotPotato ? "text-orange-400"
+    : isFastestFinger ? "text-yellow-400"
+    : isWhackMole ? "text-emerald-400"
+    : isElimination ? "text-red-400"
+    : "text-sky-400";
 
   const targetBox = targetBoxId !== null ? boxes.find((b) => b.id === targetBoxId) : null;
   const targetColorHex = targetBox ? targetBox.color : null;
 
+  // Elimination: compute who pressed
+  const elimPressedIds = Object.keys(elimPressTimestamps).map(Number);
+  // Render Simon config (pre-round)
+  const simonConfig = (
+    <div className="flex flex-wrap items-center gap-3 py-1">
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-zinc-400">{t("simonStepsLabel")}:</span>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setSimonStartSteps?.(Math.max(1, simonStartSteps - 1))}
+            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">−</button>
+          <span className="text-xs font-bold text-zinc-100 w-5 text-center">{simonStartSteps}</span>
+          <button onClick={() => setSimonStartSteps?.(Math.min(16, simonStartSteps + 1))}
+            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">+</button>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-zinc-400">{t("simonGrowLabel")}:</span>
+        <button
+          onClick={() => setSimonGrowSteps?.(!simonGrowSteps)}
+          className={`w-8 h-4 rounded-full transition-colors cursor-pointer relative ${simonGrowSteps ? "bg-violet-600" : "bg-zinc-700"}`}
+        >
+          <span className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform ${simonGrowSteps ? "translate-x-4" : "translate-x-0.5"}`} />
+        </button>
+      </div>
+    </div>
+  );
+
+  // Whack-a-Mole config
+  const moleConfig = (
+    <div className="flex flex-wrap items-center gap-4 py-1">
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-zinc-400">{t("moleScoreLimitLabel")}:</span>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setMoleScoreLimit?.(Math.max(0, moleScoreLimit - 1))}
+            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">−</button>
+          <span className="text-xs font-bold text-zinc-100 w-8 text-center">{moleScoreLimit === 0 ? "∞" : moleScoreLimit}</span>
+          <button onClick={() => setMoleScoreLimit?.(moleScoreLimit + 1)}
+            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">+</button>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-zinc-400">{t("moleTimeLimitLabel")}:</span>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setMoleTimeLimit?.(Math.max(0, moleTimeLimit - 10))}
+            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">−</button>
+          <span className="text-xs font-bold text-zinc-100 w-8 text-center">{moleTimeLimit === 0 ? "∞" : moleTimeLimit}</span>
+          <button onClick={() => setMoleTimeLimit?.(moleTimeLimit + 10)}
+            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">+</button>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-zinc-400">{t("moleIntervalLabel")}:</span>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setMoleInterval?.(Math.max(0.5, Number((moleInterval - 0.5).toFixed(1))))}
+            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">−</button>
+          <span className="text-xs font-bold text-zinc-100 w-10 text-center">{moleInterval}s</span>
+          <button onClick={() => setMoleInterval?.(Math.min(10.0, Number((moleInterval + 0.5).toFixed(1))))}
+            className="w-5 h-5 rounded text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center cursor-pointer">+</button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <section className={containerClass}>
-      <div className="flex flex-col md:flex-row items-start md:items-center gap-4 w-full md:w-auto">
+    <section className={`mb-6 glass rounded-2xl p-5 border flex flex-col gap-4 animate-in fade-in slide-in-from-top-4 duration-300 ${themeClass}`}>
+
+      {/* Header row */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex items-center gap-4">
           <div className={`w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-850/80 flex items-center justify-center ${cpuTextClass} shadow-inner`}>
             <Cpu className="w-5 h-5 animate-pulse" />
@@ -90,168 +215,361 @@ export function RoundControlCenter({
             </h4>
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-zinc-500">{t("statusRound")}:</span>
-              {isFirstWin ? (
-                roundStatus === RoundStatus.Active ? (
-                  <span className="flex items-center gap-1.5 text-xs text-green-400 font-semibold bg-green-500/5 px-2 py-0.5 rounded-md border border-green-500/10">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-ping" />
-                    <span className="uppercase tracking-wider">{t("statusActive")}</span>
-                  </span>
-                ) : roundStatus === RoundStatus.Checking ? (
-                  <span className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold bg-amber-500/5 px-2 py-0.5 rounded-md border border-amber-500/10">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                    <span className="uppercase tracking-wider">{t("statusChecking")}</span>
-                    <span className="text-[10px] text-amber-400/85">({t("winnerLabel")}: #{winnerId})</span>
-                  </span>
-                ) : roundStatus === RoundStatus.Finished ? (
-                  <span className="text-xs text-zinc-400 font-semibold bg-zinc-900 px-2 py-0.5 rounded-md border border-zinc-800">
-                    <span className="uppercase tracking-wider">{t("statusFinished")}</span>
-                  </span>
-                ) : (
-                  <span className="text-xs text-zinc-500 bg-zinc-900/40 px-2 py-0.5 rounded-md border border-zinc-900/60">
-                    <span className="uppercase tracking-wider">{t("statusIdle")}</span>
-                  </span>
-                )
-              ) : isColorMatch ? (
-                roundStatus === RoundStatus.Active ? (
-                  <span className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold bg-amber-500/5 px-2 py-0.5 rounded-md border border-amber-500/10">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
-                    <span className="uppercase tracking-wider">{t("statusActive")}</span>
-                  </span>
-                ) : roundStatus === RoundStatus.Finished ? (
-                  roundResult === "SUCCESS" ? (
-                    <span className="text-xs text-emerald-400 font-semibold bg-emerald-500/5 px-2 py-0.5 rounded-md border border-emerald-500/10">
-                      <span className="uppercase tracking-wider">{t("statusSuccess")}</span>
-                    </span>
-                  ) : (
-                    <span className="text-xs text-red-400 font-semibold bg-red-500/5 px-2 py-0.5 rounded-md border border-red-500/10">
-                      <span className="uppercase tracking-wider">{t("statusFailed")}</span>
-                    </span>
-                  )
-                ) : (
-                  <span className="text-xs text-zinc-500 font-semibold bg-zinc-900/40 px-2 py-0.5 rounded-md border border-zinc-900/60">
-                    <span className="uppercase tracking-wider">{t("statusIdle")}</span>
-                  </span>
-                )
+              {/* Status badge */}
+              {roundStatus === RoundStatus.Waiting ? (
+                <span className="flex items-center gap-1.5 text-xs text-yellow-400 font-semibold bg-yellow-500/5 px-2 py-0.5 rounded-md border border-yellow-500/10">
+                  <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-ping" />
+                  <span className="uppercase tracking-wider">{t("statusWaiting")}</span>
+                </span>
+              ) : roundStatus === RoundStatus.Active ? (
+                <span className={`flex items-center gap-1.5 text-xs font-semibold bg-opacity-5 px-2 py-0.5 rounded-md border ${cpuTextClass}`}>
+                  <span className="w-1.5 h-1.5 rounded-full animate-ping" style={{ backgroundColor: "currentColor" }} />
+                  <span className="uppercase tracking-wider">{t("statusActive")}</span>
+                  {mode === OperatingMode.PressAll && (
+                    <span className="text-[10px] opacity-85">({lockedBoxesCount}/{boxes.length})</span>
+                  )}
+                </span>
+              ) : roundStatus === RoundStatus.Checking ? (
+                <span className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold bg-amber-500/5 px-2 py-0.5 rounded-md border border-amber-500/10">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                  <span className="uppercase tracking-wider">{t("statusChecking")}</span>
+                  {winnerId !== null && <span className="text-[10px]">({t("winnerLabel")}: #{winnerId})</span>}
+                </span>
+              ) : roundStatus === RoundStatus.Finished || roundStatus === RoundStatus.AllPressed ? (
+                <span className="text-xs text-zinc-400 font-semibold bg-zinc-900 px-2 py-0.5 rounded-md border border-zinc-800 uppercase tracking-wider">
+                  {roundStatus === RoundStatus.AllPressed ? t("statusAllPressed") : t("statusFinished")}
+                </span>
               ) : (
-                roundStatus === RoundStatus.Finished || roundStatus === RoundStatus.AllPressed ? (
-                  <span className="text-xs text-emerald-400 font-semibold bg-emerald-500/5 px-2 py-0.5 rounded-md border border-emerald-500/10">
-                    <span className="uppercase tracking-wider">{t("statusAllPressed")}</span>
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1.5 text-xs text-sky-400 font-semibold bg-sky-500/5 px-2 py-0.5 rounded-md border border-sky-500/10">
-                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping" />
-                    <span className="uppercase tracking-wider">{t("statusActive")}</span>
-                    <span className="text-[10px] text-sky-400/85">({lockedBoxesCount} / {boxes.length} {t("locked").toLowerCase()})</span>
-                  </span>
-                )
+                <span className="text-xs text-zinc-500 bg-zinc-900/40 px-2 py-0.5 rounded-md border border-zinc-900/60 uppercase tracking-wider">
+                  {t("statusIdle")}
+                </span>
               )}
             </div>
           </div>
         </div>
 
-        {/* Render Target Color details in Color Match Mode */}
-        {isColorMatch && targetColorHex && roundStatus === RoundStatus.Active && (
-          <div className="flex items-center gap-3 bg-zinc-900/60 border border-zinc-850/80 px-4 py-2 rounded-xl shrink-0 animate-in zoom-in duration-300">
-            <div 
-              className="w-5 h-5 rounded-full border border-white/20 shadow-lg animate-pulse"
-              style={{ backgroundColor: targetColorHex }}
-            />
-            <div className="flex flex-col">
-              <span className="text-[9px] text-zinc-500 uppercase tracking-wider font-bold">{t("targetColorLabel")}</span>
-              <span className="text-xs font-bold text-zinc-200 tracking-tight">{getColorName(targetColorHex, language)}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Render Win/Loss messages in Color Match Mode */}
-        {isColorMatch && roundStatus === RoundStatus.Finished && (
-          <div className="flex items-center gap-2 shrink-0 animate-in slide-in-from-left duration-300">
-            {roundResult === "SUCCESS" ? (
-              <span className="text-emerald-400 font-bold text-xs bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">
-                🎉 {t("correctButtonPressed")}
-              </span>
-            ) : (
-              <span className="text-red-400 font-bold text-xs bg-red-500/10 px-3 py-1.5 rounded-lg border border-red-500/20">
-                ❌ {t("wrongButtonPressed")}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-3 w-full md:w-auto justify-end">
-        {isFirstWin ? (
-          roundStatus === RoundStatus.Checking ? (
+        {/* Action buttons */}
+        <div className="flex items-center gap-3">
+          {/* First Win mode buttons */}
+          {isFirstWin && roundStatus === RoundStatus.Checking && (
             <>
-              <button
-                onClick={successRound}
-                className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-xs py-2 px-4 rounded-xl shadow-lg shadow-emerald-600/10 transition-colors cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" />
-                {t("success")}
+              <button onClick={successRound} className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+                <Check className="w-3.5 h-3.5" />{t("success")}
               </button>
-              <button
-                onClick={skipRound}
-                className="flex items-center gap-1.5 bg-amber-600/20 hover:bg-amber-650/40 border border-amber-500/30 text-amber-400 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer"
-              >
-                <SkipForward className="w-3.5 h-3.5" />
-                {t("skip")}
+              <button onClick={skipRound} className="flex items-center gap-1.5 bg-amber-600/20 hover:bg-amber-650/40 border border-amber-500/30 text-amber-400 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+                <SkipForward className="w-3.5 h-3.5" />{t("skip")}
               </button>
-              <button
-                onClick={startRound}
-                className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                {t("restartRound")}
+              <button onClick={startRound} className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+                <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
               </button>
             </>
-          ) : (
-            <button
-              onClick={startRound}
-              className="flex items-center gap-1.5 bg-green-600 hover:bg-green-500 active:bg-green-700 text-white font-semibold text-xs py-2 px-5 rounded-xl shadow-lg shadow-green-600/10 transition-all cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5" />
-              {t("startRound")}
+          )}
+          {isFirstWin && roundStatus !== RoundStatus.Checking && (
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-green-600 hover:bg-green-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
-          )
-        ) : isColorMatch ? (
-          roundStatus === RoundStatus.Active ? (
-            <button
-              onClick={resetRound}
-              className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-semibold text-xs py-2 px-5 rounded-xl shadow-lg shadow-amber-600/10 transition-all cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              {t("restartRound")}
+          )}
+
+          {/* Color Match mode buttons */}
+          {isColorMatch && (roundStatus === RoundStatus.Active ? (
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           ) : (
-            <button
-              onClick={startRound}
-              className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-semibold text-xs py-2 px-5 rounded-xl shadow-lg shadow-amber-600/10 transition-all cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5" />
-              {t("startRound")}
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
-          )
-        ) : (
-          roundStatus === RoundStatus.Active ? (
-            <button
-              onClick={resetRound}
-              className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-semibold text-xs py-2 px-5 rounded-xl shadow-lg shadow-sky-600/10 transition-all cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              {t("restartRound")}
+          ))}
+
+          {/* Press All mode buttons */}
+          {mode === OperatingMode.PressAll && (roundStatus === RoundStatus.Active ? (
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           ) : (
-            <button
-              onClick={startRound}
-              className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-semibold text-xs py-2 px-5 rounded-xl shadow-lg shadow-sky-600/10 transition-all cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5" />
-              {t("startRound")}
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <Play className="w-3.5 h-3.5" />{t("startRound")}
             </button>
-          )
-        )}
+          ))}
+
+          {/* Simon Says buttons */}
+          {isSimon && simonPhase === "idle" && (
+            <button onClick={startSimonRound} className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <Play className="w-3.5 h-3.5" />{t("startRound")}
+            </button>
+          )}
+          {isSimon && simonPhase === "playback" && (
+            <button onClick={simonAdvance} className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <ChevronRight className="w-3.5 h-3.5" />{t("simonNextStepBtn")}
+            </button>
+          )}
+          {isSimon && (simonPhase === "player" || roundStatus === RoundStatus.Finished) && (
+            <button onClick={startSimonRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
+            </button>
+          )}
+
+          {/* Hot Potato buttons */}
+          {isHotPotato && (roundStatus === RoundStatus.Idle || roundStatus === RoundStatus.Finished) && (
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-orange-600 hover:bg-orange-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <Play className="w-3.5 h-3.5" />{t("startRound")}
+            </button>
+          )}
+          {isHotPotato && roundStatus === RoundStatus.Active && (
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
+            </button>
+          )}
+
+          {/* Fastest Finger buttons */}
+          {isFastestFinger && (ffPhase === "idle" || ffPhase === "finished") && (
+            <button onClick={startFastestFinger} className="flex items-center gap-1.5 bg-yellow-600 hover:bg-yellow-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <Play className="w-3.5 h-3.5" />{t("startRound")}
+            </button>
+          )}
+          {isFastestFinger && (ffPhase === "waiting" || ffPhase === "active") && (
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
+            </button>
+          )}
+
+          {/* Whack-a-Mole buttons */}
+          {isWhackMole && roundStatus !== RoundStatus.Active && (
+            <button onClick={startWhackMole} className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <Play className="w-3.5 h-3.5" />{t("startRound")}
+            </button>
+          )}
+          {isWhackMole && roundStatus === RoundStatus.Active && (
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
+            </button>
+          )}
+
+          {/* Elimination buttons */}
+          {isElimination && roundStatus !== RoundStatus.Active && roundStatus !== RoundStatus.AllPressed && (
+            <button onClick={startRound} className="flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold text-xs py-2 px-5 rounded-xl transition-all cursor-pointer">
+              <Play className="w-3.5 h-3.5" />{t("startRound")}
+            </button>
+          )}
+          {isElimination && roundStatus === RoundStatus.AllPressed && (
+            <>
+              <button onClick={elimEvaluate} className="flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+                <Zap className="w-3.5 h-3.5" />{t("elimEvaluateBtn")}
+              </button>
+            </>
+          )}
+          {isElimination && roundStatus === RoundStatus.Finished && elimWinnerId == null && (
+            <button onClick={elimStartNextRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <ChevronRight className="w-3.5 h-3.5" />{t("elimNextRoundBtn")}
+            </button>
+          )}
+          {isElimination && roundStatus === RoundStatus.Active && (
+            <button onClick={resetRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors cursor-pointer">
+              <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* ── Mode-specific inline panels ── */}
+
+      {/* Color Match: target + result */}
+      {isColorMatch && targetColorHex && roundStatus === RoundStatus.Active && (
+        <div className="flex items-center gap-3 bg-zinc-900/60 border border-zinc-850/80 px-4 py-2 rounded-xl animate-in zoom-in duration-300">
+          <div className="w-5 h-5 rounded-full border border-white/20 shadow-lg animate-pulse" style={{ backgroundColor: targetColorHex }} />
+          <div className="flex flex-col">
+            <span className="text-[9px] text-zinc-500 uppercase tracking-wider font-bold">{t("targetColorLabel")}</span>
+            <span className="text-xs font-bold text-zinc-200">{getColorName(targetColorHex, language)}</span>
+          </div>
+        </div>
+      )}
+      {isColorMatch && roundStatus === RoundStatus.Finished && (
+        <div className="animate-in slide-in-from-left duration-300">
+          {roundResult === "SUCCESS" ? (
+            <span className="text-emerald-400 font-bold text-xs bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">🎉 {t("correctButtonPressed")}</span>
+          ) : (
+            <span className="text-red-400 font-bold text-xs bg-red-500/10 px-3 py-1.5 rounded-lg border border-red-500/20">❌ {t("wrongButtonPressed")}</span>
+          )}
+        </div>
+      )}
+
+      {/* Simon Says panel */}
+      {isSimon && simonPhase === "idle" && simonRound === 0 && simonConfig}
+      {isSimon && simonPhase === "playback" && (
+        <div className="flex flex-wrap items-center gap-3 animate-in fade-in duration-300">
+          <span className="text-xs text-violet-300 font-semibold animate-pulse">{t("simonPlaybackLabel")}</span>
+          <div className="flex gap-1.5 flex-wrap">
+            {simonSequence.map((_, i) => (
+              <div key={i} className={`w-5 h-5 rounded-full border-2 transition-all ${i === simonCurrentStep ? "bg-yellow-400 border-yellow-300 scale-125" : i < simonCurrentStep ? "bg-violet-600 border-violet-500" : "bg-zinc-800 border-zinc-700"}`} />
+            ))}
+          </div>
+          <span className="text-[10px] text-zinc-500">{t("simonStepLabel")} {simonCurrentStep + 1}/{simonSequence.length}</span>
+        </div>
+      )}
+      {isSimon && simonPhase === "player" && (
+        <div className="flex flex-wrap items-center gap-3 animate-in fade-in duration-300">
+          <span className="text-xs text-emerald-300 font-semibold">{t("simonPlayerLabel")}</span>
+          <div className="flex gap-1.5 flex-wrap">
+            {simonSequence.map((_, i) => (
+              <div key={i} className={`w-5 h-5 rounded-full border-2 transition-all ${i < simonCurrentStep ? "bg-emerald-500 border-emerald-400" : "bg-zinc-800 border-zinc-700"}`} />
+            ))}
+          </div>
+          <span className="text-[10px] text-zinc-500">{t("simonStepLabel")} {simonCurrentStep + 1}/{simonSequence.length}</span>
+        </div>
+      )}
+      {isSimon && roundStatus === RoundStatus.Finished && (
+        <div className="animate-in zoom-in duration-300">
+          {roundResult === "FAILED"
+            ? <span className="text-red-400 text-xs bg-red-500/10 px-3 py-1.5 rounded-lg border border-red-500/20">❌ {t("wrongButtonPressed")}</span>
+            : <span className="text-emerald-400 text-xs bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">🎉 {t("correctButtonPressed")}</span>
+          }
+        </div>
+      )}
+      {isSimon && simonRound > 0 && simonPhase === "idle" && (
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-zinc-500">{t("simonRoundLabel")} {simonRound}</span>
+          {simonConfig}
+        </div>
+      )}
+
+      {/* Hot Potato panel */}
+      {isHotPotato && roundStatus === RoundStatus.Active && (
+        <div className="flex items-center gap-2 animate-in fade-in duration-300">
+          <Flame className="w-4 h-4 text-orange-400 animate-pulse" />
+          <span className="text-xs text-orange-300">{t("hotPotatoInfo")}</span>
+        </div>
+      )}
+      {isHotPotato && roundStatus === RoundStatus.Finished && (
+        <div className="animate-in zoom-in duration-300">
+          {winnerId !== null
+            ? <span className="text-emerald-400 text-xs bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">🎉 {t("hotPotatoWin")}</span>
+            : <span className="text-red-400 text-xs bg-red-500/10 px-3 py-1.5 rounded-lg border border-red-500/20">🔥 {t("hotPotatoLose")}</span>
+          }
+        </div>
+      )}
+
+      {/* Fastest Finger panel */}
+      {isFastestFinger && ffPhase === "idle" && (
+        <div className="text-[10px] text-zinc-500">{t("modeFastestFingerDesc")}</div>
+      )}
+      {isFastestFinger && ffPhase === "waiting" && (
+        <div className="flex items-center gap-3 animate-in fade-in duration-200">
+          <div className="w-8 h-8 rounded-full bg-yellow-500/10 border-2 border-yellow-500/40 flex items-center justify-center animate-pulse">
+            <Timer className="w-4 h-4 text-yellow-400" />
+          </div>
+          <span className="text-sm font-bold text-yellow-300 animate-pulse">{t("ffGetReady")}</span>
+          {ffDisqualified.length > 0 && (
+            <span className="text-xs text-red-400 ml-2">{t("ffDisqualifiedLabel")}: #{ffDisqualified.join(", #")}</span>
+          )}
+        </div>
+      )}
+      {isFastestFinger && ffPhase === "active" && (
+        <div className="flex items-center gap-3 animate-in zoom-in duration-150">
+          <div className="w-8 h-8 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center">
+            <Zap className="w-4 h-4 text-emerald-400" />
+          </div>
+          <span className="text-xl font-black text-emerald-300 tracking-widest animate-bounce">{t("ffGo")}</span>
+        </div>
+      )}
+      {isFastestFinger && roundStatus === RoundStatus.Finished && (
+        <div className="flex flex-wrap items-center gap-3 animate-in zoom-in duration-200">
+          <span className="text-emerald-400 font-bold text-xs bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">
+            ⚡ {t("ffWinnerLabel")} #{winnerId}
+          </span>
+          {ffReactionMs !== null && (
+            <span className="text-xs text-zinc-400">{t("ffReactionLabel")}: <span className="font-bold text-yellow-300">{ffReactionMs}ms</span></span>
+          )}
+          {ffDisqualified.length > 0 && (
+            <span className="text-xs text-red-400">{t("ffDisqualifiedLabel")}: #{ffDisqualified.join(", #")}</span>
+          )}
+        </div>
+      )}
+
+      {/* Whack-a-Mole panel */}
+      {isWhackMole && (
+        <div className="flex flex-col gap-3">
+          <div className={roundStatus === RoundStatus.Active ? "opacity-40 pointer-events-none" : ""}>
+            {moleConfig}
+          </div>
+          {roundStatus === RoundStatus.Active && (
+            <div className="flex flex-wrap items-center gap-4 animate-in fade-in duration-300">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-zinc-500 uppercase">{t("moleScoreLabel")}:</span>
+                <span className="text-lg font-black text-emerald-400">{moleScore}</span>
+                {moleScoreLimit > 0 && <span className="text-xs text-zinc-600">/{moleScoreLimit}</span>}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] text-zinc-500 uppercase">{t("moleMissLabel")}:</span>
+                <span className="text-lg font-black text-red-400">{moleMisses}</span>
+              </div>
+              {moleTimeLimit > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-zinc-500 uppercase">{t("moleTimeLabel")}:</span>
+                  <span className={`text-lg font-black ${moleTimeRemaining <= 10 ? "text-red-400 animate-pulse" : "text-yellow-400"}`}>{moleTimeRemaining}s</span>
+                </div>
+              )}
+              {moleBoxId !== null && (
+                <span className="text-xs text-emerald-300 font-semibold animate-bounce">
+                  🎯 #{moleBoxId}
+                </span>
+              )}
+            </div>
+          )}
+          {roundStatus === RoundStatus.Finished && (
+            <div className="flex items-center gap-2 animate-in zoom-in duration-200">
+              <span className="text-emerald-400 font-bold text-xs bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">
+                🎯 {t("moleScoreLabel")}: {moleScore}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Elimination panel */}
+      {isElimination && roundStatus === RoundStatus.Active && (
+        <div className="animate-in fade-in duration-300">
+          <div className="text-[10px] text-zinc-500 mb-2">{t("elimRoundLabel")} {elimRound} • {t("elimWaitingPress")}</div>
+          <div className="flex flex-wrap gap-2">
+            {boxes.filter(b => !elimEliminatedIds.includes(b.id)).map(b => {
+              const pressed = elimPressedIds.includes(b.id);
+              return (
+                <span key={b.id} className={`text-xs px-2 py-0.5 rounded-md border font-mono ${pressed ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20" : "text-zinc-500 bg-zinc-900/40 border-zinc-700"}`}>
+                  #{b.id} {pressed ? "✓" : "…"}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {isElimination && roundStatus === RoundStatus.AllPressed && (
+        <div className="animate-in fade-in duration-200">
+          <div className="text-[10px] text-zinc-500 mb-2">{t("elimPressOrder")}:</div>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(elimPressTimestamps)
+              .sort(([, a], [, b]) => a - b)
+              .map(([id], i) => (
+                <span key={id} className={`text-xs px-2 py-0.5 rounded-md border font-mono ${i === Object.keys(elimPressTimestamps).length - 1 ? "text-red-400 bg-red-500/10 border-red-500/20" : "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"}`}>
+                  {i + 1}. #{id}
+                </span>
+              ))}
+          </div>
+        </div>
+      )}
+      {isElimination && elimEliminatedIds.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <span className="text-[10px] text-zinc-500 uppercase">{t("elimEliminatedLabel")}:</span>
+          {elimEliminatedIds.map(id => (
+            <span key={id} className="text-xs px-2 py-0.5 rounded-md border text-red-400 bg-red-500/10 border-red-500/20 font-mono line-through">#{id}</span>
+          ))}
+        </div>
+      )}
+      {isElimination && roundStatus === RoundStatus.Finished && winnerId !== null && (
+        <div className="animate-in zoom-in duration-200">
+          <span className="text-emerald-400 font-bold text-xs bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">
+            🏆 {t("elimWinnerLabel")} #{winnerId}
+          </span>
+        </div>
+      )}
     </section>
   );
 }
