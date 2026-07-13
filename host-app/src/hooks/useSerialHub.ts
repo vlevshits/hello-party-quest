@@ -530,6 +530,11 @@ export function useSerialHub(isProjector: boolean = false) {
   const handleModeChange = async (newMode: OperatingMode) => {
     setMode(newMode);
     // Reset all new-mode state
+    setRoundStatus(RoundStatus.Idle);
+    setWinnerId(null);
+    setRoundResult(null);
+    setTimers({});
+    setTargetBoxId(null);
     setHotBoxId(null);
     setFfPhase("idle");
     setFfDisqualified([]);
@@ -537,6 +542,7 @@ export function useSerialHub(isProjector: boolean = false) {
     setMoleBoxId(null);
     setMoleScore(0);
     setMoleMisses(0);
+    setMoleTimeRemaining(moleTimeLimit);
     setSimonSequence([]);
     setSimonCurrentStep(0);
     setSimonPhase("idle");
@@ -545,6 +551,16 @@ export function useSerialHub(isProjector: boolean = false) {
     setElimEliminatedIds([]);
     setElimRound(0);
     setElimWinnerId(null);
+
+    // Reset boxes state
+    setBoxes((prev) =>
+      prev.map((box) => ({
+        ...box,
+        isLocked: false,
+        lastEvent: "IDLE"
+      }))
+    );
+
     if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
     if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
     if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
@@ -608,6 +624,8 @@ export function useSerialHub(isProjector: boolean = false) {
 
   const resetGame = async () => {
     // Reset round-level states
+    setRoundStatus(RoundStatus.Idle);
+    setWinnerId(null);
     setTimers({});
     setTargetBoxId(null);
     setRoundResult(null);
@@ -617,6 +635,7 @@ export function useSerialHub(isProjector: boolean = false) {
     setMoleBoxId(null);
     setMoleScore(0);
     setMoleMisses(0);
+    setMoleTimeRemaining(moleTimeLimit);
     setElimPressTimestamps({});
     
     // Reset game/session-level states
@@ -629,11 +648,20 @@ export function useSerialHub(isProjector: boolean = false) {
     setElimWinnerId(null);
     setFfPhase("idle");
 
+    // Reset boxes state
+    setBoxes((prev) =>
+      prev.map((box) => ({
+        ...box,
+        isLocked: false,
+        lastEvent: "IDLE"
+      }))
+    );
+
     if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
     if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
     if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
     
-    await transmitCommand("RESET_ROUND", "Failed to reset game");
+    await transmitCommand(`SET_MODE:${mode}`, "Failed to reset game");
   };
 
   const unregisterDevice = async (boxId: number) => {

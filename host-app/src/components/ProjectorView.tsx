@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+
 import { 
   Trophy, Flame, Timer, Zap, Target, CheckCircle2, XCircle, 
-  Maximize2, Minimize2, Radio, UserCheck, AlertTriangle
+  Radio, UserCheck, AlertTriangle
 } from "lucide-react";
 import { ButtonBox, OperatingMode, RoundStatus } from "../hooks/useSerialHub";
 
@@ -74,29 +74,7 @@ export function ProjectorView({
   elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId,
   isConnected
 }: ProjectorViewProps) {
-  const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const toggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-        setIsFullscreen(true);
-      } else {
-        await document.exitFullscreen();
-        setIsFullscreen(false);
-      }
-    } catch (err) {
-      console.error("Fullscreen toggle failed:", err);
-    }
-  };
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, []);
 
   // Format milliseconds to seconds (e.g. 1.24s)
   const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
@@ -145,14 +123,7 @@ export function ProjectorView({
           <span>{currentModeInfo.label}</span>
         </div>
 
-        {/* Fullscreen Toggle */}
-        <button
-          onClick={toggleFullscreen}
-          className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition duration-200 cursor-pointer shadow-md"
-          title="Toggle fullscreen"
-        >
-          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-        </button>
+
       </header>
 
       {/* Main Content Area */}
@@ -331,7 +302,7 @@ export function ProjectorView({
                               <div className="flex flex-col">
                                 <span className="text-xs font-bold text-zinc-300">{box.name}</span>
                                 <span className={`text-[10px] mt-0.5 ${pressed ? "text-emerald-400" : "text-zinc-500"}`}>
-                                  {pressed ? t("statusPressed") : "WAITING..."}
+                                  {pressed ? t("statusPressed") : t("projectorWaitingLabel")}
                                 </span>
                               </div>
                             </div>
@@ -422,7 +393,7 @@ export function ProjectorView({
                         {success ? t("statusSuccess") : t("statusFailed")}
                       </h1>
                       <p className="text-zinc-400 text-sm mt-3 uppercase tracking-wider">
-                        {t("simonRoundLabel")} {simonRound} {success ? "COMPLETED!" : "FAILED"}
+                        {t("simonRoundLabel")} {simonRound} {success ? `${t("projectorCompleted")}!` : t("projectorFailed")}
                       </p>
                     </div>
                   );
@@ -554,7 +525,7 @@ export function ProjectorView({
                             >
                               {pressed && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
                               <span className={pressed ? "text-emerald-300" : "text-zinc-400"}>
-                                {box.name}: {pressed ? t("projectorSafe") : "WAITING..."}
+                                {box.name}: {pressed ? t("projectorSafe") : t("projectorWaitingLabel")}
                               </span>
                             </div>
                           );
@@ -681,7 +652,7 @@ export function ProjectorView({
                               >
                                 <span className="font-bold">{box.name}</span>
                                 <span className="font-mono uppercase font-black tracking-wider">
-                                  {isWinner ? "WINNER!" : isDisq ? t("projectorDisqualified") : "COMPLETED"}
+                                  {isWinner ? t("projectorWinner") : isDisq ? t("projectorDisqualified") : t("projectorCompleted")}
                                 </span>
                               </div>
                             );
@@ -859,7 +830,7 @@ export function ProjectorView({
                               >
                                 <span className="font-bold">{box.name}</span>
                                 <span className="font-mono uppercase font-black tracking-wider">
-                                  {isElim ? t("projectorEliminated") : "ACTIVE"}
+                                  {isElim ? t("projectorEliminated") : t("projectorActive")}
                                 </span>
                               </div>
                             );
@@ -904,7 +875,7 @@ export function ProjectorView({
                                   <span className="font-bold">{box.name}</span>
                                 </div>
                                 <span className="font-mono uppercase font-black text-[10px]">
-                                  {isElim ? t("projectorEliminated") : hasPressed ? t("projectorSafe") : "WAITING..."}
+                                  {isElim ? t("projectorEliminated") : hasPressed ? t("projectorSafe") : t("projectorWaitingLabel")}
                                 </span>
                               </div>
                             );
@@ -970,7 +941,7 @@ export function ProjectorView({
               // Default Fallback
               return (
                 <div className="text-zinc-500 font-bold uppercase tracking-widest">
-                  Awaiting Gameplay Action
+                  {t("projectorAwaitingAction")}
                 </div>
               );
             })()}
@@ -980,9 +951,9 @@ export function ProjectorView({
 
       {/* Footer */}
       <footer className="relative z-10 border-t border-zinc-900 pt-5 flex justify-between items-center text-[10px] text-zinc-500 font-mono">
-        <span>© QUEST HUB COMPANION SCREEN</span>
+        <span>© QUEST HUB - {t("projectorCompanionScreen").toUpperCase()}</span>
         <div className="flex items-center gap-3">
-          <span>STATUS:</span>
+          <span>{t("projectorStatus")}</span>
           {(() => {
             if (!isConnected) {
               return (

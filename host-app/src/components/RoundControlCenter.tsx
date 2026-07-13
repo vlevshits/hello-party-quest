@@ -88,7 +88,7 @@ export function RoundControlCenter({
   simonStartSteps = 3, setSimonStartSteps, simonGrowSteps = true,
   setSimonGrowSteps, simonRound = 0, startSimonRound, simonAdvance,
   // Hot Potato
-  hotBoxId: _hotBoxId,
+  hotBoxId,
   // Fastest Finger
   ffPhase = "idle", ffDisqualified = [], ffReactionMs,
   startFastestFinger,
@@ -405,12 +405,26 @@ export function RoundControlCenter({
 
       {/* Color Match: target + result */}
       {isColorMatch && targetColorHex && roundStatus === RoundStatus.Active && (
-        <div className="flex items-center gap-3 bg-zinc-900/60 border border-zinc-850/80 px-4 py-2 rounded-xl animate-in zoom-in duration-300">
-          <div className="w-5 h-5 rounded-full border border-white/20 shadow-lg animate-pulse" style={{ backgroundColor: targetColorHex }} />
-          <div className="flex flex-col">
-            <span className="text-[9px] text-zinc-500 uppercase tracking-wider font-bold">{t("targetColorLabel")}</span>
-            <span className="text-xs font-bold text-zinc-200">{getColorName(targetColorHex, language)}</span>
+        <div className="flex flex-col gap-2 mt-1 animate-in zoom-in duration-300">
+          <div className="flex items-center gap-3 bg-zinc-900/60 border border-zinc-850/80 px-4 py-2 rounded-xl">
+            <div className="w-5 h-5 rounded-full border border-white/20 shadow-lg animate-pulse" style={{ backgroundColor: targetColorHex }} />
+            <div className="flex flex-col">
+              <span className="text-[9px] text-zinc-500 uppercase tracking-wider font-bold">{t("targetColorLabel")}</span>
+              <span className="text-xs font-bold text-zinc-200">{getColorName(targetColorHex, language)}</span>
+            </div>
           </div>
+          {targetBox && (
+            <div className="p-2.5 bg-zinc-900/30 border border-zinc-800/80 rounded-xl flex items-center justify-between backdrop-blur-md">
+              <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold">{t("targetBoxLabel")}:</span>
+              <span className="px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold bg-zinc-900 border-zinc-800 text-zinc-200 flex items-center gap-1.5">
+                <span 
+                  style={{ backgroundColor: targetBox.color && targetBox.color !== "#000000" ? targetBox.color : "#7c3aed" }} 
+                  className="w-1.5 h-1.5 rounded-full" 
+                />
+                {targetBox.name}
+              </span>
+            </div>
+          )}
         </div>
       )}
       {isColorMatch && roundStatus === RoundStatus.Finished && (
@@ -427,28 +441,84 @@ export function RoundControlCenter({
       {isSimon && simonPhase === "idle" && simonRound === 0 && simonConfig}
       {isSimon && simonPhase === "playback" && (
         <div className="flex flex-col gap-2 mt-2 animate-in fade-in duration-300">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between">
             <span className="text-xs text-violet-300 font-semibold animate-pulse">{t("simonPlaybackLabel")}</span>
-            <span className="text-[10px] text-zinc-500 font-mono">{t("simonStepLabel")} {simonCurrentStep + 1}/{simonSequence.length}</span>
+            <span className="text-[10px] text-zinc-500 font-mono">{simonCurrentStep} / {simonSequence.length}</span>
           </div>
-          <div className="flex gap-1.5 flex-wrap">
-            {simonSequence.map((_, i) => (
-              <div key={i} className={`w-5 h-5 rounded-full border-2 transition-all ${i === simonCurrentStep ? "bg-yellow-400 border-yellow-300 scale-125" : i < simonCurrentStep ? "bg-violet-600 border-violet-500" : "bg-zinc-800 border-zinc-700"}`} />
-            ))}
+          <div className="w-full h-2 bg-zinc-950 rounded-full overflow-hidden border border-zinc-900 p-0.5">
+            <div 
+              style={{ 
+                width: `${(simonCurrentStep / Math.max(simonSequence.length, 1)) * 100}%`
+              }} 
+              className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500 rounded-full transition-all duration-300"
+            />
           </div>
+          {simonSequence.length > 0 && (
+            <div className="mt-1 p-2.5 bg-zinc-900/30 border border-zinc-800/80 rounded-xl flex flex-col gap-1 backdrop-blur-md animate-fade-in">
+              <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold">{t("simonExpectedSequence")}</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {simonSequence.map((boxId, index) => {
+                  const box = boxes.find(b => b.id === boxId);
+                  const isCurrent = index === simonCurrentStep;
+                  return (
+                    <div key={index} className="flex items-center gap-1">
+                      {index > 0 && <span className="text-zinc-650 font-bold font-mono">→</span>}
+                      <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold transition-all duration-200 bg-zinc-900 border-zinc-800 text-zinc-200 flex items-center gap-1.5 ${
+                        isCurrent ? "ring-1 ring-violet-500/50 scale-[1.03]" : "opacity-60"
+                      }`}>
+                        <span 
+                          style={{ backgroundColor: box?.color && box.color !== "#000000" ? box.color : "#7c3aed" }} 
+                          className="w-1.5 h-1.5 rounded-full" 
+                        />
+                        {box?.name || `Box ${boxId}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
       {isSimon && simonPhase === "player" && (
         <div className="flex flex-col gap-2 mt-2 animate-in fade-in duration-300">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between">
             <span className="text-xs text-emerald-300 font-semibold">{t("simonPlayerLabel")}</span>
-            <span className="text-[10px] text-zinc-500 font-mono">{t("simonStepLabel")} {simonCurrentStep + 1}/{simonSequence.length}</span>
+            <span className="text-[10px] text-zinc-500 font-mono">{simonCurrentStep} / {simonSequence.length}</span>
           </div>
-          <div className="flex gap-1.5 flex-wrap">
-            {simonSequence.map((_, i) => (
-              <div key={i} className={`w-5 h-5 rounded-full border-2 transition-all ${i < simonCurrentStep ? "bg-emerald-500 border-emerald-400" : "bg-zinc-800 border-zinc-700"}`} />
-            ))}
+          <div className="w-full h-2 bg-zinc-950 rounded-full overflow-hidden border border-zinc-900 p-0.5">
+            <div 
+              style={{ 
+                width: `${(simonCurrentStep / Math.max(simonSequence.length, 1)) * 100}%`
+              }} 
+              className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-300"
+            />
           </div>
+          {simonSequence.length > 0 && (
+            <div className="mt-1 p-2.5 bg-zinc-900/30 border border-zinc-800/80 rounded-xl flex flex-col gap-1 backdrop-blur-md animate-fade-in">
+              <span className="text-[9px] uppercase tracking-wider text-zinc-500 font-bold">{t("simonExpectedSequence")}</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {simonSequence.map((boxId, index) => {
+                  const box = boxes.find(b => b.id === boxId);
+                  const isCurrent = index === simonCurrentStep;
+                  return (
+                    <div key={index} className="flex items-center gap-1">
+                      {index > 0 && <span className="text-zinc-650 font-bold font-mono">→</span>}
+                      <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold transition-all duration-200 bg-zinc-900 border-zinc-800 text-zinc-200 flex items-center gap-1.5 ${
+                        isCurrent ? "ring-1 ring-violet-500/50 scale-[1.03]" : "opacity-60"
+                      }`}>
+                        <span 
+                          style={{ backgroundColor: box?.color && box.color !== "#000000" ? box.color : "#7c3aed" }} 
+                          className="w-1.5 h-1.5 rounded-full" 
+                        />
+                        {box?.name || `Box ${boxId}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
       {isSimon && roundStatus === RoundStatus.Finished && (
@@ -466,11 +536,24 @@ export function RoundControlCenter({
         </div>
       )}
 
-      {/* Hot Potato panel */}
       {isHotPotato && roundStatus === RoundStatus.Active && (
-        <div className="flex items-center gap-2 animate-in fade-in duration-300">
-          <Flame className="w-4 h-4 text-orange-400 animate-pulse" />
-          <span className="text-xs text-orange-300">{t("hotPotatoInfo")}</span>
+        <div className="flex flex-col gap-2 mt-1 animate-in fade-in duration-300">
+          <div className="flex items-center gap-2">
+            <Flame className="w-4 h-4 text-orange-400 animate-pulse" />
+            <span className="text-xs text-orange-300">{t("hotPotatoInfo")}</span>
+          </div>
+          {hotBoxId !== null && (
+            <div className="p-2.5 bg-orange-950/10 border border-orange-900/30 rounded-xl flex items-center justify-between backdrop-blur-md">
+              <span className="text-[9px] uppercase tracking-wider text-orange-500/80 font-bold">{t("secretHotPotato")}:</span>
+              <span className="px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold bg-zinc-900 border-zinc-800 text-zinc-200 flex items-center gap-1.5">
+                <span 
+                  style={{ backgroundColor: boxes.find(b => b.id === hotBoxId)?.color && boxes.find(b => b.id === hotBoxId)?.color !== "#000000" ? boxes.find(b => b.id === hotBoxId)?.color : "#f97316" }} 
+                  className="w-1.5 h-1.5 rounded-full animate-pulse" 
+                />
+                {boxes.find(b => b.id === hotBoxId)?.name || `Box ${hotBoxId}`}
+              </span>
+            </div>
+          )}
         </div>
       )}
       {isHotPotato && roundStatus === RoundStatus.Finished && (
@@ -543,9 +626,16 @@ export function RoundControlCenter({
                 </div>
               )}
               {moleBoxId !== null && (
-                <span className="text-xs text-emerald-300 font-semibold animate-bounce">
-                  🎯 #{moleBoxId}
-                </span>
+                <div className="flex items-center gap-2 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-xl animate-pulse">
+                  <span className="text-[9px] uppercase tracking-wider text-emerald-400/80 font-bold">Active Mole:</span>
+                  <span className="px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold bg-zinc-900 border-zinc-800 text-zinc-200 flex items-center gap-1.5">
+                    <span 
+                      style={{ backgroundColor: boxes.find(b => b.id === moleBoxId)?.color && boxes.find(b => b.id === moleBoxId)?.color !== "#000000" ? boxes.find(b => b.id === moleBoxId)?.color : "#10b981" }} 
+                      className="w-1.5 h-1.5 rounded-full" 
+                    />
+                    {boxes.find(b => b.id === moleBoxId)?.name || `Box ${moleBoxId}`}
+                  </span>
+                </div>
               )}
             </div>
           )}

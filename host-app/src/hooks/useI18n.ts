@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export type Language = "en" | "ru";
 
@@ -96,10 +96,12 @@ const translations = {
     simonStepLabel: "Step",
     simonRoundLabel: "Round",
     simonNextStepBtn: "Next Step",
+    simonExpectedSequence: "Expected Sequence",
     // Hot Potato UI
     hotPotatoInfo: "Avoid the hot box — don't press it!",
     hotPotatoLose: "You pressed the hot potato!",
     hotPotatoWin: "Safe players win!",
+    secretHotPotato: "Secret Hot Potato",
     // Fastest Finger UI
     ffGetReady: "Get Ready...",
     ffGo: "GO!",
@@ -130,7 +132,15 @@ const translations = {
     projectorDisqualified: "DISQUALIFIED",
     projectorSafe: "SAFE",
     projectorEliminated: "ELIMINATED",
-    projectorSlowest: "SLOWEST!"
+    projectorSlowest: "SLOWEST!",
+    projectorAwaitingAction: "Awaiting Gameplay Action",
+    projectorWaitingLabel: "WAITING...",
+    projectorCompleted: "COMPLETED",
+    projectorFailed: "FAILED",
+    projectorActive: "ACTIVE",
+    projectorCompanionScreen: "Companion Screen",
+    projectorStatus: "STATUS:",
+    projectorWinner: "WINNER!"
   },
   ru: {
     // Sidebar
@@ -225,10 +235,12 @@ const translations = {
     simonStepLabel: "Шаг",
     simonRoundLabel: "Раунд",
     simonNextStepBtn: "Следующий шаг",
+    simonExpectedSequence: "Ожидаемая последовательность",
     // Hot Potato UI
     hotPotatoInfo: "Не нажимай горячую кнопку!",
     hotPotatoLose: "Вы нажали горячую картошку!",
     hotPotatoWin: "Безопасные игроки победили!",
+    secretHotPotato: "Секретная горячая картошка",
     // Fastest Finger UI
     ffGetReady: "Приготовьтесь...",
     ffGo: "ГО!",
@@ -259,7 +271,15 @@ const translations = {
     projectorDisqualified: "ДИСКВАЛИФИЦИРОВАН",
     projectorSafe: "В БЕЗОПАСНОСТИ",
     projectorEliminated: "ВЫБЫЛ",
-    projectorSlowest: "САМЫЙ МЕДЛЕННЫЙ!"
+    projectorSlowest: "САМЫЙ МЕДЛЕННЫЙ!",
+    projectorAwaitingAction: "Ожидание игровых действий",
+    projectorWaitingLabel: "ОЖИДАНИЕ...",
+    projectorCompleted: "ЗАВЕРШЕНО",
+    projectorFailed: "ОШИБКА",
+    projectorActive: "АКТИВЕН",
+    projectorCompanionScreen: "Экран зрителя",
+    projectorStatus: "СТАТУС:",
+    projectorWinner: "ПОБЕДИТЕЛЬ!"
   }
 };
 
@@ -272,6 +292,16 @@ export function useI18n() {
     // Fallback to browser language if it is Russian
     return navigator.language.startsWith("ru") ? "ru" : "en";
   });
+
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === "quest_hub_lang" && (e.newValue === "en" || e.newValue === "ru")) {
+        setLanguageState(e.newValue);
+      }
+    };
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
