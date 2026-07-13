@@ -10,6 +10,8 @@ interface RoundControlCenterProps {
   successRound: () => void;
   skipRound: () => void;
   resetRound: () => void;
+  resetGame?: () => void;
+  resetSimonRound?: () => void;
   t: (key: any) => string;
   targetBoxId: number | null;
   roundResult: "SUCCESS" | "FAILED" | null;
@@ -79,7 +81,7 @@ function getColorName(hex: string, lang: "en" | "ru"): string {
 
 export function RoundControlCenter({
   mode, roundStatus, winnerId, boxes,
-  startRound, successRound, skipRound, resetRound,
+  startRound, successRound, skipRound, resetRound, resetGame, resetSimonRound,
   t, targetBoxId, roundResult, language,
   // Simon
   simonSequence = [], simonCurrentStep = 0, simonPhase = "idle",
@@ -303,10 +305,23 @@ export function RoundControlCenter({
               <ChevronRight className="w-3.5 h-3.5" />{t("simonNextStepBtn")}
             </button>
           )}
-          {isSimon && (simonPhase === "player" || roundStatus === RoundStatus.Finished) && (
-            <button onClick={startSimonRound} className="flex items-center gap-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 border border-zinc-650 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
-              <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
+          {isSimon && simonPhase === "player" && (
+            <button onClick={resetSimonRound} className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
+              <RotateCcw className="w-3.5 h-3.5" />{t("resetRound")}
             </button>
+          )}
+          {isSimon && roundStatus === RoundStatus.Finished && (
+            <>
+              {roundResult === "SUCCESS" ? (
+                <button onClick={startSimonRound} className="flex items-center gap-1.5 bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
+                  <ChevronRight className="w-3.5 h-3.5" />{language === "ru" ? "Следующий раунд" : "Next Round"}
+                </button>
+              ) : (
+                <button onClick={resetSimonRound} className="flex items-center gap-1.5 bg-zinc-850 hover:bg-zinc-800 text-zinc-300 border border-zinc-750 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer">
+                  <RotateCcw className="w-3.5 h-3.5" />{language === "ru" ? "Повторить раунд" : "Retry Round"}
+                </button>
+              )}
+            </>
           )}
 
           {/* Hot Potato buttons */}
@@ -368,6 +383,21 @@ export function RoundControlCenter({
               <RotateCcw className="w-3.5 h-3.5" />{t("restartRound")}
             </button>
           )}
+
+          {/* Global Reset Game button */}
+          {resetGame && (
+            (roundStatus !== RoundStatus.Idle || 
+             (isSimon && simonRound > 0) || 
+             (isElimination && elimRound > 0) || 
+             (isWhackMole && (moleScore > 0 || moleMisses > 0))) && (
+              <button 
+                onClick={resetGame} 
+                className="flex items-center gap-1.5 bg-red-950/20 hover:bg-red-900/30 border border-red-900/50 text-red-400 font-semibold text-xs py-2 px-4 rounded-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 cursor-pointer shadow shadow-black/10"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />{t("resetGame")}
+              </button>
+            )
+          )}
         </div>
       </div>
 
@@ -396,25 +426,29 @@ export function RoundControlCenter({
       {/* Simon Says panel */}
       {isSimon && simonPhase === "idle" && simonRound === 0 && simonConfig}
       {isSimon && simonPhase === "playback" && (
-        <div className="flex flex-wrap items-center gap-3 animate-in fade-in duration-300">
-          <span className="text-xs text-violet-300 font-semibold animate-pulse">{t("simonPlaybackLabel")}</span>
+        <div className="flex flex-col gap-2 mt-2 animate-in fade-in duration-300">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs text-violet-300 font-semibold animate-pulse">{t("simonPlaybackLabel")}</span>
+            <span className="text-[10px] text-zinc-500 font-mono">{t("simonStepLabel")} {simonCurrentStep + 1}/{simonSequence.length}</span>
+          </div>
           <div className="flex gap-1.5 flex-wrap">
             {simonSequence.map((_, i) => (
               <div key={i} className={`w-5 h-5 rounded-full border-2 transition-all ${i === simonCurrentStep ? "bg-yellow-400 border-yellow-300 scale-125" : i < simonCurrentStep ? "bg-violet-600 border-violet-500" : "bg-zinc-800 border-zinc-700"}`} />
             ))}
           </div>
-          <span className="text-[10px] text-zinc-500">{t("simonStepLabel")} {simonCurrentStep + 1}/{simonSequence.length}</span>
         </div>
       )}
       {isSimon && simonPhase === "player" && (
-        <div className="flex flex-wrap items-center gap-3 animate-in fade-in duration-300">
-          <span className="text-xs text-emerald-300 font-semibold">{t("simonPlayerLabel")}</span>
+        <div className="flex flex-col gap-2 mt-2 animate-in fade-in duration-300">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs text-emerald-300 font-semibold">{t("simonPlayerLabel")}</span>
+            <span className="text-[10px] text-zinc-500 font-mono">{t("simonStepLabel")} {simonCurrentStep + 1}/{simonSequence.length}</span>
+          </div>
           <div className="flex gap-1.5 flex-wrap">
             {simonSequence.map((_, i) => (
               <div key={i} className={`w-5 h-5 rounded-full border-2 transition-all ${i < simonCurrentStep ? "bg-emerald-500 border-emerald-400" : "bg-zinc-800 border-zinc-700"}`} />
             ))}
           </div>
-          <span className="text-[10px] text-zinc-500">{t("simonStepLabel")} {simonCurrentStep + 1}/{simonSequence.length}</span>
         </div>
       )}
       {isSimon && roundStatus === RoundStatus.Finished && (

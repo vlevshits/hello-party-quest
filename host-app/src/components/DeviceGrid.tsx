@@ -25,6 +25,8 @@ interface DeviceGridProps {
   successRound: () => void;
   skipRound: () => void;
   resetRound: () => void;
+  resetGame?: () => void;
+  resetSimonRound?: () => void;
   unregisterDevice: (boxId: number) => void;
 
   // Simon Says
@@ -74,7 +76,7 @@ interface DeviceGridProps {
 export function DeviceGrid({
   boxes, hotkeys, onColorChange, onToggleLock, onSaveHotkey,
   t, language, mode, roundStatus, winnerId, timers, targetBoxId, roundResult,
-  handleModeChange, startRound, successRound, skipRound, resetRound, unregisterDevice,
+  handleModeChange, startRound, successRound, skipRound, resetRound, resetGame, resetSimonRound, unregisterDevice,
   // Simon
   simonSequence, simonCurrentStep, simonPhase,
   simonStartSteps, setSimonStartSteps, simonGrowSteps, setSimonGrowSteps,
@@ -122,6 +124,8 @@ export function DeviceGrid({
         successRound={successRound}
         skipRound={skipRound}
         resetRound={resetRound}
+        resetGame={resetGame}
+        resetSimonRound={resetSimonRound}
         t={t}
         targetBoxId={targetBoxId}
         roundResult={roundResult}

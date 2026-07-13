@@ -593,6 +593,49 @@ export function useSerialHub(isProjector: boolean = false) {
     await transmitCommand("RESET_ROUND", "Failed to reset round");
   };
 
+  const resetSimonRound = async () => {
+    if (simonSequence.length === 0) return;
+    setSimonCurrentStep(0);
+    setSimonPhase("playback");
+    setRoundResult(null);
+    setTimers({});
+    if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
+    if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
+    if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
+    await transmitCommand("START_ROUND", "Failed to start Simon round");
+    await transmitCommand(`SIMON_START:${simonSequence.join(",")}`, "Failed to send Simon sequence");
+  };
+
+  const resetGame = async () => {
+    // Reset round-level states
+    setTimers({});
+    setTargetBoxId(null);
+    setRoundResult(null);
+    setHotBoxId(null);
+    setFfDisqualified([]);
+    setFfReactionMs(null);
+    setMoleBoxId(null);
+    setMoleScore(0);
+    setMoleMisses(0);
+    setElimPressTimestamps({});
+    
+    // Reset game/session-level states
+    setSimonSequence([]);
+    setSimonCurrentStep(0);
+    setSimonPhase("idle");
+    setSimonRound(0);
+    setElimEliminatedIds([]);
+    setElimRound(0);
+    setElimWinnerId(null);
+    setFfPhase("idle");
+
+    if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
+    if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
+    if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
+    
+    await transmitCommand("RESET_ROUND", "Failed to reset game");
+  };
+
   const unregisterDevice = async (boxId: number) => {
     await transmitCommand(`UNREGISTER:${boxId}`, "Failed to unregister device");
     if (!isConnected) {
@@ -908,6 +951,8 @@ export function useSerialHub(isProjector: boolean = false) {
     successRound,
     skipRound,
     resetRound,
+    resetGame,
+    resetSimonRound,
     unregisterDevice,
 
     // Simon Says

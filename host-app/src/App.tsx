@@ -40,6 +40,8 @@ function App() {
     successRound,
     skipRound,
     resetRound,
+    resetGame,
+    resetSimonRound,
     unregisterDevice,
 
     // Simon Says
@@ -183,6 +185,8 @@ function App() {
           successRound={successRound}
           skipRound={skipRound}
           resetRound={resetRound}
+          resetGame={resetGame}
+          resetSimonRound={resetSimonRound}
           unregisterDevice={unregisterDevice}
           // Simon Says
           simonSequence={simonSequence}
