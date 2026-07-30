@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Lock, Unlock, MousePointerClick } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus, BoxEventStatus } from "../modes/types";
+import { ButtonBox, OperatingMode, RoundStatus, BoxEventStatus, RoundResult, RoundResultType } from "../modes/types";
 import { GlassCard, GlassCardBody } from "./ui/card/glass-card";
 import { Button } from "./ui/button/button";
 import { DeviceCardHeader } from "./DeviceCard/device-card-header";
@@ -18,10 +18,12 @@ interface DeviceCardProps {
   mode: OperatingMode;
   roundStatus?: RoundStatus;
   winnerId?: number | null;
+  roundResult?: RoundResultType;
   timerValue?: number;
   onUnregister?: (boxId: number) => void;
   isTestMode?: boolean;
   onEmulateClick?: (boxId: number) => void;
+  assignedColor?: string;
 }
 
 export function DeviceCard({
@@ -31,13 +33,16 @@ export function DeviceCard({
   onToggleLock,
   onSaveHotkey,
   t,
+  language,
   mode,
   roundStatus,
   winnerId,
+  roundResult,
   timerValue = 0,
   onUnregister = () => {},
   isTestMode = false,
   onEmulateClick,
+  assignedColor,
 }: DeviceCardProps) {
   const [flashType, setFlashType] = useState<"pressed" | "danger" | null>(null);
 
@@ -61,9 +66,11 @@ export function DeviceCard({
 
   const isWinner =
     (mode === OperatingMode.FirstWin && roundStatus === RoundStatus.Checking && box.id === winnerId) ||
-    (mode === OperatingMode.ColorMatch && roundStatus === RoundStatus.Finished && box.id === winnerId);
+    (mode === OperatingMode.ColorMatch && roundStatus === RoundStatus.Finished && roundResult === RoundResult.Success && box.id === winnerId);
 
-  const isFailed = mode === OperatingMode.ColorMatch && box.lastEvent === BoxEventStatus.Failed;
+  const isFailed =
+    (mode === OperatingMode.ColorMatch && roundStatus === RoundStatus.Finished && roundResult === RoundResult.Failed && box.id === winnerId) ||
+    (mode === OperatingMode.ColorMatch && box.lastEvent === BoxEventStatus.Failed);
   const isLocked = box.isLocked;
   const isSuccess = box.lastEvent === BoxEventStatus.Success;
 
@@ -88,6 +95,7 @@ export function DeviceCard({
         boxId={box.id}
         isWinner={isWinner}
         isSuccess={isSuccess}
+        assignedColor={assignedColor}
         onUnregister={onUnregister}
         t={t}
       />
@@ -101,6 +109,8 @@ export function DeviceCard({
           mode={mode}
           isWinner={isWinner}
           isSuccess={isSuccess}
+          assignedColor={assignedColor}
+          language={language}
           t={t}
         />
 

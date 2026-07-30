@@ -40,6 +40,7 @@ export function ColorMatchAdminControls({
     roundStatus,
     targetBoxId,
     winnerId,
+    boxColors,
     roundResult,
     startRound,
     nextRound,
@@ -54,11 +55,12 @@ export function ColorMatchAdminControls({
   }, [isActive, onRoundActiveChange]);
 
   useEffect(() => {
-    onGameStateChange?.({ roundStatus, targetBoxId, roundResult, winnerId });
-  }, [roundStatus, targetBoxId, roundResult, winnerId, onGameStateChange]);
+    onGameStateChange?.({ roundStatus, targetBoxId, roundResult, winnerId, boxColors });
+  }, [roundStatus, targetBoxId, roundResult, winnerId, boxColors, onGameStateChange]);
 
   const targetBox = boxes.find((b) => b.id === targetBoxId);
-  const targetColorName = targetBox ? getColorName(targetBox.color, language) : "";
+  const targetColorHex = targetBoxId !== null ? (boxColors[targetBoxId] || targetBox?.color || "#FF0000") : null;
+  const targetColorName = targetColorHex ? getColorName(targetColorHex, language) : "";
 
   return (
     <div className="flex flex-col gap-4">
@@ -89,11 +91,11 @@ export function ColorMatchAdminControls({
         />
       </div>
 
-      {roundStatus === RoundStatus.Active && targetBox && (
+      {roundStatus === RoundStatus.Active && targetColorHex && (
         <div className="flex items-center gap-3 p-3 bg-zinc-950/80 rounded-xl border border-zinc-800">
           <div
             className="w-6 h-6 rounded-full border border-white/20 shadow-md shrink-0"
-            style={{ backgroundColor: targetBox.color }}
+            style={{ backgroundColor: targetColorHex }}
           />
           <span className="text-xs text-zinc-300 font-sans">
             {t("targetColor")}: <strong className="text-pink-400 font-mono">{targetColorName}</strong>

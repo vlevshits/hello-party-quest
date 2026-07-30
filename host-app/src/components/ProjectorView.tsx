@@ -21,6 +21,7 @@ interface ProjectorViewProps {
   winnerId?: number | null;
   timers?: Record<number, number>;
   targetBoxId?: number | null;
+  boxColors?: Record<number, string>;
   roundResult?: "SUCCESS" | "FAILED" | null;
   simonSequence?: number[];
   simonCurrentStep?: number;
@@ -53,6 +54,7 @@ export function ProjectorView(props: ProjectorViewProps) {
     winnerId = null,
     timers = {},
     targetBoxId = null,
+    boxColors = {},
     roundResult = null,
     simonSequence = [],
     simonCurrentStep = 0,
@@ -120,6 +122,7 @@ export function ProjectorView(props: ProjectorViewProps) {
               <ProjectorColorMatchView
                 roundStatus={roundStatus}
                 targetBoxId={targetBoxId}
+                boxColors={boxColors}
                 roundResult={roundResult}
                 boxes={boxes}
                 language={language}

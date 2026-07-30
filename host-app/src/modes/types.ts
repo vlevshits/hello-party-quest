@@ -18,6 +18,7 @@ export interface GameStateSync {
   winnerId?: number | null;
   timers?: Record<number, number>;
   targetBoxId?: number | null;
+  boxColors?: Record<number, string>;
   roundResult?: RoundResultType;
   simonSequence?: number[];
   simonCurrentStep?: number;

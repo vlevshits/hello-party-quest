@@ -114,6 +114,8 @@ function App() {
           roundStatus={gameState.roundStatus}
           winnerId={gameState.winnerId}
           timers={gameState.timers}
+          boxColors={gameState.boxColors}
+          roundResult={gameState.roundResult}
           isTestMode={isTestMode}
           onEmulateClick={handleEmulateClick}
         />

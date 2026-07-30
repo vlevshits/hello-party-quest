@@ -1,4 +1,4 @@
-import { Lock, Unlock, Timer } from "lucide-react";
+import { Lock, Unlock, Timer, Palette } from "lucide-react";
 import { MonospaceReadout } from "../ui/display/monospace-readout";
 import { OperatingMode, BoxEventStatus } from "../../modes/types";
 
@@ -10,7 +10,25 @@ interface DeviceCardStatusProps {
   mode: OperatingMode;
   isWinner: boolean;
   isSuccess: boolean;
+  assignedColor?: string;
+  language?: "en" | "ru";
   t: (key: any) => string;
+}
+
+function getColorName(hex: string, lang?: "en" | "ru"): string {
+  const h = hex.toLowerCase();
+  const names: Record<string, { en: string; ru: string }> = {
+    "#ff0000": { en: "Red", ru: "Красный" },
+    "#00ff00": { en: "Green", ru: "Зеленый" },
+    "#0000ff": { en: "Blue", ru: "Синий" },
+    "#ffff00": { en: "Yellow", ru: "Желтый" },
+    "#ff00ff": { en: "Magenta", ru: "Пурпурный" },
+    "#00ffff": { en: "Cyan", ru: "Голубой" },
+    "#ff8000": { en: "Orange", ru: "Оранжевый" },
+    "#8000ff": { en: "Purple", ru: "Фиолетовый" },
+    "#ff0080": { en: "Pink", ru: "Розовый" },
+  };
+  return names[h]?.[lang || "en"] || names[h]?.en || hex;
 }
 
 export function DeviceCardStatus({
@@ -21,6 +39,8 @@ export function DeviceCardStatus({
   mode,
   isWinner,
   isSuccess,
+  assignedColor,
+  language,
   t,
 }: DeviceCardStatusProps) {
   const getEventText = () => {
@@ -48,6 +68,25 @@ export function DeviceCardStatus({
 
   return (
     <div className="flex flex-col gap-2.5">
+      {/* Active Round Color Badge in Color Match Mode */}
+      {assignedColor && (
+        <div className="bg-zinc-950/80 rounded-xl p-3 border border-pink-500/30 flex items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
+          <span className="text-zinc-400 flex items-center gap-1.5 font-sans">
+            <Palette className="w-3.5 h-3.5 text-pink-400" />
+            {t("roundColor")}
+          </span>
+          <div className="flex items-center gap-2">
+            <div
+              className="w-4 h-4 rounded-full border border-white/30 shrink-0"
+              style={{ backgroundColor: assignedColor, boxShadow: `0 0 10px ${assignedColor}80` }}
+            />
+            <span className="font-mono text-xs font-bold text-zinc-200 uppercase">
+              {getColorName(assignedColor, language)}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Lock status & broadcast */}
       <div className="bg-zinc-950/80 rounded-xl p-3 border border-zinc-900 flex flex-col gap-2 text-xs">
         <div className="flex justify-between items-center gap-2">

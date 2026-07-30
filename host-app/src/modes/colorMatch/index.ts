@@ -2,6 +2,17 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { OperatingMode, RoundStatus, RoundResult, ButtonBox, RoundResultType, BoxEventStatus } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
+const COLOR_PALETTE = [
+  "#FF0000", // Red
+  "#00FF00", // Green
+  "#0000FF", // Blue
+  "#FFFF00", // Yellow
+  "#FF00FF", // Magenta
+  "#00FFFF", // Cyan
+  "#FF8000", // Orange
+  "#8000FF", // Purple
+];
+
 export interface ColorMatchModeOptions {
   boxes: ButtonBox[];
 }
@@ -13,6 +24,7 @@ export interface ColorMatchModeState {
   setWinnerId: (id: number | null) => void;
   targetBoxId: number | null;
   setTargetBoxId: (id: number | null) => void;
+  boxColors: Record<number, string>;
   roundResult: RoundResultType;
   setRoundResult: (result: RoundResultType) => void;
   startRound: () => Promise<void>;
@@ -26,6 +38,7 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
   const [winnerId, setWinnerId] = useState<number | null>(null);
   const [targetBoxId, setTargetBoxId] = useState<number | null>(null);
+  const [boxColors, setBoxColors] = useState<Record<number, string>>({});
   const [roundResult, setRoundResult] = useState<RoundResultType>(null);
 
   const boxesRef = useRef(boxes);
@@ -38,21 +51,38 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
     targetBoxIdRef.current = targetBoxId;
   }, [targetBoxId]);
 
-  const pickRandomTarget = useCallback(() => {
+  const assignPaletteAndPickTarget = useCallback(async () => {
     const list = boxesRef.current;
-    if (list.length === 0) return null;
-    const randomIndex = Math.floor(Math.random() * list.length);
-    return list[randomIndex].id;
+    const shuffled = [...COLOR_PALETTE].sort(() => 0.5 - Math.random());
+    const newBoxColors: Record<number, string> = {};
+
+    if (list.length === 0) {
+      // Fallback for test mode or before device pairing
+      newBoxColors[1] = shuffled[0];
+      setBoxColors(newBoxColors);
+      setTargetBoxId(1);
+      return;
+    }
+
+    for (let i = 0; i < list.length; i++) {
+      const color = shuffled[i % shuffled.length];
+      newBoxColors[list[i].id] = color;
+      await serialReceiver.setHexColor(list[i].id, color).catch(console.error);
+    }
+
+    setBoxColors(newBoxColors);
+    const boxIds = Object.keys(newBoxColors).map(Number);
+    const randomTarget = boxIds[Math.floor(Math.random() * boxIds.length)];
+    setTargetBoxId(randomTarget);
   }, []);
 
   const startRound = useCallback(async () => {
-    const newTarget = pickRandomTarget();
-    setTargetBoxId(newTarget);
+    await assignPaletteAndPickTarget();
     setWinnerId(null);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Active);
     await serialReceiver.unlockAll().catch(console.error);
-  }, [pickRandomTarget]);
+  }, [assignPaletteAndPickTarget]);
 
   const nextRound = useCallback(async () => {
     await startRound();
@@ -65,19 +95,24 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   }, []);
 
   const skipRound = useCallback(async () => {
-    const newTarget = pickRandomTarget();
-    setTargetBoxId(newTarget);
+    await assignPaletteAndPickTarget();
     setWinnerId(null);
     setRoundResult(null);
     await serialReceiver.unlockAll().catch(console.error);
-  }, [pickRandomTarget]);
+  }, [assignPaletteAndPickTarget]);
 
   const resetRound = useCallback(async () => {
     setTargetBoxId(null);
     setRoundResult(null);
     setWinnerId(null);
+    setBoxColors({});
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
+    for (const b of boxesRef.current) {
+      if (b.color) {
+        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -112,6 +147,7 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
     setWinnerId,
     targetBoxId,
     setTargetBoxId,
+    boxColors,
     roundResult,
     setRoundResult,
     startRound,

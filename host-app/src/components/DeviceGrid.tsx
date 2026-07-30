@@ -26,6 +26,8 @@ interface DeviceGridProps {
   roundStatus?: RoundStatus;
   winnerId?: number | null;
   timers?: Record<number, number>;
+  boxColors?: Record<number, string>;
+  roundResult?: any;
   isTestMode?: boolean;
   onEmulateClick?: (boxId: number) => void;
 }
@@ -46,6 +48,8 @@ export function DeviceGrid({
   roundStatus = RoundStatus.Active,
   winnerId = null,
   timers = {},
+  boxColors = {},
+  roundResult = null,
   isTestMode = false,
   onEmulateClick,
 }: DeviceGridProps) {
@@ -138,13 +142,16 @@ export function DeviceGrid({
               onToggleLock={onToggleLock}
               onSaveHotkey={onSaveHotkey}
               t={t}
+              language={language}
               mode={mode}
               roundStatus={roundStatus}
               winnerId={winnerId}
+              roundResult={roundResult}
               timerValue={timers[box.id] || 0}
               onUnregister={unregisterDevice}
               isTestMode={isTestMode}
               onEmulateClick={onEmulateClick}
+              assignedColor={boxColors[box.id]}
             />
           ))}
         </Grid>

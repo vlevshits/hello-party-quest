@@ -9,6 +9,7 @@ interface DeviceCardHeaderProps {
   boxId: number;
   isWinner: boolean;
   isSuccess: boolean;
+  assignedColor?: string;
   onUnregister: (boxId: number) => void;
   t: (key: any) => string;
 }
@@ -18,6 +19,7 @@ export function DeviceCardHeader({
   boxId,
   isWinner,
   isSuccess,
+  assignedColor,
   onUnregister,
   t,
 }: DeviceCardHeaderProps) {
@@ -26,9 +28,18 @@ export function DeviceCardHeader({
   return (
     <GlassCardHeader>
       <div className="flex flex-col gap-1 flex-1 min-w-0 pr-2">
-        <h3 className="font-semibold text-zinc-200 text-sm truncate" title={displayName}>
-          {displayName}
-        </h3>
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold text-zinc-200 text-sm truncate" title={displayName}>
+            {displayName}
+          </h3>
+          {assignedColor && (
+            <div
+              className="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0 shadow-sm animate-in zoom-in duration-200"
+              style={{ backgroundColor: assignedColor, boxShadow: `0 0 8px ${assignedColor}` }}
+              title={`Round Color: ${assignedColor}`}
+            />
+          )}
+        </div>
         <span className="font-mono text-[10px] text-zinc-500">
           {t("boxHardwareId")}{boxId}
         </span>

@@ -4,6 +4,7 @@ import { ButtonBox, RoundStatus } from "../../../modes/types";
 interface ColorMatchPresenterViewProps {
   roundStatus: RoundStatus;
   targetBoxId: number | null;
+  boxColors?: Record<number, string>;
   roundResult: "SUCCESS" | "FAILED" | null;
   boxes: ButtonBox[];
   language: "en" | "ru";
@@ -29,13 +30,14 @@ function getColorName(hex: string, lang: "en" | "ru"): string {
 export function ColorMatchPresenterView({
   roundStatus,
   targetBoxId,
+  boxColors = {},
   roundResult,
   boxes,
   language,
   t,
 }: ColorMatchPresenterViewProps) {
   const targetBox = boxes.find((b) => b.id === targetBoxId);
-  const targetColorHex = targetBox?.color || (targetBoxId !== null ? "#007acc" : null);
+  const targetColorHex = targetBoxId !== null ? (boxColors[targetBoxId] || targetBox?.color || "#FF0000") : null;
 
   if (roundStatus === RoundStatus.Finished) {
     const success = roundResult === "SUCCESS";
