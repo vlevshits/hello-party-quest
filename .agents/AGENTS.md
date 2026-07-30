@@ -50,3 +50,20 @@ These guidelines define the visual rules, typography, grid spacing, and interact
 
 * **Bento Grid Rhythms**: Bento grid configurations must prevent orphan cells. For example, 9 mode items must be arranged in a 3x3 layout on large screens (`grid-cols-3`), rather than a 4-column layout which leaves the 9th item floating alone.
 * **Viewport Stability**: Never use `h-screen` for content viewports; use `min-h-[100dvh]` to avoid iOS layout shifts, and wrap layouts in `overflow-hidden` for full-screen Tauri app shells.
+
+---
+
+## 6. Localization & Text Management
+
+* **Mandatory Localization**: All user-facing text—including captions, titles, headers, subtitles, messages, labels, buttons, tooltips, placeholders, empty states, and console/notification descriptions—must be localized via translation resources / i18n dictionaries.
+* **No Raw String Literals in UI**: Never embed hardcoded string literals directly in JSX/TSX or UI components for displayed text. Always wrap or access strings via translation functions / keys (e.g. `t('key')` or localization dictionary lookup).
+* **Centralized i18n Dictionary / Keys**: Maintain translation keys in structured localization files (or i18n hooks/helpers) so that all captions, descriptions, and UI strings remain maintainable, clean, and localizable.
+
+---
+
+## 7. Type Safety & Enum Enforcement
+
+* **Mandatory Enum Usage**: Use TypeScript `enum`s (or strictly typed enum constants) instead of raw string literals for all domain values, game modes, status types, button identifiers, event names, state machine states, and configuration keys.
+* **No Magic Strings**: Never pass or compare arbitrary string literals (e.g. `'color-match'`, `'connected'`, `'simple'`, `'IDLE'`) directly in code logic, UI props, state hooks, switch statements, or component parameters.
+* **Centralized Domain Enums**: Declare all enums in dedicated types/enums modules (e.g., `src/types/enums.ts`) and import them across components, hooks, and services.
+

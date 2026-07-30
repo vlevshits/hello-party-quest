@@ -3,6 +3,9 @@ import { DeviceCard } from "./DeviceCard";
 import { ModeSelector } from "./ModeSelector";
 import { RoundControlCenter } from "./RoundControlCenter";
 import { ButtonBox, OperatingMode, RoundStatus } from "../hooks/useSerialHub";
+import { Grid } from "./ui/layout/grid";
+import { EmptyState } from "./ui/layout/empty-state";
+import { StatusBadge } from "./ui/display/status-badge";
 
 interface DeviceGridProps {
   boxes: ButtonBox[];
@@ -73,25 +76,12 @@ interface DeviceGridProps {
   elimStartNextRound?: () => void;
 }
 
-export function DeviceGrid({
-  boxes, hotkeys, onColorChange, onToggleLock, onSaveHotkey,
-  t, language, mode, roundStatus, winnerId, timers, targetBoxId, roundResult,
-  handleModeChange, startRound, successRound, skipRound, resetRound, resetGame, resetSimonRound, unregisterDevice,
-  // Simon
-  simonSequence, simonCurrentStep, simonPhase,
-  simonStartSteps, setSimonStartSteps, simonGrowSteps, setSimonGrowSteps,
-  simonRound, startSimonRound, simonAdvance,
-  // Hot Potato
-  hotBoxId,
-  // Fastest Finger
-  ffPhase, ffDisqualified, ffReactionMs, startFastestFinger,
-  // Whack-a-Mole
-  moleBoxId, moleScore, moleMisses, moleScoreLimit, setMoleScoreLimit,
-  moleTimeLimit, setMoleTimeLimit, moleInterval, setMoleInterval, moleTimeRemaining, startWhackMole,
-  // Elimination
-  elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId,
-  elimEvaluate, elimStartNextRound,
-}: DeviceGridProps) {
+export function DeviceGrid(props: DeviceGridProps) {
+  const {
+    boxes, hotkeys, onColorChange, onToggleLock, onSaveHotkey,
+    t, mode, roundStatus, winnerId, timers, handleModeChange, unregisterDevice
+  } = props;
+
   return (
     <main className="flex-1 flex flex-col min-w-0 overflow-y-auto p-8">
       {/* Header */}
@@ -100,88 +90,33 @@ export function DeviceGrid({
           <h2 className="text-2xl font-bold text-zinc-100 tracking-tight">
             {t("interactiveDevices")}
           </h2>
-          <p className="text-xs text-zinc-500 mt-1">
+          <p className="text-xs text-zinc-500 mt-1 font-sans">
             {t("subHeader")}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-xs text-zinc-400">
-          <Cpu className="w-3.5 h-3.5" />
-          <span>{t("activeNodes")}{boxes.length}</span>
-        </div>
+        <StatusBadge
+          variant="neutral"
+          icon={<Cpu className="w-3.5 h-3.5" />}
+          label={`${t("activeNodes")}${boxes.length}`}
+        />
       </header>
 
       {/* Mode Selector */}
       <ModeSelector mode={mode} handleModeChange={handleModeChange} t={t} />
 
       {/* Round Control Center */}
-      <RoundControlCenter
-        mode={mode}
-        roundStatus={roundStatus}
-        winnerId={winnerId}
-        boxes={boxes}
-        startRound={startRound}
-        successRound={successRound}
-        skipRound={skipRound}
-        resetRound={resetRound}
-        resetGame={resetGame}
-        resetSimonRound={resetSimonRound}
-        t={t}
-        targetBoxId={targetBoxId}
-        roundResult={roundResult}
-        language={language}
-        // Simon Says
-        simonSequence={simonSequence}
-        simonCurrentStep={simonCurrentStep}
-        simonPhase={simonPhase}
-        setSimonStartSteps={setSimonStartSteps}
-        simonStartSteps={simonStartSteps}
-        simonGrowSteps={simonGrowSteps}
-        setSimonGrowSteps={setSimonGrowSteps}
-        simonRound={simonRound}
-        startSimonRound={startSimonRound}
-        simonAdvance={simonAdvance}
-        // Hot Potato
-        hotBoxId={hotBoxId}
-        // Fastest Finger
-        ffPhase={ffPhase}
-        ffDisqualified={ffDisqualified}
-        ffReactionMs={ffReactionMs}
-        startFastestFinger={startFastestFinger}
-        // Whack-a-Mole
-        moleBoxId={moleBoxId}
-        moleScore={moleScore}
-        moleMisses={moleMisses}
-        moleScoreLimit={moleScoreLimit}
-        setMoleScoreLimit={setMoleScoreLimit}
-        moleTimeLimit={moleTimeLimit}
-        setMoleTimeLimit={setMoleTimeLimit}
-        moleInterval={moleInterval}
-        setMoleInterval={setMoleInterval}
-        moleTimeRemaining={moleTimeRemaining}
-        startWhackMole={startWhackMole}
-        // Elimination
-        elimPressTimestamps={elimPressTimestamps}
-        elimEliminatedIds={elimEliminatedIds}
-        elimRound={elimRound}
-        elimWinnerId={elimWinnerId}
-        elimEvaluate={elimEvaluate}
-        elimStartNextRound={elimStartNextRound}
-      />
+      <RoundControlCenter {...props} />
 
       {/* Device Cards Grid */}
       {boxes.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-8 border border-dashed border-zinc-800/80 rounded-3xl bg-zinc-900/10 min-h-[300px] my-auto">
-          <div className="w-12 h-12 rounded-2xl bg-zinc-900/80 border border-zinc-800 flex items-center justify-center mb-4 text-zinc-500 shadow-inner">
-            <Cpu className="w-6 h-6 animate-pulse text-zinc-400" />
-          </div>
-          <h3 className="text-zinc-300 font-semibold text-sm">{t("awaitingConnections")}</h3>
-          <p className="text-zinc-500 text-[11px] mt-1.5 text-center max-w-xs leading-relaxed font-sans">
-            {t("noBoxesRegistered")}
-          </p>
-        </div>
+        <EmptyState
+          icon={<Cpu className="w-6 h-6 animate-pulse text-zinc-400" />}
+          title={t("awaitingConnections")}
+          description={t("noBoxesRegistered")}
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <Grid cols={3}>
           {boxes.map((box) => (
             <DeviceCard
               key={box.id}
@@ -198,7 +133,7 @@ export function DeviceGrid({
               onUnregister={unregisterDevice}
             />
           ))}
-        </div>
+        </Grid>
       )}
     </main>
   );

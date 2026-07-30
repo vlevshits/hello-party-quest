@@ -1,5 +1,6 @@
 import { Zap, Trophy, ListTodo, Palette, BrainCircuit, Flame, Timer, Target, Swords } from "lucide-react";
 import { OperatingMode } from "../hooks/useSerialHub";
+import { BentoGrid, BentoItem } from "./ui/layout/bento-grid";
 
 interface ModeSelectorProps {
   mode: OperatingMode;
@@ -88,28 +89,29 @@ export function ModeSelector({ mode, handleModeChange, t }: ModeSelectorProps) {
       <h3 className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-4 font-sans">
         {t("operatingMode")}
       </h3>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      <BentoGrid>
         {modes.map((m) => {
           const Icon = m.icon;
           const isSelected = mode === m.id;
           return (
-            <button
+            <BentoItem
               key={m.id}
               onClick={() => handleModeChange(m.id)}
-              className={`flex flex-col items-start text-left p-4 rounded-xl border transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-[0.98] ${isSelected
-                  ? `${m.selectedClass}`
+              className={
+                isSelected
+                  ? m.selectedClass
                   : "bg-zinc-900/10 border-zinc-850 hover:bg-zinc-900/40 hover:border-zinc-800 hover:shadow-md hover:shadow-black/10"
-                }`}
+              }
             >
               <div className="flex items-center gap-2 mb-2">
                 <Icon className={`w-4.5 h-4.5 transition-colors ${isSelected ? m.color : "text-zinc-500"}`} />
                 <span className="font-semibold text-xs text-zinc-200">{m.label}</span>
               </div>
               <p className="text-[10px] text-zinc-400 leading-normal font-sans">{m.desc}</p>
-            </button>
+            </BentoItem>
           );
         })}
-      </div>
+      </BentoGrid>
     </section>
   );
 }

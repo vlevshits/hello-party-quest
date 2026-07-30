@@ -1,0 +1,80 @@
+import { Trophy, Timer, Target } from "lucide-react";
+import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+
+interface FirstWinPresenterViewProps {
+  roundStatus: RoundStatus;
+  winnerId: number | null;
+  boxes: ButtonBox[];
+  timers: Record<number, number>;
+  t: (key: any) => string;
+}
+
+export function FirstWinPresenterView({
+  roundStatus,
+  winnerId,
+  boxes,
+  timers,
+  t,
+}: FirstWinPresenterViewProps) {
+  const winnerBox = boxes.find((b) => b.id === winnerId);
+  const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
+
+  if (roundStatus === RoundStatus.Finished && winnerBox) {
+    return (
+      <div className="flex flex-col items-center animate-in zoom-in duration-300">
+        <div className="relative mb-6">
+          <div
+            style={{ backgroundColor: winnerBox.color }}
+            className="absolute inset-0 rounded-full opacity-10 animate-ping duration-1000"
+          />
+          <div
+            style={{ backgroundColor: winnerBox.color }}
+            className="absolute inset-0 rounded-full opacity-20 scale-110 blur-sm"
+          />
+          <div
+            style={{ backgroundColor: winnerBox.color }}
+            className="w-40 h-40 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl relative z-10"
+          >
+            <Trophy className="w-16 h-16 text-zinc-950 fill-zinc-950 opacity-90" />
+          </div>
+        </div>
+        <h2 className="text-zinc-500 font-black tracking-widest text-lg uppercase">
+          {t("winnerLabel")}
+        </h2>
+        <h1
+          className="text-5xl md:text-7xl font-black mt-2 tracking-wide text-zinc-100 uppercase"
+          style={{ textShadow: `0 0 40px ${winnerBox.color}60` }}
+        >
+          {winnerBox.name}
+        </h1>
+        <div className="mt-8 px-6 py-2.5 rounded-full border border-zinc-850 bg-zinc-900/60 font-mono text-zinc-400 flex items-center gap-2">
+          <Timer className="w-4 h-4 text-rose-500" />
+          <span>Reaction: {formatMs(timers[winnerBox.id] || 0)}</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center">
+      <div className="w-24 h-24 rounded-full bg-red-500/10 border-2 border-red-500/30 flex items-center justify-center mb-6 animate-pulse">
+        <Target className="w-10 h-10 text-red-500" />
+      </div>
+      <h2 className="text-2xl font-black text-zinc-300 uppercase tracking-widest text-center">
+        {roundStatus === RoundStatus.Active ? t("statusActive") : t("projectorWaiting")}
+      </h2>
+      <div className="flex flex-wrap justify-center gap-4 mt-8 opacity-60">
+        {boxes.map((box) => (
+          <div
+            key={box.id}
+            className="px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-850 text-xs font-bold text-zinc-400"
+          >
+            {box.name}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export { FirstWinPresenterView as PresenterView };

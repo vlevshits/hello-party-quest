@@ -1,0 +1,104 @@
+import { Trophy, Flame, CheckCircle2 } from "lucide-react";
+import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+
+interface HotPotatoPresenterViewProps {
+  roundStatus: RoundStatus;
+  winnerId: number | null;
+  hotBoxId: number | null;
+  boxes: ButtonBox[];
+  t: (key: any) => string;
+}
+
+export function HotPotatoPresenterView({
+  roundStatus,
+  winnerId,
+  hotBoxId,
+  boxes,
+  t,
+}: HotPotatoPresenterViewProps) {
+  if (roundStatus === RoundStatus.Finished) {
+    const winner = winnerId !== null;
+    const explodedBox = boxes.find((b) => b.id === hotBoxId);
+
+    return (
+      <div className="flex flex-col items-center animate-in zoom-in duration-300">
+        <div
+          className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${
+            winner ? "bg-emerald-500 shadow-emerald-500/20" : "bg-orange-600 shadow-orange-600/30 animate-bounce"
+          }`}
+        >
+          {winner ? <Trophy className="w-16 h-16 text-zinc-950" /> : <Flame className="w-16 h-16 text-zinc-950" />}
+        </div>
+        <h1
+          className={`text-4xl md:text-6xl font-black tracking-wide uppercase ${
+            winner ? "text-emerald-400" : "text-orange-500"
+          }`}
+        >
+          {winner ? t("hotPotatoWin") : t("hotPotatoLose")}
+        </h1>
+
+        {explodedBox && !winner && (
+          <div className="mt-8 text-center bg-orange-950/15 border border-orange-900/30 px-8 py-5 rounded-3xl max-w-md">
+            <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">BOOM!</span>
+            <h3
+              className="text-2xl font-black text-zinc-200 mt-1 uppercase"
+              style={{ textShadow: `0 0 20px ${explodedBox.color}50` }}
+            >
+              {explodedBox.name} exploded!
+            </h3>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (roundStatus === RoundStatus.Active) {
+    return (
+      <div className="flex flex-col items-center">
+        <div className="w-28 h-28 rounded-full bg-orange-500/10 border-2 border-orange-500/30 flex items-center justify-center mb-6 animate-pulse">
+          <Flame className="w-12 h-12 text-orange-500 animate-pulse" />
+        </div>
+        <h2 className="text-3xl font-black text-orange-400 uppercase tracking-widest text-center animate-pulse">
+          HOT POTATO
+        </h2>
+        <p className="text-zinc-500 text-sm mt-3 text-center max-w-sm leading-relaxed">
+          {t("hotPotatoInfo")}
+        </p>
+
+        <div className="flex flex-wrap justify-center gap-4 mt-8">
+          {boxes.map((box) => {
+            const pressed = box.lastEvent === "PRESSED" || box.isLocked;
+            return (
+              <div
+                key={box.id}
+                style={{
+                  borderColor: pressed ? "rgba(16, 185, 129, 0.4)" : "rgba(39, 39, 42, 0.5)",
+                  background: pressed ? "rgba(16, 185, 129, 0.05)" : "transparent",
+                }}
+                className="px-6 py-3 rounded-2xl border-2 font-bold text-xs uppercase flex items-center gap-2"
+              >
+                {pressed && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                <span className={pressed ? "text-emerald-300" : "text-zinc-400"}>
+                  {box.name}: {pressed ? t("projectorSafe") : t("projectorWaitingLabel")}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center">
+      <div className="w-24 h-24 rounded-full bg-orange-500/10 border-2 border-orange-500/30 flex items-center justify-center mb-6 animate-pulse">
+        <Flame className="w-10 h-10 text-orange-500" />
+      </div>
+      <h2 className="text-2xl font-black text-zinc-300 uppercase tracking-widest text-center">
+        {t("projectorWaiting")}
+      </h2>
+    </div>
+  );
+}
+
+export { HotPotatoPresenterView as PresenterView };

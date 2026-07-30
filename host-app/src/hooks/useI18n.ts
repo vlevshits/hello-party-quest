@@ -22,6 +22,11 @@ const translations = {
     liveSerialConsole: "Live Serial Console",
     verboseLogs: "Verbose logs",
 
+    // Accessibility
+    accessibilityTitle: "Accessibility Permissions Required",
+    accessibilityDesc: "Quest Hub needs Accessibility permissions to trigger keyboard macros. Emulation is currently paused.",
+    grantPermission: "Grant Permission",
+
     // DeviceGrid
     interactiveDevices: "Interactive Devices",
     subHeader: "Configure wireless button boxes connected to the active ESP32 hub",
@@ -89,6 +94,8 @@ const translations = {
     correctButtonPressed: "Correct button pressed! Winner!",
     wrongButtonPressed: "Wrong button pressed! Failure.",
     // Simon Says UI
+    simonStartSteps: "Starting Steps",
+    simonGrowSteps: "Grow Each Round",
     simonStepsLabel: "Starting Steps",
     simonGrowLabel: "Grow Each Round",
     simonPlaybackLabel: "Replaying Sequence...",
@@ -97,18 +104,34 @@ const translations = {
     simonRoundLabel: "Round",
     simonNextStepBtn: "Next Step",
     simonExpectedSequence: "Expected Sequence",
+    simonPhasePlayback: "Playback",
+    simonPhasePlayer: "Player Turn",
+    simonRound: "Round",
+    simonSequence: "Sequence",
+    simonAdvance: "Next Step",
     // Hot Potato UI
     hotPotatoInfo: "Avoid the hot box — don't press it!",
     hotPotatoLose: "You pressed the hot potato!",
     hotPotatoWin: "Safe players win!",
     secretHotPotato: "Secret Hot Potato",
+    hotBoxHolder: "Current Hot Box",
     // Fastest Finger UI
     ffGetReady: "Get Ready...",
     ffGo: "GO!",
     ffDisqualifiedLabel: "Disqualified",
     ffReactionLabel: "Reaction Time",
     ffWinnerLabel: "First Finger!",
+    ffPhaseWaiting: "Get Ready!",
+    ffPhaseActive: "GO!",
+    reactionTime: "Reaction Time",
+    disqualifiedBoxes: "Disqualified Boxes",
     // Whack-a-Mole UI
+    targetScore: "Target Score",
+    timeLimit: "Time Limit",
+    moleInterval: "Mole Duration",
+    score: "Score",
+    misses: "Misses",
+    timeRemaining: "Time Left",
     moleScoreLimitLabel: "Score Limit",
     moleTimeLimitLabel: "Time Limit (s)",
     moleIntervalLabel: "Mole Duration (s)",
@@ -124,6 +147,13 @@ const translations = {
     elimNextRoundBtn: "Next Round",
     elimWinnerLabel: "Last Standing!",
     elimWaitingPress: "Waiting for all players to press...",
+    pressedThisRound: "Pressed This Round",
+    eliminatedTotal: "Eliminated Total",
+    elimEvaluateRound: "Eliminate Slowest",
+    confirmSuccess: "Confirm Success",
+    targetColor: "Target Color",
+    waitingFirstPress: "Waiting for first button press...",
+    progress: "Progress",
     // Projector View
     openProjector: "Open Projector Screen",
     projectorTitle: "Projector Screen",
@@ -160,6 +190,11 @@ const translations = {
     receiverMacLabel: "MAC-адрес приемника:",
     liveSerialConsole: "Консоль последовательного порта",
     verboseLogs: "Подробные логи",
+
+    // Accessibility
+    accessibilityTitle: "Требуются разрешения доступности",
+    accessibilityDesc: "Quest Hub требует разрешений специального назначения для отправки макросов клавиш. Эмуляция приостановлена.",
+    grantPermission: "Предоставить доступ",
 
     // DeviceGrid
     interactiveDevices: "Интерактивные устройства",
@@ -228,6 +263,8 @@ const translations = {
     correctButtonPressed: "Правильная кнопка нажата! Победитель!",
     wrongButtonPressed: "Неправильная кнопка! Неудача.",
     // Simon Says UI
+    simonStartSteps: "Начальных шагов",
+    simonGrowSteps: "Рост каждый раунд",
     simonStepsLabel: "Начальных шагов",
     simonGrowLabel: "Рост каждый раунд",
     simonPlaybackLabel: "Воспроизведение...",
@@ -236,24 +273,40 @@ const translations = {
     simonRoundLabel: "Раунд",
     simonNextStepBtn: "Следующий шаг",
     simonExpectedSequence: "Ожидаемая последовательность",
+    simonPhasePlayback: "Воспроизведение",
+    simonPhasePlayer: "Ход игрока",
+    simonRound: "Раунд",
+    simonSequence: "Последовательность",
+    simonAdvance: "Следующий шаг",
     // Hot Potato UI
     hotPotatoInfo: "Не нажимай горячую кнопку!",
     hotPotatoLose: "Вы нажали горячую картошку!",
     hotPotatoWin: "Безопасные игроки победили!",
     secretHotPotato: "Секретная горячая картошка",
+    hotBoxHolder: "Горячий пульт",
     // Fastest Finger UI
     ffGetReady: "Приготовьтесь...",
     ffGo: "ГО!",
     ffDisqualifiedLabel: "Дисквалифицировано",
     ffReactionLabel: "Время реакции",
     ffWinnerLabel: "Быстрый палец!",
+    ffPhaseWaiting: "Приготовьтесь!",
+    ffPhaseActive: "ГО!",
+    reactionTime: "Время реакции",
+    disqualifiedBoxes: "Дисквалифицированы",
     // Whack-a-Mole UI
+    targetScore: "Цель (очки)",
+    timeLimit: "Лимит времени",
+    moleInterval: "Длительность",
+    score: "Очки",
+    misses: "Промахи",
+    timeRemaining: "Осталось",
     moleScoreLimitLabel: "Лимит очков",
     moleTimeLimitLabel: "Лимит времени (с)",
     moleIntervalLabel: "Длительность крота (с)",
     moleScoreLabel: "Счёт",
     moleMissLabel: "Промахи",
-    moleTimeLabel: "Осталось",
+    moleTimeLabel: "Время",
     moleNoLimit: "Без лимита",
     // Elimination UI
     elimRoundLabel: "Раунд",
@@ -263,6 +316,13 @@ const translations = {
     elimNextRoundBtn: "Следующий раунд",
     elimWinnerLabel: "Последний оставшийся!",
     elimWaitingPress: "Ожидаем нажатия всех игроков...",
+    pressedThisRound: "Нажали в раунде",
+    eliminatedTotal: "Всего выбыло",
+    elimEvaluateRound: "Исключить медленного",
+    confirmSuccess: "Подтвердить успех",
+    targetColor: "Целевой цвет",
+    waitingFirstPress: "Ожидание первого нажатия...",
+    progress: "Прогресс",
     // Projector View
     openProjector: "Открыть экран проектора",
     projectorTitle: "Экран проектора",
@@ -289,7 +349,6 @@ export function useI18n() {
     if (saved === "en" || saved === "ru") {
       return saved;
     }
-    // Fallback to browser language if it is Russian
     return navigator.language.startsWith("ru") ? "ru" : "en";
   });
 

@@ -1,0 +1,74 @@
+import { Minus, Plus } from "lucide-react";
+import { cn } from "../../../lib/utils";
+
+export interface StepperProps {
+  value: number;
+  onChange: (val: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  label?: string;
+  className?: string;
+  disabled?: boolean;
+}
+
+export function Stepper({
+  value,
+  onChange,
+  min = 1,
+  max = 999,
+  step = 1,
+  unit,
+  label,
+  className,
+  disabled = false,
+}: StepperProps) {
+  const handleDecrement = () => {
+    if (disabled) return;
+    const next = Math.max(min, Number((value - step).toFixed(2)));
+    onChange(next);
+  };
+
+  const handleIncrement = () => {
+    if (disabled) return;
+    const next = Math.min(max, Number((value + step).toFixed(2)));
+    onChange(next);
+  };
+
+  return (
+    <div className={cn("flex flex-col gap-1", className)}>
+      {label && (
+        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
+          {label}
+        </span>
+      )}
+      <div className="flex items-center gap-1.5 bg-zinc-950 border border-zinc-800 rounded-xl p-1 shadow-inner">
+        <button
+          type="button"
+          onClick={handleDecrement}
+          disabled={disabled || value <= min}
+          className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
+          aria-label="Decrement"
+        >
+          <Minus className="w-3.5 h-3.5" />
+        </button>
+
+        <span className="flex-1 text-center font-mono text-xs font-bold text-sky-400 px-1">
+          {value}
+          {unit ? <span className="text-[10px] text-zinc-500 font-sans ml-1">{unit}</span> : ""}
+        </span>
+
+        <button
+          type="button"
+          onClick={handleIncrement}
+          disabled={disabled || value >= max}
+          className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
+          aria-label="Increment"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,77 @@
+import { Swords, RotateCcw, ChevronRight } from "lucide-react";
+import { Button } from "../../ui/button/button";
+import { StatusBadge } from "../../ui/display/status-badge";
+import { MonospaceReadout } from "../../ui/display/monospace-readout";
+
+interface EliminationAdminControlsProps {
+  elimPressTimestamps?: Record<number, number>;
+  elimEliminatedIds?: number[];
+  elimRound?: number;
+  elimWinnerId?: number | null;
+  elimEvaluate?: () => void;
+  elimStartNextRound?: () => void;
+  resetRound: () => void;
+  t: (key: any) => string;
+}
+
+export function EliminationAdminControls({
+  elimPressTimestamps = {},
+  elimEliminatedIds = [],
+  elimRound = 1,
+  elimWinnerId,
+  elimEvaluate,
+  resetRound,
+  t,
+}: EliminationAdminControlsProps) {
+  const isFinished = elimWinnerId !== null && elimWinnerId !== undefined;
+  const pressedCount = Object.keys(elimPressTimestamps).length;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Swords className="w-5 h-5 text-red-400" />
+          <h4 className="text-sm font-bold text-zinc-200">{t("modeElimination")}</h4>
+        </div>
+        <StatusBadge
+          variant={isFinished ? "winner" : "danger"}
+          pulse={isFinished}
+          label={
+            isFinished
+              ? `${t("winnerLabel")} #${elimWinnerId}`
+              : `${t("simonRound")} #${elimRound}`
+          }
+        />
+      </div>
+
+      <div className="flex items-center justify-between p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">
+        <MonospaceReadout label={t("pressedThisRound")} value={pressedCount} variant="sky" size="sm" />
+        <MonospaceReadout
+          label={t("eliminatedTotal")}
+          value={elimEliminatedIds.length}
+          variant="red"
+          size="sm"
+        />
+      </div>
+
+      <div className="flex items-center gap-2">
+        {isFinished ? (
+          <Button variant="secondary" onClick={resetRound} className="flex-1">
+            <RotateCcw className="w-4 h-4" /> {t("resetRound")}
+          </Button>
+        ) : (
+          <>
+            <Button variant="primary" onClick={elimEvaluate} className="flex-1">
+              <ChevronRight className="w-4 h-4" /> {t("elimEvaluateRound")}
+            </Button>
+            <Button variant="secondary" onClick={resetRound}>
+              <RotateCcw className="w-4 h-4" />
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export { EliminationAdminControls as AdminControls };

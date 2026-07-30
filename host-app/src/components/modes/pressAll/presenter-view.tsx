@@ -1,0 +1,103 @@
+import { CheckCircle2, UserCheck } from "lucide-react";
+import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+
+interface PressAllPresenterViewProps {
+  roundStatus: RoundStatus;
+  boxes: ButtonBox[];
+  timers: Record<number, number>;
+  t: (key: any) => string;
+}
+
+export function PressAllPresenterView({
+  roundStatus,
+  boxes,
+  timers,
+  t,
+}: PressAllPresenterViewProps) {
+  const totalPlayers = boxes.length;
+  const pressedPlayers = boxes.filter((b) => b.isLocked || b.lastEvent === "SUCCESS").length;
+  const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
+
+  if (roundStatus === RoundStatus.AllPressed) {
+    return (
+      <div className="flex flex-col items-center animate-in zoom-in duration-300">
+        <div className="w-32 h-32 rounded-full bg-emerald-500 flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 shadow-emerald-500/20 animate-pulse">
+          <CheckCircle2 className="w-16 h-16 text-zinc-950" />
+        </div>
+        <h1 className="text-4xl md:text-6xl font-black tracking-wide text-emerald-400 uppercase">
+          {t("statusAllPressed")}
+        </h1>
+        <p className="text-zinc-500 text-sm mt-3 uppercase tracking-wider">{t("statusSuccess")}</p>
+
+        <div className="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl w-full">
+          {boxes.map((box) => (
+            <div
+              key={box.id}
+              className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex justify-between items-center text-xs font-mono text-zinc-400"
+            >
+              <span>{box.name}</span>
+              <span className="text-emerald-400 font-bold">{formatMs(timers[box.id] || 0)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-4xl flex flex-col items-center">
+      <div className="flex items-center gap-3 mb-8 bg-zinc-905 border border-zinc-800 rounded-2xl px-6 py-3">
+        <span className="text-xs text-zinc-400 uppercase tracking-widest font-bold">Progress:</span>
+        <span className="text-lg font-black text-emerald-400">
+          {pressedPlayers} / {totalPlayers}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+        {boxes.map((box) => {
+          const pressed = box.isLocked || box.lastEvent === "SUCCESS";
+          return (
+            <div
+              key={box.id}
+              style={{
+                borderColor: pressed ? "rgba(16, 185, 129, 0.4)" : "rgba(39, 39, 42, 0.4)",
+                background: pressed ? "rgba(16, 185, 129, 0.04)" : "rgba(9, 9, 11, 0.6)",
+              }}
+              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between ${
+                pressed ? "opacity-100" : "opacity-60"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  style={{ backgroundColor: pressed ? box.color : "#27272a" }}
+                  className="w-10 h-10 rounded-full border border-white/5 flex items-center justify-center"
+                >
+                  {pressed ? (
+                    <UserCheck className="w-5 h-5 text-white" />
+                  ) : (
+                    <div className="w-2 h-2 rounded-full bg-zinc-600 animate-pulse" />
+                  )}
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-zinc-300">{box.name}</span>
+                  <span
+                    className={`text-[10px] mt-0.5 ${
+                      pressed ? "text-emerald-400" : "text-zinc-500"
+                    }`}
+                  >
+                    {pressed ? t("statusPressed") : t("projectorWaitingLabel")}
+                  </span>
+                </div>
+              </div>
+              <span className={`font-mono text-xs ${pressed ? "text-zinc-400" : "text-zinc-650"}`}>
+                {formatMs(timers[box.id] || 0)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export { PressAllPresenterView as PresenterView };
