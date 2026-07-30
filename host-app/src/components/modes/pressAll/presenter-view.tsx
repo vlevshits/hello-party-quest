@@ -47,7 +47,7 @@ export function PressAllPresenterView({
   return (
     <div className="w-full max-w-4xl flex flex-col items-center">
       <div className="flex items-center gap-3 mb-8 bg-zinc-905 border border-zinc-800 rounded-2xl px-6 py-3">
-        <span className="text-xs text-zinc-400 uppercase tracking-widest font-bold">Progress:</span>
+        <span className="text-xs text-zinc-400 uppercase tracking-widest font-bold">{t("progress")}:</span>
         <span className="text-lg font-black text-emerald-400">
           {pressedPlayers} / {totalPlayers}
         </span>

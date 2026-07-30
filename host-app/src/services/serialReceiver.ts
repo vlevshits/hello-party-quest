@@ -106,6 +106,12 @@ export class SerialReceiverService {
     await this.sendRawCommand("RESET_ALL");
   }
 
+  /** Emulate physical button press for a box ID */
+  public async emulateButtonPress(boxId: number): Promise<void> {
+    await invoke("emulate_button_press", { boxId });
+  }
+
+
   // ── Event Listener Subscriptions ────────────────────────────────────────────
 
   public async onButtonEvent(

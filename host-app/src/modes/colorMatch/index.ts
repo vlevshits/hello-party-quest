@@ -1,5 +1,5 @@
-import { useState, useCallback } from "react";
-import { OperatingMode, RoundStatus, RoundResult, ButtonBox, RoundResultType } from "../types";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { OperatingMode, RoundStatus, RoundResult, ButtonBox, RoundResultType, BoxEventStatus } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface ColorMatchModeOptions {
@@ -16,6 +16,7 @@ export interface ColorMatchModeState {
   roundResult: RoundResultType;
   setRoundResult: (result: RoundResultType) => void;
   startRound: () => Promise<void>;
+  nextRound: () => Promise<void>;
   successRound: () => Promise<void>;
   skipRound: () => Promise<void>;
   resetRound: () => Promise<void>;
@@ -27,33 +28,49 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   const [targetBoxId, setTargetBoxId] = useState<number | null>(null);
   const [roundResult, setRoundResult] = useState<RoundResultType>(null);
 
+  const boxesRef = useRef(boxes);
+  useEffect(() => {
+    boxesRef.current = boxes;
+  }, [boxes]);
+
+  const targetBoxIdRef = useRef(targetBoxId);
+  useEffect(() => {
+    targetBoxIdRef.current = targetBoxId;
+  }, [targetBoxId]);
+
+  const pickRandomTarget = useCallback(() => {
+    const list = boxesRef.current;
+    if (list.length === 0) return null;
+    const randomIndex = Math.floor(Math.random() * list.length);
+    return list[randomIndex].id;
+  }, []);
+
   const startRound = useCallback(async () => {
-    setTargetBoxId(null);
+    const newTarget = pickRandomTarget();
+    setTargetBoxId(newTarget);
+    setWinnerId(null);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Active);
     await serialReceiver.unlockAll().catch(console.error);
-  }, []);
+  }, [pickRandomTarget]);
+
+  const nextRound = useCallback(async () => {
+    await startRound();
+  }, [startRound]);
 
   const successRound = useCallback(async () => {
     setRoundStatus(RoundStatus.Finished);
     setRoundResult(RoundResult.Success);
-    if (winnerId !== null) {
-      await serialReceiver.lockBox(winnerId).catch(console.error);
-    }
-  }, [winnerId]);
+    await serialReceiver.lockAll().catch(console.error);
+  }, []);
 
   const skipRound = useCallback(async () => {
-    if (winnerId !== null) {
-      await serialReceiver.lockBox(winnerId).catch(console.error);
-    }
-    setRoundStatus(RoundStatus.Active);
+    const newTarget = pickRandomTarget();
+    setTargetBoxId(newTarget);
     setWinnerId(null);
-    for (const b of boxes) {
-      if (b.id !== winnerId) {
-        await serialReceiver.unlockBox(b.id).catch(console.error);
-      }
-    }
-  }, [boxes, winnerId]);
+    setRoundResult(null);
+    await serialReceiver.unlockAll().catch(console.error);
+  }, [pickRandomTarget]);
 
   const resetRound = useCallback(async () => {
     setTargetBoxId(null);
@@ -61,12 +78,32 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
     setWinnerId(null);
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
-    for (const b of boxes) {
-      if (b.color) {
-        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    serialReceiver.onButtonEvent((payload) => {
+      if (payload.status === BoxEventStatus.Pressed) {
+        setRoundStatus((prevStatus) => {
+          if (prevStatus === RoundStatus.Active) {
+            const target = targetBoxIdRef.current;
+            const isCorrect = target !== null && payload.box_id === target;
+            setWinnerId(payload.box_id);
+            setRoundResult(isCorrect ? RoundResult.Success : RoundResult.Failed);
+            serialReceiver.lockAll().catch(console.error);
+            return RoundStatus.Finished;
+          }
+          return prevStatus;
+        });
       }
-    }
-  }, [boxes]);
+    }).then((unsub) => {
+      unlisten = unsub;
+    });
+
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
 
   return {
     mode: OperatingMode.ColorMatch,
@@ -78,6 +115,7 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
     roundResult,
     setRoundResult,
     startRound,
+    nextRound,
     successRound,
     skipRound,
     resetRound

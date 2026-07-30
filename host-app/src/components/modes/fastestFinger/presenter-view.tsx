@@ -28,13 +28,13 @@ export function FastestFingerPresenterView({
           {t("ffGetReady")}
         </h1>
         <p className="text-zinc-500 text-sm mt-4 text-center">
-          Wait for the GO signal! Pressing early will disqualify you.
+          {t("ffWaitDesc")}
         </p>
 
         {ffDisqualified.length > 0 && (
           <div className="mt-8 flex flex-col items-center bg-red-950/15 border border-red-900/30 px-6 py-3 rounded-2xl">
             <span className="text-[9px] font-black text-red-500 uppercase tracking-widest flex items-center gap-1.5 font-mono">
-              <AlertTriangle className="w-3.5 h-3.5" /> early press disqualifications:
+              <AlertTriangle className="w-3.5 h-3.5" /> {t("earlyDisqualifications")}
             </span>
             <div className="flex flex-wrap gap-2 mt-1.5">
               {ffDisqualified.map((id) => {
@@ -59,7 +59,7 @@ export function FastestFingerPresenterView({
           {t("ffGo")}
         </h1>
         <p className="text-zinc-900 font-bold text-lg tracking-widest mt-4 uppercase">
-          PRESS NOW!
+          {t("pressNow")}
         </p>
       </div>
     );

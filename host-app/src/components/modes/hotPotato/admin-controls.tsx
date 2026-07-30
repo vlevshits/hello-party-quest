@@ -4,19 +4,25 @@ import { useHotPotatoMode } from "../../../modes/hotPotato";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { GameStateSync } from "../../../modes/types";
 
 interface HotPotatoAdminControlsProps {
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function HotPotatoAdminControls({ t, onRoundActiveChange }: HotPotatoAdminControlsProps) {
-  const { hotBoxId, startRound, resetRound } = useHotPotatoMode();
+export function HotPotatoAdminControls({ t, onRoundActiveChange, onGameStateChange }: HotPotatoAdminControlsProps) {
+  const { roundStatus, hotBoxId, startRound, resetRound } = useHotPotatoMode();
   const isRunning = hotBoxId !== null && hotBoxId !== undefined;
 
   useEffect(() => {
     onRoundActiveChange?.(isRunning);
   }, [isRunning, onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({ roundStatus, hotBoxId });
+  }, [roundStatus, hotBoxId, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">

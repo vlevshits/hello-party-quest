@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { Palette, Play, Check, SkipForward, RotateCcw } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { Palette, Play, SkipForward, RotateCcw } from "lucide-react";
+import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { useColorMatchMode } from "../../../modes/colorMatch";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
@@ -10,6 +10,7 @@ interface ColorMatchAdminControlsProps {
   t: (key: any) => string;
   language: "en" | "ru";
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
 function getColorName(hex: string, lang: "en" | "ru"): string {
@@ -33,13 +34,15 @@ export function ColorMatchAdminControls({
   t,
   language,
   onRoundActiveChange,
+  onGameStateChange,
 }: ColorMatchAdminControlsProps) {
   const {
     roundStatus,
     targetBoxId,
+    winnerId,
     roundResult,
     startRound,
-    successRound,
+    nextRound,
     skipRound,
     resetRound
   } = useColorMatchMode({ boxes });
@@ -49,6 +52,10 @@ export function ColorMatchAdminControls({
   useEffect(() => {
     onRoundActiveChange?.(isActive);
   }, [isActive, onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({ roundStatus, targetBoxId, roundResult, winnerId });
+  }, [roundStatus, targetBoxId, roundResult, winnerId, onGameStateChange]);
 
   const targetBox = boxes.find((b) => b.id === targetBoxId);
   const targetColorName = targetBox ? getColorName(targetBox.color, language) : "";
@@ -101,19 +108,19 @@ export function ColorMatchAdminControls({
           </Button>
         )}
         {roundStatus === RoundStatus.Active && (
-          <>
-            <Button variant="primary" onClick={successRound} className="flex-1">
-              <Check className="w-4 h-4" /> {t("confirmSuccess")}
-            </Button>
-            <Button variant="secondary" onClick={skipRound}>
-              <SkipForward className="w-4 h-4" />
-            </Button>
-          </>
+          <Button variant="secondary" onClick={skipRound} className="flex-1">
+            <SkipForward className="w-4 h-4" /> {t("skip")}
+          </Button>
         )}
         {roundStatus === RoundStatus.Finished && (
-          <Button variant="secondary" onClick={resetRound} className="flex-1">
-            <RotateCcw className="w-4 h-4" /> {t("resetRound")}
-          </Button>
+          <div className="flex items-center gap-2 flex-1">
+            <Button variant="primary" onClick={nextRound} className="flex-1">
+              <Play className="w-4 h-4 fill-current" /> {t("nextRoundBtn")}
+            </Button>
+            <Button variant="secondary" onClick={resetRound}>
+              <RotateCcw className="w-4 h-4" />
+            </Button>
+          </div>
         )}
       </div>
     </div>

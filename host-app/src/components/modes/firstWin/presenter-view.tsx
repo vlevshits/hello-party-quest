@@ -16,23 +16,29 @@ export function FirstWinPresenterView({
   timers,
   t,
 }: FirstWinPresenterViewProps) {
-  const winnerBox = boxes.find((b) => b.id === winnerId);
+  const winnerBox = winnerId !== null ? boxes.find((b) => b.id === winnerId) : undefined;
+  const winnerName = winnerBox
+    ? (winnerBox.id === 1 && winnerBox.name === "Default Box 1" ? t("defaultBoxName") : winnerBox.name)
+    : winnerId !== null
+    ? `${t("buttonBoxPrefix")} ${winnerId}`
+    : "";
+  const winnerColor = winnerBox?.color || "#10b981";
   const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
 
-  if (roundStatus === RoundStatus.Finished && winnerBox) {
+  if ((roundStatus === RoundStatus.Checking || roundStatus === RoundStatus.Finished) && winnerId !== null) {
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">
         <div className="relative mb-6">
           <div
-            style={{ backgroundColor: winnerBox.color }}
+            style={{ backgroundColor: winnerColor }}
             className="absolute inset-0 rounded-full opacity-10 animate-ping duration-1000"
           />
           <div
-            style={{ backgroundColor: winnerBox.color }}
+            style={{ backgroundColor: winnerColor }}
             className="absolute inset-0 rounded-full opacity-20 scale-110 blur-sm"
           />
           <div
-            style={{ backgroundColor: winnerBox.color }}
+            style={{ backgroundColor: winnerColor }}
             className="w-40 h-40 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl relative z-10"
           >
             <Trophy className="w-16 h-16 text-zinc-950 fill-zinc-950 opacity-90" />
@@ -43,14 +49,16 @@ export function FirstWinPresenterView({
         </h2>
         <h1
           className="text-5xl md:text-7xl font-black mt-2 tracking-wide text-zinc-100 uppercase"
-          style={{ textShadow: `0 0 40px ${winnerBox.color}60` }}
+          style={{ textShadow: `0 0 40px ${winnerColor}60` }}
         >
-          {winnerBox.name}
+          {winnerName}
         </h1>
-        <div className="mt-8 px-6 py-2.5 rounded-full border border-zinc-850 bg-zinc-900/60 font-mono text-zinc-400 flex items-center gap-2">
-          <Timer className="w-4 h-4 text-rose-500" />
-          <span>Reaction: {formatMs(timers[winnerBox.id] || 0)}</span>
-        </div>
+        {winnerBox && timers[winnerBox.id] ? (
+          <div className="mt-8 px-6 py-2.5 rounded-full border border-zinc-850 bg-zinc-900/60 font-mono text-zinc-400 flex items-center gap-2">
+            <Timer className="w-4 h-4 text-rose-500" />
+            <span>{t("reactionTime")}: {formatMs(timers[winnerBox.id])}</span>
+          </div>
+        ) : null}
       </div>
     );
   }

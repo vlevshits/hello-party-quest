@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Lock, Unlock } from "lucide-react";
+import { Lock, Unlock, MousePointerClick } from "lucide-react";
 import { ButtonBox, OperatingMode, RoundStatus, BoxEventStatus } from "../modes/types";
 import { GlassCard, GlassCardBody } from "./ui/card/glass-card";
 import { Button } from "./ui/button/button";
@@ -20,6 +20,8 @@ interface DeviceCardProps {
   winnerId?: number | null;
   timerValue?: number;
   onUnregister?: (boxId: number) => void;
+  isTestMode?: boolean;
+  onEmulateClick?: (boxId: number) => void;
 }
 
 export function DeviceCard({
@@ -34,6 +36,8 @@ export function DeviceCard({
   winnerId,
   timerValue = 0,
   onUnregister = () => {},
+  isTestMode = false,
+  onEmulateClick,
 }: DeviceCardProps) {
   const [flashType, setFlashType] = useState<"pressed" | "danger" | null>(null);
 
@@ -110,26 +114,39 @@ export function DeviceCard({
         />
       </GlassCardBody>
 
-      {/* Action Buttons - Only in Simple Mode */}
-      {mode === OperatingMode.Simple && (
-        <div className="flex gap-3 pt-2">
-          <Button
-            variant={isLocked ? "secondary" : "danger"}
-            onClick={() => onToggleLock(box.id)}
-            className="w-full"
-          >
-            {isLocked ? (
-              <>
-                <Unlock className="w-3.5 h-3.5" /> {t("unlockBox")}
-              </>
-            ) : (
-              <>
-                <Lock className="w-3.5 h-3.5" /> {t("lockMacro")}
-              </>
-            )}
-          </Button>
+      {/* Action Buttons */}
+      {(isTestMode || mode === OperatingMode.Simple) && (
+        <div className="flex flex-col gap-2 pt-2">
+          {isTestMode && (
+            <Button
+              variant="secondary"
+              onClick={() => onEmulateClick && onEmulateClick(box.id)}
+              className="w-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+            >
+              <MousePointerClick className="w-3.5 h-3.5 text-amber-400 mr-1.5" />
+              {t("emulateClick")}
+            </Button>
+          )}
+          {mode === OperatingMode.Simple && (
+            <Button
+              variant={isLocked ? "secondary" : "danger"}
+              onClick={() => onToggleLock(box.id)}
+              className="w-full"
+            >
+              {isLocked ? (
+                <>
+                  <Unlock className="w-3.5 h-3.5" /> {t("unlockBox")}
+                </>
+              ) : (
+                <>
+                  <Lock className="w-3.5 h-3.5" /> {t("lockMacro")}
+                </>
+              )}
+            </Button>
+          )}
         </div>
       )}
     </GlassCard>
   );
 }
+

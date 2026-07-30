@@ -1,17 +1,22 @@
 import { useEffect } from "react";
 import { Zap } from "lucide-react";
-import { ButtonBox } from "../../../modes/types";
+import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 
 interface SimpleAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function SimpleAdminControls({ boxes, t, onRoundActiveChange }: SimpleAdminControlsProps) {
+export function SimpleAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: SimpleAdminControlsProps) {
   useEffect(() => {
     onRoundActiveChange?.(false);
   }, [onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({ roundStatus: RoundStatus.Active });
+  }, [onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-3">

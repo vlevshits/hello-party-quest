@@ -31,7 +31,7 @@ export function WhackMolePresenterView({
           <Trophy className="w-14 h-14 text-pink-400" />
         </div>
         <h1 className="text-4xl md:text-6xl font-black text-pink-400 uppercase tracking-wider">
-          ROUND FINISHED
+          {t("statusFinished").toUpperCase()}
         </h1>
 
         <div className="mt-8 flex gap-8 font-mono">
@@ -59,7 +59,7 @@ export function WhackMolePresenterView({
           <div className="flex-1 bg-zinc-900 border border-zinc-850 p-6 rounded-3xl flex flex-col items-center font-mono">
             <span className="text-[9px] font-black text-zinc-500 uppercase tracking-widest">{t("moleScoreLabel")}</span>
             <span className="text-4xl font-black text-pink-500 mt-1">{moleScore}</span>
-            <span className="text-[9px] text-zinc-650 mt-1">TARGET: {moleScoreLimit}</span>
+            <span className="text-[9px] text-zinc-650 mt-1">{t("targetScore").toUpperCase()}: {moleScoreLimit}</span>
           </div>
 
           <div className="flex-1 bg-zinc-900 border border-zinc-850 p-6 rounded-3xl flex flex-col items-center font-mono">
@@ -70,7 +70,7 @@ export function WhackMolePresenterView({
           <div className="flex-1 bg-zinc-900 border border-zinc-850 p-6 rounded-3xl flex flex-col items-center font-mono">
             <span className="text-[9px] font-black text-zinc-500 uppercase tracking-widest">{t("moleTimeLabel")}</span>
             <span className="text-4xl font-black text-zinc-200 mt-1">{moleTimeRemaining}s</span>
-            <span className="text-[9px] text-zinc-650 mt-1">LIMIT: {moleTimeLimit}s</span>
+            <span className="text-[9px] text-zinc-650 mt-1">{t("timeLimit").toUpperCase()}: {moleTimeLimit}s</span>
           </div>
         </div>
 
@@ -95,7 +95,7 @@ export function WhackMolePresenterView({
               <Target className="w-16 h-16 text-zinc-950 opacity-90 animate-spin duration-3000" />
             </div>
             <h2 className="text-2xl font-black uppercase text-zinc-200 tracking-wider mt-6">
-              HIT {activeMoleBox.name}!
+              {t("hitMoleTarget")} {activeMoleBox.name}!
             </h2>
           </div>
         ) : (

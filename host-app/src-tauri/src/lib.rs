@@ -10,7 +10,7 @@ use tauri::{
 use serial::{
     AppState, list_serial_ports, connect_serial_port, 
     disconnect_serial_port, send_serial_cmd, update_hotkey_map, get_hotkey_map,
-    has_accessibility_permission, open_accessibility_settings
+    has_accessibility_permission, open_accessibility_settings, emulate_button_press
 };
 
 #[tauri::command]
@@ -46,7 +46,8 @@ pub fn run() {
             get_hotkey_map,
             has_accessibility_permission,
             open_accessibility_settings,
-            open_projector_window
+            open_projector_window,
+            emulate_button_press
         ])
         .setup(|app| {
             // Create menu items for the system tray

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { OperatingMode, ButtonBox } from "../modes/types";
+import { OperatingMode, ButtonBox, GameStateSync } from "../modes/types";
 
 export interface ProjectorSyncState {
   mode: OperatingMode;
@@ -10,6 +10,8 @@ export interface ProjectorSyncState {
   setIsConnected?: (connected: boolean) => void;
   isConnecting: boolean;
   setIsConnecting?: (connecting: boolean) => void;
+  gameState?: GameStateSync;
+  setGameState?: (state: GameStateSync | ((prev: GameStateSync) => GameStateSync)) => void;
 }
 
 export function useProjectorSync(
@@ -24,7 +26,9 @@ export function useProjectorSync(
     isConnected,
     setIsConnected,
     isConnecting,
-    setIsConnecting
+    setIsConnecting,
+    gameState,
+    setGameState
   } = hubState;
 
   // Projector Receiver Mode: Listen for incoming STATE_SYNC and request initial state
@@ -40,6 +44,7 @@ export function useProjectorSync(
         if (s.boxes !== undefined && setBoxes) setBoxes(s.boxes);
         if (s.isConnected !== undefined && setIsConnected) setIsConnected(s.isConnected);
         if (s.isConnecting !== undefined && setIsConnecting) setIsConnecting(s.isConnecting);
+        if (s.gameState !== undefined && setGameState) setGameState(s.gameState);
       }
     };
 
@@ -48,7 +53,7 @@ export function useProjectorSync(
     return () => {
       channel.close();
     };
-  }, [isProjector, setMode, setBoxes, setIsConnected, setIsConnecting]);
+  }, [isProjector, setMode, setBoxes, setIsConnected, setIsConnecting, setGameState]);
 
   // Host Broadcaster Mode: Send STATE_SYNC to projector windows
   useEffect(() => {
@@ -63,7 +68,8 @@ export function useProjectorSync(
           mode,
           boxes,
           isConnected,
-          isConnecting
+          isConnecting,
+          gameState
         }
       });
     };
@@ -79,5 +85,5 @@ export function useProjectorSync(
     return () => {
       channel.close();
     };
-  }, [isProjector, mode, boxes, isConnected, isConnecting]);
+  }, [isProjector, mode, boxes, isConnected, isConnecting, gameState]);
 }

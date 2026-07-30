@@ -19,6 +19,8 @@ interface SidebarProps {
   language: Language;
   setLanguage: (lang: Language) => void;
   t: (key: any) => string;
+  isTestMode: boolean;
+  setIsTestMode: (val: boolean) => void;
 }
 
 export function Sidebar({
@@ -36,6 +38,8 @@ export function Sidebar({
   language,
   setLanguage,
   t,
+  isTestMode,
+  setIsTestMode,
 }: SidebarProps) {
   return (
     <aside className="w-80 glass flex flex-col justify-between border-r border-zinc-800/80">
@@ -55,6 +59,8 @@ export function Sidebar({
           lastPingTime={lastPingTime}
           language={language}
           t={t}
+          isTestMode={isTestMode}
+          setIsTestMode={setIsTestMode}
         />
 
         <hr className="border-zinc-800" />

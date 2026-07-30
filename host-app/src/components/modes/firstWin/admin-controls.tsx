@@ -3,20 +3,26 @@ import { Trophy, Play, RotateCcw } from "lucide-react";
 import { useFirstWinMode } from "../../../modes/firstWin";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
-import { RoundStatus } from "../../../modes/types";
+import { RoundStatus, GameStateSync, ButtonBox } from "../../../modes/types";
 
 interface FirstWinAdminControlsProps {
+  boxes?: ButtonBox[];
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function FirstWinAdminControls({ t, onRoundActiveChange }: FirstWinAdminControlsProps) {
-  const { roundStatus, winnerId, startRound, resetRound } = useFirstWinMode();
+export function FirstWinAdminControls({ boxes = [], t, onRoundActiveChange, onGameStateChange }: FirstWinAdminControlsProps) {
+  const { roundStatus, winnerId, timers, startRound, resetRound } = useFirstWinMode({ boxes });
   const isActive = roundStatus === RoundStatus.Active || roundStatus === RoundStatus.Checking;
 
   useEffect(() => {
     onRoundActiveChange?.(isActive);
   }, [isActive, onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({ roundStatus, winnerId, timers });
+  }, [roundStatus, winnerId, timers, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">

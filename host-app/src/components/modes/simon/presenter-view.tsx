@@ -66,7 +66,7 @@ export function SimonPresenterView({
 
         <div className="w-full bg-zinc-900 border border-zinc-800 rounded-3xl p-8 flex flex-col items-center">
           <div className="flex justify-between w-full text-xs font-mono text-zinc-500 mb-3 px-2">
-            <span>PROGRESS</span>
+            <span>{t("progress").toUpperCase()}</span>
             <span>
               {simonCurrentStep} / {simonSequence.length}
             </span>

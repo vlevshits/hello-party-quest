@@ -35,7 +35,7 @@ export function ColorMatchPresenterView({
   t,
 }: ColorMatchPresenterViewProps) {
   const targetBox = boxes.find((b) => b.id === targetBoxId);
-  const targetColorHex = targetBox ? targetBox.color : null;
+  const targetColorHex = targetBox?.color || (targetBoxId !== null ? "#007acc" : null);
 
   if (roundStatus === RoundStatus.Finished) {
     const success = roundResult === "SUCCESS";
@@ -68,12 +68,15 @@ export function ColorMatchPresenterView({
         <div
           style={{
             backgroundColor: targetColorHex,
-            boxShadow: `0 0 50px ${targetColorHex}60`,
+            boxShadow: `0 0 60px ${targetColorHex}90, 0 0 120px ${targetColorHex}40`,
           }}
-          className="w-48 h-48 rounded-full border-4 border-white/20 mb-8 animate-pulse duration-1000"
+          className="w-48 h-48 md:w-56 md:h-56 rounded-full border-4 border-white/30 mb-8 animate-pulse duration-1000"
         />
         <h2 className="text-zinc-500 font-black tracking-widest text-xs uppercase">{t("targetColorLabel")}</h2>
-        <h1 className="text-4xl md:text-5xl font-black mt-2 text-zinc-200 uppercase">
+        <h1
+          className="text-4xl md:text-6xl font-black mt-2 text-zinc-100 uppercase tracking-wide"
+          style={{ textShadow: `0 0 30px ${targetColorHex}80` }}
+        >
           {getColorName(targetColorHex, language)}
         </h1>
       </div>

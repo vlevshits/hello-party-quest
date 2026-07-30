@@ -9,12 +9,16 @@ export interface PressAllModeOptions {
 export interface PressAllModeState {
   mode: OperatingMode.PressAll;
   roundStatus: RoundStatus;
+  timers: Record<number, number>;
   startRound: () => Promise<void>;
   resetRound: () => Promise<void>;
 }
 
 export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
+  const [timers, setTimers] = useState<Record<number, number>>({});
+  const startTimeRef = useRef<number | null>(null);
+  const pressedBoxesRef = useRef<Set<number>>(new Set());
 
   const boxesRef = useRef(boxes);
   useEffect(() => {
@@ -22,14 +26,39 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
   }, [boxes]);
 
   const startRound = useCallback(async () => {
+    setTimers({});
+    pressedBoxesRef.current.clear();
+    startTimeRef.current = Date.now();
     setRoundStatus(RoundStatus.Active);
     await serialReceiver.unlockAll().catch(console.error);
   }, []);
 
   const resetRound = useCallback(async () => {
+    setTimers({});
+    pressedBoxesRef.current.clear();
+    startTimeRef.current = null;
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
   }, []);
+
+  // Live timer tick during active round
+  useEffect(() => {
+    if (roundStatus !== RoundStatus.Active || !startTimeRef.current) return;
+    const interval = setInterval(() => {
+      if (!startTimeRef.current) return;
+      const elapsed = Date.now() - startTimeRef.current;
+      setTimers((prev) => {
+        const next = { ...prev };
+        boxesRef.current.forEach((b) => {
+          if (!pressedBoxesRef.current.has(b.id)) {
+            next[b.id] = elapsed;
+          }
+        });
+        return next;
+      });
+    }, 50);
+    return () => clearInterval(interval);
+  }, [roundStatus]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -37,9 +66,12 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
       if (payload.status === BoxEventStatus.Pressed) {
         setRoundStatus((prevStatus) => {
           if (prevStatus === RoundStatus.Active) {
+            const pressTime = startTimeRef.current ? Date.now() - startTimeRef.current : 0;
+            pressedBoxesRef.current.add(payload.box_id);
+            setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
             serialReceiver.lockBox(payload.box_id).catch(console.error);
             const remainingUnpressed = boxesRef.current.filter(
-              (b) => b.id !== payload.box_id && !b.isLocked
+              (b) => b.id !== payload.box_id && !b.isLocked && !pressedBoxesRef.current.has(b.id)
             );
             if (remainingUnpressed.length === 0) {
               return RoundStatus.AllPressed;
@@ -60,6 +92,7 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
   return {
     mode: OperatingMode.PressAll,
     roundStatus,
+    timers,
     startRound,
     resetRound
   };

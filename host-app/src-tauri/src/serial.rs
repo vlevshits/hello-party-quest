@@ -249,3 +249,9 @@ pub fn open_accessibility_settings() {
             .spawn();
     }
 }
+
+#[tauri::command]
+pub fn emulate_button_press(app_handle: AppHandle, box_id: u8) {
+    handle_serial_line(&format!("BOX_ID:{}:STATUS:PRESSED", box_id), &app_handle);
+}
+

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { BrainCircuit, Play, RotateCcw, ChevronRight } from "lucide-react";
-import { ButtonBox } from "../../../modes/types";
+import { ButtonBox, GameStateSync } from "../../../modes/types";
 import { useSimonMode } from "../../../modes/simon";
 import { Button } from "../../ui/button/button";
 import { Stepper } from "../../ui/button/stepper";
@@ -12,10 +12,13 @@ interface SimonAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function SimonAdminControls({ boxes, t, onRoundActiveChange }: SimonAdminControlsProps) {
+export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: SimonAdminControlsProps) {
   const {
+    roundStatus,
+    roundResult,
     simonSequence,
     simonCurrentStep,
     simonPhase,
@@ -34,6 +37,17 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange }: SimonAdmin
   useEffect(() => {
     onRoundActiveChange?.(isActive);
   }, [isActive, onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({
+      roundStatus,
+      roundResult,
+      simonSequence,
+      simonCurrentStep,
+      simonPhase,
+      simonRound
+    });
+  }, [roundStatus, roundResult, simonSequence, simonCurrentStep, simonPhase, simonRound, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">

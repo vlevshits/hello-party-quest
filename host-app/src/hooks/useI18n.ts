@@ -70,6 +70,7 @@ const translations = {
     modeEliminationDesc: "All press each round — the slowest is eliminated. Last player standing wins!",
     roundControl: "Round Control Center",
     startRound: "Start Round",
+    nextRoundBtn: "Next Round",
     success: "Success",
     skip: "Skip",
     restartRound: "Restart",
@@ -178,7 +179,21 @@ const translations = {
     cancel: "Cancel",
     expandModes: "Expand Modes",
     collapseModes: "Collapse Modes",
-    activeMode: "Active Mode"
+    activeMode: "Active Mode",
+    // Test Mode UI
+    testMode: "Test Mode",
+    testModeDesc: "Emulate button presses without receiver",
+    emulateClick: "Click",
+    // Missing Keys
+    resetDevices: "Reset Devices",
+    explodedSuffix: "exploded!",
+    ffWaitDesc: "Wait for the GO signal! Pressing early will disqualify you.",
+    earlyDisqualifications: "early press disqualifications:",
+    pressNow: "PRESS NOW!",
+    hitMoleTarget: "HIT",
+    roundCompleted: "Round Completed",
+    leaderboard: "LEADERBOARD",
+    playersStandings: "PLAYERS STANDINGS"
   },
   ru: {
     // Sidebar
@@ -247,6 +262,7 @@ const translations = {
     modeEliminationDesc: "Все нажимают кнопку в каждом раунде — самый медленный выбывает. Побеждает последний!",
     roundControl: "Центр управления раундами",
     startRound: "Начать раунд",
+    nextRoundBtn: "Следующий раунд",
     success: "Успех",
     skip: "Пропустить",
     restartRound: "Перезапуск",
@@ -355,7 +371,21 @@ const translations = {
     cancel: "Отмена",
     expandModes: "Развернуть варианты",
     collapseModes: "Свернуть варианты",
-    activeMode: "Активный режим"
+    activeMode: "Активный режим",
+    // Test Mode UI
+    testMode: "Тестовый режим",
+    testModeDesc: "Эмуляция нажатий кнопок без приемника",
+    emulateClick: "Нажать",
+    // Missing Keys
+    resetDevices: "Сбросить устройства",
+    explodedSuffix: "взрывается!",
+    ffWaitDesc: "Ждите сигнала ГО! Преждевременное нажатие приведет к дисквалификации.",
+    earlyDisqualifications: "дисквалификации за фальстарт:",
+    pressNow: "НАЖМИ СЕЙЧАС!",
+    hitMoleTarget: "БЕЙ",
+    roundCompleted: "Раунд завершен",
+    leaderboard: "ТАБЛИЦА ЛИДЕРОВ",
+    playersStandings: "ПОЛОЖЕНИЕ ИГРОКОВ"
   }
 };
 

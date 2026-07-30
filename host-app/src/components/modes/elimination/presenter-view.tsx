@@ -58,13 +58,13 @@ export function EliminationPresenterView({
               <AlertTriangle className="w-10 h-10 text-orange-400" />
             </div>
             <h1 className="text-3xl font-black text-zinc-300 uppercase tracking-widest">
-              Round Completed
+              {t("roundCompleted")}
             </h1>
           </div>
         )}
 
         <div className="w-full max-w-2xl bg-zinc-900 border border-zinc-850 rounded-3xl p-6 font-mono">
-          <h4 className="text-xs font-black text-zinc-500 uppercase tracking-widest mb-4">LEADERBOARD</h4>
+          <h4 className="text-xs font-black text-zinc-500 uppercase tracking-widest mb-4">{t("leaderboard")}</h4>
           <div className="flex flex-col gap-3">
             {boxes.map((box) => {
               const isElim = elimEliminatedIds.includes(box.id);
@@ -97,7 +97,7 @@ export function EliminationPresenterView({
       <div className="w-full max-w-5xl flex flex-col md:flex-row gap-8 animate-in zoom-in duration-300">
         <div className="flex-1 bg-zinc-900 border border-zinc-850 rounded-3xl p-6 font-mono">
           <h4 className="text-xs font-black text-zinc-500 uppercase tracking-widest mb-4">
-            {t("elimRoundLabel")} {elimRound} • PLAYERS STANDINGS
+            {t("elimRoundLabel")} {elimRound} • {t("playersStandings")}
           </h4>
           <div className="flex flex-col gap-3">
             {boxes.map((box) => {

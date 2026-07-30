@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Swords, RotateCcw, ChevronRight } from "lucide-react";
-import { ButtonBox } from "../../../modes/types";
+import { ButtonBox, GameStateSync } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
@@ -10,10 +10,12 @@ interface EliminationAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function EliminationAdminControls({ boxes, t, onRoundActiveChange }: EliminationAdminControlsProps) {
+export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: EliminationAdminControlsProps) {
   const {
+    roundStatus,
     elimPressTimestamps,
     elimEliminatedIds,
     elimRound,
@@ -28,6 +30,16 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange }: Elim
   useEffect(() => {
     onRoundActiveChange?.(isActive);
   }, [isActive, onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({
+      roundStatus,
+      elimPressTimestamps,
+      elimEliminatedIds,
+      elimRound,
+      elimWinnerId
+    });
+  }, [roundStatus, elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId, onGameStateChange]);
   const pressedCount = Object.keys(elimPressTimestamps).length;
 
   return (

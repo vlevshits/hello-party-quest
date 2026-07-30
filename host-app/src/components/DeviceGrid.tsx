@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Cpu, RotateCcw } from "lucide-react";
+import { Cpu, RotateCcw, MousePointerClick } from "lucide-react";
 import { DeviceCard } from "./DeviceCard";
 import { ModeSelector } from "./ModeSelector";
 import { RoundControlCenter } from "./RoundControlCenter";
-import { ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
+import { GameStateSync, ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
 import { Grid } from "./ui/layout/grid";
 import { EmptyState } from "./ui/layout/empty-state";
 import { StatusBadge } from "./ui/display/status-badge";
@@ -22,9 +22,12 @@ interface DeviceGridProps {
   
   mode: OperatingMode;
   handleModeChange: (mode: OperatingMode) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
   roundStatus?: RoundStatus;
   winnerId?: number | null;
   timers?: Record<number, number>;
+  isTestMode?: boolean;
+  onEmulateClick?: (boxId: number) => void;
 }
 
 export function DeviceGrid({
@@ -39,9 +42,12 @@ export function DeviceGrid({
   language,
   mode,
   handleModeChange,
+  onGameStateChange,
   roundStatus = RoundStatus.Active,
   winnerId = null,
-  timers = {}
+  timers = {},
+  isTestMode = false,
+  onEmulateClick,
 }: DeviceGridProps) {
   const [isGameActive, setIsGameActive] = useState<boolean>(false);
 
@@ -72,7 +78,7 @@ export function DeviceGrid({
               className="text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50"
             >
               <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-              Reset Devices
+              {t("resetDevices")}
             </Button>
           )}
 
@@ -99,15 +105,28 @@ export function DeviceGrid({
         t={t}
         language={language}
         onRoundActiveChange={setIsGameActive}
+        onGameStateChange={onGameStateChange}
       />
 
       {/* Device Cards Grid */}
       {boxes.length === 0 ? (
-        <EmptyState
-          icon={<Cpu className="w-6 h-6 animate-pulse text-zinc-400" />}
-          title={t("awaitingConnections")}
-          description={t("noBoxesRegistered")}
-        />
+        <div className="flex flex-col items-center gap-4">
+          <EmptyState
+            icon={<Cpu className="w-6 h-6 animate-pulse text-zinc-400" />}
+            title={t("awaitingConnections")}
+            description={t("noBoxesRegistered")}
+          />
+          {isTestMode && (
+            <Button
+              variant="secondary"
+              onClick={() => onEmulateClick && onEmulateClick(1)}
+              className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+            >
+              <MousePointerClick className="w-4 h-4 text-amber-400 mr-2" />
+              {t("emulateClick")} ({t("buttonBoxPrefix")} 1)
+            </Button>
+          )}
+        </div>
       ) : (
         <Grid cols={3}>
           {boxes.map((box) => (
@@ -124,6 +143,8 @@ export function DeviceGrid({
               winnerId={winnerId}
               timerValue={timers[box.id] || 0}
               onUnregister={unregisterDevice}
+              isTestMode={isTestMode}
+              onEmulateClick={onEmulateClick}
             />
           ))}
         </Grid>

@@ -1,12 +1,15 @@
+import { useState, useCallback } from "react";
 import { useSerialConnection } from "./hooks/useSerialConnection";
 import { useButtonBox } from "./hooks/useButtonBox";
 import { useProjectorSync } from "./hooks/useProjectorSync";
 import { useAccessibilityPermission } from "./hooks/useAccessibilityPermission";
 import { useI18n } from "./hooks/useI18n";
+import { serialReceiver } from "./services/serialReceiver";
 import { Sidebar } from "./components/Sidebar";
 import { DeviceGrid } from "./components/DeviceGrid";
 import { ProjectorView } from "./components/ProjectorView";
 import { AccessibilityPermissionBanner } from "./components/AccessibilityPermissionBanner";
+import { GameStateSync, OperatingMode } from "./modes/types";
 
 function App() {
   const params = new URLSearchParams(window.location.search);
@@ -15,6 +18,19 @@ function App() {
   const connection = useSerialConnection();
   const buttonBox = useButtonBox();
   const accessibility = useAccessibilityPermission();
+  const [gameState, setGameState] = useState<GameStateSync>({});
+  const [isTestMode, setIsTestModeState] = useState<boolean>(() => {
+    return localStorage.getItem("quest_hub_test_mode") === "true";
+  });
+
+  const setIsTestMode = useCallback((val: boolean) => {
+    setIsTestModeState(val);
+    localStorage.setItem("quest_hub_test_mode", val ? "true" : "false");
+  }, []);
+
+  const handleEmulateClick = useCallback(async (boxId: number) => {
+    await serialReceiver.emulateButtonPress(boxId);
+  }, []);
 
   useProjectorSync(isProjector, {
     mode: buttonBox.mode,
@@ -24,10 +40,21 @@ function App() {
     isConnected: connection.isConnected,
     setIsConnected: connection.setIsConnected,
     isConnecting: connection.isConnecting,
-    setIsConnecting: connection.setIsConnecting
+    setIsConnecting: connection.setIsConnecting,
+    gameState,
+    setGameState
   });
 
   const { language, setLanguage, t } = useI18n();
+
+  const handleGameStateChange = useCallback((newState: GameStateSync) => {
+    setGameState((prev) => ({ ...prev, ...newState }));
+  }, []);
+
+  const handleModeChange = useCallback(async (newMode: OperatingMode) => {
+    setGameState({});
+    await buttonBox.handleModeChange(newMode);
+  }, [buttonBox]);
 
   if (isProjector) {
     return (
@@ -37,6 +64,7 @@ function App() {
         language={language}
         t={t}
         isConnected={connection.isConnected}
+        {...gameState}
       />
     );
   }
@@ -58,6 +86,8 @@ function App() {
         language={language}
         setLanguage={setLanguage}
         t={t}
+        isTestMode={isTestMode}
+        setIsTestMode={setIsTestMode}
       />
 
       <div className="flex flex-col flex-1 overflow-hidden">
@@ -79,7 +109,13 @@ function App() {
           t={t}
           language={language}
           mode={buttonBox.mode}
-          handleModeChange={buttonBox.handleModeChange}
+          handleModeChange={handleModeChange}
+          onGameStateChange={handleGameStateChange}
+          roundStatus={gameState.roundStatus}
+          winnerId={gameState.winnerId}
+          timers={gameState.timers}
+          isTestMode={isTestMode}
+          onEmulateClick={handleEmulateClick}
         />
       </div>
     </div>

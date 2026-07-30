@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { CheckSquare, Play, RotateCcw } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { usePressAllMode } from "../../../modes/pressAll";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
@@ -9,16 +9,21 @@ interface PressAllAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function PressAllAdminControls({ boxes, t, onRoundActiveChange }: PressAllAdminControlsProps) {
-  const { roundStatus, startRound, resetRound } = usePressAllMode({ boxes });
+export function PressAllAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: PressAllAdminControlsProps) {
+  const { roundStatus, timers, startRound, resetRound } = usePressAllMode({ boxes });
   const pressedCount = boxes.filter((b) => b.isLocked || b.lastEvent === "PRESSED").length;
   const isActive = roundStatus === RoundStatus.Active;
 
   useEffect(() => {
     onRoundActiveChange?.(isActive);
   }, [isActive, onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({ roundStatus, timers });
+  }, [roundStatus, timers, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">

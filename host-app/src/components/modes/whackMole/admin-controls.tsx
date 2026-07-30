@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Target, Play, RotateCcw } from "lucide-react";
-import { ButtonBox } from "../../../modes/types";
+import { ButtonBox, GameStateSync } from "../../../modes/types";
 import { useWhackMoleMode } from "../../../modes/whackMole";
 import { Button } from "../../ui/button/button";
 import { Stepper } from "../../ui/button/stepper";
@@ -12,10 +12,12 @@ interface WhackMoleAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange }: WhackMoleAdminControlsProps) {
+export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: WhackMoleAdminControlsProps) {
   const {
+    roundStatus,
     moleBoxId,
     moleScore,
     moleMisses,
@@ -35,6 +37,18 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange }: WhackM
   useEffect(() => {
     onRoundActiveChange?.(isRunning);
   }, [isRunning, onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({
+      roundStatus,
+      moleBoxId,
+      moleScore,
+      moleMisses,
+      moleScoreLimit,
+      moleTimeLimit,
+      moleTimeRemaining
+    });
+  }, [roundStatus, moleBoxId, moleScore, moleMisses, moleScoreLimit, moleTimeLimit, moleTimeRemaining, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">

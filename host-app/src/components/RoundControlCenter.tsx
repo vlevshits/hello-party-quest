@@ -1,4 +1,4 @@
-import { ButtonBox, OperatingMode } from "../modes/types";
+import { ButtonBox, OperatingMode, GameStateSync } from "../modes/types";
 import { AdminControls as SimpleControls } from "./modes/simple/admin-controls";
 import { AdminControls as FirstWinControls } from "./modes/firstWin/admin-controls";
 import { AdminControls as PressAllControls } from "./modes/pressAll/admin-controls";
@@ -15,6 +15,7 @@ interface RoundControlCenterProps {
   t: (key: any) => string;
   language: "en" | "ru";
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
 export function RoundControlCenter({
@@ -23,6 +24,7 @@ export function RoundControlCenter({
   t,
   language,
   onRoundActiveChange,
+  onGameStateChange,
 }: RoundControlCenterProps) {
   return (
     <section className="mb-6 bg-zinc-900/30 border border-zinc-800/80 backdrop-blur-md rounded-3xl p-5 shadow-xl shadow-black/40 transition-all">
@@ -32,13 +34,13 @@ export function RoundControlCenter({
         </span>
       </div>
       {mode === OperatingMode.Simple && (
-        <SimpleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+        <SimpleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.FirstWin && (
-        <FirstWinControls t={t} onRoundActiveChange={onRoundActiveChange} />
+        <FirstWinControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.PressAll && (
-        <PressAllControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+        <PressAllControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.ColorMatch && (
         <ColorMatchControls
@@ -46,22 +48,23 @@ export function RoundControlCenter({
           t={t}
           language={language}
           onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={onGameStateChange}
         />
       )}
       {mode === OperatingMode.Simon && (
-        <SimonControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+        <SimonControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.HotPotato && (
-        <HotPotatoControls t={t} onRoundActiveChange={onRoundActiveChange} />
+        <HotPotatoControls t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.FastestFinger && (
-        <FastestFingerControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+        <FastestFingerControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.WhackMole && (
-        <WhackMoleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+        <WhackMoleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.Elimination && (
-        <EliminationControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+        <EliminationControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
     </section>
   );

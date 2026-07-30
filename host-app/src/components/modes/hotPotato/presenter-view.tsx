@@ -44,7 +44,7 @@ export function HotPotatoPresenterView({
               className="text-2xl font-black text-zinc-200 mt-1 uppercase"
               style={{ textShadow: `0 0 20px ${explodedBox.color}50` }}
             >
-              {explodedBox.name} exploded!
+              {explodedBox.name} {t("explodedSuffix")}
             </h3>
           </div>
         )}
@@ -59,7 +59,7 @@ export function HotPotatoPresenterView({
           <Flame className="w-12 h-12 text-orange-500 animate-pulse" />
         </div>
         <h2 className="text-3xl font-black text-orange-400 uppercase tracking-widest text-center animate-pulse">
-          HOT POTATO
+          {t("modeHotPotato").toUpperCase()}
         </h2>
         <p className="text-zinc-500 text-sm mt-3 text-center max-w-sm leading-relaxed">
           {t("hotPotatoInfo")}

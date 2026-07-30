@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Timer, Play, RotateCcw } from "lucide-react";
-import { ButtonBox } from "../../../modes/types";
+import { ButtonBox, GameStateSync } from "../../../modes/types";
 import { useFastestFingerMode } from "../../../modes/fastestFinger";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
@@ -10,10 +10,14 @@ interface FastestFingerAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
+  onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange }: FastestFingerAdminControlsProps) {
+export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: FastestFingerAdminControlsProps) {
   const {
+    roundStatus,
+    winnerId,
+    roundResult,
     ffPhase,
     ffDisqualified,
     ffReactionMs,
@@ -26,6 +30,17 @@ export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange }: Fa
   useEffect(() => {
     onRoundActiveChange?.(isActive);
   }, [isActive, onRoundActiveChange]);
+
+  useEffect(() => {
+    onGameStateChange?.({
+      roundStatus,
+      winnerId,
+      roundResult,
+      ffPhase,
+      ffDisqualified,
+      ffReactionMs
+    });
+  }, [roundStatus, winnerId, roundResult, ffPhase, ffDisqualified, ffReactionMs, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">
