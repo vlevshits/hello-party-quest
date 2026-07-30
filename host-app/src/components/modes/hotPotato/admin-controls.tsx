@@ -4,25 +4,26 @@ import { useHotPotatoMode } from "../../../modes/hotPotato";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
-import { GameStateSync } from "../../../modes/types";
+import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 
 interface HotPotatoAdminControlsProps {
+  boxes: ButtonBox[];
   t: (key: any) => string;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function HotPotatoAdminControls({ t, onRoundActiveChange, onGameStateChange }: HotPotatoAdminControlsProps) {
-  const { roundStatus, hotBoxId, startRound, resetRound } = useHotPotatoMode();
-  const isRunning = hotBoxId !== null && hotBoxId !== undefined;
+export function HotPotatoAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: HotPotatoAdminControlsProps) {
+  const { roundStatus, hotBoxId, winnerId, roundResult, startRound, resetRound } = useHotPotatoMode({ boxes });
+  const isRunning = roundStatus === RoundStatus.Active;
 
   useEffect(() => {
     onRoundActiveChange?.(isRunning);
   }, [isRunning, onRoundActiveChange]);
 
   useEffect(() => {
-    onGameStateChange?.({ roundStatus, hotBoxId });
-  }, [roundStatus, hotBoxId, onGameStateChange]);
+    onGameStateChange?.({ roundStatus, hotBoxId, winnerId, roundResult });
+  }, [roundStatus, hotBoxId, winnerId, roundResult, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -32,13 +33,29 @@ export function HotPotatoAdminControls({ t, onRoundActiveChange, onGameStateChan
           <h4 className="text-sm font-bold text-zinc-200">{t("modeHotPotato")}</h4>
         </div>
         <StatusBadge
-          variant={isRunning ? "warning" : "neutral"}
+          variant={
+            roundResult === "SUCCESS"
+              ? "success"
+              : roundResult === "FAILED"
+              ? "danger"
+              : isRunning
+              ? "warning"
+              : "neutral"
+          }
           pulse={isRunning}
-          label={isRunning ? t("statusActive") : t("statusIdle")}
+          label={
+            roundResult === "SUCCESS"
+              ? t("statusSuccess")
+              : roundResult === "FAILED"
+              ? t("statusFailed")
+              : isRunning
+              ? t("statusActive")
+              : t("statusIdle")
+          }
         />
       </div>
 
-      {isRunning && (
+      {hotBoxId !== null && (
         <div className="p-3 bg-orange-950/20 border border-orange-500/30 rounded-xl flex items-center justify-between">
           <span className="text-xs text-zinc-400 font-sans">{t("hotBoxHolder")}</span>
           <MonospaceReadout value={`Box #${hotBoxId}`} variant="orange" size="md" />
@@ -46,7 +63,7 @@ export function HotPotatoAdminControls({ t, onRoundActiveChange, onGameStateChan
       )}
 
       <div className="flex items-center gap-2">
-        {!isRunning ? (
+        {roundStatus === RoundStatus.Idle ? (
           <Button variant="primary" onClick={startRound} className="flex-1">
             <Play className="w-4 h-4 fill-current" /> {t("startRound")}
           </Button>

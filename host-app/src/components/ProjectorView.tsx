@@ -147,6 +147,7 @@ export function ProjectorView(props: ProjectorViewProps) {
                 roundStatus={roundStatus}
                 winnerId={winnerId}
                 hotBoxId={hotBoxId}
+                roundResult={roundResult}
                 boxes={boxes}
                 t={t}
               />

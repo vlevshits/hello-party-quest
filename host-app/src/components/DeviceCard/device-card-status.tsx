@@ -124,9 +124,9 @@ export function DeviceCardStatus({
             {t("activeTime")}
           </span>
           <MonospaceReadout
-            value={(timerValue / 1000).toFixed(2)}
-            unit="s"
-            variant={timerVariant}
+            value={timerValue > 0 ? (timerValue / 1000).toFixed(2) : "—"}
+            unit={timerValue > 0 ? "s" : ""}
+            variant={timerValue > 0 ? timerVariant : "zinc"}
             size="md"
           />
         </div>

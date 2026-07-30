@@ -39,6 +39,7 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
 
   const moleTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const molePerMoleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const spawnMoleDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const moleIntervalRef = useRef(moleInterval);
   useEffect(() => {
@@ -60,7 +61,7 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
     boxesRef.current = boxes;
   }, [boxes]);
 
-  const resetRound = useCallback(async () => {
+  const clearAllTimers = useCallback(() => {
     if (moleTimerRef.current) {
       clearInterval(moleTimerRef.current);
       moleTimerRef.current = null;
@@ -69,6 +70,14 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
       clearTimeout(molePerMoleTimerRef.current);
       molePerMoleTimerRef.current = null;
     }
+    if (spawnMoleDelayTimerRef.current) {
+      clearTimeout(spawnMoleDelayTimerRef.current);
+      spawnMoleDelayTimerRef.current = null;
+    }
+  }, []);
+
+  const resetRound = useCallback(async () => {
+    clearAllTimers();
     setMoleBoxId(null);
     setMoleScore(0);
     setMoleMisses(0);
@@ -81,9 +90,11 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
         await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
       }
     }
-  }, [moleTimeLimit]);
+  }, [moleTimeLimit, clearAllTimers]);
 
   const spawnMole = useCallback(async () => {
+    if (roundStatusRef.current !== RoundStatus.Active) return;
+
     const candidateBoxes = boxesRef.current.filter((b) => !b.isLocked);
     if (candidateBoxes.length === 0) return;
 
@@ -101,12 +112,23 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
       setMoleBoxId(null);
       await serialReceiver.setColor(nextBox.id, 0, 0, 0).catch(console.error);
       if (roundStatusRef.current === RoundStatus.Active) {
-        spawnMole();
+        scheduleNextMole();
       }
     }, moleIntervalRef.current * 1000);
   }, []);
 
+  const scheduleNextMole = useCallback(() => {
+    if (spawnMoleDelayTimerRef.current) clearTimeout(spawnMoleDelayTimerRef.current);
+    const delay = 500 + Math.random() * 4500;
+    spawnMoleDelayTimerRef.current = setTimeout(() => {
+      if (roundStatusRef.current === RoundStatus.Active) {
+        spawnMole();
+      }
+    }, delay);
+  }, [spawnMole]);
+
   const startWhackMole = useCallback(async () => {
+    clearAllTimers();
     setMoleScore(0);
     setMoleMisses(0);
     setMoleBoxId(null);
@@ -119,17 +141,14 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
       await serialReceiver.unlockBox(b.id).catch(console.error);
     }
 
-    setTimeout(() => {
-      spawnMole();
-    }, 800);
+    scheduleNextMole();
 
     if (moleTimeLimit > 0) {
-      if (moleTimerRef.current) clearInterval(moleTimerRef.current);
       moleTimerRef.current = setInterval(() => {
         setMoleTimeRemaining((prev) => {
           if (prev <= 1) {
-            if (moleTimerRef.current) clearInterval(moleTimerRef.current);
-            moleTimerRef.current = null;
+            clearAllTimers();
+            setMoleBoxId(null);
             setRoundStatus(RoundStatus.Finished);
             return 0;
           }
@@ -137,9 +156,10 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
         });
       }, 1000);
     }
-  }, [moleTimeLimit, spawnMole]);
+  }, [moleTimeLimit, clearAllTimers, scheduleNextMole]);
 
   const nextMole = useCallback(async () => {
+    if (spawnMoleDelayTimerRef.current) clearTimeout(spawnMoleDelayTimerRef.current);
     await spawnMole();
   }, [spawnMole]);
 
@@ -148,10 +168,17 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
     serialReceiver.onButtonEvent((payload) => {
       if (payload.status === BoxEventStatus.Pressed && roundStatusRef.current === RoundStatus.Active) {
         if (moleBoxIdRef.current === payload.box_id) {
+          const hitBoxId = payload.box_id;
           setMoleScore((prev) => prev + 1);
-          serialReceiver.setColor(payload.box_id, 0, 255, 0).catch(console.error);
+          setMoleBoxId(null);
+          serialReceiver.setColor(hitBoxId, 0, 255, 0).catch(console.error);
           if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
-          spawnMole();
+
+          setTimeout(() => {
+            serialReceiver.setColor(hitBoxId, 0, 0, 0).catch(console.error);
+          }, 300);
+
+          scheduleNextMole();
         }
       }
     }).then((unsub) => {
@@ -159,11 +186,10 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
     });
 
     return () => {
-      if (moleTimerRef.current) clearInterval(moleTimerRef.current);
-      if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
+      clearAllTimers();
       if (unlisten) unlisten();
     };
-  }, [spawnMole]);
+  }, [scheduleNextMole, clearAllTimers]);
 
   return {
     mode: OperatingMode.WhackMole,

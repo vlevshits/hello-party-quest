@@ -21,6 +21,7 @@ export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange, onGa
     ffPhase,
     ffDisqualified,
     ffReactionMs,
+    timers,
     startFastestFinger,
     resetRound
   } = useFastestFingerMode({ boxes });
@@ -38,9 +39,10 @@ export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange, onGa
       roundResult,
       ffPhase,
       ffDisqualified,
-      ffReactionMs
+      ffReactionMs,
+      timers
     });
-  }, [roundStatus, winnerId, roundResult, ffPhase, ffDisqualified, ffReactionMs, onGameStateChange]);
+  }, [roundStatus, winnerId, roundResult, ffPhase, ffDisqualified, ffReactionMs, timers, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">

@@ -55,7 +55,7 @@ export function RoundControlCenter({
         <SimonControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.HotPotato && (
-        <HotPotatoControls t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <HotPotatoControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
       {mode === OperatingMode.FastestFinger && (
         <FastestFingerControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />

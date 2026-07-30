@@ -311,7 +311,7 @@ const translations = {
     // Hot Potato UI
     hotPotatoInfo: "Не нажимай горячую кнопку!",
     hotPotatoLose: "Вы нажали горячую картошку!",
-    hotPotatoWin: "Безопасные игроки победили!",
+    hotPotatoWin: "Победа!",
     secretHotPotato: "Секретная горячая картошка",
     hotBoxHolder: "Горячий пульт",
     // Fastest Finger UI

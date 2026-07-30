@@ -5,46 +5,47 @@ interface HotPotatoPresenterViewProps {
   roundStatus: RoundStatus;
   winnerId: number | null;
   hotBoxId: number | null;
+  roundResult?: "SUCCESS" | "FAILED" | null;
   boxes: ButtonBox[];
   t: (key: any) => string;
 }
 
 export function HotPotatoPresenterView({
   roundStatus,
-  winnerId,
   hotBoxId,
+  roundResult,
   boxes,
   t,
 }: HotPotatoPresenterViewProps) {
   if (roundStatus === RoundStatus.Finished) {
-    const winner = winnerId !== null;
-    const explodedBox = boxes.find((b) => b.id === hotBoxId);
+    const isExploded = roundResult === "FAILED";
+    const explodedBox = isExploded ? boxes.find((b) => b.id === hotBoxId) : null;
 
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">
         <div
           className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${
-            winner ? "bg-emerald-500 shadow-emerald-500/20" : "bg-orange-600 shadow-orange-600/30 animate-bounce"
+            !isExploded ? "bg-emerald-500 shadow-emerald-500/20" : "bg-orange-600 shadow-orange-600/30 animate-bounce"
           }`}
         >
-          {winner ? <Trophy className="w-16 h-16 text-zinc-950" /> : <Flame className="w-16 h-16 text-zinc-950" />}
+          {!isExploded ? <Trophy className="w-16 h-16 text-zinc-950" /> : <Flame className="w-16 h-16 text-zinc-950" />}
         </div>
         <h1
           className={`text-4xl md:text-6xl font-black tracking-wide uppercase ${
-            winner ? "text-emerald-400" : "text-orange-500"
+            !isExploded ? "text-emerald-400" : "text-orange-500"
           }`}
         >
-          {winner ? t("hotPotatoWin") : t("hotPotatoLose")}
+          {!isExploded ? t("hotPotatoWin") : t("hotPotatoLose")}
         </h1>
 
-        {explodedBox && !winner && (
+        {explodedBox && isExploded && (
           <div className="mt-8 text-center bg-orange-950/15 border border-orange-900/30 px-8 py-5 rounded-3xl max-w-md">
             <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">BOOM!</span>
             <h3
               className="text-2xl font-black text-zinc-200 mt-1 uppercase"
-              style={{ textShadow: `0 0 20px ${explodedBox.color}50` }}
+              style={{ textShadow: `0 0 20px ${explodedBox.color || "#f97316"}50` }}
             >
-              {explodedBox.name} {t("explodedSuffix")}
+              {explodedBox.name || `Box #${explodedBox.id}`} {t("explodedSuffix")}
             </h3>
           </div>
         )}
