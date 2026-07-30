@@ -1,4 +1,4 @@
-import { Cpu } from "lucide-react";
+import { Cpu, RotateCcw } from "lucide-react";
 import { DeviceCard } from "./DeviceCard";
 import { ModeSelector } from "./ModeSelector";
 import { RoundControlCenter } from "./RoundControlCenter";
@@ -6,6 +6,7 @@ import { ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
 import { Grid } from "./ui/layout/grid";
 import { EmptyState } from "./ui/layout/empty-state";
 import { StatusBadge } from "./ui/display/status-badge";
+import { Button } from "./ui/button/button";
 
 interface DeviceGridProps {
   boxes: ButtonBox[];
@@ -14,6 +15,7 @@ interface DeviceGridProps {
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
   unregisterDevice: (boxId: number) => void;
+  onResetAllDevices?: () => void;
   t: (key: any) => string;
   language: "en" | "ru";
   
@@ -31,6 +33,7 @@ export function DeviceGrid({
   onToggleLock,
   onSaveHotkey,
   unregisterDevice,
+  onResetAllDevices,
   t,
   language,
   mode,
@@ -52,11 +55,25 @@ export function DeviceGrid({
           </p>
         </div>
 
-        <StatusBadge
-          variant="neutral"
-          icon={<Cpu className="w-3.5 h-3.5" />}
-          label={`${t("activeNodes")}${boxes.length}`}
-        />
+        <div className="flex items-center gap-3">
+          {onResetAllDevices && boxes.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onResetAllDevices}
+              className="text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50"
+            >
+              <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+              Reset Devices
+            </Button>
+          )}
+
+          <StatusBadge
+            variant="neutral"
+            icon={<Cpu className="w-3.5 h-3.5" />}
+            label={`${t("activeNodes")}${boxes.length}`}
+          />
+        </div>
       </header>
 
       {/* Mode Selector */}

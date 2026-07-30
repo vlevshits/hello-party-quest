@@ -75,6 +75,7 @@ function App() {
           onToggleLock={buttonBox.toggleLock}
           onSaveHotkey={buttonBox.saveHotkey}
           unregisterDevice={buttonBox.unregisterDevice}
+          onResetAllDevices={buttonBox.resetAllDevices}
           t={t}
           language={language}
           mode={buttonBox.mode}

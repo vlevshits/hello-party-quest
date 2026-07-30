@@ -109,8 +109,11 @@ void loop() {
     delay(5);
 }
 
+uint8_t failedPingCount = 0;
+
 void initWiFi() {
     WiFi.mode(WIFI_STA);
+    esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
     WiFi.disconnect();
 }
 
@@ -248,8 +251,17 @@ void onDataSent(const uint8_t *mac_addr, esp_now_send_status_t status) {
     sendAckReceived = true;
     sendAckSuccess = (status == ESP_NOW_SEND_SUCCESS);
     bool prevConnection = connectionEstablished;
-    connectionEstablished = sendAckSuccess;
-    
+
+    if (sendAckSuccess) {
+        failedPingCount = 0;
+        connectionEstablished = true;
+    } else {
+        failedPingCount++;
+        if (failedPingCount >= 3) {
+            connectionEstablished = false;
+        }
+    }
+
     if (!sendAckSuccess) {
         expectingResponse = false;
         if (currentStatus == STATUS_PRESSED) {
@@ -275,6 +287,7 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     memcpy(&packet, incomingData, sizeof(receiver_packet_t));
     
     responseReceived = true;
+    failedPingCount = 0;
     bool prevConnection = connectionEstablished;
     connectionEstablished = true;
     if (connectionEstablished != prevConnection) {

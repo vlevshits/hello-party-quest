@@ -101,9 +101,23 @@ export function useButtonBox() {
                     return hex.length === 1 ? "0" + hex : hex;
                   })
                   .join("");
-              setBoxes((prev) =>
-                prev.map((box) => (box.id === boxId ? { ...box, color: hexColor } : box))
-              );
+              setBoxes((prev) => {
+                const exists = prev.some((box) => box.id === boxId);
+                if (!exists) {
+                  return [
+                    ...prev,
+                    {
+                      id: boxId,
+                      name: `Button Box ${boxId}`,
+                      color: hexColor,
+                      isLocked: false,
+                      lastEvent: "IDLE",
+                      lastEventTime: new Date().toLocaleTimeString()
+                    }
+                  ];
+                }
+                return prev.map((box) => (box.id === boxId ? { ...box, color: hexColor } : box));
+              });
             }
           }
         }
@@ -175,6 +189,11 @@ export function useButtonBox() {
     setBoxes((prev) => prev.filter((b) => b.id !== boxId));
   }, []);
 
+  const resetAllDevices = useCallback(async () => {
+    await serialReceiver.resetAllDevices();
+    setBoxes([]);
+  }, []);
+
   return {
     boxes,
     setBoxes,
@@ -183,6 +202,7 @@ export function useButtonBox() {
     toggleLock,
     saveHotkey,
     unregisterDevice,
+    resetAllDevices,
     mode,
     setMode,
     handleModeChange

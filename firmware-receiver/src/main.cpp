@@ -106,11 +106,12 @@ void loop() {
 
 void initWiFi() {
     WiFi.mode(WIFI_STA);
+    esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
     
     uint8_t customMac[] = {0xDE, 0xAD, 0xBE, 0xEF, 0x32, 0x01};
     esp_err_t err = esp_wifi_set_mac(WIFI_IF_STA, customMac);
     if (err == ESP_OK) {
-        Serial.println("SYSTEM_MSG:WiFi MAC set to DE:AD:BE:EF:32:01");
+        Serial.println("SYSTEM_MSG:WiFi MAC set to DE:AD:BE:EF:32:01 (Channel 1 locked)");
     } else {
         Serial.printf("SYSTEM_MSG:Failed to set MAC: %d\n", err);
     }
@@ -321,6 +322,17 @@ void processCommand(const String& cmd) {
         if (reported == 0) {
             Serial.println("SYSTEM_MSG:No active devices in registry.");
         }
+    } else if (cmd == "RESET_ALL" || cmd == "CLEAR_DEVICES") {
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                Serial.printf("BOX_ID:%d:STATUS:UNREGISTERED\n", registry[i].box_id);
+            }
+        }
+        deviceCount = 0;
+        preferences.begin("receiver-hub", false);
+        preferences.clear();
+        preferences.end();
+        Serial.println("SYSTEM_MSG:All devices reset and NVS cleared. Devices will re-register on next ping.");
     }
 }
 
@@ -378,12 +390,15 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
     if (!registry[idx].active) {
         registry[idx].active = true;
         saveDevice(idx);
+        Serial.printf("BOX_ID:%d:STATUS:%s\n", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
+        Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", assigned_id, registry[idx].r, registry[idx].g, registry[idx].b);
         Serial.printf("SYSTEM_MSG:[NEW DEVICE] Box ID:%d | MAC:%02X:%02X:%02X:%02X:%02X:%02X | Lock:%s\n",
                       assigned_id,
                       mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
                       registry[idx].locked ? "YES" : "NO");
     } else if (macChanged) {
         saveDevice(idx);
+        Serial.printf("BOX_ID:%d:STATUS:%s\n", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
         Serial.printf("SYSTEM_MSG:[MAC UPDATE] Box ID:%d | New MAC:%02X:%02X:%02X:%02X:%02X:%02X\n",
                       assigned_id,
                       mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);

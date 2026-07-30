@@ -212,6 +212,15 @@ fn handle_serial_line(line: &str, app_handle: &AppHandle) {
                 }
             }
         }
+    } else if line.contains("Box ID:") {
+        // Fallback discovery for SYSTEM_MSG lines like [NEW DEVICE] Box ID:1 | MAC:...
+        if let Some(pos) = line.find("Box ID:") {
+            let after = &line[pos + 7..];
+            let id_str = after.split_whitespace().next().unwrap_or("").trim_matches('|');
+            if let Ok(box_id) = id_str.parse::<u8>() {
+                let _ = app_handle.emit("button-event", ButtonEventPayload { box_id, status: "IDLE".to_string() });
+            }
+        }
     }
 }
 

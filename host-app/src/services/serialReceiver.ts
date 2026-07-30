@@ -101,6 +101,11 @@ export class SerialReceiverService {
     await this.sendRawCommand("LIST_DEVICES");
   }
 
+  /** Send RESET_ALL to drop all active devices in receiver NVS and force re-registration */
+  public async resetAllDevices(): Promise<void> {
+    await this.sendRawCommand("RESET_ALL");
+  }
+
   // ── Event Listener Subscriptions ────────────────────────────────────────────
 
   public async onButtonEvent(
