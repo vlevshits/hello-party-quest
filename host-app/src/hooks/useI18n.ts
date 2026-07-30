@@ -111,6 +111,8 @@ const translations = {
     simonRound: "Round",
     simonSequence: "Sequence",
     simonAdvance: "Next Step",
+    startPlayerTurn: "Start Player Turn",
+    nextStageBtn: "Next Stage",
     // Hot Potato UI
     hotPotatoInfo: "Avoid the hot box — don't press it!",
     hotPotatoLose: "You pressed the hot potato!",
@@ -304,6 +306,8 @@ const translations = {
     simonRound: "Раунд",
     simonSequence: "Последовательность",
     simonAdvance: "Следующий шаг",
+    startPlayerTurn: "Ход игрока",
+    nextStageBtn: "Следующий этап",
     // Hot Potato UI
     hotPotatoInfo: "Не нажимай горячую кнопку!",
     hotPotatoLose: "Вы нажали горячую картошку!",

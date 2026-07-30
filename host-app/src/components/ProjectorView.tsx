@@ -138,6 +138,7 @@ export function ProjectorView(props: ProjectorViewProps) {
                 simonPhase={simonPhase}
                 simonRound={simonRound}
                 boxes={boxes}
+                boxColors={boxColors}
                 t={t}
               />
             )}

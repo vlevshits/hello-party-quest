@@ -9,6 +9,8 @@ interface SimonPresenterViewProps {
   simonPhase: "idle" | "playback" | "player";
   simonRound: number;
   boxes: ButtonBox[];
+  boxColors?: Record<number, string>;
+  language?: "en" | "ru";
   t: (key: any) => string;
 }
 
@@ -20,6 +22,7 @@ export function SimonPresenterView({
   simonPhase,
   simonRound,
   boxes,
+  boxColors = {},
   t,
 }: SimonPresenterViewProps) {
   if (roundStatus === RoundStatus.Finished) {
@@ -49,6 +52,8 @@ export function SimonPresenterView({
 
   if (roundStatus === RoundStatus.Active) {
     const isPlayback = simonPhase === "playback";
+    const displayBoxes = boxes.length > 0 ? boxes : [1, 2, 3, 4].map(id => ({ id, color: "#8b5cf6" } as ButtonBox));
+
     return (
       <div className="flex flex-col items-center w-full max-w-2xl">
         <div className="text-center mb-8">
@@ -65,16 +70,80 @@ export function SimonPresenterView({
         </div>
 
         <div className="w-full bg-zinc-900 border border-zinc-800 rounded-3xl p-8 flex flex-col items-center">
+          {/* Sequence Steps Track */}
+          {simonSequence.length > 0 && (
+            <div className="flex items-center justify-center gap-2 mb-6 overflow-x-auto max-w-full py-2 px-1 flex-wrap">
+              {simonSequence.map((boxId, idx) => {
+                const isCompleted = idx < simonCurrentStep;
+                const isPlaybackCurrent = isPlayback && idx === simonCurrentStep;
+                const isRevealed = isCompleted || isPlaybackCurrent;
+                const stepColor = isRevealed ? (boxColors[boxId] || "#8b5cf6") : "#3f3f46";
+
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      borderColor: isCompleted
+                        ? "#10b981"
+                        : isPlaybackCurrent
+                        ? stepColor
+                        : "rgba(63, 63, 70, 0.5)",
+                      backgroundColor: isCompleted
+                        ? "rgba(16, 185, 129, 0.15)"
+                        : isPlaybackCurrent
+                        ? `${stepColor}30`
+                        : "rgba(9, 9, 11, 0.8)",
+                      boxShadow: isPlaybackCurrent
+                        ? `0 0 20px ${stepColor}`
+                        : isCompleted
+                        ? "0 0 12px rgba(16,185,129,0.3)"
+                        : "none",
+                    }}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border font-mono text-xs transition-all duration-300 ${
+                      isPlaybackCurrent ? "scale-110 shadow-lg ring-2 ring-white/60" : ""
+                    }`}
+                  >
+                    {isCompleted ? (
+                      <>
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 border border-white/20 shadow-sm"
+                          style={{ backgroundColor: stepColor }}
+                        />
+                        <span className="font-bold text-emerald-300">
+                          #{boxId}
+                        </span>
+                      </>
+                    ) : isPlaybackCurrent ? (
+                      <>
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 border border-white/20 shadow-sm animate-pulse"
+                          style={{ backgroundColor: stepColor }}
+                        />
+                        <span className="font-bold text-zinc-100">
+                          #{boxId}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="w-4 h-4 rounded-full shrink-0 border border-zinc-700 bg-zinc-850 flex items-center justify-center text-[10px] text-zinc-500 font-bold">
+                        ?
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           <div className="flex justify-between w-full text-xs font-mono text-zinc-500 mb-3 px-2">
             <span>{t("progress").toUpperCase()}</span>
             <span>
-              {simonCurrentStep} / {simonSequence.length}
+              {simonCurrentStep + (isPlayback ? 1 : 0)} / {simonSequence.length}
             </span>
           </div>
           <div className="w-full h-4 bg-zinc-950 rounded-full overflow-hidden border border-zinc-900 p-0.5">
             <div
               style={{
-                width: `${(simonCurrentStep / Math.max(simonSequence.length, 1)) * 100}%`,
+                width: `${((simonCurrentStep + (isPlayback ? 1 : 0)) / Math.max(simonSequence.length, 1)) * 100}%`,
                 backgroundImage: "linear-gradient(to right, #8b5cf6, #d946ef)",
               }}
               className="h-full rounded-full transition-all duration-300 shadow-md shadow-violet-500/25"
@@ -82,19 +151,28 @@ export function SimonPresenterView({
           </div>
         </div>
 
-        <div className="flex justify-center gap-4 mt-8">
-          {boxes.map((box) => {
-            const isActivePlayback = isPlayback && simonSequence[simonCurrentStep] === box.id;
+        <div className="flex justify-center gap-4 mt-8 flex-wrap">
+          {displayBoxes.map((box) => {
+            const bId = box.id;
+            const bColor = boxColors[bId] || box.color || "#8b5cf6";
+            const isActivePlayback = isPlayback && simonSequence[simonCurrentStep] === bId;
+
             return (
               <div
-                key={box.id}
+                key={bId}
                 style={{
-                  backgroundColor: isActivePlayback ? box.color : "#1f1f23",
-                  boxShadow: isActivePlayback ? `0 0 20px ${box.color}` : "none",
-                  borderColor: isActivePlayback ? "white" : "rgba(39, 39, 42, 0.4)",
+                  backgroundColor: isActivePlayback ? bColor : `${bColor}30`,
+                  boxShadow: isActivePlayback ? `0 0 30px ${bColor}, 0 0 60px ${bColor}80` : `0 0 10px ${bColor}20`,
+                  borderColor: isActivePlayback ? "#ffffff" : `${bColor}80`,
                 }}
-                className="w-12 h-12 rounded-xl border-2 transition-all duration-200"
-              />
+                className={`w-16 h-16 rounded-2xl border-2 transition-all duration-300 flex items-center justify-center font-bold font-mono text-sm ${
+                  isActivePlayback ? "scale-110 shadow-2xl" : "opacity-80"
+                }`}
+              >
+                <span style={{ color: isActivePlayback ? "#ffffff" : bColor }}>
+                  #{bId}
+                </span>
+              </div>
             );
           })}
         </div>

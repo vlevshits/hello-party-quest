@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { BrainCircuit, Play, RotateCcw, ChevronRight } from "lucide-react";
-import { ButtonBox, GameStateSync } from "../../../modes/types";
+import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { useSimonMode } from "../../../modes/simon";
 import { Button } from "../../ui/button/button";
 import { Stepper } from "../../ui/button/stepper";
@@ -27,12 +27,14 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
     simonGrowSteps,
     setSimonGrowSteps,
     simonRound,
+    boxColors,
     startSimonRound,
+    startPlayerPhase,
     simonAdvance,
     resetSimonRound
   } = useSimonMode({ boxes });
 
-  const isActive = simonPhase !== "idle";
+  const isActive = simonPhase !== "idle" && roundStatus === RoundStatus.Active;
 
   useEffect(() => {
     onRoundActiveChange?.(isActive);
@@ -45,9 +47,10 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
       simonSequence,
       simonCurrentStep,
       simonPhase,
-      simonRound
+      simonRound,
+      boxColors
     });
-  }, [roundStatus, roundResult, simonSequence, simonCurrentStep, simonPhase, simonRound, onGameStateChange]);
+  }, [roundStatus, roundResult, simonSequence, simonCurrentStep, simonPhase, simonRound, boxColors, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,9 +60,23 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
           <h4 className="text-sm font-bold text-zinc-200">{t("modeSimon")}</h4>
         </div>
         <StatusBadge
-          variant={simonPhase === "player" ? "info" : simonPhase === "playback" ? "warning" : "neutral"}
+          variant={
+            roundResult === "SUCCESS"
+              ? "success"
+              : roundResult === "FAILED"
+              ? "danger"
+              : simonPhase === "player"
+              ? "info"
+              : simonPhase === "playback"
+              ? "warning"
+              : "neutral"
+          }
           label={
-            simonPhase === "playback"
+            roundResult === "SUCCESS"
+              ? t("statusSuccess")
+              : roundResult === "FAILED"
+              ? t("statusFailed")
+              : simonPhase === "playback"
               ? t("simonPhasePlayback")
               : simonPhase === "player"
               ? t("simonPhasePlayer")
@@ -93,28 +110,76 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
           <MonospaceReadout label={t("simonRound")} value={`#${simonRound}`} variant="violet" size="sm" />
           <MonospaceReadout
             label={t("simonSequence")}
-            value={`${simonCurrentStep} / ${simonSequence.length}`}
+            value={`${simonCurrentStep + 1} / ${simonSequence.length}`}
             variant="sky"
             size="sm"
           />
         </div>
       )}
 
+      {simonSequence.length > 0 && (
+        <div className="flex flex-col gap-2 p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">
+          <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+            {t("simonExpectedSequence")}
+          </span>
+          <div className="flex items-center gap-2 overflow-x-auto py-1">
+            {simonSequence.map((boxId, idx) => {
+              const box = boxes.find((b) => b.id === boxId);
+              const color = boxColors[boxId] || box?.color || "#8b5cf6";
+              const isCurrent = simonPhase !== "idle" && idx === simonCurrentStep;
+              const isDone = simonPhase !== "idle" && idx < simonCurrentStep;
+
+              return (
+                <div
+                  key={idx}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono shrink-0 transition-all ${
+                    isCurrent
+                      ? "ring-2 ring-white border-white scale-105 shadow-md bg-zinc-900"
+                      : isDone
+                      ? "opacity-50 border-zinc-800 bg-zinc-950"
+                      : "border-zinc-800/80 bg-zinc-900/60"
+                  }`}
+                >
+                  <div
+                    className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+                    style={{ backgroundColor: color, boxShadow: isCurrent ? `0 0 10px ${color}` : "none" }}
+                  />
+                  <span className="font-bold text-zinc-200" style={{ color: color }}>
+                    #{boxId}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center gap-2">
-        {simonPhase === "idle" ? (
+        {simonPhase === "idle" || roundStatus === RoundStatus.Finished ? (
           <Button variant="primary" onClick={startSimonRound} className="flex-1">
-            <Play className="w-4 h-4 fill-current" /> {t("startRound")}
+            <Play className="w-4 h-4 fill-current" />{" "}
+            {roundResult === "SUCCESS" ? t("nextStageBtn") : t("startRound")}
           </Button>
         ) : (
           <>
+            {simonPhase === "playback" && (
+              <div className="flex items-center gap-2 flex-1">
+                <Button variant="primary" onClick={simonAdvance} className="flex-1">
+                  <ChevronRight className="w-4 h-4" /> {t("simonAdvance")}
+                </Button>
+                <Button variant="secondary" onClick={startPlayerPhase} className="flex-1">
+                  {t("startPlayerTurn")}
+                </Button>
+                <Button variant="secondary" onClick={resetSimonRound}>
+                  <RotateCcw className="w-4 h-4" />
+                </Button>
+              </div>
+            )}
             {simonPhase === "player" && (
-              <Button variant="primary" onClick={simonAdvance} className="flex-1">
-                <ChevronRight className="w-4 h-4" /> {t("simonAdvance")}
+              <Button variant="secondary" onClick={resetSimonRound} className="flex-1">
+                <RotateCcw className="w-4 h-4" /> {t("restartRound")}
               </Button>
             )}
-            <Button variant="secondary" onClick={resetSimonRound}>
-              <RotateCcw className="w-4 h-4" />
-            </Button>
           </>
         )}
       </div>
