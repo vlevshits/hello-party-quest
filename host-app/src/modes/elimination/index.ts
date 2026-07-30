@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus } from "../types";
+import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus, FastestFingerPhase } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface EliminationModeOptions {
@@ -19,25 +19,54 @@ export interface EliminationModeState {
   elimEvaluate: () => Promise<void>;
   elimStartNextRound: () => Promise<void>;
   resetRound: () => Promise<void>;
+  timers: Record<number, number>;
+  ffPhase: FastestFingerPhase;
 }
 
 export function useEliminationMode({ boxes }: EliminationModeOptions): EliminationModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
+  const [elimPhase, setElimPhase] = useState<FastestFingerPhase>(FastestFingerPhase.Idle);
   const [elimPressTimestamps, setElimPressTimestamps] = useState<Record<number, number>>({});
   const [elimEliminatedIds, setElimEliminatedIds] = useState<number[]>([]);
   const [elimRound, setElimRound] = useState<number>(0);
   const [elimWinnerId, setElimWinnerId] = useState<number | null>(null);
+  const [timers, setTimers] = useState<Record<number, number>>({});
+
+  const elimGoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tickerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const elimGoStartRef = useRef<number>(0);
+  const stoppedTimersRef = useRef<Record<number, number>>({});
 
   const boxesRef = useRef(boxes);
   useEffect(() => {
     boxesRef.current = boxes;
   }, [boxes]);
 
+  const elimEliminatedIdsRef = useRef(elimEliminatedIds);
+  useEffect(() => {
+    elimEliminatedIdsRef.current = elimEliminatedIds;
+  }, [elimEliminatedIds]);
+
+  const clearAllTimers = useCallback(() => {
+    if (elimGoTimerRef.current) {
+      clearTimeout(elimGoTimerRef.current);
+      elimGoTimerRef.current = null;
+    }
+    if (tickerIntervalRef.current) {
+      clearInterval(tickerIntervalRef.current);
+      tickerIntervalRef.current = null;
+    }
+  }, []);
+
   const resetRound = useCallback(async () => {
+    clearAllTimers();
+    stoppedTimersRef.current = {};
     setElimPressTimestamps({});
+    setTimers({});
     setElimEliminatedIds([]);
     setElimRound(0);
     setElimWinnerId(null);
+    setElimPhase(FastestFingerPhase.Idle);
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
     for (const b of boxesRef.current) {
@@ -45,32 +74,106 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
         await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
       }
     }
-  }, []);
+  }, [clearAllTimers]);
+
+  const evaluateSlowestAndEliminate = useCallback(
+    async (currentTimers: Record<number, number>, currentEliminated: number[]) => {
+      const activeBoxes = boxesRef.current.filter((b) => !currentEliminated.includes(b.id));
+      if (activeBoxes.length <= 1) {
+        if (activeBoxes.length === 1) {
+          setElimWinnerId(activeBoxes[0].id);
+        }
+        return;
+      }
+
+      const pressEntries = activeBoxes.map((b) => ({
+        id: b.id,
+        ms: currentTimers[b.id] !== undefined ? currentTimers[b.id] : 999999
+      }));
+
+      pressEntries.sort((a, b) => b.ms - a.ms);
+
+      const slowestId = pressEntries[0].id;
+      const newEliminated = [...currentEliminated, slowestId];
+      setElimEliminatedIds(newEliminated);
+
+      await serialReceiver.lockBox(slowestId).catch(console.error);
+      await serialReceiver.setColor(slowestId, 255, 0, 0).catch(console.error);
+
+      const remainingActive = boxesRef.current.filter((b) => !newEliminated.includes(b.id));
+      if (remainingActive.length === 1) {
+        const winnerId = remainingActive[0].id;
+        setElimWinnerId(winnerId);
+        await serialReceiver.unlockBox(winnerId).catch(console.error);
+        await serialReceiver.setColor(winnerId, 0, 255, 0).catch(console.error);
+      }
+    },
+    []
+  );
 
   const elimEvaluate = useCallback(async () => {
-    const entries = Object.entries(elimPressTimestamps).map(([id, ts]) => ({
-      id: Number(id),
-      ts
-    }));
-    if (entries.length === 0) return;
-    entries.sort((a, b) => b.ts - a.ts);
-    const slowestId = entries[0].id;
-    setElimEliminatedIds((prev) => [...prev, slowestId]);
-    await serialReceiver.lockBox(slowestId).catch(console.error);
-    await serialReceiver.setColor(slowestId, 255, 0, 0).catch(console.error);
-  }, [elimPressTimestamps]);
+    await evaluateSlowestAndEliminate(stoppedTimersRef.current, elimEliminatedIdsRef.current);
+  }, [evaluateSlowestAndEliminate]);
 
   const elimStartNextRound = useCallback(async () => {
+    clearAllTimers();
+    stoppedTimersRef.current = {};
+
+    const activeBoxes = boxesRef.current.filter((b) => !elimEliminatedIdsRef.current.includes(b.id));
+    if (activeBoxes.length <= 1) {
+      if (activeBoxes.length === 1) {
+        setElimWinnerId(activeBoxes[0].id);
+      }
+      return;
+    }
+
     setElimPressTimestamps({});
-    setElimRound((prev) => prev + 1);
-    setRoundStatus(RoundStatus.Active);
+    setTimers({});
+    setElimRound((prev) => (prev === 0 ? 1 : prev + 1));
+    setElimPhase(FastestFingerPhase.Waiting);
+    setRoundStatus(RoundStatus.Waiting);
+
     for (const b of boxesRef.current) {
-      if (!elimEliminatedIds.includes(b.id)) {
+      if (elimEliminatedIdsRef.current.includes(b.id)) {
+        await serialReceiver.lockBox(b.id).catch(console.error);
+        await serialReceiver.setColor(b.id, 255, 0, 0).catch(console.error);
+      } else {
+        await serialReceiver.setColor(b.id, 255, 0, 0).catch(console.error);
         await serialReceiver.unlockBox(b.id).catch(console.error);
-        await serialReceiver.setColor(b.id, 0, 200, 0).catch(console.error);
       }
     }
-  }, [elimEliminatedIds]);
+
+    const delay = 1500 + Math.random() * 3500;
+    elimGoTimerRef.current = setTimeout(async () => {
+      setElimPhase(FastestFingerPhase.Active);
+      setRoundStatus(RoundStatus.Active);
+      const startTime = Date.now();
+      elimGoStartRef.current = startTime;
+
+      const currentActive = boxesRef.current.filter((b) => !elimEliminatedIdsRef.current.includes(b.id));
+
+      for (const b of currentActive) {
+        await serialReceiver.setColor(b.id, 0, 255, 0).catch(console.error);
+      }
+
+      tickerIntervalRef.current = setInterval(() => {
+        const now = Date.now();
+        const curActive = boxesRef.current.filter((b) => !elimEliminatedIdsRef.current.includes(b.id));
+        const stopped = stoppedTimersRef.current;
+        const newTimers: Record<number, number> = {};
+
+        for (const b of curActive) {
+          if (stopped[b.id] !== undefined) {
+            newTimers[b.id] = stopped[b.id];
+          } else {
+            newTimers[b.id] = Math.max(0, now - startTime);
+          }
+        }
+        setTimers(newTimers);
+        setElimPressTimestamps(newTimers);
+      }, 30);
+    }, delay);
+  }, [clearAllTimers]);
 
   const startRound = useCallback(async () => {
     await elimStartNextRound();
@@ -81,10 +184,56 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
     serialReceiver.onButtonEvent((payload) => {
       if (payload.status === BoxEventStatus.Pressed) {
         setRoundStatus((prevStatus) => {
-          if (prevStatus === RoundStatus.Active) {
-            const now = Date.now();
-            setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: now }));
+          const currentEliminated = elimEliminatedIdsRef.current;
+          if (currentEliminated.includes(payload.box_id)) {
+            return prevStatus;
+          }
+
+          if (prevStatus === RoundStatus.Waiting) {
+            const penaltyMs = 999999;
+            stoppedTimersRef.current[payload.box_id] = penaltyMs;
+            setTimers((prev) => ({ ...prev, [payload.box_id]: penaltyMs }));
+            setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: penaltyMs }));
             serialReceiver.lockBox(payload.box_id).catch(console.error);
+
+            const activeBoxes = boxesRef.current.filter((b) => !currentEliminated.includes(b.id));
+            const allFinished = activeBoxes.every((b) => stoppedTimersRef.current[b.id] !== undefined);
+            if (allFinished && activeBoxes.length > 0) {
+              if (tickerIntervalRef.current) {
+                clearInterval(tickerIntervalRef.current);
+                tickerIntervalRef.current = null;
+              }
+              setElimPhase(FastestFingerPhase.Finished);
+              evaluateSlowestAndEliminate(stoppedTimersRef.current, currentEliminated).catch(console.error);
+              return RoundStatus.Finished;
+            }
+
+            return prevStatus;
+          } else if (prevStatus === RoundStatus.Active) {
+            if (stoppedTimersRef.current[payload.box_id] !== undefined) {
+              return prevStatus;
+            }
+
+            const elapsed = elimGoStartRef.current > 0 ? Date.now() - elimGoStartRef.current : 0;
+            stoppedTimersRef.current[payload.box_id] = elapsed;
+
+            serialReceiver.lockBox(payload.box_id).catch(console.error);
+
+            setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
+            setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: elapsed }));
+
+            const activeBoxes = boxesRef.current.filter((b) => !currentEliminated.includes(b.id));
+            const allFinished = activeBoxes.every((b) => stoppedTimersRef.current[b.id] !== undefined);
+
+            if (allFinished && activeBoxes.length > 0) {
+              if (tickerIntervalRef.current) {
+                clearInterval(tickerIntervalRef.current);
+                tickerIntervalRef.current = null;
+              }
+              setElimPhase(FastestFingerPhase.Finished);
+              evaluateSlowestAndEliminate(stoppedTimersRef.current, currentEliminated).catch(console.error);
+              return RoundStatus.Finished;
+            }
           }
           return prevStatus;
         });
@@ -94,9 +243,10 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
     });
 
     return () => {
+      clearAllTimers();
       if (unlisten) unlisten();
     };
-  }, []);
+  }, [clearAllTimers, evaluateSlowestAndEliminate]);
 
   return {
     mode: OperatingMode.Elimination,
@@ -110,6 +260,9 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
     startRound,
     elimEvaluate,
     elimStartNextRound,
-    resetRound
+    resetRound,
+    timers,
+    ffPhase: elimPhase
   };
 }
+

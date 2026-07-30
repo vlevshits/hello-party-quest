@@ -7,7 +7,22 @@ export enum OperatingMode {
   HotPotato       = 5,
   FastestFinger   = 6,
   WhackMole       = 7,
-  Elimination     = 8
+  Elimination     = 8,
+  GuessMovie      = 9
+}
+
+export enum GuessMovieStatus {
+  Idle        = "IDLE",
+  Guessing    = "GUESSING",
+  Buzzed      = "BUZZED",
+  MovieSuccess = "MOVIE_SUCCESS",
+  MovieFailed  = "MOVIE_FAILED"
+}
+
+export enum GuessMovieStage {
+  Stage1 = 1,
+  Stage2 = 2,
+  Stage3 = 3
 }
 
 export enum RoundStatus {

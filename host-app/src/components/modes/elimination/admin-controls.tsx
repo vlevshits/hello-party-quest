@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Swords, RotateCcw, ChevronRight } from "lucide-react";
+import { Swords, RotateCcw, Play } from "lucide-react";
 import { ButtonBox, GameStateSync } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
 import { Button } from "../../ui/button/button";
@@ -20,12 +20,16 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
     elimEliminatedIds,
     elimRound,
     elimWinnerId,
-    elimEvaluate,
-    resetRound
+    startRound,
+    resetRound,
+    timers,
+    ffPhase
   } = useEliminationMode({ boxes });
 
+  const totalPlayers = boxes.length;
+  const maxRounds = Math.max(1, totalPlayers - 1);
   const isFinished = elimWinnerId !== null && elimWinnerId !== undefined;
-  const isActive = elimRound > 0 && !isFinished;
+  const isActive = ffPhase === "waiting" || ffPhase === "active";
 
   useEffect(() => {
     onRoundActiveChange?.(isActive);
@@ -37,10 +41,14 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
       elimPressTimestamps,
       elimEliminatedIds,
       elimRound,
-      elimWinnerId
+      elimWinnerId,
+      timers,
+      ffPhase
     });
-  }, [roundStatus, elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId, onGameStateChange]);
+  }, [roundStatus, elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId, timers, ffPhase, onGameStateChange]);
+
   const pressedCount = Object.keys(elimPressTimestamps).length;
+  const activeCount = boxes.filter((b) => !elimEliminatedIds.includes(b.id)).length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -50,40 +58,68 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
           <h4 className="text-sm font-bold text-zinc-200">{t("modeElimination")}</h4>
         </div>
         <StatusBadge
-          variant={isFinished ? "winner" : "danger"}
-          pulse={isFinished}
+          variant={
+            isFinished
+              ? "winner"
+              : ffPhase === "active"
+              ? "danger"
+              : ffPhase === "waiting"
+              ? "warning"
+              : ffPhase === "finished"
+              ? "info"
+              : "neutral"
+          }
+          pulse={isFinished || ffPhase === "active"}
           label={
             isFinished
               ? `${t("winnerLabel")} #${elimWinnerId}`
-              : `${t("simonRound")} #${elimRound}`
+              : ffPhase === "waiting"
+              ? t("ffPhaseWaiting")
+              : ffPhase === "active"
+              ? t("ffPhaseActive")
+              : elimRound > 0
+              ? `${t("elimRoundLabel")} ${elimRound}/${maxRounds}`
+              : t("statusIdle")
           }
         />
       </div>
 
       <div className="flex items-center justify-between p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">
-        <MonospaceReadout label={t("pressedThisRound")} value={pressedCount} variant="sky" size="sm" />
+        <MonospaceReadout label={t("pressedThisRound")} value={`${pressedCount}/${activeCount}`} variant="sky" size="sm" />
         <MonospaceReadout
           label={t("eliminatedTotal")}
-          value={elimEliminatedIds.length}
+          value={`${elimEliminatedIds.length}/${totalPlayers}`}
           variant="red"
           size="sm"
         />
       </div>
+
+      {elimEliminatedIds.length > 0 && (
+        <div className="text-[11px] font-mono text-red-400 bg-red-950/20 p-2 rounded-lg border border-red-900/40">
+          {t("elimEliminatedLabel")}: {elimEliminatedIds.map((id) => `#${id}`).join(", ")}
+        </div>
+      )}
 
       <div className="flex items-center gap-2">
         {isFinished ? (
           <Button variant="secondary" onClick={resetRound} className="flex-1">
             <RotateCcw className="w-4 h-4" /> {t("resetRound")}
           </Button>
-        ) : (
+        ) : ffPhase === "idle" || ffPhase === "finished" ? (
           <>
-            <Button variant="primary" onClick={elimEvaluate} className="flex-1">
-              <ChevronRight className="w-4 h-4" /> {t("elimEvaluateRound")}
+            <Button variant="primary" onClick={startRound} className="flex-1">
+              <Play className="w-4 h-4 fill-current" /> {elimRound === 0 ? t("startRound") : t("elimNextRoundBtn")}
             </Button>
-            <Button variant="secondary" onClick={resetRound}>
-              <RotateCcw className="w-4 h-4" />
-            </Button>
+            {elimRound > 0 && (
+              <Button variant="secondary" onClick={resetRound}>
+                <RotateCcw className="w-4 h-4" />
+              </Button>
+            )}
           </>
+        ) : (
+          <Button variant="secondary" onClick={resetRound} className="flex-1">
+            <RotateCcw className="w-4 h-4" /> {t("resetRound")}
+          </Button>
         )}
       </div>
     </div>
@@ -91,3 +127,4 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
 }
 
 export { EliminationAdminControls as AdminControls };
+

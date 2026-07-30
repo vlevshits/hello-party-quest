@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { AlertTriangle, X } from "lucide-react";
 import { Button } from "../button/button";
 import { cn } from "../../../lib/utils";
@@ -25,8 +26,8 @@ export function Modal({
 }: ModalProps) {
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-200">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
       <div
         className={cn(
           "relative w-full max-w-md bg-zinc-900/95 border border-zinc-700/80 rounded-3xl p-6 shadow-2xl shadow-black/90 flex flex-col gap-4 text-left select-none animate-in zoom-in-95 duration-200"
@@ -73,6 +74,7 @@ export function Modal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

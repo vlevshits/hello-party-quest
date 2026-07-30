@@ -9,6 +9,7 @@ import {
   Timer,
   Target,
   Swords,
+  Film,
   ChevronDown,
   ChevronUp,
   Layers,
@@ -148,6 +149,18 @@ export function ModeSelector({
       hoverClass:
         "hover:border-red-500/40 hover:bg-red-500/5 hover:shadow-md hover:shadow-red-500/5",
       dotClass: "bg-red-400 shadow-[0_0_8px_rgba(239,68,68,0.8)]",
+    },
+    {
+      id: OperatingMode.GuessMovie,
+      label: t("modeGuessMovie"),
+      desc: t("modeGuessMovieDesc"),
+      icon: Film,
+      color: "text-rose-400",
+      selectedClass:
+        "border-rose-500/85 bg-rose-500/10 shadow-[0_0_20px_rgba(244,63,94,0.2)] ring-1 ring-rose-500/40",
+      hoverClass:
+        "hover:border-rose-500/40 hover:bg-rose-500/5 hover:shadow-md hover:shadow-rose-500/5",
+      dotClass: "bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.8)]",
     },
   ];
 

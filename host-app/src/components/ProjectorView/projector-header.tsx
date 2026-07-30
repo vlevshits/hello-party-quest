@@ -17,6 +17,7 @@ export function ProjectorHeader({ mode, t }: ProjectorHeaderProps) {
     [OperatingMode.FastestFinger]: { label: t("modeFastestFinger"), color: "from-yellow-500 to-amber-600" },
     [OperatingMode.WhackMole]: { label: t("modeWhackMole"), color: "from-pink-500 to-rose-600" },
     [OperatingMode.Elimination]: { label: t("modeElimination"), color: "from-red-600 to-orange-600" },
+    [OperatingMode.GuessMovie]: { label: t("modeGuessMovie"), color: "from-rose-500 to-pink-600" },
   };
 
   const currentModeInfo = modeInfo[mode] || { label: "Unknown", color: "from-zinc-500 to-zinc-600" };

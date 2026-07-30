@@ -8,6 +8,7 @@ import { AdminControls as HotPotatoControls } from "./modes/hotPotato/admin-cont
 import { AdminControls as FastestFingerControls } from "./modes/fastestFinger/admin-controls";
 import { AdminControls as WhackMoleControls } from "./modes/whackMole/admin-controls";
 import { AdminControls as EliminationControls } from "./modes/elimination/admin-controls";
+import { AdminControls as GuessMovieControls } from "./modes/guessMovie/admin-controls";
 
 interface RoundControlCenterProps {
   mode: OperatingMode;
@@ -65,6 +66,15 @@ export function RoundControlCenter({
       )}
       {mode === OperatingMode.Elimination && (
         <EliminationControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+      )}
+      {mode === OperatingMode.GuessMovie && (
+        <GuessMovieControls
+          boxes={boxes}
+          t={t}
+          language={language}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={onGameStateChange}
+        />
       )}
     </section>
   );
