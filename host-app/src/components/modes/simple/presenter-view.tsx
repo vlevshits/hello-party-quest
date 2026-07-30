@@ -1,5 +1,5 @@
 import { Zap } from "lucide-react";
-import { ButtonBox } from "../../../hooks/useSerialHub";
+import { ButtonBox } from "../../../modes/types";
 
 interface SimplePresenterViewProps {
   boxes: ButtonBox[];

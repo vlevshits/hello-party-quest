@@ -1,28 +1,25 @@
 import { Swords, RotateCcw, ChevronRight } from "lucide-react";
+import { ButtonBox } from "../../../modes/types";
+import { useEliminationMode } from "../../../modes/elimination";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface EliminationAdminControlsProps {
-  elimPressTimestamps?: Record<number, number>;
-  elimEliminatedIds?: number[];
-  elimRound?: number;
-  elimWinnerId?: number | null;
-  elimEvaluate?: () => void;
-  elimStartNextRound?: () => void;
-  resetRound: () => void;
+  boxes: ButtonBox[];
   t: (key: any) => string;
 }
 
-export function EliminationAdminControls({
-  elimPressTimestamps = {},
-  elimEliminatedIds = [],
-  elimRound = 1,
-  elimWinnerId,
-  elimEvaluate,
-  resetRound,
-  t,
-}: EliminationAdminControlsProps) {
+export function EliminationAdminControls({ boxes, t }: EliminationAdminControlsProps) {
+  const {
+    elimPressTimestamps,
+    elimEliminatedIds,
+    elimRound,
+    elimWinnerId,
+    elimEvaluate,
+    resetRound
+  } = useEliminationMode({ boxes });
+
   const isFinished = elimWinnerId !== null && elimWinnerId !== undefined;
   const pressedCount = Object.keys(elimPressTimestamps).length;
 

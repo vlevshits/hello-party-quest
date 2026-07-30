@@ -1,18 +1,11 @@
 import { Palette, Play, Check, SkipForward, RotateCcw } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { useColorMatchMode } from "../../../modes/colorMatch";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
 
 interface ColorMatchAdminControlsProps {
-  roundStatus: RoundStatus;
-  winnerId: number | null;
-  targetBoxId: number | null;
-  roundResult: "SUCCESS" | "FAILED" | null;
   boxes: ButtonBox[];
-  startRound: () => void;
-  successRound: () => void;
-  skipRound: () => void;
-  resetRound: () => void;
   t: (key: any) => string;
   language: "en" | "ru";
 }
@@ -34,17 +27,20 @@ function getColorName(hex: string, lang: "en" | "ru"): string {
 }
 
 export function ColorMatchAdminControls({
-  roundStatus,
-  targetBoxId,
-  roundResult,
   boxes,
-  startRound,
-  successRound,
-  skipRound,
-  resetRound,
   t,
   language,
 }: ColorMatchAdminControlsProps) {
+  const {
+    roundStatus,
+    targetBoxId,
+    roundResult,
+    startRound,
+    successRound,
+    skipRound,
+    resetRound
+  } = useColorMatchMode({ boxes });
+
   const targetBox = boxes.find((b) => b.id === targetBoxId);
   const targetColorName = targetBox ? getColorName(targetBox.color, language) : "";
 

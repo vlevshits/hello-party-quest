@@ -1,5 +1,5 @@
 import { Trophy, Timer, Target } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+import { ButtonBox, RoundStatus } from "../../../modes/types";
 
 interface FirstWinPresenterViewProps {
   roundStatus: RoundStatus;

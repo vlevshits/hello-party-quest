@@ -1,5 +1,5 @@
 import { Radio } from "lucide-react";
-import { OperatingMode } from "../../hooks/useSerialHub";
+import { OperatingMode } from "../../modes/types";
 
 interface ProjectorHeaderProps {
   mode: OperatingMode;

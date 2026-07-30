@@ -1,4 +1,7 @@
-import { useSerialHub } from "./hooks/useSerialHub";
+import { useSerialConnection } from "./hooks/useSerialConnection";
+import { useButtonBox } from "./hooks/useButtonBox";
+import { useProjectorSync } from "./hooks/useProjectorSync";
+import { useAccessibilityPermission } from "./hooks/useAccessibilityPermission";
 import { useI18n } from "./hooks/useI18n";
 import { Sidebar } from "./components/Sidebar";
 import { DeviceGrid } from "./components/DeviceGrid";
@@ -9,40 +12,31 @@ function App() {
   const params = new URLSearchParams(window.location.search);
   const isProjector = params.get("view") === "projector";
 
-  const hub = useSerialHub(isProjector);
+  const connection = useSerialConnection();
+  const buttonBox = useButtonBox();
+  const accessibility = useAccessibilityPermission();
+
+  useProjectorSync(isProjector, {
+    mode: buttonBox.mode,
+    setMode: buttonBox.setMode,
+    boxes: buttonBox.boxes,
+    setBoxes: buttonBox.setBoxes,
+    isConnected: connection.isConnected,
+    setIsConnected: connection.setIsConnected,
+    isConnecting: connection.isConnecting,
+    setIsConnecting: connection.setIsConnecting
+  });
+
   const { language, setLanguage, t } = useI18n();
 
   if (isProjector) {
     return (
       <ProjectorView
-        mode={hub.mode}
-        roundStatus={hub.roundStatus}
-        winnerId={hub.winnerId}
-        timers={hub.timers}
-        targetBoxId={hub.targetBoxId}
-        roundResult={hub.roundResult}
-        boxes={hub.boxes}
+        mode={buttonBox.mode}
+        boxes={buttonBox.boxes}
         language={language}
         t={t}
-        simonSequence={hub.simonSequence || []}
-        simonCurrentStep={hub.simonCurrentStep || 0}
-        simonPhase={hub.simonPhase || "idle"}
-        simonRound={hub.simonRound || 0}
-        hotBoxId={hub.hotBoxId}
-        ffPhase={hub.ffPhase || "idle"}
-        ffDisqualified={hub.ffDisqualified || []}
-        ffReactionMs={hub.ffReactionMs}
-        moleBoxId={hub.moleBoxId}
-        moleScore={hub.moleScore || 0}
-        moleMisses={hub.moleMisses || 0}
-        moleScoreLimit={hub.moleScoreLimit || 10}
-        moleTimeLimit={hub.moleTimeLimit || 60}
-        moleTimeRemaining={hub.moleTimeRemaining || 60}
-        elimPressTimestamps={hub.elimPressTimestamps || {}}
-        elimEliminatedIds={hub.elimEliminatedIds || []}
-        elimRound={hub.elimRound || 0}
-        elimWinnerId={hub.elimWinnerId}
-        isConnected={hub.isConnected}
+        isConnected={connection.isConnected}
       />
     );
   }
@@ -50,89 +44,41 @@ function App() {
   return (
     <div className="flex min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
       <Sidebar
-        ports={hub.ports}
-        selectedPort={hub.selectedPort}
-        setSelectedPort={hub.setSelectedPort}
-        isConnected={hub.isConnected}
-        isConnecting={hub.isConnecting}
-        toggleConnection={hub.toggleConnection}
-        scanPorts={hub.scanPorts}
-        logs={hub.logs}
-        lastPingTime={hub.lastPingTime}
-        showRawLogs={hub.showRawLogs}
-        setShowRawLogs={hub.setShowRawLogs}
+        ports={connection.ports}
+        selectedPort={connection.selectedPort}
+        setSelectedPort={connection.setSelectedPort}
+        isConnected={connection.isConnected}
+        isConnecting={connection.isConnecting}
+        toggleConnection={connection.toggleConnection}
+        scanPorts={connection.scanPorts}
+        logs={connection.logs}
+        lastPingTime={connection.lastPingTime}
+        showRawLogs={connection.showRawLogs}
+        setShowRawLogs={connection.setShowRawLogs}
         language={language}
         setLanguage={setLanguage}
         t={t}
       />
 
       <div className="flex flex-col flex-1 overflow-hidden">
-        {hub.hasAccessibilityPermission === false && (
+        {accessibility.hasAccessibilityPermission === false && (
           <AccessibilityPermissionBanner
-            onGrantPermission={hub.openAccessibilitySettings}
+            onGrantPermission={accessibility.openAccessibilitySettings}
             t={t}
           />
         )}
 
         <DeviceGrid
-          boxes={hub.boxes}
-          hotkeys={hub.hotkeys}
-          onColorChange={hub.handleColorChange}
-          onToggleLock={hub.toggleLock}
-          onSaveHotkey={hub.saveHotkey}
+          boxes={buttonBox.boxes}
+          hotkeys={buttonBox.hotkeys}
+          onColorChange={buttonBox.handleColorChange}
+          onToggleLock={buttonBox.toggleLock}
+          onSaveHotkey={buttonBox.saveHotkey}
+          unregisterDevice={buttonBox.unregisterDevice}
           t={t}
           language={language}
-          mode={hub.mode}
-          roundStatus={hub.roundStatus}
-          winnerId={hub.winnerId}
-          timers={hub.timers}
-          targetBoxId={hub.targetBoxId}
-          roundResult={hub.roundResult}
-          handleModeChange={hub.handleModeChange}
-          startRound={hub.startRound}
-          successRound={hub.successRound}
-          skipRound={hub.skipRound}
-          resetRound={hub.resetRound}
-          resetGame={hub.resetGame}
-          resetSimonRound={hub.resetSimonRound}
-          unregisterDevice={hub.unregisterDevice}
-          // Simon Says
-          simonSequence={hub.simonSequence}
-          simonCurrentStep={hub.simonCurrentStep}
-          simonPhase={hub.simonPhase}
-          simonStartSteps={hub.simonStartSteps}
-          setSimonStartSteps={hub.setSimonStartSteps}
-          simonGrowSteps={hub.simonGrowSteps}
-          setSimonGrowSteps={hub.setSimonGrowSteps}
-          simonRound={hub.simonRound}
-          startSimonRound={hub.startSimonRound}
-          simonAdvance={hub.simonAdvance}
-          // Hot Potato
-          hotBoxId={hub.hotBoxId}
-          // Fastest Finger
-          ffPhase={hub.ffPhase}
-          ffDisqualified={hub.ffDisqualified}
-          ffReactionMs={hub.ffReactionMs}
-          startFastestFinger={hub.startFastestFinger}
-          // Whack-a-Mole
-          moleBoxId={hub.moleBoxId}
-          moleScore={hub.moleScore}
-          moleMisses={hub.moleMisses}
-          moleScoreLimit={hub.moleScoreLimit}
-          setMoleScoreLimit={hub.setMoleScoreLimit}
-          moleTimeLimit={hub.moleTimeLimit}
-          setMoleTimeLimit={hub.setMoleTimeLimit}
-          moleInterval={hub.moleInterval}
-          setMoleInterval={hub.setMoleInterval}
-          moleTimeRemaining={hub.moleTimeRemaining}
-          startWhackMole={hub.startWhackMole}
-          // Elimination
-          elimPressTimestamps={hub.elimPressTimestamps}
-          elimEliminatedIds={hub.elimEliminatedIds}
-          elimRound={hub.elimRound}
-          elimWinnerId={hub.elimWinnerId}
-          elimEvaluate={hub.elimEvaluate}
-          elimStartNextRound={hub.elimStartNextRound}
+          mode={buttonBox.mode}
+          handleModeChange={buttonBox.handleModeChange}
         />
       </div>
     </div>

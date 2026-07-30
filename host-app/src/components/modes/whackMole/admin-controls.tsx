@@ -1,4 +1,6 @@
 import { Target, Play, RotateCcw } from "lucide-react";
+import { ButtonBox } from "../../../modes/types";
+import { useWhackMoleMode } from "../../../modes/whackMole";
 import { Button } from "../../ui/button/button";
 import { Stepper } from "../../ui/button/stepper";
 import { Progress } from "../../ui/display/progress";
@@ -6,36 +8,26 @@ import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface WhackMoleAdminControlsProps {
-  moleBoxId?: number | null;
-  moleScore?: number;
-  moleMisses?: number;
-  moleScoreLimit?: number;
-  setMoleScoreLimit?: (n: number) => void;
-  moleTimeLimit?: number;
-  setMoleTimeLimit?: (n: number) => void;
-  moleInterval?: number;
-  setMoleInterval?: (n: number) => void;
-  moleTimeRemaining?: number;
-  startWhackMole?: () => void;
-  resetRound: () => void;
+  boxes: ButtonBox[];
   t: (key: any) => string;
 }
 
-export function WhackMoleAdminControls({
-  moleBoxId,
-  moleScore = 0,
-  moleMisses = 0,
-  moleScoreLimit = 10,
-  setMoleScoreLimit,
-  moleTimeLimit = 60,
-  setMoleTimeLimit,
-  moleInterval = 2.0,
-  setMoleInterval,
-  moleTimeRemaining = 60,
-  startWhackMole,
-  resetRound,
-  t,
-}: WhackMoleAdminControlsProps) {
+export function WhackMoleAdminControls({ boxes, t }: WhackMoleAdminControlsProps) {
+  const {
+    moleBoxId,
+    moleScore,
+    moleMisses,
+    moleScoreLimit,
+    setMoleScoreLimit,
+    moleTimeLimit,
+    setMoleTimeLimit,
+    moleInterval,
+    setMoleInterval,
+    moleTimeRemaining,
+    startWhackMole,
+    resetRound
+  } = useWhackMoleMode({ boxes });
+
   const isRunning = moleBoxId !== null && moleBoxId !== undefined;
 
   return (
@@ -55,7 +47,7 @@ export function WhackMoleAdminControls({
       <div className="grid grid-cols-3 gap-2 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
         <Stepper
           value={moleScoreLimit}
-          onChange={(v) => setMoleScoreLimit?.(v)}
+          onChange={(v) => setMoleScoreLimit(v)}
           min={1}
           max={50}
           label={t("targetScore")}
@@ -63,7 +55,7 @@ export function WhackMoleAdminControls({
         />
         <Stepper
           value={moleTimeLimit}
-          onChange={(v) => setMoleTimeLimit?.(v)}
+          onChange={(v) => setMoleTimeLimit(v)}
           min={5}
           max={300}
           step={5}
@@ -73,7 +65,7 @@ export function WhackMoleAdminControls({
         />
         <Stepper
           value={moleInterval}
-          onChange={(v) => setMoleInterval?.(v)}
+          onChange={(v) => setMoleInterval(v)}
           min={0.5}
           max={5}
           step={0.5}

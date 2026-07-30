@@ -1,5 +1,5 @@
 import { Trophy, Flame, CheckCircle2 } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+import { ButtonBox, RoundStatus } from "../../../modes/types";
 
 interface HotPotatoPresenterViewProps {
   roundStatus: RoundStatus;

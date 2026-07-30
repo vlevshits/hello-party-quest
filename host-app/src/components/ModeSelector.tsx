@@ -1,5 +1,5 @@
 import { Zap, Trophy, ListTodo, Palette, BrainCircuit, Flame, Timer, Target, Swords } from "lucide-react";
-import { OperatingMode } from "../hooks/useSerialHub";
+import { OperatingMode } from "../modes/types";
 import { BentoGrid, BentoItem } from "./ui/layout/bento-grid";
 
 interface ModeSelectorProps {

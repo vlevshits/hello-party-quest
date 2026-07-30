@@ -1,0 +1,182 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+import { OperatingMode, RoundStatus, ButtonBox, RoundResult } from "../types";
+import { serialReceiver } from "../../services/serialReceiver";
+
+export interface WhackMoleModeOptions {
+  boxes: ButtonBox[];
+}
+
+export interface WhackMoleModeState {
+  mode: OperatingMode.WhackMole;
+  roundStatus: RoundStatus;
+  roundResult: RoundResult;
+  moleBoxId: number | null;
+  moleScore: number;
+  moleMisses: number;
+  moleScoreLimit: number;
+  setMoleScoreLimit: (n: number) => void;
+  moleTimeLimit: number;
+  setMoleTimeLimit: (n: number) => void;
+  moleInterval: number;
+  setMoleInterval: (n: number) => void;
+  moleTimeRemaining: number;
+  startWhackMole: () => Promise<void>;
+  startRound: () => Promise<void>;
+  nextMole: () => Promise<void>;
+  resetRound: () => Promise<void>;
+}
+
+export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleModeState {
+  const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
+  const [roundResult, setRoundResult] = useState<RoundResult>(null);
+  const [moleBoxId, setMoleBoxId] = useState<number | null>(null);
+  const [moleScore, setMoleScore] = useState<number>(0);
+  const [moleMisses, setMoleMisses] = useState<number>(0);
+  const [moleScoreLimit, setMoleScoreLimit] = useState<number>(10);
+  const [moleTimeLimit, setMoleTimeLimit] = useState<number>(60);
+  const [moleInterval, setMoleInterval] = useState<number>(2.0);
+  const [moleTimeRemaining, setMoleTimeRemaining] = useState<number>(60);
+
+  const moleTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const molePerMoleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const moleIntervalRef = useRef(moleInterval);
+  useEffect(() => {
+    moleIntervalRef.current = moleInterval;
+  }, [moleInterval]);
+
+  const moleBoxIdRef = useRef(moleBoxId);
+  useEffect(() => {
+    moleBoxIdRef.current = moleBoxId;
+  }, [moleBoxId]);
+
+  const roundStatusRef = useRef(roundStatus);
+  useEffect(() => {
+    roundStatusRef.current = roundStatus;
+  }, [roundStatus]);
+
+  const boxesRef = useRef(boxes);
+  useEffect(() => {
+    boxesRef.current = boxes;
+  }, [boxes]);
+
+  const resetRound = useCallback(async () => {
+    if (moleTimerRef.current) {
+      clearInterval(moleTimerRef.current);
+      moleTimerRef.current = null;
+    }
+    if (molePerMoleTimerRef.current) {
+      clearTimeout(molePerMoleTimerRef.current);
+      molePerMoleTimerRef.current = null;
+    }
+    setMoleBoxId(null);
+    setMoleScore(0);
+    setMoleMisses(0);
+    setMoleTimeRemaining(moleTimeLimit);
+    setRoundResult(null);
+    setRoundStatus(RoundStatus.Idle);
+    await serialReceiver.unlockAll().catch(console.error);
+  }, [moleTimeLimit]);
+
+  const spawnMole = useCallback(async () => {
+    const candidateBoxes = boxesRef.current.filter((b) => !b.isLocked);
+    if (candidateBoxes.length === 0) return;
+
+    if (moleBoxIdRef.current !== null) {
+      await serialReceiver.setColor(moleBoxIdRef.current, 0, 0, 0).catch(console.error);
+    }
+
+    const nextBox = candidateBoxes[Math.floor(Math.random() * candidateBoxes.length)];
+    setMoleBoxId(nextBox.id);
+    await serialReceiver.setColor(nextBox.id, 255, 200, 0).catch(console.error); // Amber LED
+
+    if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
+    molePerMoleTimerRef.current = setTimeout(async () => {
+      setMoleMisses((prev) => prev + 1);
+      setMoleBoxId(null);
+      await serialReceiver.setColor(nextBox.id, 0, 0, 0).catch(console.error);
+      if (roundStatusRef.current === RoundStatus.Active) {
+        spawnMole();
+      }
+    }, moleIntervalRef.current * 1000);
+  }, []);
+
+  const startWhackMole = useCallback(async () => {
+    setMoleScore(0);
+    setMoleMisses(0);
+    setMoleBoxId(null);
+    setRoundResult(null);
+    setMoleTimeRemaining(moleTimeLimit);
+    setRoundStatus(RoundStatus.Active);
+
+    for (const b of boxesRef.current) {
+      await serialReceiver.setColor(b.id, 0, 0, 0).catch(console.error);
+      await serialReceiver.unlockBox(b.id).catch(console.error);
+    }
+
+    setTimeout(() => {
+      spawnMole();
+    }, 800);
+
+    if (moleTimeLimit > 0) {
+      if (moleTimerRef.current) clearInterval(moleTimerRef.current);
+      moleTimerRef.current = setInterval(() => {
+        setMoleTimeRemaining((prev) => {
+          if (prev <= 1) {
+            if (moleTimerRef.current) clearInterval(moleTimerRef.current);
+            moleTimerRef.current = null;
+            setRoundStatus(RoundStatus.Finished);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+  }, [moleTimeLimit, spawnMole]);
+
+  const nextMole = useCallback(async () => {
+    await spawnMole();
+  }, [spawnMole]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    serialReceiver.onButtonEvent((payload) => {
+      if (payload.status === "PRESSED" && roundStatusRef.current === RoundStatus.Active) {
+        if (moleBoxIdRef.current === payload.box_id) {
+          setMoleScore((prev) => prev + 1);
+          serialReceiver.setColor(payload.box_id, 0, 255, 0).catch(console.error);
+          if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
+          spawnMole();
+        }
+      }
+    }).then((unsub) => {
+      unlisten = unsub;
+    });
+
+    return () => {
+      if (moleTimerRef.current) clearInterval(moleTimerRef.current);
+      if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
+      if (unlisten) unlisten();
+    };
+  }, [spawnMole]);
+
+  return {
+    mode: OperatingMode.WhackMole,
+    roundStatus,
+    roundResult,
+    moleBoxId,
+    moleScore,
+    moleMisses,
+    moleScoreLimit,
+    setMoleScoreLimit,
+    moleTimeLimit,
+    setMoleTimeLimit,
+    moleInterval,
+    setMoleInterval,
+    moleTimeRemaining,
+    startWhackMole,
+    startRound: startWhackMole,
+    nextMole,
+    resetRound
+  };
+}

@@ -1,5 +1,5 @@
 import { Timer, AlertTriangle, Trophy, XCircle } from "lucide-react";
-import { ButtonBox } from "../../../hooks/useSerialHub";
+import { ButtonBox } from "../../../modes/types";
 
 interface FastestFingerPresenterViewProps {
   ffPhase: "idle" | "waiting" | "active" | "finished";

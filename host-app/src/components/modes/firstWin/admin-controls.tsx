@@ -1,23 +1,16 @@
 import { Trophy, Play, RotateCcw } from "lucide-react";
-import { RoundStatus } from "../../../hooks/useSerialHub";
+import { useFirstWinMode } from "../../../modes/firstWin";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
+import { RoundStatus } from "../../../modes/types";
 
 interface FirstWinAdminControlsProps {
-  roundStatus: RoundStatus;
-  winnerId: number | null;
-  startRound: () => void;
-  resetRound: () => void;
   t: (key: any) => string;
 }
 
-export function FirstWinAdminControls({
-  roundStatus,
-  winnerId,
-  startRound,
-  resetRound,
-  t,
-}: FirstWinAdminControlsProps) {
+export function FirstWinAdminControls({ t }: FirstWinAdminControlsProps) {
+  const { roundStatus, winnerId, startRound, resetRound } = useFirstWinMode();
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">

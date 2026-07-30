@@ -1,6 +1,6 @@
 import { Lock, Unlock, Timer } from "lucide-react";
 import { MonospaceReadout } from "../ui/display/monospace-readout";
-import { OperatingMode } from "../../hooks/useSerialHub";
+import { OperatingMode } from "../../modes/types";
 
 interface DeviceCardStatusProps {
   isLocked: boolean;

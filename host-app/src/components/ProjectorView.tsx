@@ -1,5 +1,5 @@
 import { Radio } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus } from "../hooks/useSerialHub";
+import { ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
 import { ProjectorHeader } from "./ProjectorView/projector-header";
 import { PresenterView as ProjectorSimpleView } from "./modes/simple/presenter-view";
 import { PresenterView as ProjectorFirstWinView } from "./modes/firstWin/presenter-view";
@@ -13,47 +13,66 @@ import { PresenterView as ProjectorEliminationView } from "./modes/elimination/p
 
 interface ProjectorViewProps {
   mode: OperatingMode;
-  roundStatus: RoundStatus;
-  winnerId: number | null;
-  timers: Record<number, number>;
-  targetBoxId: number | null;
-  roundResult: "SUCCESS" | "FAILED" | null;
   boxes: ButtonBox[];
   language: "en" | "ru";
   t: (key: any) => string;
   isConnected: boolean;
-
-  // Simon Says
-  simonSequence: number[];
-  simonCurrentStep: number;
-  simonPhase: "idle" | "playback" | "player";
-  simonRound: number;
-
-  // Hot Potato
-  hotBoxId: number | null;
-
-  // Fastest Finger
-  ffPhase: "idle" | "waiting" | "active" | "finished";
-  ffDisqualified: number[];
-  ffReactionMs: number | null;
-
-  // Whack-a-Mole
-  moleBoxId: number | null;
-  moleScore: number;
-  moleMisses: number;
-  moleScoreLimit: number;
-  moleTimeLimit: number;
-  moleTimeRemaining: number;
-
-  // Elimination
-  elimPressTimestamps: Record<number, number>;
-  elimEliminatedIds: number[];
-  elimRound: number;
-  elimWinnerId: number | null;
+  roundStatus?: RoundStatus;
+  winnerId?: number | null;
+  timers?: Record<number, number>;
+  targetBoxId?: number | null;
+  roundResult?: "SUCCESS" | "FAILED" | null;
+  simonSequence?: number[];
+  simonCurrentStep?: number;
+  simonPhase?: "idle" | "playback" | "player";
+  simonRound?: number;
+  hotBoxId?: number | null;
+  ffPhase?: "idle" | "waiting" | "active" | "finished";
+  ffDisqualified?: number[];
+  ffReactionMs?: number | null;
+  moleBoxId?: number | null;
+  moleScore?: number;
+  moleMisses?: number;
+  moleScoreLimit?: number;
+  moleTimeLimit?: number;
+  moleTimeRemaining?: number;
+  elimPressTimestamps?: Record<number, number>;
+  elimEliminatedIds?: number[];
+  elimRound?: number;
+  elimWinnerId?: number | null;
 }
 
 export function ProjectorView(props: ProjectorViewProps) {
-  const { mode, roundStatus, winnerId, timers, targetBoxId, roundResult, boxes, language, t, isConnected } = props;
+  const {
+    mode,
+    boxes,
+    language,
+    t,
+    isConnected,
+    roundStatus = RoundStatus.Idle,
+    winnerId = null,
+    timers = {},
+    targetBoxId = null,
+    roundResult = null,
+    simonSequence = [],
+    simonCurrentStep = 0,
+    simonPhase = "idle",
+    simonRound = 0,
+    hotBoxId = null,
+    ffPhase = "idle",
+    ffDisqualified = [],
+    ffReactionMs = null,
+    moleBoxId = null,
+    moleScore = 0,
+    moleMisses = 0,
+    moleScoreLimit = 10,
+    moleTimeLimit = 60,
+    moleTimeRemaining = 60,
+    elimPressTimestamps = {},
+    elimEliminatedIds = [],
+    elimRound = 0,
+    elimWinnerId = null
+  } = props;
 
   return (
     <div className="min-h-screen w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between p-8 relative overflow-hidden select-none">
@@ -111,10 +130,10 @@ export function ProjectorView(props: ProjectorViewProps) {
               <ProjectorSimonView
                 roundStatus={roundStatus}
                 roundResult={roundResult}
-                simonSequence={props.simonSequence}
-                simonCurrentStep={props.simonCurrentStep}
-                simonPhase={props.simonPhase}
-                simonRound={props.simonRound}
+                simonSequence={simonSequence}
+                simonCurrentStep={simonCurrentStep}
+                simonPhase={simonPhase}
+                simonRound={simonRound}
                 boxes={boxes}
                 t={t}
               />
@@ -123,16 +142,16 @@ export function ProjectorView(props: ProjectorViewProps) {
               <ProjectorHotPotatoView
                 roundStatus={roundStatus}
                 winnerId={winnerId}
-                hotBoxId={props.hotBoxId}
+                hotBoxId={hotBoxId}
                 boxes={boxes}
                 t={t}
               />
             )}
             {mode === OperatingMode.FastestFinger && (
               <ProjectorFastestFingerView
-                ffPhase={props.ffPhase}
-                ffDisqualified={props.ffDisqualified}
-                ffReactionMs={props.ffReactionMs}
+                ffPhase={ffPhase}
+                ffDisqualified={ffDisqualified}
+                ffReactionMs={ffReactionMs}
                 winnerId={winnerId}
                 boxes={boxes}
                 t={t}
@@ -141,12 +160,12 @@ export function ProjectorView(props: ProjectorViewProps) {
             {mode === OperatingMode.WhackMole && (
               <ProjectorWhackMoleView
                 roundStatus={roundStatus}
-                moleBoxId={props.moleBoxId}
-                moleScore={props.moleScore}
-                moleMisses={props.moleMisses}
-                moleScoreLimit={props.moleScoreLimit}
-                moleTimeLimit={props.moleTimeLimit}
-                moleTimeRemaining={props.moleTimeRemaining}
+                moleBoxId={moleBoxId}
+                moleScore={moleScore}
+                moleMisses={moleMisses}
+                moleScoreLimit={moleScoreLimit}
+                moleTimeLimit={moleTimeLimit}
+                moleTimeRemaining={moleTimeRemaining}
                 boxes={boxes}
                 t={t}
               />
@@ -154,10 +173,10 @@ export function ProjectorView(props: ProjectorViewProps) {
             {mode === OperatingMode.Elimination && (
               <ProjectorEliminationView
                 roundStatus={roundStatus}
-                elimPressTimestamps={props.elimPressTimestamps}
-                elimEliminatedIds={props.elimEliminatedIds}
-                elimRound={props.elimRound}
-                elimWinnerId={props.elimWinnerId}
+                elimPressTimestamps={elimPressTimestamps}
+                elimEliminatedIds={elimEliminatedIds}
+                elimRound={elimRound}
+                elimWinnerId={elimWinnerId}
                 boxes={boxes}
                 t={t}
               />

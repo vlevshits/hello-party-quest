@@ -1,25 +1,24 @@
 import { Timer, Play, RotateCcw } from "lucide-react";
+import { ButtonBox } from "../../../modes/types";
+import { useFastestFingerMode } from "../../../modes/fastestFinger";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface FastestFingerAdminControlsProps {
-  ffPhase?: "idle" | "waiting" | "active" | "finished";
-  ffDisqualified?: number[];
-  ffReactionMs?: number | null;
-  startFastestFinger?: () => void;
-  resetRound: () => void;
+  boxes: ButtonBox[];
   t: (key: any) => string;
 }
 
-export function FastestFingerAdminControls({
-  ffPhase = "idle",
-  ffDisqualified = [],
-  ffReactionMs,
-  startFastestFinger,
-  resetRound,
-  t,
-}: FastestFingerAdminControlsProps) {
+export function FastestFingerAdminControls({ boxes, t }: FastestFingerAdminControlsProps) {
+  const {
+    ffPhase,
+    ffDisqualified,
+    ffReactionMs,
+    startFastestFinger,
+    resetRound
+  } = useFastestFingerMode({ boxes });
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">

@@ -1,55 +1,43 @@
-import { ListTodo, Play, RotateCcw } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+import { CheckSquare, Play, RotateCcw } from "lucide-react";
+import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { usePressAllMode } from "../../../modes/pressAll";
 import { Button } from "../../ui/button/button";
-import { Progress } from "../../ui/display/progress";
 import { StatusBadge } from "../../ui/display/status-badge";
 
 interface PressAllAdminControlsProps {
-  roundStatus: RoundStatus;
   boxes: ButtonBox[];
-  startRound: () => void;
-  resetRound: () => void;
   t: (key: any) => string;
 }
 
-export function PressAllAdminControls({
-  roundStatus,
-  boxes,
-  startRound,
-  resetRound,
-  t,
-}: PressAllAdminControlsProps) {
-  const pressedCount = boxes.filter(
-    (b) => b.lastEvent === "PRESSED" || b.lastEvent === "SUCCESS"
-  ).length;
-  const totalCount = boxes.length;
+export function PressAllAdminControls({ boxes, t }: PressAllAdminControlsProps) {
+  const { roundStatus, startRound, resetRound } = usePressAllMode({ boxes });
+  const pressedCount = boxes.filter((b) => b.isLocked || b.lastEvent === "PRESSED").length;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <ListTodo className="w-5 h-5 text-sky-400" />
+          <CheckSquare className="w-5 h-5 text-sky-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modePressAll")}</h4>
         </div>
         <StatusBadge
-          variant={roundStatus === RoundStatus.Finished ? "success" : roundStatus === RoundStatus.Active ? "info" : "neutral"}
-          label={
-            roundStatus === RoundStatus.Finished
-              ? t("statusFinished")
+          variant={
+            roundStatus === RoundStatus.AllPressed
+              ? "success"
               : roundStatus === RoundStatus.Active
-              ? t("statusActive")
+              ? "info"
+              : "neutral"
+          }
+          pulse={roundStatus === RoundStatus.Active}
+          label={
+            roundStatus === RoundStatus.AllPressed
+              ? t("allPressedComplete")
+              : roundStatus === RoundStatus.Active
+              ? `${pressedCount}/${boxes.length} ${t("pressed")}`
               : t("statusIdle")
           }
         />
       </div>
-
-      <Progress
-        value={pressedCount}
-        max={totalCount || 1}
-        label={t("progress")}
-        subLabel={`${pressedCount} / ${totalCount}`}
-        variant="sky"
-      />
 
       <div className="flex items-center gap-3">
         {roundStatus === RoundStatus.Idle && (
@@ -57,7 +45,12 @@ export function PressAllAdminControls({
             <Play className="w-4 h-4 fill-current" /> {t("startRound")}
           </Button>
         )}
-        {(roundStatus === RoundStatus.Active || roundStatus === RoundStatus.Finished) && (
+        {roundStatus === RoundStatus.Active && (
+          <div className="flex-1 p-3 bg-sky-950/20 border border-sky-500/30 rounded-xl text-xs text-sky-400 font-mono text-center animate-pulse">
+            {t("waitingAllPresses")} ({pressedCount}/{boxes.length})
+          </div>
+        )}
+        {roundStatus === RoundStatus.AllPressed && (
           <Button variant="secondary" onClick={resetRound} className="flex-1">
             <RotateCcw className="w-4 h-4" /> {t("resetRound")}
           </Button>

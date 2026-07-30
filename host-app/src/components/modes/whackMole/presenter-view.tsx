@@ -1,5 +1,5 @@
 import { Target, Trophy } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+import { ButtonBox, RoundStatus } from "../../../modes/types";
 
 interface WhackMolePresenterViewProps {
   roundStatus: RoundStatus;

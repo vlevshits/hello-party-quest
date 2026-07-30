@@ -1,5 +1,5 @@
 import { Lock, Unlock } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus } from "../hooks/useSerialHub";
+import { ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
 import { GlassCard, GlassCardBody } from "./ui/card/glass-card";
 import { Button } from "./ui/button/button";
 import { DeviceCardHeader } from "./DeviceCard/device-card-header";

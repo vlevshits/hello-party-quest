@@ -1,5 +1,5 @@
 import { CheckCircle2, XCircle, Target } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../hooks/useSerialHub";
+import { ButtonBox, RoundStatus } from "../../../modes/types";
 
 interface ColorMatchPresenterViewProps {
   roundStatus: RoundStatus;

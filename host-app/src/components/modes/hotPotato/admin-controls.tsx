@@ -1,21 +1,15 @@
 import { Flame, Play, RotateCcw } from "lucide-react";
+import { useHotPotatoMode } from "../../../modes/hotPotato";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface HotPotatoAdminControlsProps {
-  hotBoxId?: number | null;
-  startRound: () => void;
-  resetRound: () => void;
   t: (key: any) => string;
 }
 
-export function HotPotatoAdminControls({
-  hotBoxId,
-  startRound,
-  resetRound,
-  t,
-}: HotPotatoAdminControlsProps) {
+export function HotPotatoAdminControls({ t }: HotPotatoAdminControlsProps) {
+  const { hotBoxId, startRound, resetRound } = useHotPotatoMode();
   const isRunning = hotBoxId !== null && hotBoxId !== undefined;
 
   return (
