@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { serialReceiver } from "../services/serialReceiver";
 
 export enum OperatingMode {
   Simple          = 0,
@@ -163,7 +163,7 @@ export function useSerialHub(isProjector: boolean = false) {
   const scanPorts = async () => {
     try {
       addLog("Scanning active USB serial devices...");
-      const available: string[] = await invoke("list_serial_ports");
+      const available = await serialReceiver.listPorts();
       setPorts(available);
       if (available.length > 0) {
         setSelectedPort(available[0]);
@@ -216,74 +216,104 @@ export function useSerialHub(isProjector: boolean = false) {
     }, 3000);
 
     const setupListeners = async () => {
-      const unlistenButton = await listen<{ box_id: number; status: string }>(
-        "button-event",
-        (event) => {
-          const { box_id, status } = event.payload;
-          const time = new Date().toLocaleTimeString();
-          
-          addLog(`RX Serial event: BOX_ID:${box_id} -> STATUS:${status}`);
+      const unlistenButton = await serialReceiver.onButtonEvent((payload) => {
+        const { box_id, status } = payload;
+        const time = new Date().toLocaleTimeString();
+        
+        addLog(`RX Serial event: BOX_ID:${box_id} -> STATUS:${status}`);
 
-          if (status === "UNREGISTERED") {
-            setBoxes((prev) => prev.filter((b) => b.id !== box_id));
-            setTimers((prev) => {
-              const next = { ...prev };
-              delete next[box_id];
-              return next;
-            });
-            return;
-          }
-
-          setBoxes((prev) => {
-            const exists = prev.some((b) => b.id === box_id);
-            if (!exists) {
-              addLog(`Discovery: Automatically registered Box ID ${box_id}`);
-              return [
-                ...prev,
-                {
-                  id: box_id,
-                  name: `Button Box ${box_id}`,
-                  color: "#007acc",
-                  isLocked: status === "LOCKED" || status === "SUCCESS",
-                  lastEvent: status,
-                  lastEventTime: time
-                }
-              ];
-            } else {
-              return prev.map((b) => 
-                b.id === box_id 
-                  ? { 
-                      ...b, 
-                      lastEvent: status, 
-                      lastEventTime: time, 
-                      isLocked: status === "LOCKED" || status === "SUCCESS" ? true : (status === "IDLE" ? false : b.isLocked)
-                    } 
-                  : b
-              );
-            }
+        if (status === "UNREGISTERED") {
+          setBoxes((prev) => prev.filter((b) => b.id !== box_id));
+          setTimers((prev) => {
+            const next = { ...prev };
+            delete next[box_id];
+            return next;
           });
+          return;
+        }
 
-          // Trigger brief UI flash on target card
-          const element = document.getElementById(`box-card-${box_id}`);
-          if (element) {
-            const originalBg = element.className;
-            if (status === "PRESSED") {
-              element.className = `${originalBg} ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]`;
-              setTimeout(() => { element.className = originalBg; }, 600);
-            } else if (status === "LOCKED" || status === "DISQUALIFIED") {
-              element.className = `${originalBg} ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]`;
-              setTimeout(() => { element.className = originalBg; }, 600);
-            }
+        setBoxes((prev) => {
+          const exists = prev.some((b) => b.id === box_id);
+          if (!exists) {
+            addLog(`Discovery: Automatically registered Box ID ${box_id}`);
+            return [
+              ...prev,
+              {
+                id: box_id,
+                name: `Button Box ${box_id}`,
+                color: "#007acc",
+                isLocked: status === "LOCKED" || status === "SUCCESS",
+                lastEvent: status,
+                lastEventTime: time
+              }
+            ];
+          } else {
+            return prev.map((b) => 
+              b.id === box_id 
+                ? { 
+                    ...b, 
+                    lastEvent: status, 
+                    lastEventTime: time, 
+                    isLocked: status === "LOCKED" || status === "SUCCESS" ? true : (status === "IDLE" ? false : b.isLocked)
+                  } 
+                : b
+            );
           }
-          // Track Fastest Finger disqualified list
-          if (status === "DISQUALIFIED") {
-            setFfDisqualified(prev => prev.includes(box_id) ? prev : [...prev, box_id]);
+        });
+
+        // Trigger brief UI flash on target card
+        const element = document.getElementById(`box-card-${box_id}`);
+        if (element) {
+          const originalBg = element.className;
+          if (status === "PRESSED") {
+            element.className = `${originalBg} ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]`;
+            setTimeout(() => { element.className = originalBg; }, 600);
+          } else if (status === "LOCKED" || status === "DISQUALIFIED") {
+            element.className = `${originalBg} ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]`;
+            setTimeout(() => { element.className = originalBg; }, 600);
           }
         }
-      );
 
-      const unlistenRx = await listen<string>("serial-rx", (event) => {
-        const rawLine = event.payload;
+        // Host-side Game Mode Rules Handling on Button Event
+        if (status === "PRESSED") {
+          const currentM = modeRef.current;
+          const currentRS = roundStatusRef.current;
+
+          if (currentM === OperatingMode.FirstWin && currentRS === RoundStatus.Active) {
+            // FirstWin: lock out other boxes immediately via batch serial command
+            setRoundStatus(RoundStatus.Checking);
+            setWinnerId(box_id);
+            serialReceiver.lockOthers(box_id).catch(console.error);
+          } else if (currentM === OperatingMode.PressAll && currentRS === RoundStatus.Active) {
+            // PressAll: lock pressed box
+            serialReceiver.lockBox(box_id).catch(console.error);
+            const remainingUnpressed = boxesRef.current.filter(b => b.id !== box_id && !b.isLocked);
+            if (remainingUnpressed.length === 0) {
+              setRoundStatus(RoundStatus.AllPressed);
+            }
+          } else if (currentM === OperatingMode.FastestFinger) {
+            if (currentRS === RoundStatus.Waiting) {
+              // False start! Disqualify box
+              setFfDisqualified(prev => prev.includes(box_id) ? prev : [...prev, box_id]);
+              serialReceiver.lockBox(box_id).catch(console.error);
+            } else if (currentRS === RoundStatus.Active) {
+              // Record reaction time
+              const elapsed = ffGoStartRef.current > 0 ? Date.now() - ffGoStartRef.current : null;
+              if (elapsed !== null) setFfReactionMs(elapsed);
+              setWinnerId(box_id);
+              setRoundStatus(RoundStatus.Finished);
+              setRoundResult("SUCCESS");
+              serialReceiver.lockAll().catch(console.error);
+            }
+          } else if (currentM === OperatingMode.Elimination && currentRS === RoundStatus.Active) {
+            const now = Date.now();
+            setElimPressTimestamps(prev => ({ ...prev, [box_id]: now }));
+            serialReceiver.lockBox(box_id).catch(console.error);
+          }
+        }
+      });
+
+      const unlistenRx = await serialReceiver.onSerialRx((rawLine) => {
         setLastPingTime(Date.now());
         
         const isHeartbeat = rawLine.includes("listening") || rawLine.includes("heartbeat");
@@ -293,113 +323,7 @@ export function useSerialHub(isProjector: boolean = false) {
           addLog(`System: ${rawLine.replace("SYSTEM_MSG:", "")}`);
         }
 
-        // Parse operating modes and round statuses from serial output
-        if (rawLine.startsWith("CURRENT_MODE:")) {
-          const parsedMode = parseInt(rawLine.split(":")[1], 10);
-          if (!isNaN(parsedMode)) {
-            setMode(parsedMode as OperatingMode);
-          }
-        } else if (rawLine.startsWith("ROUND_STATUS:")) {
-          const statusStr = rawLine.substring("ROUND_STATUS:".length);
-          if (statusStr.startsWith("CHECKING:WINNER:")) {
-            const wId = parseInt(statusStr.split(":")[2], 10);
-            setRoundStatus(RoundStatus.Checking);
-            setWinnerId(wId);
-          } else if (statusStr.startsWith("FINISHED:WINNER:")) {
-            const wId = parseInt(statusStr.split(":")[2], 10);
-            setRoundStatus(RoundStatus.Finished);
-            setWinnerId(wId);
-            setRoundResult("SUCCESS");
-          } else if (statusStr === "FINISHED:FAILED" || statusStr === "FINISHED") {
-            setRoundStatus(RoundStatus.Finished);
-            setWinnerId(null);
-            setRoundResult(statusStr === "FINISHED" ? null : "FAILED");
-          } else {
-            const mappedStatus = statusStr as RoundStatus;
-            setRoundStatus(mappedStatus);
-            if (
-              mappedStatus === RoundStatus.Active ||
-              mappedStatus === RoundStatus.Idle ||
-              mappedStatus === RoundStatus.AllPressed ||
-              mappedStatus === RoundStatus.Finished
-            ) {
-              setWinnerId(null);
-              if (mappedStatus === RoundStatus.Active) {
-                setRoundResult(null);
-              }
-            }
-          }
-        } else if (rawLine.startsWith("TARGET_BOX:")) {
-          const tId = parseInt(rawLine.split(":")[1], 10);
-          if (!isNaN(tId)) setTargetBoxId(tId);
-        } else if (rawLine.startsWith("HOT_BOX:")) {
-          const hId = parseInt(rawLine.split(":")[1], 10);
-          if (!isNaN(hId)) setHotBoxId(hId);
-        } else if (rawLine.startsWith("SIMON_STEP:")) {
-          const step = parseInt(rawLine.split(":")[1], 10);
-          if (!isNaN(step)) setSimonCurrentStep(step);
-        } else if (rawLine === "SIMON_PLAYER_TURN") {
-          setSimonPhase("player");
-          setSimonCurrentStep(0);
-        } else if (rawLine.startsWith("MOLE_BOX:")) {
-          const mId = parseInt(rawLine.split(":")[1], 10);
-          if (!isNaN(mId)) {
-            setMoleBoxId(mId);
-            if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
-            molePerMoleTimerRef.current = setTimeout(async () => {
-              await transmitCommand("MOLE_TIMEOUT", "Failed to timeout mole");
-            }, moleIntervalRef.current * 1000);
-          }
-        } else if (rawLine === "MOLE_HIT") {
-          if (molePerMoleTimerRef.current) {
-            clearTimeout(molePerMoleTimerRef.current);
-            molePerMoleTimerRef.current = null;
-          }
-          setMoleScore(prev => {
-            const nextScore = prev + 1;
-            if (moleScoreLimitRef.current > 0 && nextScore >= moleScoreLimitRef.current) {
-              setRoundStatus(RoundStatus.Finished);
-              setRoundResult("SUCCESS");
-              transmitCommand("RESET_ROUND", "Mole score limit reached").catch(console.error);
-            } else {
-              setTimeout(async () => {
-                if (roundStatusRef.current === RoundStatus.Active) {
-                  await transmitCommand("MOLE_NEXT", "Failed to send next mole");
-                }
-              }, 500);
-            }
-            return nextScore;
-          });
-          setMoleBoxId(null);
-        } else if (rawLine === "MOLE_MISSED") {
-          if (molePerMoleTimerRef.current) {
-            clearTimeout(molePerMoleTimerRef.current);
-            molePerMoleTimerRef.current = null;
-          }
-          setMoleMisses(prev => prev + 1);
-          setMoleBoxId(null);
-          setTimeout(async () => {
-            if (roundStatusRef.current === RoundStatus.Active) {
-              await transmitCommand("MOLE_NEXT", "Failed to send next mole");
-            }
-          }, 500);
-        } else if (rawLine.startsWith("MOLE_WRONG:")) {
-          const wId = parseInt(rawLine.split(":")[1], 10);
-          // Unlock after 1.5s penalty
-          setTimeout(() => {
-            invoke("send_serial_cmd", { cmd: `UNLOCK:${wId}` }).catch(console.error);
-          }, 1500);
-        } else if (rawLine.startsWith("ELIM_ROUND:")) {
-          const r = parseInt(rawLine.split(":")[1], 10);
-          if (!isNaN(r)) setElimRound(r);
-        } else if (rawLine.startsWith("ELIM_ELIMINATED:")) {
-          const eId = parseInt(rawLine.split(":")[1], 10);
-          if (!isNaN(eId)) setElimEliminatedIds(prev => [...prev, eId]);
-        } else if (rawLine === "ELIM_NEXT_ROUND") {
-          // Host resets for next elimination round
-          setElimPressTimestamps({});
-        } else if (rawLine.startsWith("BOX_ID:")) {
-          // Parse color update: BOX_ID:1:COLOR:255,0,255 or BOX_ID:1:STATUS:PRESSED
+        if (rawLine.startsWith("BOX_ID:")) {
           const colorParts = rawLine.split(":");
           if (colorParts.length === 4 && colorParts[0] === "BOX_ID" && colorParts[2] === "COLOR") {
             const boxId = parseInt(colorParts[1], 10);
@@ -416,22 +340,11 @@ export function useSerialHub(isProjector: boolean = false) {
                 prev.map((box) => box.id === boxId ? { ...box, color: hexColor } : box)
               );
             }
-          } else if (colorParts.length >= 4 && colorParts[0] === "BOX_ID" && colorParts[2] === "PRESS_TIME") {
-            // Elimination / Fastest Finger press timestamp
-            const boxId = parseInt(colorParts[1], 10);
-            const ms = parseInt(colorParts[3], 10);
-            if (!isNaN(boxId) && !isNaN(ms)) {
-              setElimPressTimestamps(prev => ({ ...prev, [boxId]: ms }));
-              if (modeRef.current === OperatingMode.FastestFinger) {
-                const elapsed = ffGoStartRef.current > 0 ? Date.now() - ffGoStartRef.current : null;
-                if (elapsed !== null) setFfReactionMs(elapsed);
-              }
-            }
           }
         }
       });
 
-      const unlistenDisconnect = await listen("serial-disconnected", () => {
+      const unlistenDisconnect = await serialReceiver.onDisconnected(() => {
         setIsConnected(false);
         addLog("Error: Serial dongle disconnected from macOS Host.");
       });
@@ -453,7 +366,7 @@ export function useSerialHub(isProjector: boolean = false) {
   const toggleConnection = async () => {
     if (isConnected) {
       try {
-        await invoke("disconnect_serial_port");
+        await serialReceiver.disconnectPort();
         setIsConnected(false);
         addLog("Disconnected from serial port.");
       } catch (e: any) {
@@ -467,25 +380,14 @@ export function useSerialHub(isProjector: boolean = false) {
       setIsConnecting(true);
       addLog(`Opening port ${selectedPort} at 115200 baud...`);
       try {
-        const res: string = await invoke("connect_serial_port", { portName: selectedPort });
+        const res = await serialReceiver.connectPort(selectedPort);
         setIsConnected(true);
         addLog(res);
+        await serialReceiver.listDevices();
       } catch (e: any) {
         addLog(`Connection failed: ${e.toString()}`);
       } finally {
         setIsConnecting(false);
-      }
-    }
-  };
-
-  // Dry Helper to transmit serial commands and handle status logging
-  const transmitCommand = async (cmd: string, errorPrefix: string) => {
-    addLog(`TX Command: ${cmd}`);
-    if (isConnected) {
-      try {
-        await invoke("send_serial_cmd", { cmd });
-      } catch (e: any) {
-        addLog(`${errorPrefix}: ${e.toString()}`);
       }
     }
   };
@@ -495,11 +397,7 @@ export function useSerialHub(isProjector: boolean = false) {
       prev.map((b) => (b.id === boxId ? { ...b, color: hexColor } : b))
     );
 
-    const r = parseInt(hexColor.slice(1, 3), 16);
-    const g = parseInt(hexColor.slice(3, 5), 16);
-    const b = parseInt(hexColor.slice(5, 7), 16);
-
-    await transmitCommand(`SET_COLOR:${boxId}:${r},${g},${b}`, "Failed to change color");
+    await serialReceiver.setHexColor(boxId, hexColor);
   };
 
   const toggleLock = async (boxId: number) => {
@@ -514,7 +412,11 @@ export function useSerialHub(isProjector: boolean = false) {
       })
     );
 
-    await transmitCommand(`${targetLocked ? "LOCK" : "UNLOCK"}:${boxId}`, "Failed to toggle lock");
+    if (targetLocked) {
+      await serialReceiver.lockBox(boxId);
+    } else {
+      await serialReceiver.unlockBox(boxId);
+    }
   };
 
   const saveHotkey = async (boxId: number, hotkey: string) => {
@@ -529,7 +431,7 @@ export function useSerialHub(isProjector: boolean = false) {
 
   const handleModeChange = async (newMode: OperatingMode) => {
     setMode(newMode);
-    // Reset all new-mode state
+    // Reset all game mode state
     setRoundStatus(RoundStatus.Idle);
     setWinnerId(null);
     setRoundResult(null);
@@ -552,7 +454,7 @@ export function useSerialHub(isProjector: boolean = false) {
     setElimRound(0);
     setElimWinnerId(null);
 
-    // Reset boxes state
+    // Reset boxes lock state
     setBoxes((prev) =>
       prev.map((box) => ({
         ...box,
@@ -564,7 +466,9 @@ export function useSerialHub(isProjector: boolean = false) {
     if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
     if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
     if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
-    await transmitCommand(`SET_MODE:${newMode}`, "Failed to change mode");
+
+    // Unlock all boxes over serial
+    await serialReceiver.unlockAll();
   };
 
   const startRound = async () => {
@@ -581,15 +485,30 @@ export function useSerialHub(isProjector: boolean = false) {
     if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
     if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
     if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
-    await transmitCommand("START_ROUND", "Failed to start round");
+    
+    setRoundStatus(RoundStatus.Active);
+    await serialReceiver.unlockAll();
   };
 
   const successRound = async () => {
-    await transmitCommand("ROUND_SUCCESS", "Failed to approve round");
+    setRoundStatus(RoundStatus.Finished);
+    setRoundResult("SUCCESS");
+    if (winnerId !== null) {
+      await serialReceiver.lockBox(winnerId);
+    }
   };
 
   const skipRound = async () => {
-    await transmitCommand("ROUND_SKIP", "Failed to skip round");
+    if (winnerId !== null) {
+      await serialReceiver.lockBox(winnerId);
+    }
+    setRoundStatus(RoundStatus.Active);
+    setWinnerId(null);
+    for (const b of boxesRef.current) {
+      if (b.id !== winnerId) {
+        await serialReceiver.unlockBox(b.id);
+      }
+    }
   };
 
   const resetRound = async () => {
@@ -606,7 +525,10 @@ export function useSerialHub(isProjector: boolean = false) {
     if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
     if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
     if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
-    await transmitCommand("RESET_ROUND", "Failed to reset round");
+    setRoundStatus(RoundStatus.Idle);
+    for (const b of boxesRef.current) {
+      await serialReceiver.unlockBox(b.id);
+    }
   };
 
   const resetSimonRound = async () => {
@@ -615,15 +537,13 @@ export function useSerialHub(isProjector: boolean = false) {
     setSimonPhase("playback");
     setRoundResult(null);
     setTimers({});
-    if (ffGoTimerRef.current) { clearTimeout(ffGoTimerRef.current); ffGoTimerRef.current = null; }
-    if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
-    if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
-    await transmitCommand("START_ROUND", "Failed to start Simon round");
-    await transmitCommand(`SIMON_START:${simonSequence.join(",")}`, "Failed to send Simon sequence");
+    setRoundStatus(RoundStatus.Active);
+    for (const b of boxesRef.current) {
+      await serialReceiver.unlockBox(b.id);
+    }
   };
 
   const resetGame = async () => {
-    // Reset round-level states
     setRoundStatus(RoundStatus.Idle);
     setWinnerId(null);
     setTimers({});
@@ -638,7 +558,6 @@ export function useSerialHub(isProjector: boolean = false) {
     setMoleTimeRemaining(moleTimeLimit);
     setElimPressTimestamps({});
     
-    // Reset game/session-level states
     setSimonSequence([]);
     setSimonCurrentStep(0);
     setSimonPhase("idle");
@@ -648,7 +567,6 @@ export function useSerialHub(isProjector: boolean = false) {
     setElimWinnerId(null);
     setFfPhase("idle");
 
-    // Reset boxes state
     setBoxes((prev) =>
       prev.map((box) => ({
         ...box,
@@ -661,19 +579,18 @@ export function useSerialHub(isProjector: boolean = false) {
     if (moleTimerRef.current) { clearInterval(moleTimerRef.current); moleTimerRef.current = null; }
     if (molePerMoleTimerRef.current) { clearTimeout(molePerMoleTimerRef.current); molePerMoleTimerRef.current = null; }
     
-    await transmitCommand(`SET_MODE:${mode}`, "Failed to reset game");
+    for (const b of boxesRef.current) {
+      await serialReceiver.unlockBox(b.id);
+    }
   };
 
   const unregisterDevice = async (boxId: number) => {
-    await transmitCommand(`UNREGISTER:${boxId}`, "Failed to unregister device");
-    if (!isConnected) {
-      setBoxes((prev) => prev.filter((b) => b.id !== boxId));
-    }
+    await serialReceiver.unregisterBox(boxId);
+    setBoxes((prev) => prev.filter((b) => b.id !== boxId));
   };
 
   // ── Simon Says ──────────────────────────────────────────────────────────────
   const startSimonRound = async () => {
-    // If the last round was not successful, or if we starting fresh, reset round counter to 1
     const isSuccess = roundResult === "SUCCESS";
     const newRound = isSuccess ? simonRound + 1 : 1;
     setSimonRound(newRound);
@@ -684,7 +601,6 @@ export function useSerialHub(isProjector: boolean = false) {
     const targetLength = simonGrowSteps ? simonStartSteps + (newRound - 1) : simonStartSteps;
     let seq: number[] = [];
     
-    // If resetting/starting fresh (or if we don't have an existing sequence), generate a new base sequence
     if (newRound === 1 || simonSequence.length === 0) {
       let lastId = -1;
       for (let i = 0; i < targetLength; i++) {
@@ -696,7 +612,6 @@ export function useSerialHub(isProjector: boolean = false) {
         lastId = pickId;
       }
     } else {
-      // Growing sequence: keep existing sequence and append new random non-sequential elements
       seq = [...simonSequence];
       let lastId = seq[seq.length - 1];
       while (seq.length < targetLength) {
@@ -714,12 +629,20 @@ export function useSerialHub(isProjector: boolean = false) {
     setSimonPhase("playback");
     setRoundResult(null);
     setTimers({});
-    await transmitCommand("START_ROUND", "Failed to start Simon round");
-    await transmitCommand(`SIMON_START:${seq.join(",")}`, "Failed to send Simon sequence");
+    setRoundStatus(RoundStatus.Active);
+
+    for (const bId of activeBoxIds) {
+      await serialReceiver.unlockBox(bId);
+    }
   };
 
   const simonAdvance = async () => {
-    await transmitCommand("SIMON_ADVANCE", "Failed to advance Simon");
+    if (simonCurrentStep < simonSequence.length - 1) {
+      setSimonCurrentStep(prev => prev + 1);
+    } else {
+      setSimonPhase("player");
+      setSimonCurrentStep(0);
+    }
   };
 
   // ── Fastest Finger ──────────────────────────────────────────────────────────
@@ -728,29 +651,67 @@ export function useSerialHub(isProjector: boolean = false) {
     setFfDisqualified([]);
     setFfReactionMs(null);
     setRoundResult(null);
-    await transmitCommand("START_ROUND", "Failed to start Fastest Finger");
-    // Random delay 1500–5000ms then send GO
+    setRoundStatus(RoundStatus.Waiting);
+
+    for (const b of boxes) {
+      await serialReceiver.setColor(b.id, 255, 0, 0); // Red = Get ready
+      await serialReceiver.unlockBox(b.id);
+    }
+
     const delay = 1500 + Math.random() * 3500;
     ffGoTimerRef.current = setTimeout(async () => {
       setFfPhase("active");
+      setRoundStatus(RoundStatus.Active);
       ffGoStartRef.current = Date.now();
-      await transmitCommand("FASTEST_FINGER_GO", "Failed to send GO");
+      for (const b of boxesRef.current) {
+        if (!ffDisqualified.includes(b.id)) {
+          await serialReceiver.setColor(b.id, 0, 255, 0); // Green = GO
+        }
+      }
     }, delay);
   };
 
   // ── Whack-a-Mole ────────────────────────────────────────────────────────────
+  const spawnMole = async () => {
+    const candidateBoxes = boxesRef.current.filter(b => !b.isLocked);
+    if (candidateBoxes.length === 0) return;
+    
+    if (moleBoxId !== null) {
+      await serialReceiver.setColor(moleBoxId, 0, 0, 0);
+    }
+
+    const nextBox = candidateBoxes[Math.floor(Math.random() * candidateBoxes.length)];
+    setMoleBoxId(nextBox.id);
+    await serialReceiver.setColor(nextBox.id, 255, 200, 0); // Amber
+
+    if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
+    molePerMoleTimerRef.current = setTimeout(async () => {
+      setMoleMisses(prev => prev + 1);
+      setMoleBoxId(null);
+      await serialReceiver.setColor(nextBox.id, 0, 0, 0);
+      if (roundStatusRef.current === RoundStatus.Active) {
+        spawnMole();
+      }
+    }, moleIntervalRef.current * 1000);
+  };
+
   const startWhackMole = async () => {
     setMoleScore(0);
     setMoleMisses(0);
     setMoleBoxId(null);
     setRoundResult(null);
     setMoleTimeRemaining(moleTimeLimit);
-    await transmitCommand("START_ROUND", "Failed to start Whack-a-Mole");
-    // Send first mole after short delay
-    setTimeout(async () => {
-      await transmitCommand("MOLE_NEXT", "Failed to send first mole");
+    setRoundStatus(RoundStatus.Active);
+
+    for (const b of boxes) {
+      await serialReceiver.setColor(b.id, 0, 0, 0);
+      await serialReceiver.unlockBox(b.id);
+    }
+
+    setTimeout(() => {
+      spawnMole();
     }, 800);
-    // Countdown timer (if time limit > 0)
+
     if (moleTimeLimit > 0) {
       if (moleTimerRef.current) clearInterval(moleTimerRef.current);
       moleTimerRef.current = setInterval(() => {
@@ -759,7 +720,6 @@ export function useSerialHub(isProjector: boolean = false) {
             clearInterval(moleTimerRef.current!);
             moleTimerRef.current = null;
             setRoundStatus(RoundStatus.Finished);
-            transmitCommand("RESET_ROUND", "Mole time expired");
             return 0;
           }
           return prev - 1;
@@ -769,27 +729,34 @@ export function useSerialHub(isProjector: boolean = false) {
   };
 
   const nextMole = async () => {
-    await transmitCommand("MOLE_NEXT", "Failed to send next mole");
+    await spawnMole();
   };
 
   // ── Elimination ─────────────────────────────────────────────────────────────
   const elimEvaluate = async () => {
-    // Find which box was slowest (highest press timestamp)
     const entries = Object.entries(elimPressTimestamps).map(([id, ts]) => ({ id: Number(id), ts }));
     if (entries.length === 0) return;
-    entries.sort((a, b) => b.ts - a.ts); // descending
+    entries.sort((a, b) => b.ts - a.ts);
     const slowestId = entries[0].id;
-    await transmitCommand(`ELIM_LOCK:${slowestId}`, "Failed to eliminate player");
+    setElimEliminatedIds(prev => [...prev, slowestId]);
+    await serialReceiver.lockBox(slowestId);
+    await serialReceiver.setColor(slowestId, 255, 0, 0);
   };
 
   const elimStartNextRound = async () => {
     setElimPressTimestamps({});
-    await transmitCommand("START_ROUND", "Failed to start next Elimination round");
+    setElimRound(prev => prev + 1);
+    setRoundStatus(RoundStatus.Active);
+    for (const b of boxes) {
+      if (!elimEliminatedIds.includes(b.id)) {
+        await serialReceiver.unlockBox(b.id);
+        await serialReceiver.setColor(b.id, 0, 200, 0);
+      }
+    }
   };
 
   // ── Projector Synchronization Hooks ─────────────────────────────────────────
 
-  // Projector: Listen for STATE_SYNC, update state
   useEffect(() => {
     if (!isProjector) return;
 
@@ -806,39 +773,32 @@ export function useSerialHub(isProjector: boolean = false) {
         if (s.roundResult !== undefined) setRoundResult(s.roundResult);
         if (s.boxes !== undefined) setBoxes(s.boxes);
         
-        // Simon Says
         if (s.simonSequence !== undefined) setSimonSequence(s.simonSequence);
         if (s.simonCurrentStep !== undefined) setSimonCurrentStep(s.simonCurrentStep);
         if (s.simonPhase !== undefined) setSimonPhase(s.simonPhase);
         if (s.simonRound !== undefined) setSimonRound(s.simonRound);
         
-        // Hot Potato
         if (s.hotBoxId !== undefined) setHotBoxId(s.hotBoxId);
         
-        // Fastest Finger
         if (s.ffPhase !== undefined) setFfPhase(s.ffPhase);
         if (s.ffDisqualified !== undefined) setFfDisqualified(s.ffDisqualified);
         if (s.ffReactionMs !== undefined) setFfReactionMs(s.ffReactionMs);
         
-        // Whack-a-Mole
         if (s.moleBoxId !== undefined) setMoleBoxId(s.moleBoxId);
         if (s.moleScore !== undefined) setMoleScore(s.moleScore);
         if (s.moleMisses !== undefined) setMoleMisses(s.moleMisses);
         if (s.moleTimeRemaining !== undefined) setMoleTimeRemaining(s.moleTimeRemaining);
         
-        // Elimination
         if (s.elimPressTimestamps !== undefined) setElimPressTimestamps(s.elimPressTimestamps);
         if (s.elimEliminatedIds !== undefined) setElimEliminatedIds(s.elimEliminatedIds);
         if (s.elimRound !== undefined) setElimRound(s.elimRound);
         if (s.elimWinnerId !== undefined) setElimWinnerId(s.elimWinnerId);
 
-        // Connection status
         if (s.isConnected !== undefined) setIsConnected(s.isConnected);
         if (s.isConnecting !== undefined) setIsConnecting(s.isConnecting);
       }
     };
 
-    // Request initial state sync on mount
     channel.postMessage({ type: "REQUEST_SYNC" });
 
     return () => {
@@ -846,7 +806,6 @@ export function useSerialHub(isProjector: boolean = false) {
     };
   }, [isProjector]);
 
-  // Admin: Listen for REQUEST_SYNC, respond with current state
   useEffect(() => {
     if (isProjector) return;
 
@@ -898,7 +857,6 @@ export function useSerialHub(isProjector: boolean = false) {
     isConnected, isConnecting
   ]);
 
-  // Admin: Broadcast state changes to projector (excluding timers to avoid lag)
   useEffect(() => {
     if (isProjector) return;
 
@@ -909,7 +867,7 @@ export function useSerialHub(isProjector: boolean = false) {
         mode,
         roundStatus,
         winnerId,
-        timers, // Include current state of timers during events
+        timers,
         targetBoxId,
         roundResult,
         boxes,

@@ -10,7 +10,6 @@
 
 // ESP-NOW and Wi-Fi Configuration
 #define MAX_DEVICES 10
-#define SIMON_MAX_SEQ 32
 
 // Upstream Packet: Button Box -> Receiver
 typedef struct __attribute__((packed)) {
@@ -27,40 +26,15 @@ typedef struct __attribute__((packed)) {
     uint8_t assigned_id; // Assigned ID for the button box
 } receiver_packet_t;
 
-enum OperatingMode {
-    MODE_SIMPLE          = 0,
-    MODE_FIRST_WIN       = 1,
-    MODE_PRESS_ALL       = 2,
-    MODE_COLOR_MATCH     = 3,
-    MODE_SIMON           = 4,
-    MODE_HOT_POTATO      = 5,
-    MODE_FASTEST_FINGER  = 6,
-    MODE_WHACK_MOLE      = 7,
-    MODE_ELIMINATION     = 8
-};
-
-enum RoundState {
-    ROUND_IDLE      = 0,
-    ROUND_ACTIVE    = 1,
-    ROUND_CHECKING  = 2,
-    ROUND_FINISHED  = 3,
-    ROUND_WAITING   = 4   // Fastest Finger: get-ready phase
-};
-
 // Registry entry for tracking button boxes
 struct ButtonBoxDevice {
     uint8_t box_id;
     uint8_t mac[6];
     bool active;
     bool locked;
-    bool eliminated;     // Elimination mode: permanently out
     uint8_t r;
     uint8_t g;
     uint8_t b;
-    uint8_t temp_r;
-    uint8_t temp_g;
-    uint8_t temp_b;
-    bool use_temp_color;
 };
 
 // Function prototypes
@@ -79,7 +53,5 @@ int findDeviceIndex(uint8_t box_id);
 int findDeviceByMac(const uint8_t *mac);
 uint8_t registerDevice(uint8_t box_id, const uint8_t *mac);
 void sendConfigToBox(int devIdx);
-void lockAllActive();
-void turnOffAllActive();
 
 #endif // MAIN_H
