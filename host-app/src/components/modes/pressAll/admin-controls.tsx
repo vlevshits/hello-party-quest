@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { CheckSquare, Play, RotateCcw } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
 import { usePressAllMode } from "../../../modes/pressAll";
@@ -7,11 +8,17 @@ import { StatusBadge } from "../../ui/display/status-badge";
 interface PressAllAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function PressAllAdminControls({ boxes, t }: PressAllAdminControlsProps) {
+export function PressAllAdminControls({ boxes, t, onRoundActiveChange }: PressAllAdminControlsProps) {
   const { roundStatus, startRound, resetRound } = usePressAllMode({ boxes });
   const pressedCount = boxes.filter((b) => b.isLocked || b.lastEvent === "PRESSED").length;
+  const isActive = roundStatus === RoundStatus.Active;
+
+  useEffect(() => {
+    onRoundActiveChange?.(isActive);
+  }, [isActive, onRoundActiveChange]);
 
   return (
     <div className="flex flex-col gap-4">

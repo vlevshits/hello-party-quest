@@ -17,13 +17,13 @@ export function SidebarHeader({ language, setLanguage, t }: SidebarHeaderProps) 
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center border border-sky-400/20 shadow-lg shadow-indigo-500/20 relative overflow-hidden">
-          <div className="absolute inset-0 bg-sky-400/10 blur-md animate-pulse" />
-          <Zap className="w-5 h-5 text-white animate-pulse relative z-10" />
+        <div className="w-9 h-9 rounded-xl bg-zinc-900/90 border border-zinc-700/80 flex items-center justify-center shadow-md shadow-black/40 relative overflow-hidden group">
+          <div className="absolute inset-0 bg-amber-500/10 blur-sm opacity-50 group-hover:opacity-100 transition-opacity" />
+          <Zap className="w-4.5 h-4.5 text-amber-400 relative z-10" />
         </div>
         <div>
-          <h1 className="font-semibold text-sm tracking-wide text-zinc-200">QUEST HUB</h1>
-          <p className="text-[10px] text-zinc-500 font-mono">{t("logoSub")}</p>
+          <h1 className="font-bold text-sm tracking-wider text-zinc-100 font-sans">QUEST HUB</h1>
+          <p className="text-[10px] text-zinc-500 font-mono tracking-tight">{t("logoSub")}</p>
         </div>
       </div>
 

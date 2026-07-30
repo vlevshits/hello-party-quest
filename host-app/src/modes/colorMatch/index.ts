@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { OperatingMode, RoundStatus, RoundResult, ButtonBox } from "../types";
+import { OperatingMode, RoundStatus, RoundResult, ButtonBox, RoundResultType } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface ColorMatchModeOptions {
@@ -13,8 +13,8 @@ export interface ColorMatchModeState {
   setWinnerId: (id: number | null) => void;
   targetBoxId: number | null;
   setTargetBoxId: (id: number | null) => void;
-  roundResult: RoundResult;
-  setRoundResult: (result: RoundResult) => void;
+  roundResult: RoundResultType;
+  setRoundResult: (result: RoundResultType) => void;
   startRound: () => Promise<void>;
   successRound: () => Promise<void>;
   skipRound: () => Promise<void>;
@@ -25,7 +25,7 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
   const [winnerId, setWinnerId] = useState<number | null>(null);
   const [targetBoxId, setTargetBoxId] = useState<number | null>(null);
-  const [roundResult, setRoundResult] = useState<RoundResult>(null);
+  const [roundResult, setRoundResult] = useState<RoundResultType>(null);
 
   const startRound = useCallback(async () => {
     setTargetBoxId(null);
@@ -36,7 +36,7 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
 
   const successRound = useCallback(async () => {
     setRoundStatus(RoundStatus.Finished);
-    setRoundResult("SUCCESS");
+    setRoundResult(RoundResult.Success);
     if (winnerId !== null) {
       await serialReceiver.lockBox(winnerId).catch(console.error);
     }
@@ -61,7 +61,12 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
     setWinnerId(null);
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
-  }, []);
+    for (const b of boxes) {
+      if (b.color) {
+        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
+      }
+    }
+  }, [boxes]);
 
   return {
     mode: OperatingMode.ColorMatch,

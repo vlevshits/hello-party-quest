@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrainCircuit, Play, RotateCcw, ChevronRight } from "lucide-react";
 import { ButtonBox } from "../../../modes/types";
 import { useSimonMode } from "../../../modes/simon";
@@ -10,9 +11,10 @@ import { MonospaceReadout } from "../../ui/display/monospace-readout";
 interface SimonAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function SimonAdminControls({ boxes, t }: SimonAdminControlsProps) {
+export function SimonAdminControls({ boxes, t, onRoundActiveChange }: SimonAdminControlsProps) {
   const {
     simonSequence,
     simonCurrentStep,
@@ -26,6 +28,12 @@ export function SimonAdminControls({ boxes, t }: SimonAdminControlsProps) {
     simonAdvance,
     resetSimonRound
   } = useSimonMode({ boxes });
+
+  const isActive = simonPhase !== "idle";
+
+  useEffect(() => {
+    onRoundActiveChange?.(isActive);
+  }, [isActive, onRoundActiveChange]);
 
   return (
     <div className="flex flex-col gap-4">

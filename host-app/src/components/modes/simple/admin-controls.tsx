@@ -1,12 +1,18 @@
+import { useEffect } from "react";
 import { Zap } from "lucide-react";
 import { ButtonBox } from "../../../modes/types";
 
 interface SimpleAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function SimpleAdminControls({ boxes, t }: SimpleAdminControlsProps) {
+export function SimpleAdminControls({ boxes, t, onRoundActiveChange }: SimpleAdminControlsProps) {
+  useEffect(() => {
+    onRoundActiveChange?.(false);
+  }, [onRoundActiveChange]);
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -16,8 +22,9 @@ export function SimpleAdminControls({ boxes, t }: SimpleAdminControlsProps) {
       <p className="text-xs text-zinc-400 font-sans leading-relaxed">
         {t("modeSimpleDesc")}
       </p>
-      <div className="text-[11px] font-mono text-zinc-500 bg-zinc-950/60 rounded-xl p-3 border border-zinc-800/80">
-        {t("activeNodes")}: <span className="text-amber-400 font-bold">{boxes.length}</span>
+      <div className="text-[11px] font-mono text-zinc-400 bg-zinc-950/60 rounded-xl p-3 border border-zinc-800/80 flex items-center justify-between">
+        <span>{t("activeNodes")}</span>
+        <span className="text-amber-400 font-bold px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20">{boxes.length}</span>
       </div>
     </div>
   );

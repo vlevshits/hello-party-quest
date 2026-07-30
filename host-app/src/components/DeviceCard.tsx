@@ -1,5 +1,6 @@
+import { useState, useEffect } from "react";
 import { Lock, Unlock } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
+import { ButtonBox, OperatingMode, RoundStatus, BoxEventStatus } from "../modes/types";
 import { GlassCard, GlassCardBody } from "./ui/card/glass-card";
 import { Button } from "./ui/button/button";
 import { DeviceCardHeader } from "./DeviceCard/device-card-header";
@@ -13,11 +14,12 @@ interface DeviceCardProps {
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
   t: (key: any) => string;
+  language?: "en" | "ru";
   mode: OperatingMode;
-  roundStatus: RoundStatus;
-  winnerId: number | null;
-  timerValue: number;
-  onUnregister: (boxId: number) => void;
+  roundStatus?: RoundStatus;
+  winnerId?: number | null;
+  timerValue?: number;
+  onUnregister?: (boxId: number) => void;
 }
 
 export function DeviceCard({
@@ -30,9 +32,24 @@ export function DeviceCard({
   mode,
   roundStatus,
   winnerId,
-  timerValue,
-  onUnregister,
+  timerValue = 0,
+  onUnregister = () => {},
 }: DeviceCardProps) {
+  const [flashType, setFlashType] = useState<"pressed" | "danger" | null>(null);
+
+  useEffect(() => {
+    if (!box.lastEventTime) return;
+    if (box.lastEvent === BoxEventStatus.Pressed) {
+      setFlashType("pressed");
+      const timer = setTimeout(() => setFlashType(null), 600);
+      return () => clearTimeout(timer);
+    } else if (box.lastEvent === BoxEventStatus.Locked || box.lastEvent === BoxEventStatus.Disqualified) {
+      setFlashType("danger");
+      const timer = setTimeout(() => setFlashType(null), 600);
+      return () => clearTimeout(timer);
+    }
+  }, [box.lastEventTime, box.lastEvent]);
+
   const displayName =
     box.id === 1 && box.name === "Default Box 1"
       ? t("defaultBoxName")
@@ -42,9 +59,9 @@ export function DeviceCard({
     (mode === OperatingMode.FirstWin && roundStatus === RoundStatus.Checking && box.id === winnerId) ||
     (mode === OperatingMode.ColorMatch && roundStatus === RoundStatus.Finished && box.id === winnerId);
 
-  const isFailed = mode === OperatingMode.ColorMatch && box.lastEvent === "FAILED";
+  const isFailed = mode === OperatingMode.ColorMatch && box.lastEvent === BoxEventStatus.Failed;
   const isLocked = box.isLocked;
-  const isSuccess = box.lastEvent === "SUCCESS";
+  const isSuccess = box.lastEvent === BoxEventStatus.Success;
 
   const variant = isWinner
     ? "warning"
@@ -54,8 +71,14 @@ export function DeviceCard({
     ? "danger"
     : "default";
 
+  const flashClass = flashType === "pressed"
+    ? "ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
+    : flashType === "danger"
+    ? "ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]"
+    : "";
+
   return (
-    <GlassCard id={`box-card-${box.id}`} variant={variant}>
+    <GlassCard id={`box-card-${box.id}`} variant={variant} className={flashClass}>
       <DeviceCardHeader
         displayName={displayName}
         boxId={box.id}

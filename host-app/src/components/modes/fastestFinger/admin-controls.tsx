@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Timer, Play, RotateCcw } from "lucide-react";
 import { ButtonBox } from "../../../modes/types";
 import { useFastestFingerMode } from "../../../modes/fastestFinger";
@@ -8,9 +9,10 @@ import { MonospaceReadout } from "../../ui/display/monospace-readout";
 interface FastestFingerAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function FastestFingerAdminControls({ boxes, t }: FastestFingerAdminControlsProps) {
+export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange }: FastestFingerAdminControlsProps) {
   const {
     ffPhase,
     ffDisqualified,
@@ -18,6 +20,12 @@ export function FastestFingerAdminControls({ boxes, t }: FastestFingerAdminContr
     startFastestFinger,
     resetRound
   } = useFastestFingerMode({ boxes });
+
+  const isActive = ffPhase === "waiting" || ffPhase === "active";
+
+  useEffect(() => {
+    onRoundActiveChange?.(isActive);
+  }, [isActive, onRoundActiveChange]);
 
   return (
     <div className="flex flex-col gap-4">

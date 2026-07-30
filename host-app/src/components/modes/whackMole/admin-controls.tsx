@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Target, Play, RotateCcw } from "lucide-react";
 import { ButtonBox } from "../../../modes/types";
 import { useWhackMoleMode } from "../../../modes/whackMole";
@@ -10,9 +11,10 @@ import { MonospaceReadout } from "../../ui/display/monospace-readout";
 interface WhackMoleAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function WhackMoleAdminControls({ boxes, t }: WhackMoleAdminControlsProps) {
+export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange }: WhackMoleAdminControlsProps) {
   const {
     moleBoxId,
     moleScore,
@@ -29,6 +31,10 @@ export function WhackMoleAdminControls({ boxes, t }: WhackMoleAdminControlsProps
   } = useWhackMoleMode({ boxes });
 
   const isRunning = moleBoxId !== null && moleBoxId !== undefined;
+
+  useEffect(() => {
+    onRoundActiveChange?.(isRunning);
+  }, [isRunning, onRoundActiveChange]);
 
   return (
     <div className="flex flex-col gap-4">

@@ -3,22 +3,22 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../../lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center font-semibold tracking-wide transition-all duration-200 cursor-pointer disabled:pointer-events-none disabled:opacity-50 hover:scale-[1.02] active:scale-[0.98] select-none",
+  "inline-flex items-center justify-center font-semibold tracking-wide transition-all duration-200 cursor-pointer disabled:pointer-events-none disabled:opacity-50 select-none",
   {
     variants: {
       variant: {
         primary:
-          "bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-lg shadow-sky-500/10 border border-sky-400/20",
+          "bg-zinc-100 text-zinc-950 hover:bg-white border border-white/20 shadow-md shadow-zinc-950/40 hover:scale-[1.02] active:scale-[0.98]",
         secondary:
-          "bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-zinc-100 border border-zinc-800 shadow-sm shadow-black/20",
+          "bg-zinc-900/90 hover:bg-zinc-800/90 text-zinc-200 hover:text-white border border-zinc-700/60 shadow-sm backdrop-blur-sm hover:scale-[1.02] active:scale-[0.98]",
         outline:
-          "bg-transparent hover:bg-zinc-800/60 text-zinc-300 border border-zinc-700 hover:border-zinc-600",
+          "bg-transparent hover:bg-zinc-800/60 text-zinc-300 hover:text-white border border-zinc-700/80 hover:border-zinc-600 hover:scale-[1.02] active:scale-[0.98]",
         ghost:
-          "bg-transparent hover:bg-zinc-800/60 text-zinc-400 hover:text-zinc-200 border border-transparent",
+          "bg-transparent hover:bg-zinc-800/60 text-zinc-400 hover:text-zinc-200 border border-transparent hover:scale-[1.02] active:scale-[0.98]",
         danger:
-          "bg-red-950/30 hover:bg-red-900/40 text-red-400 hover:text-red-300 border border-red-900/60 shadow-sm shadow-red-950/20",
+          "bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-500/50 shadow-sm hover:scale-[1.02] active:scale-[0.98]",
         icon:
-          "bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800/80 p-1.5 rounded-xl aspect-square shrink-0",
+          "bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800/80 p-1.5 rounded-xl aspect-square shrink-0 hover:scale-[1.02] active:scale-[0.98]",
       },
       size: {
         xs: "text-[10px] px-2 py-1 rounded-lg gap-1",

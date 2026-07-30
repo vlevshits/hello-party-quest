@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { serialReceiver } from "../services/serialReceiver";
-import { ButtonBox, OperatingMode } from "../modes/types";
+import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
 
 export function useButtonBox() {
   const [boxes, setBoxes] = useState<ButtonBox[]>([]);
@@ -27,7 +27,7 @@ export function useButtonBox() {
         const { box_id, status } = payload;
         const time = new Date().toLocaleTimeString();
 
-        if (status === "UNREGISTERED") {
+        if (status === BoxEventStatus.Unregistered) {
           setBoxes((prev) => prev.filter((b) => b.id !== box_id));
           return;
         }
@@ -41,7 +41,7 @@ export function useButtonBox() {
                 id: box_id,
                 name: `Button Box ${box_id}`,
                 color: "#007acc",
-                isLocked: status === "LOCKED" || status === "SUCCESS",
+                isLocked: status === BoxEventStatus.Locked || status === BoxEventStatus.Success,
                 lastEvent: status,
                 lastEventTime: time
               }
@@ -54,9 +54,9 @@ export function useButtonBox() {
                     lastEvent: status,
                     lastEventTime: time,
                     isLocked:
-                      status === "LOCKED" || status === "SUCCESS"
+                      status === BoxEventStatus.Locked || status === BoxEventStatus.Success
                         ? true
-                        : status === "IDLE"
+                        : status === BoxEventStatus.Idle
                         ? false
                         : b.isLocked
                   }
@@ -64,23 +64,6 @@ export function useButtonBox() {
             );
           }
         });
-
-        // Flash box card UI element
-        const element = document.getElementById(`box-card-${box_id}`);
-        if (element) {
-          const originalBg = element.className;
-          if (status === "PRESSED") {
-            element.className = `${originalBg} ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]`;
-            setTimeout(() => {
-              element.className = originalBg;
-            }, 600);
-          } else if (status === "LOCKED" || status === "DISQUALIFIED") {
-            element.className = `${originalBg} ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]`;
-            setTimeout(() => {
-              element.className = originalBg;
-            }, 600);
-          }
-        }
       });
 
       const unlistenRx = await serialReceiver.onSerialRx((rawLine) => {
@@ -111,12 +94,13 @@ export function useButtonBox() {
                       name: `Button Box ${boxId}`,
                       color: hexColor,
                       isLocked: false,
-                      lastEvent: "IDLE",
+                      lastEvent: BoxEventStatus.Idle,
                       lastEventTime: new Date().toLocaleTimeString()
                     }
                   ];
                 }
-                return prev.map((box) => (box.id === boxId ? { ...box, color: hexColor } : box));
+                // Do not overwrite standby color for existing boxes when mode logic triggers color updates
+                return prev;
               });
             }
           }
@@ -141,6 +125,14 @@ export function useButtonBox() {
     );
     await serialReceiver.setHexColor(boxId, hexColor);
   }, []);
+
+  const reapplyStandbyColors = useCallback(async () => {
+    for (const box of boxes) {
+      if (box.color) {
+        await serialReceiver.setHexColor(box.id, box.color).catch(console.error);
+      }
+    }
+  }, [boxes]);
 
   const toggleLock = useCallback(async (boxId: number) => {
     let targetLocked = false;
@@ -173,13 +165,19 @@ export function useButtonBox() {
   const handleModeChange = useCallback(async (newMode: OperatingMode) => {
     setMode(newMode);
 
-    setBoxes((prev) =>
-      prev.map((box) => ({
+    setBoxes((prev) => {
+      prev.forEach((box) => {
+        if (box.color) {
+          serialReceiver.setHexColor(box.id, box.color).catch(console.error);
+        }
+      });
+
+      return prev.map((box) => ({
         ...box,
         isLocked: false,
-        lastEvent: "IDLE"
-      }))
-    );
+        lastEvent: BoxEventStatus.Idle
+      }));
+    });
 
     await serialReceiver.unlockAll().catch(console.error);
   }, []);
@@ -199,6 +197,7 @@ export function useButtonBox() {
     setBoxes,
     hotkeys,
     handleColorChange,
+    reapplyStandbyColors,
     toggleLock,
     saveHotkey,
     unregisterDevice,

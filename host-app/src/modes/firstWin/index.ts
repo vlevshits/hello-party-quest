@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { OperatingMode, RoundStatus } from "../types";
+import { OperatingMode, RoundStatus, BoxEventStatus } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface FirstWinModeState {
@@ -29,7 +29,7 @@ export function useFirstWinMode(): FirstWinModeState {
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     serialReceiver.onButtonEvent((payload) => {
-      if (payload.status === "PRESSED") {
+      if (payload.status === BoxEventStatus.Pressed) {
         setRoundStatus((prevStatus) => {
           if (prevStatus === RoundStatus.Active) {
             setWinnerId(payload.box_id);

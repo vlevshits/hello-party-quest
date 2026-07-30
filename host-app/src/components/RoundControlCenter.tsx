@@ -14,22 +14,55 @@ interface RoundControlCenterProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
   language: "en" | "ru";
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function RoundControlCenter({ mode, boxes, t, language }: RoundControlCenterProps) {
+export function RoundControlCenter({
+  mode,
+  boxes,
+  t,
+  language,
+  onRoundActiveChange,
+}: RoundControlCenterProps) {
   return (
-    <section className="mb-6 bg-zinc-900/30 border border-zinc-800/80 backdrop-blur-md rounded-2xl p-5">
-      {mode === OperatingMode.Simple && <SimpleControls boxes={boxes} t={t} />}
-      {mode === OperatingMode.FirstWin && <FirstWinControls t={t} />}
-      {mode === OperatingMode.PressAll && <PressAllControls boxes={boxes} t={t} />}
-      {mode === OperatingMode.ColorMatch && (
-        <ColorMatchControls boxes={boxes} t={t} language={language} />
+    <section className="mb-6 bg-zinc-900/30 border border-zinc-800/80 backdrop-blur-md rounded-3xl p-5 shadow-xl shadow-black/40 transition-all">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
+          {t("roundControl")}
+        </span>
+      </div>
+      {mode === OperatingMode.Simple && (
+        <SimpleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
       )}
-      {mode === OperatingMode.Simon && <SimonControls boxes={boxes} t={t} />}
-      {mode === OperatingMode.HotPotato && <HotPotatoControls t={t} />}
-      {mode === OperatingMode.FastestFinger && <FastestFingerControls boxes={boxes} t={t} />}
-      {mode === OperatingMode.WhackMole && <WhackMoleControls boxes={boxes} t={t} />}
-      {mode === OperatingMode.Elimination && <EliminationControls boxes={boxes} t={t} />}
+      {mode === OperatingMode.FirstWin && (
+        <FirstWinControls t={t} onRoundActiveChange={onRoundActiveChange} />
+      )}
+      {mode === OperatingMode.PressAll && (
+        <PressAllControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+      )}
+      {mode === OperatingMode.ColorMatch && (
+        <ColorMatchControls
+          boxes={boxes}
+          t={t}
+          language={language}
+          onRoundActiveChange={onRoundActiveChange}
+        />
+      )}
+      {mode === OperatingMode.Simon && (
+        <SimonControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+      )}
+      {mode === OperatingMode.HotPotato && (
+        <HotPotatoControls t={t} onRoundActiveChange={onRoundActiveChange} />
+      )}
+      {mode === OperatingMode.FastestFinger && (
+        <FastestFingerControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+      )}
+      {mode === OperatingMode.WhackMole && (
+        <WhackMoleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+      )}
+      {mode === OperatingMode.Elimination && (
+        <EliminationControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} />
+      )}
     </section>
   );
 }

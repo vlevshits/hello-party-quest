@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { OperatingMode, RoundStatus, ButtonBox } from "../types";
+import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface PressAllModeOptions {
@@ -34,7 +34,7 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     serialReceiver.onButtonEvent((payload) => {
-      if (payload.status === "PRESSED") {
+      if (payload.status === BoxEventStatus.Pressed) {
         setRoundStatus((prevStatus) => {
           if (prevStatus === RoundStatus.Active) {
             serialReceiver.lockBox(payload.box_id).catch(console.error);

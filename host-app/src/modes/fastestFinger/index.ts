@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { OperatingMode, RoundStatus, ButtonBox, RoundResult } from "../types";
+import { OperatingMode, RoundStatus, ButtonBox, RoundResult, FastestFingerPhase, BoxEventStatus, RoundResultType } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface FastestFingerModeOptions {
@@ -10,8 +10,8 @@ export interface FastestFingerModeState {
   mode: OperatingMode.FastestFinger;
   roundStatus: RoundStatus;
   winnerId: number | null;
-  roundResult: RoundResult;
-  ffPhase: "idle" | "waiting" | "active" | "finished";
+  roundResult: RoundResultType;
+  ffPhase: FastestFingerPhase;
   ffDisqualified: number[];
   ffReactionMs: number | null;
   startFastestFinger: () => Promise<void>;
@@ -22,8 +22,8 @@ export interface FastestFingerModeState {
 export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): FastestFingerModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
   const [winnerId, setWinnerId] = useState<number | null>(null);
-  const [roundResult, setRoundResult] = useState<RoundResult>(null);
-  const [ffPhase, setFfPhase] = useState<"idle" | "waiting" | "active" | "finished">("idle");
+  const [roundResult, setRoundResult] = useState<RoundResultType>(null);
+  const [ffPhase, setFfPhase] = useState<FastestFingerPhase>(FastestFingerPhase.Idle);
   const [ffDisqualified, setFfDisqualified] = useState<number[]>([]);
   const [ffReactionMs, setFfReactionMs] = useState<number | null>(null);
 
@@ -40,12 +40,17 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
       ffGoTimerRef.current = null;
     }
     setWinnerId(null);
-    setFfPhase("idle");
+    setFfPhase(FastestFingerPhase.Idle);
     setFfDisqualified([]);
     setFfReactionMs(null);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
+    for (const b of boxesRef.current) {
+      if (b.color) {
+        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
+      }
+    }
   }, []);
 
   const startFastestFinger = useCallback(async () => {
@@ -54,7 +59,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
       ffGoTimerRef.current = null;
     }
     setWinnerId(null);
-    setFfPhase("waiting");
+    setFfPhase(FastestFingerPhase.Waiting);
     setFfDisqualified([]);
     setFfReactionMs(null);
     setRoundResult(null);
@@ -67,7 +72,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
 
     const delay = 1500 + Math.random() * 3500;
     ffGoTimerRef.current = setTimeout(async () => {
-      setFfPhase("active");
+      setFfPhase(FastestFingerPhase.Active);
       setRoundStatus(RoundStatus.Active);
       ffGoStartRef.current = Date.now();
       for (const b of boxesRef.current) {
@@ -81,7 +86,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     serialReceiver.onButtonEvent((payload) => {
-      if (payload.status === "PRESSED") {
+      if (payload.status === BoxEventStatus.Pressed) {
         setRoundStatus((prevStatus) => {
           if (prevStatus === RoundStatus.Waiting) {
             // False start! Disqualify box
@@ -93,8 +98,8 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
             const elapsed = ffGoStartRef.current > 0 ? Date.now() - ffGoStartRef.current : null;
             if (elapsed !== null) setFfReactionMs(elapsed);
             setWinnerId(payload.box_id);
-            setRoundResult("SUCCESS");
-            setFfPhase("finished");
+            setRoundResult(RoundResult.Success);
+            setFfPhase(FastestFingerPhase.Finished);
             serialReceiver.lockAll().catch(console.error);
             return RoundStatus.Finished;
           }

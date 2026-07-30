@@ -170,7 +170,15 @@ const translations = {
     projectorActive: "ACTIVE",
     projectorCompanionScreen: "Companion Screen",
     projectorStatus: "STATUS:",
-    projectorWinner: "WINNER!"
+    projectorWinner: "WINNER!",
+    // Confirmation & Collapsible UI
+    confirmModeChangeTitle: "Reset Current Round?",
+    confirmModeChangeDesc: "A game round is currently in progress. Changing the operating mode will reset the active round. Do you want to proceed?",
+    confirmChangeMode: "Reset & Change Mode",
+    cancel: "Cancel",
+    expandModes: "Expand Modes",
+    collapseModes: "Collapse Modes",
+    activeMode: "Active Mode"
   },
   ru: {
     // Sidebar
@@ -339,7 +347,15 @@ const translations = {
     projectorActive: "АКТИВЕН",
     projectorCompanionScreen: "Экран зрителя",
     projectorStatus: "СТАТУС:",
-    projectorWinner: "ПОБЕДИТЕЛЬ!"
+    projectorWinner: "ПОБЕДИТЕЛЬ!",
+    // Confirmation & Collapsible UI
+    confirmModeChangeTitle: "Сбросить текущий раунд?",
+    confirmModeChangeDesc: "В данный момент идет игровой раунд. Смена режима приведет к сбросу текущего раунда. Вы уверены, что хотите продолжить?",
+    confirmChangeMode: "Сбросить и сменить",
+    cancel: "Отмена",
+    expandModes: "Развернуть варианты",
+    collapseModes: "Свернуть варианты",
+    activeMode: "Активный режим"
   }
 };
 

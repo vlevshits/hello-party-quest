@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Trophy, Play, RotateCcw } from "lucide-react";
 import { useFirstWinMode } from "../../../modes/firstWin";
 import { Button } from "../../ui/button/button";
@@ -6,10 +7,16 @@ import { RoundStatus } from "../../../modes/types";
 
 interface FirstWinAdminControlsProps {
   t: (key: any) => string;
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function FirstWinAdminControls({ t }: FirstWinAdminControlsProps) {
+export function FirstWinAdminControls({ t, onRoundActiveChange }: FirstWinAdminControlsProps) {
   const { roundStatus, winnerId, startRound, resetRound } = useFirstWinMode();
+  const isActive = roundStatus === RoundStatus.Active || roundStatus === RoundStatus.Checking;
+
+  useEffect(() => {
+    onRoundActiveChange?.(isActive);
+  }, [isActive, onRoundActiveChange]);
 
   return (
     <div className="flex flex-col gap-4">

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Swords, RotateCcw, ChevronRight } from "lucide-react";
 import { ButtonBox } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
@@ -8,9 +9,10 @@ import { MonospaceReadout } from "../../ui/display/monospace-readout";
 interface EliminationAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function EliminationAdminControls({ boxes, t }: EliminationAdminControlsProps) {
+export function EliminationAdminControls({ boxes, t, onRoundActiveChange }: EliminationAdminControlsProps) {
   const {
     elimPressTimestamps,
     elimEliminatedIds,
@@ -21,6 +23,11 @@ export function EliminationAdminControls({ boxes, t }: EliminationAdminControlsP
   } = useEliminationMode({ boxes });
 
   const isFinished = elimWinnerId !== null && elimWinnerId !== undefined;
+  const isActive = elimRound > 0 && !isFinished;
+
+  useEffect(() => {
+    onRoundActiveChange?.(isActive);
+  }, [isActive, onRoundActiveChange]);
   const pressedCount = Object.keys(elimPressTimestamps).length;
 
   return (

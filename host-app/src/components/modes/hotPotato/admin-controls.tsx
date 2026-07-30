@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Flame, Play, RotateCcw } from "lucide-react";
 import { useHotPotatoMode } from "../../../modes/hotPotato";
 import { Button } from "../../ui/button/button";
@@ -6,11 +7,16 @@ import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface HotPotatoAdminControlsProps {
   t: (key: any) => string;
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
-export function HotPotatoAdminControls({ t }: HotPotatoAdminControlsProps) {
+export function HotPotatoAdminControls({ t, onRoundActiveChange }: HotPotatoAdminControlsProps) {
   const { hotBoxId, startRound, resetRound } = useHotPotatoMode();
   const isRunning = hotBoxId !== null && hotBoxId !== undefined;
+
+  useEffect(() => {
+    onRoundActiveChange?.(isRunning);
+  }, [isRunning, onRoundActiveChange]);
 
   return (
     <div className="flex flex-col gap-4">

@@ -12,17 +12,17 @@ export function GlassCard({
   ...props
 }: GlassCardProps) {
   const variantStyles = {
-    default: "bg-zinc-900/30 border-zinc-800/80 hover:border-zinc-700",
-    active: "bg-sky-950/10 border-sky-500/80 ring-1 ring-sky-500/30 shadow-[0_0_25px_rgba(14,165,233,0.15)]",
-    danger: "bg-red-950/10 border-red-500/80 ring-1 ring-red-500/30 shadow-[0_0_25px_rgba(239,68,68,0.25)]",
-    success: "bg-emerald-950/10 border-emerald-500/80 ring-1 ring-emerald-500/30 shadow-[0_0_25px_rgba(16,185,129,0.25)]",
-    warning: "bg-amber-950/10 border-amber-500/80 ring-1 ring-amber-500/30 shadow-[0_0_25px_rgba(245,158,11,0.25)]",
+    default: "bg-zinc-900/40 border-zinc-800/80 hover:border-zinc-700/80 hover:bg-zinc-900/50 shadow-xl shadow-black/30",
+    active: "bg-sky-500/10 border-sky-500/85 ring-1 ring-sky-500/40 shadow-[0_0_25px_rgba(14,165,233,0.2)]",
+    danger: "bg-red-500/10 border-red-500/85 ring-1 ring-red-500/40 shadow-[0_0_25px_rgba(239,68,68,0.2)]",
+    success: "bg-emerald-500/10 border-emerald-500/85 ring-1 ring-emerald-500/40 shadow-[0_0_25px_rgba(16,185,129,0.2)]",
+    warning: "bg-amber-500/10 border-amber-500/85 ring-1 ring-amber-500/40 shadow-[0_0_25px_rgba(245,158,11,0.2)]",
   };
 
   return (
     <div
       className={cn(
-        "backdrop-blur-md rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-all duration-300 shadow-lg",
+        "backdrop-blur-md rounded-3xl border p-5 flex flex-col justify-between gap-4 transition-all duration-300",
         variantStyles[variant],
         className
       )}

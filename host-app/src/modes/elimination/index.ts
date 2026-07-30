@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { OperatingMode, RoundStatus, ButtonBox } from "../types";
+import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface EliminationModeOptions {
@@ -40,6 +40,11 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
     setElimWinnerId(null);
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
+    for (const b of boxesRef.current) {
+      if (b.color) {
+        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
+      }
+    }
   }, []);
 
   const elimEvaluate = useCallback(async () => {
@@ -74,7 +79,7 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     serialReceiver.onButtonEvent((payload) => {
-      if (payload.status === "PRESSED") {
+      if (payload.status === BoxEventStatus.Pressed) {
         setRoundStatus((prevStatus) => {
           if (prevStatus === RoundStatus.Active) {
             const now = Date.now();

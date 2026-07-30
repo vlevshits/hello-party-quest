@@ -1,6 +1,6 @@
 import { Lock, Unlock, Timer } from "lucide-react";
 import { MonospaceReadout } from "../ui/display/monospace-readout";
-import { OperatingMode } from "../../modes/types";
+import { OperatingMode, BoxEventStatus } from "../../modes/types";
 
 interface DeviceCardStatusProps {
   isLocked: boolean;
@@ -25,13 +25,13 @@ export function DeviceCardStatus({
 }: DeviceCardStatusProps) {
   const getEventText = () => {
     switch (lastEvent) {
-      case "IDLE":
+      case BoxEventStatus.Idle:
         return t("statusIdle");
-      case "PRESSED":
+      case BoxEventStatus.Pressed:
         return t("statusPressed");
-      case "LOCKED":
+      case BoxEventStatus.Locked:
         return t("statusLocked");
-      case "SUCCESS":
+      case BoxEventStatus.Success:
         return t("statusSuccess");
       default:
         return lastEvent;

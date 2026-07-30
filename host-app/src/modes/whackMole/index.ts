@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { OperatingMode, RoundStatus, ButtonBox, RoundResult } from "../types";
+import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus, RoundResultType } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface WhackMoleModeOptions {
@@ -9,7 +9,7 @@ export interface WhackMoleModeOptions {
 export interface WhackMoleModeState {
   mode: OperatingMode.WhackMole;
   roundStatus: RoundStatus;
-  roundResult: RoundResult;
+  roundResult: RoundResultType;
   moleBoxId: number | null;
   moleScore: number;
   moleMisses: number;
@@ -28,7 +28,7 @@ export interface WhackMoleModeState {
 
 export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
-  const [roundResult, setRoundResult] = useState<RoundResult>(null);
+  const [roundResult, setRoundResult] = useState<RoundResultType>(null);
   const [moleBoxId, setMoleBoxId] = useState<number | null>(null);
   const [moleScore, setMoleScore] = useState<number>(0);
   const [moleMisses, setMoleMisses] = useState<number>(0);
@@ -76,6 +76,11 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
     setRoundResult(null);
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
+    for (const b of boxesRef.current) {
+      if (b.color) {
+        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
+      }
+    }
   }, [moleTimeLimit]);
 
   const spawnMole = useCallback(async () => {
@@ -141,7 +146,7 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     serialReceiver.onButtonEvent((payload) => {
-      if (payload.status === "PRESSED" && roundStatusRef.current === RoundStatus.Active) {
+      if (payload.status === BoxEventStatus.Pressed && roundStatusRef.current === RoundStatus.Active) {
         if (moleBoxIdRef.current === payload.box_id) {
           setMoleScore((prev) => prev + 1);
           serialReceiver.setColor(payload.box_id, 0, 255, 0).catch(console.error);

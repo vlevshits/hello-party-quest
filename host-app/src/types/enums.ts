@@ -1,0 +1,48 @@
+export enum OperatingMode {
+  Simple          = 0,
+  FirstWin        = 1,
+  PressAll        = 2,
+  ColorMatch      = 3,
+  Simon           = 4,
+  HotPotato       = 5,
+  FastestFinger   = 6,
+  WhackMole       = 7,
+  Elimination     = 8
+}
+
+export enum RoundStatus {
+  Idle        = "IDLE",
+  Active      = "ACTIVE",
+  Checking    = "CHECKING",
+  Finished    = "FINISHED",
+  AllPressed  = "ALL_PRESSED",
+  Waiting     = "WAITING"
+}
+
+export enum BoxEventStatus {
+  Idle         = "IDLE",
+  Pressed      = "PRESSED",
+  Locked       = "LOCKED",
+  Success      = "SUCCESS",
+  Failed       = "FAILED",
+  Unregistered = "UNREGISTERED",
+  Disqualified = "DISQUALIFIED"
+}
+
+export enum RoundResult {
+  Success = "SUCCESS",
+  Failed  = "FAILED"
+}
+
+export enum SimonPhase {
+  Idle     = "idle",
+  Playback = "playback",
+  Player   = "player"
+}
+
+export enum FastestFingerPhase {
+  Idle     = "idle",
+  Waiting  = "waiting",
+  Active   = "active",
+  Finished = "finished"
+}

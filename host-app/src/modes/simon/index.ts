@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { OperatingMode, RoundStatus, ButtonBox, RoundResult } from "../types";
+import { OperatingMode, RoundStatus, ButtonBox, RoundResult, SimonPhase, RoundResultType } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface SimonModeOptions {
@@ -9,12 +9,12 @@ export interface SimonModeOptions {
 export interface SimonModeState {
   mode: OperatingMode.Simon;
   roundStatus: RoundStatus;
-  roundResult: RoundResult;
-  setRoundResult: (res: RoundResult) => void;
+  roundResult: RoundResultType;
+  setRoundResult: (res: RoundResultType) => void;
   simonSequence: number[];
   simonCurrentStep: number;
-  simonPhase: "idle" | "playback" | "player";
-  setSimonPhase: (p: "idle" | "playback" | "player") => void;
+  simonPhase: SimonPhase;
+  setSimonPhase: (p: SimonPhase) => void;
   simonStartSteps: number;
   setSimonStartSteps: (n: number) => void;
   simonGrowSteps: boolean;
@@ -28,16 +28,16 @@ export interface SimonModeState {
 
 export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
-  const [roundResult, setRoundResult] = useState<RoundResult>(null);
+  const [roundResult, setRoundResult] = useState<RoundResultType>(null);
   const [simonSequence, setSimonSequence] = useState<number[]>([]);
   const [simonCurrentStep, setSimonCurrentStep] = useState<number>(0);
-  const [simonPhase, setSimonPhase] = useState<"idle" | "playback" | "player">("idle");
+  const [simonPhase, setSimonPhase] = useState<SimonPhase>(SimonPhase.Idle);
   const [simonStartSteps, setSimonStartSteps] = useState<number>(3);
   const [simonGrowSteps, setSimonGrowSteps] = useState<boolean>(true);
   const [simonRound, setSimonRound] = useState<number>(0);
 
   const startSimonRound = useCallback(async () => {
-    const isSuccess = roundResult === "SUCCESS";
+    const isSuccess = roundResult === RoundResult.Success;
     const newRound = isSuccess ? simonRound + 1 : 1;
     setSimonRound(newRound);
 
@@ -74,7 +74,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
 
     setSimonSequence(seq);
     setSimonCurrentStep(0);
-    setSimonPhase("playback");
+    setSimonPhase(SimonPhase.Playback);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Active);
 
@@ -87,7 +87,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
     if (simonCurrentStep < simonSequence.length - 1) {
       setSimonCurrentStep((prev) => prev + 1);
     } else {
-      setSimonPhase("player");
+      setSimonPhase(SimonPhase.Player);
       setSimonCurrentStep(0);
     }
   }, [simonCurrentStep, simonSequence.length]);
@@ -95,7 +95,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   const resetSimonRound = useCallback(async () => {
     if (simonSequence.length === 0) return;
     setSimonCurrentStep(0);
-    setSimonPhase("playback");
+    setSimonPhase(SimonPhase.Playback);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Active);
     for (const b of boxes) {
@@ -106,12 +106,17 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   const resetRound = useCallback(async () => {
     setSimonSequence([]);
     setSimonCurrentStep(0);
-    setSimonPhase("idle");
+    setSimonPhase(SimonPhase.Idle);
     setSimonRound(0);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
-  }, []);
+    for (const b of boxes) {
+      if (b.color) {
+        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
+      }
+    }
+  }, [boxes]);
 
   return {
     mode: OperatingMode.Simon,

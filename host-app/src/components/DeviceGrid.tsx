@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Cpu, RotateCcw } from "lucide-react";
 import { DeviceCard } from "./DeviceCard";
 import { ModeSelector } from "./ModeSelector";
@@ -42,8 +43,15 @@ export function DeviceGrid({
   winnerId = null,
   timers = {}
 }: DeviceGridProps) {
+  const [isGameActive, setIsGameActive] = useState<boolean>(false);
+
+  const onModeChange = (newMode: OperatingMode) => {
+    setIsGameActive(false);
+    handleModeChange(newMode);
+  };
+
   return (
-    <main className="flex-1 flex flex-col min-w-0 overflow-y-auto p-8">
+    <main className="flex-1 flex flex-col min-w-0 overflow-y-auto p-8 max-h-[100dvh]">
       {/* Header */}
       <header className="flex justify-between items-center mb-6">
         <div>
@@ -77,10 +85,21 @@ export function DeviceGrid({
       </header>
 
       {/* Mode Selector */}
-      <ModeSelector mode={mode} handleModeChange={handleModeChange} t={t} />
+      <ModeSelector
+        mode={mode}
+        handleModeChange={onModeChange}
+        isGameActive={isGameActive}
+        t={t}
+      />
 
       {/* Round Control Center */}
-      <RoundControlCenter mode={mode} boxes={boxes} t={t} language={language} />
+      <RoundControlCenter
+        mode={mode}
+        boxes={boxes}
+        t={t}
+        language={language}
+        onRoundActiveChange={setIsGameActive}
+      />
 
       {/* Device Cards Grid */}
       {boxes.length === 0 ? (

@@ -81,7 +81,7 @@ export function SidebarPortSection({
       />
 
       <Button
-        variant={isConnected ? "secondary" : "primary"}
+        variant={isConnected ? "danger" : "primary"}
         onClick={toggleConnection}
         disabled={isConnecting}
         className="w-full"

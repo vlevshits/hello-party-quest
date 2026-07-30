@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Palette, Play, Check, SkipForward, RotateCcw } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
 import { useColorMatchMode } from "../../../modes/colorMatch";
@@ -8,6 +9,7 @@ interface ColorMatchAdminControlsProps {
   boxes: ButtonBox[];
   t: (key: any) => string;
   language: "en" | "ru";
+  onRoundActiveChange?: (isActive: boolean) => void;
 }
 
 function getColorName(hex: string, lang: "en" | "ru"): string {
@@ -30,6 +32,7 @@ export function ColorMatchAdminControls({
   boxes,
   t,
   language,
+  onRoundActiveChange,
 }: ColorMatchAdminControlsProps) {
   const {
     roundStatus,
@@ -40,6 +43,12 @@ export function ColorMatchAdminControls({
     skipRound,
     resetRound
   } = useColorMatchMode({ boxes });
+
+  const isActive = roundStatus === RoundStatus.Active;
+
+  useEffect(() => {
+    onRoundActiveChange?.(isActive);
+  }, [isActive, onRoundActiveChange]);
 
   const targetBox = boxes.find((b) => b.id === targetBoxId);
   const targetColorName = targetBox ? getColorName(targetBox.color, language) : "";
