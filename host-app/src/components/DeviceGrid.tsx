@@ -27,6 +27,9 @@ interface DeviceGridProps {
   timers?: Record<number, number>;
   boxColors?: Record<number, string>;
   roundResult?: any;
+  moleBoxId?: number | null;
+  targetBoxId?: number | null;
+  hotBoxId?: number | null;
   isTestMode?: boolean;
   onEmulateClick?: (boxId: number) => void;
 }
@@ -49,6 +52,9 @@ export function DeviceGrid({
   timers = {},
   boxColors = {},
   roundResult = null,
+  moleBoxId = null,
+  targetBoxId = null,
+  hotBoxId = null,
   isTestMode = false,
   onEmulateClick,
 }: DeviceGridProps) {
@@ -151,6 +157,9 @@ export function DeviceGrid({
               isTestMode={isTestMode}
               onEmulateClick={onEmulateClick}
               assignedColor={boxColors[box.id]}
+              moleBoxId={moleBoxId}
+              targetBoxId={targetBoxId}
+              hotBoxId={hotBoxId}
             />
           ))}
         </Grid>

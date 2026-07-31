@@ -87,14 +87,14 @@ export function WhackMolePresenterView({
           <div className="flex flex-col items-center animate-bounce duration-1000">
             <div
               style={{
-                backgroundColor: activeMoleBox.color,
-                boxShadow: `0 0 60px ${activeMoleBox.color}60`,
+                backgroundColor: activeMoleBox.color && activeMoleBox.color !== "#000000" ? activeMoleBox.color : "#ff6600",
+                boxShadow: `0 0 60px ${activeMoleBox.color && activeMoleBox.color !== "#000000" ? activeMoleBox.color : "#ff6600"}80`,
               }}
               className="w-44 h-44 rounded-full border-4 border-white/20 flex items-center justify-center animate-pulse"
             >
               <Target className="w-16 h-16 text-zinc-950 opacity-90 animate-spin duration-3000" />
             </div>
-            <h2 className="text-2xl font-black uppercase text-zinc-200 tracking-wider mt-6">
+            <h2 className="text-2xl font-black uppercase text-orange-400 tracking-wider mt-6">
               {t("hitMoleTarget")} {activeMoleBox.name}!
             </h2>
           </div>

@@ -104,7 +104,7 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
 
     const nextBox = candidateBoxes[Math.floor(Math.random() * candidateBoxes.length)];
     setMoleBoxId(nextBox.id);
-    await serialReceiver.setColor(nextBox.id, 255, 200, 0).catch(console.error); // Amber LED
+    await serialReceiver.setColor(nextBox.id, 255, 100, 0).catch(console.error); // Vibrant Orange LED
 
     if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
     molePerMoleTimerRef.current = setTimeout(async () => {

@@ -24,6 +24,9 @@ interface DeviceCardProps {
   isTestMode?: boolean;
   onEmulateClick?: (boxId: number) => void;
   assignedColor?: string;
+  moleBoxId?: number | null;
+  targetBoxId?: number | null;
+  hotBoxId?: number | null;
 }
 
 export function DeviceCard({
@@ -43,6 +46,7 @@ export function DeviceCard({
   isTestMode = false,
   onEmulateClick,
   assignedColor,
+  moleBoxId = null,
 }: DeviceCardProps) {
   const [flashType, setFlashType] = useState<"pressed" | "danger" | null>(null);
 
@@ -64,6 +68,8 @@ export function DeviceCard({
       ? t("defaultBoxName")
       : `${t("buttonBoxPrefix")} ${box.id}`;
 
+  const isMole = mode === OperatingMode.WhackMole && roundStatus === RoundStatus.Active && moleBoxId === box.id;
+
   const isWinner =
     (mode === OperatingMode.FirstWin && roundStatus === RoundStatus.Checking && box.id === winnerId) ||
     (mode === OperatingMode.ColorMatch && roundStatus === RoundStatus.Finished && roundResult === RoundResult.Success && box.id === winnerId);
@@ -74,7 +80,9 @@ export function DeviceCard({
   const isLocked = box.isLocked;
   const isSuccess = box.lastEvent === BoxEventStatus.Success;
 
-  const variant = isWinner
+  const variant = isMole
+    ? "warning"
+    : isWinner
     ? "warning"
     : isSuccess
     ? "success"
@@ -82,7 +90,9 @@ export function DeviceCard({
     ? "danger"
     : "default";
 
-  const flashClass = flashType === "pressed"
+  const flashClass = isMole
+    ? "ring-2 ring-orange-500 shadow-[0_0_25px_rgba(249,115,22,0.6)] border-orange-500/80 bg-orange-500/10"
+    : flashType === "pressed"
     ? "ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
     : flashType === "danger"
     ? "ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]"
@@ -109,6 +119,7 @@ export function DeviceCard({
           mode={mode}
           isWinner={isWinner}
           isSuccess={isSuccess}
+          isMole={isMole}
           assignedColor={assignedColor}
           language={language}
           t={t}

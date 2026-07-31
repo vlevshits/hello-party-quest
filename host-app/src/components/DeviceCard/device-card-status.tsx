@@ -10,6 +10,7 @@ interface DeviceCardStatusProps {
   mode: OperatingMode;
   isWinner: boolean;
   isSuccess: boolean;
+  isMole?: boolean;
   assignedColor?: string;
   language?: "en" | "ru";
   t: (key: any) => string;
@@ -39,6 +40,7 @@ export function DeviceCardStatus({
   mode,
   isWinner,
   isSuccess,
+  isMole,
   assignedColor,
   language,
   t,
@@ -58,7 +60,9 @@ export function DeviceCardStatus({
     }
   };
 
-  const timerVariant = isWinner
+  const timerVariant = isMole
+    ? "orange"
+    : isWinner
     ? "amber"
     : isSuccess
     ? "emerald"
@@ -68,6 +72,7 @@ export function DeviceCardStatus({
 
   return (
     <div className="flex flex-col gap-2.5">
+
       {/* Active Round Color Badge in Color Match Mode */}
       {assignedColor && (
         <div className="bg-zinc-950/80 rounded-xl p-3 border border-pink-500/30 flex items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
