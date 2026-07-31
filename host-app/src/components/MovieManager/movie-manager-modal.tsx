@@ -180,9 +180,9 @@ export function MovieManagerModal({
       if (content) {
         const success = onImportJson(content);
         if (success) {
-          alert("Movies & playlists imported successfully!");
+          alert(t("importSuccess"));
         } else {
-          alert("Failed to parse JSON file. Please verify format.");
+          alert(t("importFailed"));
         }
       }
     };
@@ -289,7 +289,7 @@ export function MovieManagerModal({
                   <input
                     type="text"
                     required={!titleRu}
-                    placeholder="Title in English"
+                    placeholder={t("titleEnPlaceholder")}
                     value={titleEn}
                     onChange={(e) => setTitleEn(e.target.value)}
                     className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
@@ -301,7 +301,7 @@ export function MovieManagerModal({
                   <input
                     type="text"
                     required={!titleEn}
-                    placeholder="Название на русском"
+                    placeholder={t("titleRuPlaceholder")}
                     value={titleRu}
                     onChange={(e) => setTitleRu(e.target.value)}
                     className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"

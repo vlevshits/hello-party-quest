@@ -260,7 +260,21 @@ const translations = {
     hitMoleTarget: "HIT",
     roundCompleted: "Round Completed",
     leaderboard: "LEADERBOARD",
-    playersStandings: "PLAYERS STANDINGS"
+    playersStandings: "PLAYERS STANDINGS",
+    allPressedComplete: "All Buttons Pressed!",
+    pressed: "pressed",
+    waitingAllPresses: "Waiting for all buttons to press...",
+    noWinner: "No Winner",
+    results: "RESULTS",
+    awaitingNextMole: "Awaiting Next Mole...",
+    sessionConfiguration: "Session Configuration",
+    rounds: "Rounds",
+    rescanUsbPorts: "Rescan USB ports",
+    importSuccess: "Movies & playlists imported successfully!",
+    importFailed: "Failed to parse JSON file. Please verify format.",
+    boom: "BOOM!",
+    titleEnPlaceholder: "Title in English",
+    titleRuPlaceholder: "Title in Russian"
   },
   ru: {
     // Sidebar
@@ -519,7 +533,21 @@ const translations = {
     hitMoleTarget: "БЕЙ",
     roundCompleted: "Раунд завершен",
     leaderboard: "ТАБЛИЦА ЛИДЕРОВ",
-    playersStandings: "ПОЛОЖЕНИЕ ИГРОКОВ"
+    playersStandings: "ПОЛОЖЕНИЕ ИГРОКОВ",
+    allPressedComplete: "Все кнопки нажаты!",
+    pressed: "нажато",
+    waitingAllPresses: "Ожидание нажатия всех кнопок...",
+    noWinner: "Нет победителя",
+    results: "РЕЗУЛЬТАТЫ",
+    awaitingNextMole: "Ожидание следующего крота...",
+    sessionConfiguration: "Параметры сессии",
+    rounds: "Раундов",
+    rescanUsbPorts: "Пересканировать USB-порты",
+    importSuccess: "Фильмы и плейлисты успешно импортированы!",
+    importFailed: "Ошибка разбора файла JSON. Проверьте формат.",
+    boom: "БУМ!",
+    titleEnPlaceholder: "Название на английском",
+    titleRuPlaceholder: "Название на русском"
   }
 };
 

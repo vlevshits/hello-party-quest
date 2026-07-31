@@ -100,7 +100,7 @@ export function WhackMolePresenterView({
           </div>
         ) : (
           <div className="text-zinc-650 font-bold uppercase tracking-wider animate-pulse">
-            Awaiting Next Mole...
+            {t("awaitingNextMole")}
           </div>
         )}
       </div>

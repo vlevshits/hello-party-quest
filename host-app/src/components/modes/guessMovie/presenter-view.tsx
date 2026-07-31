@@ -269,7 +269,7 @@ export function GuessMoviePresenterView({
                 )}
                 <span className="text-xs font-semibold">{team.name}</span>
               </div>
-              <span className="text-xs font-mono font-bold text-rose-400">{team.score} pts</span>
+              <span className="text-xs font-mono font-bold text-rose-400">{team.score} {t("points")}</span>
             </div>
           ))}
         </div>

@@ -8,15 +8,15 @@ interface ProjectorHeaderProps {
 
 export function ProjectorHeader({ mode, t }: ProjectorHeaderProps) {
   const modeInfo = {
-    [OperatingMode.Simple]: { label: t("modeSimple"), color: "from-sky-500 to-blue-600" },
-    [OperatingMode.FirstWin]: { label: t("modeFirstWin"), color: "from-red-500 to-rose-600" },
-    [OperatingMode.PressAll]: { label: t("modePressAll"), color: "from-emerald-500 to-teal-600" },
-    [OperatingMode.ColorMatch]: { label: t("modeColorMatch"), color: "from-amber-500 to-yellow-600" },
+    [OperatingMode.Simple]: { label: t("modeSimple"), color: "from-amber-500 to-yellow-600" },
+    [OperatingMode.FirstWin]: { label: t("modeFirstWin"), color: "from-green-500 to-emerald-600" },
+    [OperatingMode.PressAll]: { label: t("modePressAll"), color: "from-sky-500 to-blue-600" },
+    [OperatingMode.ColorMatch]: { label: t("modeColorMatch"), color: "from-pink-500 to-rose-600" },
     [OperatingMode.Simon]: { label: t("modeSimon"), color: "from-violet-500 to-purple-600" },
     [OperatingMode.HotPotato]: { label: t("modeHotPotato"), color: "from-orange-500 to-amber-600" },
     [OperatingMode.FastestFinger]: { label: t("modeFastestFinger"), color: "from-yellow-500 to-amber-600" },
-    [OperatingMode.WhackMole]: { label: t("modeWhackMole"), color: "from-pink-500 to-rose-600" },
-    [OperatingMode.Elimination]: { label: t("modeElimination"), color: "from-red-600 to-orange-600" },
+    [OperatingMode.WhackMole]: { label: t("modeWhackMole"), color: "from-emerald-500 to-teal-600" },
+    [OperatingMode.Elimination]: { label: t("modeElimination"), color: "from-red-600 to-rose-600" },
     [OperatingMode.GuessMovie]: { label: t("modeGuessMovie"), color: "from-rose-500 to-pink-600" },
   };
 

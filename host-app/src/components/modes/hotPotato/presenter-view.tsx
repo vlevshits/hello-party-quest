@@ -40,7 +40,7 @@ export function HotPotatoPresenterView({
 
         {explodedBox && isExploded && (
           <div className="mt-8 text-center bg-orange-950/15 border border-orange-900/30 px-8 py-5 rounded-3xl max-w-md">
-            <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">BOOM!</span>
+            <span className="text-[10px] font-black text-orange-400 uppercase tracking-widest">{t("boom")}</span>
             <h3
               className="text-2xl font-black text-zinc-200 mt-1 uppercase"
               style={{ textShadow: `0 0 20px ${explodedBox.color || "#f97316"}50` }}

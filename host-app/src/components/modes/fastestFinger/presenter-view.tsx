@@ -105,13 +105,13 @@ export function FastestFingerPresenterView({
               <XCircle className="w-10 h-10 text-zinc-500" />
             </div>
             <h1 className="text-3xl font-black text-zinc-500 uppercase tracking-widest">
-              No Winner
+              {t("noWinner")}
             </h1>
           </div>
         )}
 
         <div className="w-full max-w-2xl bg-zinc-900 border border-zinc-850 rounded-3xl p-6">
-          <h4 className="text-xs font-black text-zinc-500 uppercase tracking-widest mb-4">RESULTS</h4>
+          <h4 className="text-xs font-black text-zinc-500 uppercase tracking-widest mb-4">{t("results")}</h4>
           <div className="flex flex-col gap-3">
             {boxes.map((box) => {
               const isDisq = ffDisqualified.includes(box.id);

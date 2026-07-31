@@ -178,7 +178,7 @@ export function GuessMovieAdminControls({
         <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
           <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            Session Configuration
+            {t("sessionConfiguration")}
           </span>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -225,11 +225,11 @@ export function GuessMovieAdminControls({
                 onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
                 className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono"
               >
-                <option value={5}>5 Rounds</option>
-                <option value={10}>10 Rounds</option>
-                <option value={15}>15 Rounds</option>
-                <option value={20}>20 Rounds</option>
-                <option value={allMovies.length}>All ({allMovies.length})</option>
+                <option value={5}>5 {t("rounds")}</option>
+                <option value={10}>10 {t("rounds")}</option>
+                <option value={15}>15 {t("rounds")}</option>
+                <option value={20}>20 {t("rounds")}</option>
+                <option value={allMovies.length}>{t("catAll")} ({allMovies.length})</option>
               </select>
             </div>
 

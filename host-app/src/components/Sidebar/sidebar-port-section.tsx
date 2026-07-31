@@ -67,7 +67,7 @@ export function SidebarPortSection({
           type="button"
           onClick={scanPorts}
           className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
-          title="Rescan USB ports"
+          title={t("rescanUsbPorts")}
         >
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
