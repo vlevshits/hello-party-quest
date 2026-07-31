@@ -48,6 +48,28 @@ async fn save_json_file(default_name: String, content: String) -> Result<bool, S
     }
 }
 
+#[cfg(target_os = "macos")]
+fn set_macos_dock_icon() {
+    use cocoa::appkit::{NSApp, NSImage};
+    use cocoa::base::nil;
+    use cocoa::foundation::NSData;
+    use objc::{msg_send, sel, sel_impl};
+
+    unsafe {
+        let icon_bytes = include_bytes!("../icons/icon.png");
+        let data = NSData::dataWithBytes_length_(
+            nil,
+            icon_bytes.as_ptr() as *const std::ffi::c_void,
+            icon_bytes.len() as u64,
+        );
+        let ns_image = NSImage::initWithData_(NSImage::alloc(nil), data);
+        if !ns_image.is_null() {
+            let app = NSApp();
+            let _: () = msg_send![app, setApplicationIconImage: ns_image];
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -67,6 +89,9 @@ pub fn run() {
             save_json_file
         ])
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            set_macos_dock_icon();
+
             // Create menu items for the system tray
             let quit_i = MenuItem::with_id(app, "quit", "Quit Hello Party Quest", true, None::<&str>)?;
             let show_i = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;

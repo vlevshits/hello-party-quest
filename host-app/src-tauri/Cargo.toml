@@ -26,3 +26,7 @@ serialport = "4.3.0"
 enigo = "0.1.3"
 rfd = "0.15"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+cocoa = "0.26"
+objc = "0.2"
+
