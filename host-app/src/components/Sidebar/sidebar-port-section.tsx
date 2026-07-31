@@ -62,7 +62,14 @@ export function SidebarPortSection({
     const base = t("receiverConnected");
     if (secondsSinceLastPing !== null) {
       const agoText = language === "ru" ? "назад" : "ago";
-      return `${base} (${secondsSinceLastPing}s ${agoText})`;
+      return (
+        <div className="flex flex-col items-center leading-tight py-0.5">
+          <span>{base}</span>
+          <span className="text-[9.5px] opacity-75 font-mono normal-case tracking-normal font-normal mt-0.5">
+            {secondsSinceLastPing}s {agoText}
+          </span>
+        </div>
+      );
     }
     return base;
   };
@@ -111,12 +118,13 @@ export function SidebarPortSection({
         )}
       </Button>
 
-      {/* Connection status badge (Includes last ping inside badge) */}
-      <div className="flex items-center mt-1 px-1">
+      {/* Connection status badge (Full width) */}
+      <div className="flex items-center mt-1">
         <StatusBadge
           variant={isConnected ? "success" : "neutral"}
           pulse={isConnected}
           label={getBadgeLabel()}
+          className="w-full justify-center py-1.5 rounded-xl text-[10px]"
         />
       </div>
 

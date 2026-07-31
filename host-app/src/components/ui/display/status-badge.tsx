@@ -1,7 +1,7 @@
 import { cn } from "../../../lib/utils";
 
 export interface StatusBadgeProps {
-  label: string;
+  label: React.ReactNode;
   variant?: "success" | "warning" | "danger" | "info" | "neutral" | "winner";
   pulse?: boolean;
   className?: string;
@@ -42,14 +42,14 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 text-[9px] font-bold px-2 py-0.5 rounded-full border tracking-wider uppercase select-none font-mono",
+        "inline-flex items-center gap-2.5 text-[9px] font-bold px-2.5 py-0.5 rounded-full border tracking-wider uppercase select-none font-mono",
         variantStyles[variant],
         pulse && variant === "winner" && "animate-pulse",
         className
       )}
     >
       {pulse && (
-        <span className="relative flex h-1.5 w-1.5">
+        <span className="relative flex h-1.5 w-1.5 shrink-0">
           <span
             className={cn(
               "animate-ping absolute inline-flex h-full w-full rounded-full opacity-75",

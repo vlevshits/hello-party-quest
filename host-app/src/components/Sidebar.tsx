@@ -1,6 +1,5 @@
 import { SidebarHeader } from "./Sidebar/sidebar-header";
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
-import { SidebarInfoSection } from "./Sidebar/sidebar-info-section";
 import { Language } from "../hooks/useI18n";
 
 interface SidebarProps {
@@ -54,10 +53,6 @@ export function Sidebar({
         isTestMode={isTestMode}
         setIsTestMode={setIsTestMode}
       />
-
-      <hr className="border-zinc-800" />
-
-      <SidebarInfoSection t={t} />
     </aside>
   );
 }

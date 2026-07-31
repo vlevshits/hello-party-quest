@@ -23,7 +23,7 @@ export function SidebarHeader({ language, setLanguage, t }: SidebarHeaderProps) 
         </div>
         <div>
           <h1 className="font-bold text-sm tracking-wider text-zinc-100 font-sans">QUEST HUB</h1>
-          <p className="text-[10px] text-zinc-500 font-mono tracking-tight">{t("logoSub")}</p>
+          <p className="text-[10px] text-zinc-500 font-mono tracking-tight whitespace-nowrap">{t("logoSub")}</p>
         </div>
       </div>
 

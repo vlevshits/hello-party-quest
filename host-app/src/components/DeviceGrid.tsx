@@ -6,7 +6,6 @@ import { RoundControlCenter } from "./RoundControlCenter";
 import { GameStateSync, ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
 import { Grid } from "./ui/layout/grid";
 import { EmptyState } from "./ui/layout/empty-state";
-import { StatusBadge } from "./ui/display/status-badge";
 import { Button } from "./ui/button/button";
 
 interface DeviceGridProps {
@@ -73,24 +72,24 @@ export function DeviceGrid({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 px-3.5 rounded-xl border border-zinc-800/80 bg-zinc-900/60 backdrop-blur-md flex items-center gap-2 text-xs font-mono text-zinc-300 select-none">
+            <Cpu className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="font-bold text-[11px] uppercase tracking-wider text-zinc-400">{t("activeNodes")}</span>
+            <span className="font-bold text-zinc-100 bg-zinc-800 px-1.5 py-0.5 rounded-md text-[11px]">{boxes.length}</span>
+          </div>
+
           {onResetAllDevices && boxes.length > 0 && (
             <Button
               variant="outline"
               size="sm"
               onClick={onResetAllDevices}
-              className="text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50"
+              className="h-9 px-3.5 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50 rounded-xl"
             >
               <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
               {t("resetDevices")}
             </Button>
           )}
-
-          <StatusBadge
-            variant="neutral"
-            icon={<Cpu className="w-3.5 h-3.5" />}
-            label={`${t("activeNodes")}${boxes.length}`}
-          />
         </div>
       </header>
 
