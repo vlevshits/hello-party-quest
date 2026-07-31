@@ -91,8 +91,29 @@ export function GuessMoviePresenterView({
   // Movie Reveal / Summary Screen Mode
   if (status === GuessMovieStatus.MovieSuccess || status === GuessMovieStatus.MovieFailed) {
     const isSuccess = status === GuessMovieStatus.MovieSuccess;
+    const rawTitle = getBilingualText(currentMovie?.title_en || currentMovie?.title, currentMovie?.title_ru, language);
+    const movieTitle = rawTitle.replace(/\s*\(\d{4}\)\s*$/, "").trim();
+    const titleLen = movieTitle.length;
+
+    const titleFontSize =
+      titleLen > 55
+        ? "text-xl md:text-2xl lg:text-3xl"
+        : titleLen > 35
+        ? "text-2xl md:text-3xl lg:text-4xl"
+        : titleLen > 20
+        ? "text-3xl md:text-4xl lg:text-5xl"
+        : "text-4xl md:text-5xl lg:text-6xl";
+
+    const movieCategory = language === "ru"
+      ? (currentMovie?.category_ru || currentMovie?.category)
+      : (currentMovie?.category || currentMovie?.category_ru);
+
+    const movieDescription = language === "ru"
+      ? (currentMovie?.description_ru || currentMovie?.description_en)
+      : (currentMovie?.description_en || currentMovie?.description_ru);
+
     return (
-      <div className="w-full max-w-5xl flex flex-col items-center justify-center gap-8 py-6 animate-in zoom-in-95 duration-300">
+      <div className="w-full max-w-5xl flex flex-col items-center justify-center gap-6 py-4 animate-in zoom-in-95 duration-300">
         
         {/* Result Header Banner */}
         <div className="flex flex-col items-center text-center gap-2">
@@ -122,21 +143,23 @@ export function GuessMoviePresenterView({
         </div>
 
         {/* Movie Title & Info Card */}
-        <div className="w-full bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-xl rounded-3xl p-8 flex flex-col items-center text-center gap-6 shadow-2xl shadow-rose-950/20">
-          <div className="flex flex-col items-center max-w-2xl">
-            <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest font-sans mb-1 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              {currentMovie?.category_ru || currentMovie?.category}
-            </span>
-            <h1 className="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-zinc-100 via-rose-100 to-zinc-300 tracking-tight">
-              {getBilingualText(currentMovie?.title_en || currentMovie?.title, currentMovie?.title_ru, language)}
+        <div className="w-full bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-xl rounded-3xl p-6 md:p-8 flex flex-col items-center text-center gap-5 shadow-2xl shadow-rose-950/20 max-w-4xl mx-auto">
+          <div className="flex flex-col items-center max-w-2xl w-full">
+            {movieCategory && (
+              <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest font-sans mb-1.5 flex items-center gap-1.5 shrink-0">
+                <Sparkles className="w-3.5 h-3.5" />
+                {movieCategory}
+              </span>
+            )}
+            <h1 className={`font-black text-transparent bg-clip-text bg-gradient-to-r from-zinc-100 via-rose-100 to-zinc-300 tracking-tight leading-tight max-w-3xl ${titleFontSize}`}>
+              {movieTitle}
             </h1>
-            <span className="text-base font-mono text-zinc-400 font-bold mt-1">
+            <span className="text-sm md:text-base font-mono text-zinc-400 font-bold mt-1.5 shrink-0">
               ({currentMovie?.year})
             </span>
-            {(currentMovie?.description_ru || currentMovie?.description_en) && (
-              <p className="text-xs text-zinc-300/80 font-sans mt-3 max-w-xl italic leading-relaxed">
-                {currentMovie.description_ru || currentMovie.description_en}
+            {movieDescription && (
+              <p className="text-xs md:text-sm text-zinc-300/80 font-sans mt-2 max-w-xl italic leading-relaxed line-clamp-3">
+                {movieDescription}
               </p>
             )}
           </div>
@@ -239,9 +262,10 @@ export function GuessMoviePresenterView({
       {/* Buzzed Spotlight State */}
       {status === GuessMovieStatus.Buzzed && activeTeam ? (
         <div className="w-full bg-amber-500/10 border-2 border-amber-500/60 rounded-3xl p-6 flex flex-col items-center justify-center gap-2 text-center shadow-2xl shadow-amber-950/50 animate-in zoom-in-95 duration-200">
-          <span className="text-xs font-black uppercase tracking-widest text-amber-400 flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-amber-400 animate-ping" />
-            {t("buzzedIn")}
+          <span className="text-xs font-black uppercase tracking-widest text-amber-400 relative inline-flex items-center justify-center">
+            <span className="absolute -left-6 w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+            <span className="absolute -left-6 w-2.5 h-2.5 rounded-full bg-amber-400" />
+            <span>{t("buzzedIn")}</span>
           </span>
           <h2 className="text-3xl md:text-4xl font-black text-zinc-100">
             {activeTeam.name}

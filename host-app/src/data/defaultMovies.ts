@@ -496,7 +496,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     id: "c-1",
     title: "The Lion King",
     title_en: "The Lion King",
-    title_ru: "Король Лев (1994)",
+    title_ru: "Король Лев",
     category: "Animation / Adventure",
     category_ru: "Мультфильм / Приключения",
     type: "cartoon",

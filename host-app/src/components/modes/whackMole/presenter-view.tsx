@@ -52,6 +52,8 @@ export function WhackMolePresenterView({
 
   if (roundStatus === RoundStatus.Active) {
     const activeMoleBox = boxes.find((b) => b.id === moleBoxId);
+    const moleOrdinalIndex = activeMoleBox ? boxes.findIndex((b) => b.id === activeMoleBox.id) : -1;
+    const moleOrdinal = moleOrdinalIndex >= 0 ? moleOrdinalIndex + 1 : moleBoxId;
 
     return (
       <div className="w-full max-w-4xl flex flex-col items-center animate-in zoom-in duration-300">
@@ -88,15 +90,23 @@ export function WhackMolePresenterView({
             <div
               style={{
                 backgroundColor: activeMoleBox.color && activeMoleBox.color !== "#000000" ? activeMoleBox.color : "#ff6600",
-                boxShadow: `0 0 60px ${activeMoleBox.color && activeMoleBox.color !== "#000000" ? activeMoleBox.color : "#ff6600"}80`,
+                boxShadow: `0 0 65px ${activeMoleBox.color && activeMoleBox.color !== "#000000" ? activeMoleBox.color : "#ff6600"}90`,
               }}
-              className="w-44 h-44 rounded-full border-4 border-white/20 flex items-center justify-center animate-pulse"
+              className="w-48 h-48 rounded-full border-4 border-white/30 flex flex-col items-center justify-center animate-pulse"
             >
-              <Target className="w-16 h-16 text-zinc-950 opacity-90 animate-spin duration-3000" />
+              <Target className="w-14 h-14 text-zinc-950 opacity-80 animate-spin duration-3000" />
+              <span className="text-3xl font-black font-mono text-zinc-950 mt-0.5 drop-shadow-md">
+                {t("ordinalPrefix")}{moleOrdinal}
+              </span>
             </div>
-            <h2 className="text-2xl font-black uppercase text-orange-400 tracking-wider mt-6">
-              {t("hitMoleTarget")} {activeMoleBox.name}!
-            </h2>
+            <div className="flex items-center gap-3 mt-6">
+              <span className="text-4xl md:text-6xl font-black uppercase text-orange-400 tracking-wider">
+                {t("hitMoleTarget")}
+              </span>
+              <span className="text-4xl md:text-6xl font-black font-mono text-white bg-orange-500/90 px-5 py-1 rounded-2xl shadow-xl border-2 border-orange-400/80">
+                {t("ordinalPrefix")}{moleOrdinal}
+              </span>
+            </div>
           </div>
         ) : (
           <div className="text-zinc-650 font-bold uppercase tracking-wider animate-pulse">

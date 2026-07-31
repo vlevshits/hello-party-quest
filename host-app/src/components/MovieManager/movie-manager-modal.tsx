@@ -26,15 +26,10 @@ export function getBilingualText(
   ruText: string | undefined,
   language: "en" | "ru" = "ru"
 ): string {
-  const primary = language === "ru" ? (ruText || enText) : (enText || ruText);
-  const secondary = language === "ru"
-    ? (enText && enText !== (ruText || enText) ? enText : null)
-    : (ruText && ruText !== (enText || ruText) ? ruText : null);
-
-  if (primary && secondary) {
-    return `${primary} / ${secondary}`;
+  if (language === "ru") {
+    return ruText || enText || "";
   }
-  return primary || secondary || "";
+  return enText || ruText || "";
 }
 
 export function MovieManagerModal({

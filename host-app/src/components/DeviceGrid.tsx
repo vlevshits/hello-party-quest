@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Cpu, RotateCcw, MousePointerClick } from "lucide-react";
+import { Cpu, RotateCcw } from "lucide-react";
 import { DeviceCard } from "./DeviceCard";
 import { ModeSelector } from "./ModeSelector";
 import { RoundControlCenter } from "./RoundControlCenter";
@@ -121,23 +121,11 @@ export function DeviceGrid({
 
       {/* Device Cards Grid */}
       {boxes.length === 0 ? (
-        <div className="flex flex-col items-center gap-4">
-          <EmptyState
-            icon={<Cpu className="w-6 h-6 animate-pulse text-zinc-400" />}
-            title={t("awaitingConnections")}
-            description={t("noBoxesRegistered")}
-          />
-          {isTestMode && (
-            <Button
-              variant="secondary"
-              onClick={() => onEmulateClick && onEmulateClick(1)}
-              className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
-            >
-              <MousePointerClick className="w-4 h-4 text-amber-400 mr-2" />
-              {t("emulateClick")} ({t("buttonBoxPrefix")} 1)
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          icon={<Cpu className="w-6 h-6 animate-pulse text-zinc-400" />}
+          title={t("awaitingConnections")}
+          description={t("noBoxesRegistered")}
+        />
       ) : (
         <Grid cols={3}>
           {boxes.map((box, index) => (
