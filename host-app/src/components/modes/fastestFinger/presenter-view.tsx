@@ -7,6 +7,7 @@ interface FastestFingerPresenterViewProps {
   ffReactionMs: number | null;
   winnerId: number | null;
   boxes: ButtonBox[];
+  timers?: Record<number, number>;
   t: (key: any) => string;
 }
 
@@ -16,6 +17,7 @@ export function FastestFingerPresenterView({
   ffReactionMs,
   winnerId,
   boxes,
+  timers = {},
   t,
 }: FastestFingerPresenterViewProps) {
   if (ffPhase === "waiting") {
@@ -54,7 +56,7 @@ export function FastestFingerPresenterView({
 
   if (ffPhase === "active") {
     return (
-      <div className="w-screen h-screen absolute inset-0 bg-emerald-500 flex flex-col justify-center items-center z-50 animate-in fade-in duration-75">
+      <div className="fixed inset-0 z-[100] bg-emerald-500 flex flex-col justify-center items-center p-8 animate-in fade-in duration-75 select-none">
         <h1 className="text-8xl md:text-9xl font-black text-zinc-950 tracking-wider animate-bounce uppercase">
           {t("ffGo")}
         </h1>
@@ -116,6 +118,7 @@ export function FastestFingerPresenterView({
             {boxes.map((box) => {
               const isDisq = ffDisqualified.includes(box.id);
               const isWinner = box.id === winnerId;
+              const reactionTime = timers[box.id];
               return (
                 <div
                   key={box.id}
@@ -128,13 +131,18 @@ export function FastestFingerPresenterView({
                   }`}
                 >
                   <span className="font-bold">{box.name}</span>
-                  <span className="font-mono uppercase font-black tracking-wider">
-                    {isWinner
-                      ? t("projectorWinner")
-                      : isDisq
-                      ? t("projectorDisqualified")
-                      : t("projectorCompleted")}
-                  </span>
+                  <div className="flex items-center gap-3 font-mono">
+                    {reactionTime !== undefined && (
+                      <span className="font-bold text-zinc-200">{reactionTime} ms</span>
+                    )}
+                    <span className="uppercase font-black tracking-wider text-[11px]">
+                      {isWinner
+                        ? t("projectorWinner")
+                        : isDisq
+                        ? t("projectorDisqualified")
+                        : t("projectorCompleted")}
+                    </span>
+                  </div>
                 </div>
               );
             })}

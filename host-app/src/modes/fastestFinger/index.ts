@@ -140,7 +140,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
             setFfDisqualified((prev) => (prev.includes(payload.box_id) ? prev : [...prev, payload.box_id]));
             serialReceiver.lockBox(payload.box_id).catch(console.error);
             return prevStatus;
-          } else if (prevStatus === RoundStatus.Active) {
+          } else if (prevStatus === RoundStatus.Active || prevStatus === RoundStatus.Finished) {
             if (
               ffDisqualifiedRef.current.includes(payload.box_id) ||
               stoppedTimersRef.current[payload.box_id] !== undefined
@@ -158,6 +158,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
               setWinnerId(payload.box_id);
               setFfReactionMs(elapsed);
               setRoundResult(RoundResult.Success);
+              setFfPhase(FastestFingerPhase.Finished);
             }
 
             setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
@@ -174,10 +175,10 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
                 clearInterval(tickerIntervalRef.current);
                 tickerIntervalRef.current = null;
               }
-              setFfPhase(FastestFingerPhase.Finished);
               serialReceiver.lockAll().catch(console.error);
-              return RoundStatus.Finished;
             }
+
+            return RoundStatus.Finished;
           }
           return prevStatus;
         });

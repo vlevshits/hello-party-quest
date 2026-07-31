@@ -165,6 +165,7 @@ export function ProjectorView(props: ProjectorViewProps) {
                 ffReactionMs={ffReactionMs}
                 winnerId={winnerId}
                 boxes={boxes}
+                timers={timers}
                 t={t}
               />
             )}
