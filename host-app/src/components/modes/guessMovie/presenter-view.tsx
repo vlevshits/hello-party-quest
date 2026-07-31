@@ -13,16 +13,19 @@ import {
   GameStateSync,
   ButtonBox
 } from "../../../modes/types";
+import { getBilingualText } from "../../MovieManager/movie-manager-modal";
 
 interface GuessMoviePresenterViewProps {
   guessMovieState?: GameStateSync["guessMovieState"];
   boxes?: ButtonBox[];
+  language?: "en" | "ru";
   t: (key: any) => string;
 }
 
 export function GuessMoviePresenterView({
   guessMovieState,
   boxes: _boxes = [],
+  language = "ru",
   t
 }: GuessMoviePresenterViewProps) {
   if (!guessMovieState) {
@@ -125,14 +128,9 @@ export function GuessMoviePresenterView({
               <Sparkles className="w-3.5 h-3.5" />
               {currentMovie?.category_ru || currentMovie?.category}
             </span>
-            <h1 className="text-4xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-zinc-100 via-rose-100 to-zinc-300 tracking-tight">
-              {currentMovie?.title_en || currentMovie?.title}
+            <h1 className="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-zinc-100 via-rose-100 to-zinc-300 tracking-tight">
+              {getBilingualText(currentMovie?.title_en || currentMovie?.title, currentMovie?.title_ru, language)}
             </h1>
-            {currentMovie?.title_ru && currentMovie?.title_ru !== (currentMovie?.title_en || currentMovie?.title) && (
-              <h2 className="text-xl font-bold text-rose-300/90 mt-0.5">
-                {currentMovie.title_ru}
-              </h2>
-            )}
             <span className="text-base font-mono text-zinc-400 font-bold mt-1">
               ({currentMovie?.year})
             </span>

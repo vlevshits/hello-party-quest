@@ -93,7 +93,7 @@ export function ProjectorView(props: ProjectorViewProps) {
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col justify-center items-center relative z-10 py-6">
         {mode === OperatingMode.GuessMovie ? (
-          <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} t={t} />
+          <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} language={language} t={t} />
         ) : boxes.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 border border-dashed border-zinc-800/80 rounded-3xl bg-zinc-900/10 max-w-xl text-center animate-in zoom-in duration-300">
             <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-6 text-zinc-500 shadow-inner">

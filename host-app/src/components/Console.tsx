@@ -5,9 +5,10 @@ interface ConsoleProps {
   showRawLogs: boolean;
   setShowRawLogs: (val: boolean) => void;
   t: (key: any) => string;
+  className?: string;
 }
 
-export function Console({ logs, showRawLogs, setShowRawLogs, t }: ConsoleProps) {
+export function Console({ logs, showRawLogs, setShowRawLogs, t, className }: ConsoleProps) {
   return (
     <ConsoleViewer
       logs={logs}
@@ -15,6 +16,7 @@ export function Console({ logs, showRawLogs, setShowRawLogs, t }: ConsoleProps) 
       onToggleRawLogs={setShowRawLogs}
       title={t("liveSerialConsole")}
       verboseLabel={t("verboseLogs")}
+      className={className}
     />
   );
 }

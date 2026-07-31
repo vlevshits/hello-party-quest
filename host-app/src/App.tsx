@@ -9,6 +9,7 @@ import { Sidebar } from "./components/Sidebar";
 import { DeviceGrid } from "./components/DeviceGrid";
 import { ProjectorView } from "./components/ProjectorView";
 import { AccessibilityPermissionBanner } from "./components/AccessibilityPermissionBanner";
+import { Console } from "./components/Console";
 import { GameStateSync, OperatingMode } from "./modes/types";
 
 function App() {
@@ -70,56 +71,62 @@ function App() {
   }
 
   return (
-    <div className="flex min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
-      <Sidebar
-        ports={connection.ports}
-        selectedPort={connection.selectedPort}
-        setSelectedPort={connection.setSelectedPort}
-        isConnected={connection.isConnected}
-        isConnecting={connection.isConnecting}
-        toggleConnection={connection.toggleConnection}
-        scanPorts={connection.scanPorts}
+    <div className="flex flex-col h-screen h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
+      <div className="flex flex-1 min-h-0 w-full overflow-hidden">
+        <Sidebar
+          ports={connection.ports}
+          selectedPort={connection.selectedPort}
+          setSelectedPort={connection.setSelectedPort}
+          isConnected={connection.isConnected}
+          isConnecting={connection.isConnecting}
+          toggleConnection={connection.toggleConnection}
+          scanPorts={connection.scanPorts}
+          lastPingTime={connection.lastPingTime}
+          language={language}
+          setLanguage={setLanguage}
+          t={t}
+          isTestMode={isTestMode}
+          setIsTestMode={setIsTestMode}
+        />
+
+        <div className="flex flex-col flex-1 h-full min-w-0 overflow-hidden">
+          {accessibility.hasAccessibilityPermission === false && (
+            <AccessibilityPermissionBanner
+              onGrantPermission={accessibility.openAccessibilitySettings}
+              t={t}
+            />
+          )}
+
+          <DeviceGrid
+            boxes={buttonBox.boxes}
+            hotkeys={buttonBox.hotkeys}
+            onColorChange={buttonBox.handleColorChange}
+            onToggleLock={buttonBox.toggleLock}
+            onSaveHotkey={buttonBox.saveHotkey}
+            unregisterDevice={buttonBox.unregisterDevice}
+            onResetAllDevices={buttonBox.resetAllDevices}
+            t={t}
+            language={language}
+            mode={buttonBox.mode}
+            handleModeChange={handleModeChange}
+            onGameStateChange={handleGameStateChange}
+            roundStatus={gameState.roundStatus}
+            winnerId={gameState.winnerId}
+            timers={gameState.timers}
+            boxColors={gameState.boxColors}
+            roundResult={gameState.roundResult}
+            isTestMode={isTestMode}
+            onEmulateClick={handleEmulateClick}
+          />
+        </div>
+      </div>
+
+      <Console
         logs={connection.logs}
-        lastPingTime={connection.lastPingTime}
         showRawLogs={connection.showRawLogs}
         setShowRawLogs={connection.setShowRawLogs}
-        language={language}
-        setLanguage={setLanguage}
         t={t}
-        isTestMode={isTestMode}
-        setIsTestMode={setIsTestMode}
       />
-
-      <div className="flex flex-col flex-1 overflow-hidden">
-        {accessibility.hasAccessibilityPermission === false && (
-          <AccessibilityPermissionBanner
-            onGrantPermission={accessibility.openAccessibilitySettings}
-            t={t}
-          />
-        )}
-
-        <DeviceGrid
-          boxes={buttonBox.boxes}
-          hotkeys={buttonBox.hotkeys}
-          onColorChange={buttonBox.handleColorChange}
-          onToggleLock={buttonBox.toggleLock}
-          onSaveHotkey={buttonBox.saveHotkey}
-          unregisterDevice={buttonBox.unregisterDevice}
-          onResetAllDevices={buttonBox.resetAllDevices}
-          t={t}
-          language={language}
-          mode={buttonBox.mode}
-          handleModeChange={handleModeChange}
-          onGameStateChange={handleGameStateChange}
-          roundStatus={gameState.roundStatus}
-          winnerId={gameState.winnerId}
-          timers={gameState.timers}
-          boxColors={gameState.boxColors}
-          roundResult={gameState.roundResult}
-          isTestMode={isTestMode}
-          onEmulateClick={handleEmulateClick}
-        />
-      </div>
     </div>
   );
 }

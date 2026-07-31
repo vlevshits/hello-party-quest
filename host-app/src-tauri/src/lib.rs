@@ -32,6 +32,22 @@ async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+async fn save_json_file(default_name: String, content: String) -> Result<bool, String> {
+    let file_path = rfd::AsyncFileDialog::new()
+        .set_file_name(&default_name)
+        .add_filter("JSON", &["json"])
+        .save_file()
+        .await;
+
+    if let Some(file) = file_path {
+        std::fs::write(file.path(), content).map_err(|e| e.to_string())?;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -47,7 +63,8 @@ pub fn run() {
             has_accessibility_permission,
             open_accessibility_settings,
             open_projector_window,
-            emulate_button_press
+            emulate_button_press,
+            save_json_file
         ])
         .setup(|app| {
             // Create menu items for the system tray

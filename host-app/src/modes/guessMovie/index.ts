@@ -207,7 +207,7 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
 
   // Start new game session with selected options
   const startMovieSession = useCallback(() => {
-    const newSession = buildSessionMovies(allMovies, selectedListId, selectedCategory, totalRounds, randomizeOrder);
+    const newSession = buildSessionMovies(allMovies, selectedListId, selectedCategory, totalRounds, true);
     setSessionMovies(newSession);
     setCurrentMovieIndex(0);
     setCurrentStage(1);
@@ -223,7 +223,7 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
       });
       return next;
     });
-  }, [allMovies, selectedListId, selectedCategory, totalRounds, randomizeOrder, buildSessionMovies]);
+  }, [allMovies, selectedListId, selectedCategory, totalRounds, buildSessionMovies]);
 
   // Pick random movie during gameplay
   const pickRandomMovie = useCallback(() => {
@@ -248,18 +248,57 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
   }, [sessionMovies.length, currentMovieIndex]);
 
   // JSON Export & Import (Includes movies + custom lists)
-  const exportMoviesToJson = useCallback(() => {
+  const exportMoviesToJson = useCallback(async () => {
     const payload = {
       movies: allMovies,
       customLists: customLists
     };
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload, null, 2));
+    const jsonString = JSON.stringify(payload, null, 2);
+    const fileName = `quest_hub_movies_pack_${Date.now()}.json`;
+
+    // 1. Try Tauri native save file dialog (macOS Cocoa NSSavePanel / Windows SaveAs)
+    if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("save_json_file", { defaultName: fileName, content: jsonString });
+        return;
+      } catch (e) {
+        console.warn("Tauri save_json_file failed, trying web fallback:", e);
+      }
+    }
+
+    // 2. Try modern File System Access API (Chromium prompt)
+    if (typeof window !== "undefined" && "showSaveFilePicker" in window) {
+      try {
+        const handle = await (window as any).showSaveFilePicker({
+          suggestedName: fileName,
+          types: [
+            {
+              description: "JSON File",
+              accept: { "application/json": [".json"] }
+            }
+          ]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(jsonString);
+        await writable.close();
+        return;
+      } catch (err: any) {
+        if (err?.name === "AbortError") return; // User cancelled prompt
+        console.warn("SaveFilePicker failed or cancelled, falling back to Blob download:", err);
+      }
+    }
+
+    // 3. Fallback: Blob URL download
+    const blob = new Blob([jsonString], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
     const downloadAnchor = document.createElement("a");
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `quest_hub_movies_pack_${Date.now()}.json`);
+    downloadAnchor.href = url;
+    downloadAnchor.download = fileName;
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
-    downloadAnchor.remove();
+    document.body.removeChild(downloadAnchor);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [allMovies, customLists]);
 
   const importMoviesFromJson = useCallback((jsonString: string): boolean => {

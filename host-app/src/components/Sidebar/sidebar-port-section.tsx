@@ -57,6 +57,16 @@ export function SidebarPortSection({
     }
   };
 
+  const getBadgeLabel = () => {
+    if (!isConnected) return t("inactive");
+    const base = t("receiverConnected");
+    if (secondsSinceLastPing !== null) {
+      const agoText = language === "ru" ? "назад" : "ago";
+      return `${base} (${secondsSinceLastPing}s ${agoText})`;
+    }
+    return base;
+  };
+
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
@@ -101,18 +111,13 @@ export function SidebarPortSection({
         )}
       </Button>
 
-      {/* Connection status badge */}
-      <div className="flex items-center justify-between mt-1 px-1">
+      {/* Connection status badge (Includes last ping inside badge) */}
+      <div className="flex items-center mt-1 px-1">
         <StatusBadge
           variant={isConnected ? "success" : "neutral"}
           pulse={isConnected}
-          label={isConnected ? t("receiverConnected") : t("inactive")}
+          label={getBadgeLabel()}
         />
-        {isConnected && secondsSinceLastPing !== null && (
-          <span className="text-[10px] text-zinc-500 font-mono">
-            {t("lastPing")}{secondsSinceLastPing}s {language === "ru" ? "назад" : "ago"}
-          </span>
-        )}
       </div>
 
       {/* Projector Window Button */}
@@ -151,4 +156,3 @@ export function SidebarPortSection({
     </div>
   );
 }
-

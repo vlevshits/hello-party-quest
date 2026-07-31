@@ -1,4 +1,3 @@
-import { Console } from "./Console";
 import { SidebarHeader } from "./Sidebar/sidebar-header";
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
 import { SidebarInfoSection } from "./Sidebar/sidebar-info-section";
@@ -12,10 +11,7 @@ interface SidebarProps {
   isConnecting: boolean;
   toggleConnection: () => void;
   scanPorts: () => void;
-  logs: string[];
-  lastPingTime: number | null;
-  showRawLogs: boolean;
-  setShowRawLogs: (val: boolean) => void;
+  lastPingTime?: number | null;
   language: Language;
   setLanguage: (lang: Language) => void;
   t: (key: any) => string;
@@ -31,10 +27,7 @@ export function Sidebar({
   isConnecting,
   toggleConnection,
   scanPorts,
-  logs,
-  lastPingTime,
-  showRawLogs,
-  setShowRawLogs,
+  lastPingTime = null,
   language,
   setLanguage,
   t,
@@ -42,33 +35,29 @@ export function Sidebar({
   setIsTestMode,
 }: SidebarProps) {
   return (
-    <aside className="w-80 glass flex flex-col justify-between border-r border-zinc-800/80">
-      <div className="p-5 flex flex-col gap-5 overflow-y-auto">
-        <SidebarHeader language={language} setLanguage={setLanguage} t={t} />
+    <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar">
+      <SidebarHeader language={language} setLanguage={setLanguage} t={t} />
 
-        <hr className="border-zinc-800" />
+      <hr className="border-zinc-800" />
 
-        <SidebarPortSection
-          ports={ports}
-          selectedPort={selectedPort}
-          setSelectedPort={setSelectedPort}
-          isConnected={isConnected}
-          isConnecting={isConnecting}
-          toggleConnection={toggleConnection}
-          scanPorts={scanPorts}
-          lastPingTime={lastPingTime}
-          language={language}
-          t={t}
-          isTestMode={isTestMode}
-          setIsTestMode={setIsTestMode}
-        />
+      <SidebarPortSection
+        ports={ports}
+        selectedPort={selectedPort}
+        setSelectedPort={setSelectedPort}
+        isConnected={isConnected}
+        isConnecting={isConnecting}
+        toggleConnection={toggleConnection}
+        scanPorts={scanPorts}
+        lastPingTime={lastPingTime}
+        language={language}
+        t={t}
+        isTestMode={isTestMode}
+        setIsTestMode={setIsTestMode}
+      />
 
-        <hr className="border-zinc-800" />
+      <hr className="border-zinc-800" />
 
-        <SidebarInfoSection t={t} />
-      </div>
-
-      <Console logs={logs} showRawLogs={showRawLogs} setShowRawLogs={setShowRawLogs} t={t} />
+      <SidebarInfoSection t={t} />
     </aside>
   );
 }

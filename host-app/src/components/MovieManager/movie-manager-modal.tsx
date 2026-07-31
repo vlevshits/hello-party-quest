@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Film, Plus, Trash2, X, Sparkles, Download, Upload, Edit3, Check, ListPlus, FolderHeart } from "lucide-react";
+import { Film, Plus, Trash2, X, Sparkles, Download, Upload, Edit3, Check, FolderHeart } from "lucide-react";
 import { MovieItem, MovieCategory, MovieList } from "../../modes/types";
 import { Button } from "../ui/button/button";
 
@@ -18,6 +18,23 @@ interface MovieManagerModalProps {
   onExportJson: () => void;
   onImportJson: (jsonString: string) => boolean;
   t: (key: any) => string;
+  language: "en" | "ru";
+}
+
+export function getBilingualText(
+  enText: string | undefined,
+  ruText: string | undefined,
+  language: "en" | "ru" = "ru"
+): string {
+  const primary = language === "ru" ? (ruText || enText) : (enText || ruText);
+  const secondary = language === "ru"
+    ? (enText && enText !== (ruText || enText) ? enText : null)
+    : (ruText && ruText !== (enText || ruText) ? ruText : null);
+
+  if (primary && secondary) {
+    return `${primary} / ${secondary}`;
+  }
+  return primary || secondary || "";
 }
 
 export function MovieManagerModal({
@@ -33,13 +50,18 @@ export function MovieManagerModal({
   onDeleteCustomList,
   onExportJson,
   onImportJson,
-  t
+  t,
+  language
 }: MovieManagerModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<"movies" | "lists">("movies");
   const [editingMovieId, setEditingMovieId] = useState<string | null>(null);
   const [editingListId, setEditingListId] = useState<string | null>(null);
+
+  // Form expansion visibility states (hidden by default)
+  const [isAddMovieOpen, setIsAddMovieOpen] = useState(false);
+  const [isAddListOpen, setIsAddListOpen] = useState(false);
 
   // Movie Form states
   const [titleEn, setTitleEn] = useState("");
@@ -61,6 +83,7 @@ export function MovieManagerModal({
 
   const resetMovieForm = () => {
     setEditingMovieId(null);
+    setIsAddMovieOpen(false);
     setTitleEn("");
     setTitleRu("");
     setCategoryEn("");
@@ -74,6 +97,7 @@ export function MovieManagerModal({
 
   const resetListForm = () => {
     setEditingListId(null);
+    setIsAddListOpen(false);
     setListNameEn("");
     setListNameRu("");
     setSelectedMovieIds([]);
@@ -81,6 +105,7 @@ export function MovieManagerModal({
 
   const handleEditMovieClick = (movie: MovieItem) => {
     setEditingMovieId(movie.id);
+    setIsAddMovieOpen(true);
     setTitleEn(movie.title_en || movie.title);
     setTitleRu(movie.title_ru || movie.title);
     setCategoryEn(movie.category || "");
@@ -94,6 +119,7 @@ export function MovieManagerModal({
 
   const handleEditListClick = (list: MovieList) => {
     setEditingListId(list.id);
+    setIsAddListOpen(true);
     setListNameEn(list.name);
     setListNameRu(list.name_ru || list.name);
     setSelectedMovieIds(list.movieIds || []);
@@ -204,7 +230,11 @@ export function MovieManagerModal({
               <div className="flex items-center gap-2 mt-0.5">
                 <button
                   type="button"
-                  onClick={() => setActiveTab("movies")}
+                  onClick={() => {
+                    setActiveTab("movies");
+                    resetMovieForm();
+                    resetListForm();
+                  }}
                   className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md transition-all cursor-pointer ${
                     activeTab === "movies"
                       ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
@@ -215,7 +245,11 @@ export function MovieManagerModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("lists")}
+                  onClick={() => {
+                    setActiveTab("lists");
+                    resetMovieForm();
+                    resetListForm();
+                  }}
                   className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md transition-all cursor-pointer ${
                     activeTab === "lists"
                       ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
@@ -264,118 +298,131 @@ export function MovieManagerModal({
         {/* TAB 1: MOVIES LIBRARY */}
         {activeTab === "movies" && (
           <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Add / Edit Movie Form */}
-            <form onSubmit={handleMovieSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-rose-400" />
-                  {editingMovieId ? t("editMovie") : t("addMovie")}
-                </span>
+            {/* Add Movie Trigger Button (Visible when form is closed) */}
+            {!isAddMovieOpen && !editingMovieId && (
+              <button
+                type="button"
+                onClick={() => setIsAddMovieOpen(true)}
+                className="w-full mb-3 py-2.5 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-rose-500/40 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
+              >
+                <Plus className="w-4 h-4 text-rose-400" />
+                <span>{t("addMovie")}</span>
+              </button>
+            )}
 
-                {editingMovieId && (
-                  <button
+            {/* Add / Edit Movie Form (Shown on demand or during edit) */}
+            {(isAddMovieOpen || editingMovieId) && (
+              <form onSubmit={handleMovieSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+                    {editingMovieId ? t("editMovie") : t("addMovie")}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("titleEn")}</label>
+                    <input
+                      type="text"
+                      required={!titleRu}
+                      placeholder={t("titleEnPlaceholder")}
+                      value={titleEn}
+                      onChange={(e) => setTitleEn(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("titleRu")}</label>
+                    <input
+                      type="text"
+                      required={!titleEn}
+                      placeholder={t("titleRuPlaceholder")}
+                      value={titleRu}
+                      onChange={(e) => setTitleRu(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("mediaType")}</label>
+                    <select
+                      value={mediaType}
+                      onChange={(e) => setMediaType(e.target.value as MovieCategory)}
+                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 cursor-pointer"
+                    >
+                      <option value="movie">{t("catMovies")}</option>
+                      <option value="series">{t("catSeries")}</option>
+                      <option value="cartoon">{t("catCartoons")}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("categoryEn")}</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Sci-Fi / Action"
+                      value={categoryEn}
+                      onChange={(e) => setCategoryEn(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("categoryRu")}</label>
+                    <input
+                      type="text"
+                      placeholder="напр. Фантастика"
+                      value={categoryRu}
+                      onChange={(e) => setCategoryRu(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("releaseYear")}</label>
+                    <input
+                      type="number"
+                      placeholder="e.g. 2010"
+                      value={year}
+                      onChange={(e) => setYear(parseInt(e.target.value, 10))}
+                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex gap-2 mt-1">
+                  <input
+                    type="text"
+                    required
+                    placeholder={t("movieEmojisPlaceholder")}
+                    value={emojisInput}
+                    onChange={(e) => setEmojisInput(e.target.value)}
+                    className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono"
+                  />
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    {t("saveChanges")}
+                  </Button>
+                  <Button
+                    variant="secondary"
                     type="button"
                     onClick={resetMovieForm}
-                    className="text-[10px] text-zinc-400 hover:text-zinc-200 underline font-mono cursor-pointer"
+                    className="px-4 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
                   >
+                    <X className="w-4 h-4" />
                     {t("cancelEdit")}
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("titleEn")}</label>
-                  <input
-                    type="text"
-                    required={!titleRu}
-                    placeholder={t("titleEnPlaceholder")}
-                    value={titleEn}
-                    onChange={(e) => setTitleEn(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
-                  />
+                  </Button>
                 </div>
-
-                <div>
-                  <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("titleRu")}</label>
-                  <input
-                    type="text"
-                    required={!titleEn}
-                    placeholder={t("titleRuPlaceholder")}
-                    value={titleRu}
-                    onChange={(e) => setTitleRu(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("mediaType")}</label>
-                  <select
-                    value={mediaType}
-                    onChange={(e) => setMediaType(e.target.value as MovieCategory)}
-                    className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
-                  >
-                    <option value="movie">{t("catMovies")}</option>
-                    <option value="series">{t("catSeries")}</option>
-                    <option value="cartoon">{t("catCartoons")}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("categoryEn")}</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Sci-Fi / Action"
-                    value={categoryEn}
-                    onChange={(e) => setCategoryEn(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("categoryRu")}</label>
-                  <input
-                    type="text"
-                    placeholder="напр. Фантастика"
-                    value={categoryRu}
-                    onChange={(e) => setCategoryRu(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("releaseYear")}</label>
-                  <input
-                    type="number"
-                    placeholder="e.g. 2010"
-                    value={year}
-                    onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                    className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2 mt-1">
-                <input
-                  type="text"
-                  required
-                  placeholder={t("movieEmojisPlaceholder")}
-                  value={emojisInput}
-                  onChange={(e) => setEmojisInput(e.target.value)}
-                  className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono"
-                />
-                <Button
-                  variant="primary"
-                  type="submit"
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
-                >
-                  {editingMovieId ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                  {editingMovieId ? t("saveChanges") : t("addMovie")}
-                </Button>
-              </div>
-            </form>
+              </form>
+            )}
 
             {/* Movies List */}
             <div className="flex-1 overflow-y-auto pr-1 space-y-2 custom-scrollbar">
@@ -393,13 +440,8 @@ export function MovieManagerModal({
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-xs text-zinc-100">
-                          {m.title_en || m.title}
+                          {getBilingualText(m.title_en || m.title, m.title_ru, language)}
                         </span>
-                        {m.title_ru && (
-                          <span className="text-xs text-zinc-400 font-sans">
-                            / {m.title_ru}
-                          </span>
-                        )}
                         <span className="text-[10px] text-zinc-500 font-mono">({m.year})</span>
                         <span className="px-2 py-0.5 rounded-full bg-zinc-800 text-[10px] text-zinc-300 uppercase font-bold">
                           {m.type || 'movie'}
@@ -441,90 +483,104 @@ export function MovieManagerModal({
         {/* TAB 2: CUSTOM PLAYLISTS */}
         {activeTab === "lists" && (
           <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Playlist Form */}
-            <form onSubmit={handleListSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-                  <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
-                  {editingListId ? t("editList") : t("createList")}
-                </span>
+            {/* Create Playlist Trigger Button (Visible when form is closed) */}
+            {!isAddListOpen && !editingListId && (
+              <button
+                type="button"
+                onClick={() => setIsAddListOpen(true)}
+                className="w-full mb-3 py-2.5 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-rose-500/40 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
+              >
+                <Plus className="w-4 h-4 text-rose-400" />
+                <span>{t("createList")}</span>
+              </button>
+            )}
 
-                {editingListId && (
-                  <button
+            {/* Playlist Form (Shown on demand or during edit) */}
+            {(isAddListOpen || editingListId) && (
+              <form onSubmit={handleListSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+                    <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
+                    {editingListId ? t("editList") : t("createList")}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    required={!listNameRu}
+                    placeholder={t("listNamePlaceholder")}
+                    value={listNameEn}
+                    onChange={(e) => setListNameEn(e.target.value)}
+                    className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                  />
+                  <input
+                    type="text"
+                    required={!listNameEn}
+                    placeholder={t("listNameRuPlaceholder")}
+                    value={listNameRu}
+                    onChange={(e) => setListNameRu(e.target.value)}
+                    className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                  />
+                </div>
+
+                {/* Checkbox selector for movies */}
+                <div className="flex flex-col gap-1.5 mt-1">
+                  <span className="text-[10px] text-zinc-400 font-sans font-semibold">
+                    {t("selectMoviesForList")} ({selectedMovieIds.length} selected):
+                  </span>
+                  <div className="max-h-36 overflow-y-auto bg-zinc-950 border border-zinc-800 rounded-xl p-2 space-y-1.5 custom-scrollbar">
+                    {movies.map((m) => {
+                      const isChecked = selectedMovieIds.includes(m.id);
+                      return (
+                        <label
+                          key={m.id}
+                          onClick={() => toggleMovieInList(m.id)}
+                          className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-all ${
+                            isChecked
+                              ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
+                              : "bg-zinc-900/40 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {}}
+                              className="rounded border-zinc-700 text-rose-500 focus:ring-rose-500"
+                            />
+                            <span className="text-xs font-semibold text-zinc-200">
+                              {getBilingualText(m.title_en || m.title, m.title_ru, language)}
+                            </span>
+                          </div>
+                          <span className="text-base">{m.emojis.slice(0, 3).join("")}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 mt-1">
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    {t("saveChanges")}
+                  </Button>
+                  <Button
+                    variant="secondary"
                     type="button"
                     onClick={resetListForm}
-                    className="text-[10px] text-zinc-400 hover:text-zinc-200 underline font-mono cursor-pointer"
+                    className="px-4 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
                   >
+                    <X className="w-4 h-4" />
                     {t("cancelEdit")}
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input
-                  type="text"
-                  required={!listNameRu}
-                  placeholder={t("listNamePlaceholder")}
-                  value={listNameEn}
-                  onChange={(e) => setListNameEn(e.target.value)}
-                  className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
-                />
-                <input
-                  type="text"
-                  required={!listNameEn}
-                  placeholder={t("listNameRuPlaceholder")}
-                  value={listNameRu}
-                  onChange={(e) => setListNameRu(e.target.value)}
-                  className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
-                />
-              </div>
-
-              {/* Checkbox selector for movies */}
-              <div className="flex flex-col gap-1.5 mt-1">
-                <span className="text-[10px] text-zinc-400 font-sans font-semibold">
-                  {t("selectMoviesForList")} ({selectedMovieIds.length} selected):
-                </span>
-                <div className="max-h-36 overflow-y-auto bg-zinc-950 border border-zinc-800 rounded-xl p-2 space-y-1.5 custom-scrollbar">
-                  {movies.map((m) => {
-                    const isChecked = selectedMovieIds.includes(m.id);
-                    return (
-                      <label
-                        key={m.id}
-                        onClick={() => toggleMovieInList(m.id)}
-                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-all ${
-                          isChecked
-                            ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
-                            : "bg-zinc-900/40 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => {}}
-                            className="rounded border-zinc-700 text-rose-500 focus:ring-rose-500"
-                          />
-                          <span>{m.title_en || m.title}</span>
-                          {m.title_ru && <span className="text-[10px] text-zinc-500">({m.title_ru})</span>}
-                        </div>
-                        <span className="text-base">{m.emojis.slice(0, 3).join("")}</span>
-                      </label>
-                    );
-                  })}
+                  </Button>
                 </div>
-              </div>
-
-              <div className="flex justify-end mt-1">
-                <Button
-                  variant="primary"
-                  type="submit"
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
-                >
-                  <ListPlus className="w-4 h-4" />
-                  {editingListId ? t("saveChanges") : t("createList")}
-                </Button>
-              </div>
-            </form>
+              </form>
+            )}
 
             {/* Custom Playlists List */}
             <div className="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
@@ -540,13 +596,12 @@ export function MovieManagerModal({
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
                       <FolderHeart className="w-4 h-4 text-rose-400" />
-                      <span className="font-bold text-xs text-zinc-100">{list.name}</span>
-                      {list.name_ru && (
-                        <span className="text-xs text-zinc-400 font-sans">/ {list.name_ru}</span>
-                      )}
+                      <span className="font-bold text-xs text-zinc-100">
+                        {getBilingualText(list.name, list.name_ru, language)}
+                      </span>
                     </div>
                     <span className="text-[10px] font-mono text-zinc-500">
-                      {list.movieIds.length} movies in playlist
+                      {list.movieIds.length} {t("moviesInPlaylist")}
                     </span>
                   </div>
 

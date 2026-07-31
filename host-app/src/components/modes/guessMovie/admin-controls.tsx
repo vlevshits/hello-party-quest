@@ -6,24 +6,22 @@ import {
   CheckCircle2,
   XCircle,
   Settings,
-  Lock,
-  Trophy,
   HelpCircle,
   Timer,
-  Shuffle,
   Sparkles,
   FolderHeart
 } from "lucide-react";
 import { useGuessMovieMode } from "../../../modes/guessMovie";
 import { Button } from "../../ui/button/button";
 import { StatusBadge } from "../../ui/display/status-badge";
+import { Scoreboard } from "../../ui/display/scoreboard";
 import {
   GuessMovieStatus,
   GameStateSync,
   ButtonBox,
   MovieCategory
 } from "../../../modes/types";
-import { MovieManagerModal } from "../../MovieManager/movie-manager-modal";
+import { MovieManagerModal, getBilingualText } from "../../MovieManager/movie-manager-modal";
 
 interface GuessMovieAdminControlsProps {
   boxes?: ButtonBox[];
@@ -58,7 +56,6 @@ export function GuessMovieAdminControls({
     setSelectedListId,
     setTotalRounds,
     setSelectedCategory,
-    setRandomizeOrder,
     startMovieSession,
     exportMoviesToJson,
     importMoviesFromJson
@@ -78,8 +75,7 @@ export function GuessMovieAdminControls({
     teams,
     elapsedTimeMs,
     totalRounds,
-    selectedCategory,
-    randomizeOrder
+    selectedCategory
   } = gameState;
 
   const isActive =
@@ -125,7 +121,7 @@ export function GuessMovieAdminControls({
           <div>
             <h4 className="text-sm font-bold text-zinc-100">{t("modeGuessMovie")}</h4>
             <span className="text-[10px] text-zinc-500 font-mono">
-              {t("movieLabel")} {currentMovieIndex + 1} / {movies.length} ({allMovies.length} total)
+              {t("movieLabel")} {currentMovieIndex + 1} / {movies.length} ({allMovies.length} {t("totalLabel")})
             </span>
           </div>
         </div>
@@ -163,13 +159,15 @@ export function GuessMovieAdminControls({
             }
           />
 
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setIsManagerOpen(true)}
-            className="p-1.5 rounded-xl bg-zinc-950/60 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-all cursor-pointer"
-            title={t("manageMovies")}
+            className="gap-2 font-semibold text-xs cursor-pointer"
           >
-            <Settings className="w-4 h-4" />
-          </button>
+            <Settings className="w-4 h-4 text-rose-400" />
+            <span>{t("manageMovies")}</span>
+          </Button>
         </div>
       </div>
 
@@ -181,7 +179,7 @@ export function GuessMovieAdminControls({
             {t("sessionConfiguration")}
           </span>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Playlist Selector */}
             <div className="flex flex-col gap-1">
               <label className="text-[10px] text-zinc-500 font-mono flex items-center gap-1">
@@ -191,12 +189,12 @@ export function GuessMovieAdminControls({
               <select
                 value={selectedListId || "all"}
                 onChange={(e) => setSelectedListId(e.target.value === "all" ? null : e.target.value)}
-                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 cursor-pointer"
               >
                 <option value="all">{t("allMoviesList")}</option>
                 {customLists.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {language === "ru" && l.name_ru ? l.name_ru : l.name} ({l.movieIds.length})
+                    {getBilingualText(l.name, l.name_ru, language)} ({l.movieIds.length})
                   </option>
                 ))}
               </select>
@@ -208,7 +206,7 @@ export function GuessMovieAdminControls({
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value as MovieCategory)}
-                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 cursor-pointer"
               >
                 <option value="all">{t("catAll")}</option>
                 <option value="movie">{t("catMovies")}</option>
@@ -223,7 +221,7 @@ export function GuessMovieAdminControls({
               <select
                 value={totalRounds}
                 onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
-                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono"
+                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono cursor-pointer"
               >
                 <option value={5}>5 {t("rounds")}</option>
                 <option value={10}>10 {t("rounds")}</option>
@@ -232,30 +230,14 @@ export function GuessMovieAdminControls({
                 <option value={allMovies.length}>{t("catAll")} ({allMovies.length})</option>
               </select>
             </div>
-
-            {/* Random Order Toggle */}
-            <div className="flex flex-col justify-end">
-              <button
-                type="button"
-                onClick={() => setRandomizeOrder(!randomizeOrder)}
-                className={`flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                  randomizeOrder
-                    ? "bg-rose-500/20 border-rose-500/50 text-rose-300"
-                    : "bg-zinc-950 border-zinc-800 text-zinc-400"
-                }`}
-              >
-                <Shuffle className="w-3.5 h-3.5" />
-                <span>{t("randomizeOrder")}</span>
-              </button>
-            </div>
           </div>
 
           <Button
             variant="primary"
             onClick={startMovieSession}
-            className="w-full py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 cursor-pointer mt-1"
+            className="w-full py-2.5 flex items-center justify-center gap-2 cursor-pointer mt-1 font-bold text-xs"
           >
-            <Play className="w-4 h-4 fill-current" /> {t("startSession")}
+            <Play className="w-4 h-4 fill-current" /> {t("startGame")}
           </Button>
         </div>
       )}
@@ -339,9 +321,9 @@ export function GuessMovieAdminControls({
                 variant="primary"
                 onClick={nextMovie}
                 disabled={currentMovieIndex >= movies.length - 1}
-                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Play className="w-4 h-4" /> {t("nextMovie")}
+                <Play className="w-4 h-4 fill-current" /> {t("nextMovie")}
               </Button>
               <Button
                 variant="secondary"
@@ -355,58 +337,15 @@ export function GuessMovieAdminControls({
         </div>
       )}
 
-      {/* Scoreboard & Lockout Status Grid */}
-      <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans flex items-center gap-1.5">
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
-            {t("scoreboard")}
-          </span>
-
-          <button
-            onClick={resetGame}
-            className="text-[10px] text-zinc-500 hover:text-zinc-300 font-mono underline transition-colors cursor-pointer"
-          >
-            {t("resetGame")}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {Object.values(teams).map((team) => (
-            <div
-              key={team.id}
-              className={`p-3 rounded-xl border flex items-center justify-between transition-all ${
-                team.isLockedOut
-                  ? "bg-red-950/20 border-red-500/30 text-red-300 opacity-60"
-                  : activeTeamId === team.id
-                  ? "bg-amber-500/10 border-amber-500/50 text-amber-200"
-                  : "bg-zinc-950/60 border-zinc-800/80 text-zinc-300"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {team.isLockedOut ? (
-                  <Lock className="w-3.5 h-3.5 text-red-400" />
-                ) : (
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                )}
-                <span className="text-xs font-semibold">{team.name}</span>
-                <span className="text-[10px] font-mono text-zinc-500">[{team.buttonKey}]</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {team.isLockedOut && (
-                  <span className="text-[9px] uppercase font-bold text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded-full border border-red-500/20">
-                    {t("lockedOut")}
-                  </span>
-                )}
-                <span className="text-sm font-mono font-bold text-rose-400">
-                  {team.score} {t("points")}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Scoreboard Block (Only displayed after game starts and until reset) */}
+      {status !== GuessMovieStatus.Idle && (
+        <Scoreboard
+          teams={Object.values(teams)}
+          activeTeamId={activeTeamId}
+          t={t}
+          onResetGame={resetGame}
+        />
+      )}
 
       {/* Movie Manager Modal */}
       <MovieManagerModal
@@ -423,6 +362,7 @@ export function GuessMovieAdminControls({
         onExportJson={exportMoviesToJson}
         onImportJson={importMoviesFromJson}
         t={t}
+        language={language}
       />
     </div>
   );
