@@ -155,7 +155,7 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
 
       <div className="flex items-center gap-2">
         {simonPhase === "idle" || roundStatus === RoundStatus.Finished ? (
-          <Button variant="primary" onClick={startSimonRound} className="flex-1">
+          <Button variant="primary" onClick={startSimonRound} disabled={boxes.length === 0} className="flex-1">
             <Play className="w-4 h-4 fill-current" />{" "}
             {roundResult === "SUCCESS" ? t("nextStageBtn") : t("startRound")}
           </Button>

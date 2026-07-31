@@ -86,7 +86,7 @@ export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange, onGa
 
       <div className="flex items-center gap-2">
         {ffPhase === "idle" || ffPhase === "finished" ? (
-          <Button variant="primary" onClick={startFastestFinger} className="flex-1">
+          <Button variant="primary" onClick={startFastestFinger} disabled={boxes.length === 0} className="flex-1">
             <Play className="w-4 h-4 fill-current" /> {t("startRound")}
           </Button>
         ) : (

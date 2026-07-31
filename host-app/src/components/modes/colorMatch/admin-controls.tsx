@@ -103,7 +103,7 @@ export function ColorMatchAdminControls({
 
       <div className="flex items-center gap-2">
         {roundStatus === RoundStatus.Idle && (
-          <Button variant="primary" onClick={startRound} className="flex-1">
+          <Button variant="primary" onClick={startRound} disabled={boxes.length === 0} className="flex-1">
             <Play className="w-4 h-4 fill-current" /> {t("startRound")}
           </Button>
         )}

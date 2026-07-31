@@ -51,6 +51,7 @@ const translations = {
     activeNodes: "Active Nodes: ",
     awaitingConnections: "Awaiting Device Connections",
     noBoxesRegistered: "No boxes are registered. Press any physical button box to pair and register it dynamically over the air.",
+    connectDevicesToStart: "Connect physical buttons or enable Test Mode to start the game.",
 
     // DeviceCard
     boxHardwareId: "Hardware ID: ",
@@ -348,6 +349,7 @@ const translations = {
     activeNodes: "Активные узлы: ",
     awaitingConnections: "Ожидание подключения устройств",
     noBoxesRegistered: "Нет зарегистрированных пультов. Нажмите кнопку на любом физическом беспроводном пульте, чтобы зарегистрировать его в реальном времени.",
+    connectDevicesToStart: "Для начала игры подключите физические пульты или включите Тестовый режим.",
 
     // DeviceCard
     boxHardwareId: "Аппаратный ID: ",

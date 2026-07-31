@@ -234,6 +234,7 @@ export function GuessMovieAdminControls({
           <Button
             variant="primary"
             onClick={startMovieSession}
+            disabled={boxes.length === 0}
             className="w-full py-2.5 flex items-center justify-center gap-2 cursor-pointer mt-1 font-bold text-xs"
           >
             <Play className="w-4 h-4 fill-current" /> {t("startGame")}

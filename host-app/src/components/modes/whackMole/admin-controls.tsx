@@ -105,7 +105,7 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameSt
 
         <div className="flex items-center gap-2">
           {!isRunning ? (
-            <Button variant="primary" onClick={startWhackMole} className="flex-1">
+            <Button variant="primary" onClick={startWhackMole} disabled={boxes.length === 0} className="flex-1">
               <Play className="w-4 h-4 fill-current" /> {t("startRound")}
             </Button>
           ) : (

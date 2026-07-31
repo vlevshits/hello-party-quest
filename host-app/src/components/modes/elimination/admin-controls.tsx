@@ -105,7 +105,7 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
           </Button>
         ) : ffPhase === "idle" || ffPhase === "finished" ? (
           <>
-            <Button variant="primary" onClick={startRound} className="flex-1">
+            <Button variant="primary" onClick={startRound} disabled={boxes.length === 0} className="flex-1">
               <Play className="w-4 h-4 fill-current" /> {elimRound === 0 ? t("startRound") : t("elimNextRoundBtn")}
             </Button>
             {elimRound > 0 && (

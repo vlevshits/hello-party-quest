@@ -1,3 +1,4 @@
+import { AlertCircle } from "lucide-react";
 import { ButtonBox, OperatingMode, GameStateSync } from "../modes/types";
 import { cn } from "../lib/utils";
 import { AdminControls as SimpleControls } from "./modes/simple/admin-controls";
@@ -80,6 +81,13 @@ export function RoundControlCenter({
           {t("roundControl")}
         </span>
       </div>
+
+      {boxes.length === 0 && mode !== OperatingMode.Simple && (
+        <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center gap-2.5 text-xs text-amber-300 font-medium">
+          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>{t("connectDevicesToStart")}</span>
+        </div>
+      )}
       {mode === OperatingMode.Simple && (
         <SimpleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
       )}
