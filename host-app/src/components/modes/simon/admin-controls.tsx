@@ -93,6 +93,7 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
           max={10}
           label={t("simonStartSteps")}
           disabled={simonPhase !== "idle"}
+          variant="violet"
         />
 
         <div className="flex flex-col gap-1 justify-center">
@@ -111,7 +112,7 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
           <MonospaceReadout
             label={t("simonSequence")}
             value={`${simonCurrentStep + 1} / ${simonSequence.length}`}
-            variant="sky"
+            variant="violet"
             size="sm"
           />
         </div>

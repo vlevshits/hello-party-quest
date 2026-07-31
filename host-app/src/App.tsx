@@ -87,6 +87,9 @@ function App() {
           t={t}
           isTestMode={isTestMode}
           setIsTestMode={setIsTestMode}
+          boxes={buttonBox.boxes}
+          onTurnOffAll={buttonBox.turnOffAllStandbyColors}
+          onApplyPalette={buttonBox.applyPaletteToAllBoxes}
         />
 
         <div className="flex flex-col flex-1 h-full min-w-0 overflow-hidden">

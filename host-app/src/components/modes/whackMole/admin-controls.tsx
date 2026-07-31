@@ -72,6 +72,7 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameSt
           max={50}
           label={t("targetScore")}
           disabled={isRunning}
+          variant="emerald"
         />
         <Stepper
           value={moleTimeLimit}
@@ -82,6 +83,7 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameSt
           label={t("timeLimit")}
           unit="s"
           disabled={isRunning}
+          variant="emerald"
         />
         <Stepper
           value={moleInterval}
@@ -92,6 +94,7 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameSt
           label={t("moleInterval")}
           unit="s"
           disabled={isRunning}
+          variant="emerald"
         />
       </div>
 
@@ -100,7 +103,7 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameSt
           <div className="flex justify-between items-center bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
             <MonospaceReadout label={t("score")} value={moleScore} variant="emerald" size="md" />
             <MonospaceReadout label={t("misses")} value={moleMisses} variant="red" size="md" />
-            <MonospaceReadout label={t("timeRemaining")} value={`${moleTimeRemaining}s`} variant="sky" size="md" />
+            <MonospaceReadout label={t("timeRemaining")} value={`${moleTimeRemaining}s`} variant="emerald" size="md" />
           </div>
           <Progress value={moleScore} max={moleScoreLimit} variant="emerald" />
         </div>

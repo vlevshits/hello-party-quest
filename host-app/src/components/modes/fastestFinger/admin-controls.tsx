@@ -76,7 +76,7 @@ export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange, onGa
       {ffReactionMs !== null && ffReactionMs !== undefined && (
         <div className="p-3 bg-zinc-950/80 rounded-xl border border-zinc-900 flex items-center justify-between">
           <span className="text-xs text-zinc-400 font-sans">{t("reactionTime")}</span>
-          <MonospaceReadout value={ffReactionMs} unit="ms" variant="amber" size="lg" />
+          <MonospaceReadout value={ffReactionMs} unit="ms" variant="yellow" size="lg" />
         </div>
       )}
 

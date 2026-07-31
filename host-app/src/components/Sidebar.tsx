@@ -1,6 +1,8 @@
 import { SidebarHeader } from "./Sidebar/sidebar-header";
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
+import { SidebarStandbySection } from "./Sidebar/sidebar-standby-section";
 import { Language } from "../hooks/useI18n";
+import { ButtonBox } from "../modes/types";
 
 interface SidebarProps {
   ports: string[];
@@ -16,6 +18,9 @@ interface SidebarProps {
   t: (key: any) => string;
   isTestMode: boolean;
   setIsTestMode: (val: boolean) => void;
+  boxes?: ButtonBox[];
+  onTurnOffAll?: () => void;
+  onApplyPalette?: (colors: string[]) => void;
 }
 
 export function Sidebar({
@@ -32,6 +37,9 @@ export function Sidebar({
   t,
   isTestMode,
   setIsTestMode,
+  boxes = [],
+  onTurnOffAll = () => {},
+  onApplyPalette = () => {},
 }: SidebarProps) {
   return (
     <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar">
@@ -52,6 +60,15 @@ export function Sidebar({
         t={t}
         isTestMode={isTestMode}
         setIsTestMode={setIsTestMode}
+      />
+
+      <hr className="border-zinc-800" />
+
+      <SidebarStandbySection
+        boxes={boxes}
+        onTurnOffAll={onTurnOffAll}
+        onApplyPalette={onApplyPalette}
+        t={t}
       />
     </aside>
   );

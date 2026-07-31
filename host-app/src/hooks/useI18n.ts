@@ -21,6 +21,12 @@ const translations = {
     receiverMacLabel: "Receiver MAC:",
     liveSerialConsole: "Live Serial Console",
     verboseLogs: "Verbose logs",
+    standbyLighting: "Button Backlight",
+    turnOffLeds: "Turn Off Backlight",
+    applyPalette: "Color Palettes",
+    paletteNeon: "RGB Neon",
+    paletteSunset: "Sunset",
+    paletteAurora: "Aurora",
 
     // Accessibility
     accessibilityTitle: "Accessibility Permissions Required",
@@ -298,6 +304,12 @@ const translations = {
     receiverMacLabel: "MAC-адрес приемника:",
     liveSerialConsole: "Консоль последовательного порта",
     verboseLogs: "Подробные логи",
+    standbyLighting: "Подсветка кнопок",
+    turnOffLeds: "Выключить подсветку",
+    applyPalette: "Цветовые палитры",
+    paletteNeon: "RGB Неон",
+    paletteSunset: "Закат",
+    paletteAurora: "Аврора",
 
     // Accessibility
     accessibilityTitle: "Требуются разрешения доступности",

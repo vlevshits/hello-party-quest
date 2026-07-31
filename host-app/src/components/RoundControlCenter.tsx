@@ -1,4 +1,5 @@
 import { ButtonBox, OperatingMode, GameStateSync } from "../modes/types";
+import { cn } from "../lib/utils";
 import { AdminControls as SimpleControls } from "./modes/simple/admin-controls";
 import { AdminControls as FirstWinControls } from "./modes/firstWin/admin-controls";
 import { AdminControls as PressAllControls } from "./modes/pressAll/admin-controls";
@@ -19,6 +20,49 @@ interface RoundControlCenterProps {
   onGameStateChange?: (state: GameStateSync) => void;
 }
 
+const MODE_ACCENT_STYLES: Record<OperatingMode, { border: string; glow: string }> = {
+  [OperatingMode.Simple]: {
+    border: "border-amber-500/30 hover:border-amber-500/50",
+    glow: "shadow-amber-950/20"
+  },
+  [OperatingMode.FirstWin]: {
+    border: "border-green-500/30 hover:border-green-500/50",
+    glow: "shadow-green-950/20"
+  },
+  [OperatingMode.PressAll]: {
+    border: "border-sky-500/30 hover:border-sky-500/50",
+    glow: "shadow-sky-950/20"
+  },
+  [OperatingMode.ColorMatch]: {
+    border: "border-pink-500/30 hover:border-pink-500/50",
+    glow: "shadow-pink-950/20"
+  },
+  [OperatingMode.Simon]: {
+    border: "border-violet-500/30 hover:border-violet-500/50",
+    glow: "shadow-violet-950/20"
+  },
+  [OperatingMode.HotPotato]: {
+    border: "border-orange-500/30 hover:border-orange-500/50",
+    glow: "shadow-orange-950/20"
+  },
+  [OperatingMode.FastestFinger]: {
+    border: "border-yellow-500/30 hover:border-yellow-500/50",
+    glow: "shadow-yellow-950/20"
+  },
+  [OperatingMode.WhackMole]: {
+    border: "border-emerald-500/30 hover:border-emerald-500/50",
+    glow: "shadow-emerald-950/20"
+  },
+  [OperatingMode.Elimination]: {
+    border: "border-red-500/30 hover:border-red-500/50",
+    glow: "shadow-red-950/20"
+  },
+  [OperatingMode.GuessMovie]: {
+    border: "border-rose-500/30 hover:border-rose-500/50",
+    glow: "shadow-rose-950/20"
+  },
+};
+
 export function RoundControlCenter({
   mode,
   boxes,
@@ -27,8 +71,10 @@ export function RoundControlCenter({
   onRoundActiveChange,
   onGameStateChange,
 }: RoundControlCenterProps) {
+  const accent = MODE_ACCENT_STYLES[mode] || MODE_ACCENT_STYLES[OperatingMode.Simple];
+
   return (
-    <section className="mb-6 bg-zinc-900/30 border border-zinc-800/80 backdrop-blur-md rounded-3xl p-5 shadow-xl shadow-black/40 transition-all">
+    <section className={cn("mb-6 bg-zinc-900/30 border backdrop-blur-md rounded-3xl p-5 shadow-xl transition-all duration-300", accent.border, accent.glow)}>
       <div className="mb-3 flex items-center justify-between">
         <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
           {t("roundControl")}

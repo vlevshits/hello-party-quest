@@ -85,7 +85,7 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
       </div>
 
       <div className="flex items-center justify-between p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">
-        <MonospaceReadout label={t("pressedThisRound")} value={`${pressedCount}/${activeCount}`} variant="sky" size="sm" />
+        <MonospaceReadout label={t("pressedThisRound")} value={`${pressedCount}/${activeCount}`} variant="red" size="sm" />
         <MonospaceReadout
           label={t("eliminatedTotal")}
           value={`${elimEliminatedIds.length}/${totalPlayers}`}

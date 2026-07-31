@@ -187,6 +187,32 @@ export function useButtonBox() {
     setBoxes((prev) => prev.filter((b) => b.id !== boxId));
   }, []);
 
+  const turnOffAllStandbyColors = useCallback(async () => {
+    setBoxes((prev) =>
+      prev.map((b) => ({ ...b, color: "#000000" }))
+    );
+    for (const box of boxes) {
+      await serialReceiver.setHexColor(box.id, "#000000").catch(console.error);
+    }
+  }, [boxes]);
+
+  const applyPaletteToAllBoxes = useCallback(async (paletteColors: string[]) => {
+    if (paletteColors.length === 0 || boxes.length === 0) return;
+
+    setBoxes((prev) =>
+      prev.map((box, index) => {
+        const color = paletteColors[index % paletteColors.length];
+        return { ...box, color };
+      })
+    );
+
+    for (let i = 0; i < boxes.length; i++) {
+      const box = boxes[i];
+      const color = paletteColors[i % paletteColors.length];
+      await serialReceiver.setHexColor(box.id, color).catch(console.error);
+    }
+  }, [boxes]);
+
   const resetAllDevices = useCallback(async () => {
     await serialReceiver.resetAllDevices();
     setBoxes([]);
@@ -198,6 +224,8 @@ export function useButtonBox() {
     hotkeys,
     handleColorChange,
     reapplyStandbyColors,
+    turnOffAllStandbyColors,
+    applyPaletteToAllBoxes,
     toggleLock,
     saveHotkey,
     unregisterDevice,

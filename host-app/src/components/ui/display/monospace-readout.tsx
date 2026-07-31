@@ -5,7 +5,7 @@ export interface MonospaceReadoutProps extends React.HTMLAttributes<HTMLSpanElem
   value: string | number;
   label?: string;
   unit?: string;
-  variant?: "sky" | "amber" | "emerald" | "violet" | "red" | "zinc" | "orange";
+  variant?: "sky" | "amber" | "emerald" | "violet" | "red" | "zinc" | "orange" | "yellow" | "green" | "pink" | "rose";
   size?: "sm" | "md" | "lg" | "xl";
 }
 
@@ -25,6 +25,10 @@ export function MonospaceReadout({
     violet: "text-violet-400",
     red: "text-red-400",
     orange: "text-orange-400",
+    yellow: "text-yellow-400",
+    green: "text-green-400",
+    pink: "text-pink-400",
+    rose: "text-rose-400",
     zinc: "text-zinc-300",
   };
 

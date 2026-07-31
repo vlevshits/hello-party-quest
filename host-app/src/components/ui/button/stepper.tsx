@@ -10,8 +10,23 @@ export interface StepperProps {
   unit?: string;
   label?: string;
   className?: string;
+  valueClassName?: string;
+  variant?: "sky" | "amber" | "green" | "pink" | "violet" | "orange" | "yellow" | "emerald" | "red" | "rose";
   disabled?: boolean;
 }
+
+const variantColors = {
+  amber: "text-amber-400",
+  green: "text-green-400",
+  sky: "text-sky-400",
+  pink: "text-pink-400",
+  violet: "text-violet-400",
+  orange: "text-orange-400",
+  yellow: "text-yellow-400",
+  emerald: "text-emerald-400",
+  red: "text-red-400",
+  rose: "text-rose-400",
+};
 
 export function Stepper({
   value,
@@ -22,6 +37,8 @@ export function Stepper({
   unit,
   label,
   className,
+  valueClassName,
+  variant,
   disabled = false,
 }: StepperProps) {
   const handleDecrement = () => {
@@ -54,7 +71,7 @@ export function Stepper({
           <Minus className="w-3.5 h-3.5" />
         </button>
 
-        <span className="flex-1 text-center font-mono text-xs font-bold text-sky-400 px-1">
+        <span className={cn("flex-1 text-center font-mono text-xs font-bold px-1", valueClassName || (variant ? variantColors[variant] : "text-zinc-200"))}>
           {value}
           {unit ? <span className="text-[10px] text-zinc-500 font-sans ml-1">{unit}</span> : ""}
         </span>
