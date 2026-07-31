@@ -27,6 +27,18 @@ const translations = {
     paletteNeon: "RGB Neon",
     paletteSunset: "Sunset",
     paletteAurora: "Aurora",
+    buttonNaming: "Button Naming",
+    gameFormat: "Game Format",
+    teamGame: "Teams",
+    singleGame: "Solo",
+    teamGameDesc: "Plural names (e.g. Moon Foxes)",
+    singleGameDesc: "Singular names (e.g. Lilac Bear)",
+    regenerateNames: "Regenerate Names",
+    editName: "Edit Name",
+    saveName: "Save",
+    receiverId: "Box Hardware ID: ",
+    ordinalPrefix: "#",
+
 
     // Accessibility
     accessibilityTitle: "Accessibility Permissions Required",
@@ -41,13 +53,13 @@ const translations = {
     noBoxesRegistered: "No boxes are registered. Press any physical button box to pair and register it dynamically over the air.",
 
     // DeviceCard
-    boxHardwareId: "Box Hardware ID: ",
+    boxHardwareId: "Hardware ID: ",
     lockStatus: "Status:",
     locked: "Locked",
     enabled: "Enabled",
     lastBroadcast: "Last Broadcast:",
     idleColor: "Idle color",
-    macroAction: "Macro Action",
+    macroAction: "Hotkey Shortcut",
     pressHotkey: "Press hotkey...",
     save: "Save",
     recordKey: "Record Key",
@@ -311,6 +323,18 @@ const translations = {
     paletteNeon: "RGB Неон",
     paletteSunset: "Закат",
     paletteAurora: "Аврора",
+    buttonNaming: "Именование кнопок",
+    gameFormat: "Формат игры",
+    teamGame: "Командная",
+    singleGame: "Одиночная",
+    teamGameDesc: "Множественное число (напр. Лунные лисы)",
+    singleGameDesc: "Единственное число (напр. Сиреневый медведь)",
+    regenerateNames: "Перегенерировать имена",
+    editName: "Изменить имя",
+    saveName: "Сохранить",
+    receiverId: "Аппаратный ID: ",
+    ordinalPrefix: "№",
+
 
     // Accessibility
     accessibilityTitle: "Требуются разрешения доступности",
@@ -325,15 +349,15 @@ const translations = {
     noBoxesRegistered: "Нет зарегистрированных пультов. Нажмите кнопку на любом физическом беспроводном пульте, чтобы зарегистрировать его в реальном времени.",
 
     // DeviceCard
-    boxHardwareId: "Аппаратный ID пульта: ",
+    boxHardwareId: "Аппаратный ID: ",
     lockStatus: "Статус:",
     locked: "Заблокирован",
     enabled: "Активен",
     lastBroadcast: "Последняя передача:",
     idleColor: "Цвет ожидания",
-    macroAction: "Макро-действие",
+    macroAction: "Горячая клавиша",
     pressHotkey: "Нажмите клавишу...",
-    save: "Сохр.",
+    save: "Сохранить",
     recordKey: "Записать кнопку",
     unlockBox: "Разблокировать",
     lockMacro: "Заблокировать",

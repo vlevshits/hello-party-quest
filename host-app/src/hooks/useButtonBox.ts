@@ -1,12 +1,34 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { serialReceiver } from "../services/serialReceiver";
 import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
+import { NamingMode } from "../types/enums";
+import { generateRandomButtonName, regenerateAllButtonNames } from "../lib/nameGenerator";
+import { Language } from "./useI18n";
 
-export function useButtonBox() {
+export function useButtonBox(language: Language = "ru") {
   const [boxes, setBoxes] = useState<ButtonBox[]>([]);
   const [hotkeys, setHotkeys] = useState<Record<number, string>>({});
   const [mode, setMode] = useState<OperatingMode>(OperatingMode.Simple);
+  const [namingMode, setNamingModeState] = useState<NamingMode>(() => {
+    const saved = localStorage.getItem("quest_hub_naming_mode");
+    return saved === NamingMode.Single ? NamingMode.Single : NamingMode.Team;
+  });
+
+  const langRef = useRef(language);
+  useEffect(() => {
+    langRef.current = language;
+  }, [language]);
+
+  const namingModeRef = useRef(namingMode);
+  useEffect(() => {
+    namingModeRef.current = namingMode;
+  }, [namingMode]);
+
+  const setNamingMode = useCallback((newMode: NamingMode) => {
+    setNamingModeState(newMode);
+    localStorage.setItem("quest_hub_naming_mode", newMode);
+  }, []);
 
   const loadHotkeys = useCallback(async () => {
     try {
@@ -17,6 +39,19 @@ export function useButtonBox() {
     } catch (e: any) {
       console.error("Failed to load hotkeys:", e);
     }
+  }, []);
+
+  const renameBox = useCallback((boxId: number, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setBoxes((prev) =>
+      prev.map((b) => (b.id === boxId ? { ...b, name: trimmed } : b))
+    );
+  }, []);
+
+  const regenerateButtonNames = useCallback((overrideMode?: NamingMode) => {
+    const targetMode = overrideMode || namingModeRef.current;
+    setBoxes((prev) => regenerateAllButtonNames(prev, targetMode, langRef.current));
   }, []);
 
   useEffect(() => {
@@ -35,11 +70,17 @@ export function useButtonBox() {
         setBoxes((prev) => {
           const exists = prev.some((b) => b.id === box_id);
           if (!exists) {
+            const usedNames = new Set(prev.map((b) => b.name));
+            const randomName = generateRandomButtonName(
+              namingModeRef.current,
+              langRef.current,
+              usedNames
+            );
             return [
               ...prev,
               {
                 id: box_id,
-                name: `Button Box ${box_id}`,
+                name: randomName,
                 color: "#007acc",
                 isLocked: status === BoxEventStatus.Locked || status === BoxEventStatus.Success,
                 lastEvent: status,
@@ -87,11 +128,17 @@ export function useButtonBox() {
               setBoxes((prev) => {
                 const exists = prev.some((box) => box.id === boxId);
                 if (!exists) {
+                  const usedNames = new Set(prev.map((b) => b.name));
+                  const randomName = generateRandomButtonName(
+                    namingModeRef.current,
+                    langRef.current,
+                    usedNames
+                  );
                   return [
                     ...prev,
                     {
                       id: boxId,
-                      name: `Button Box ${boxId}`,
+                      name: randomName,
                       color: hexColor,
                       isLocked: false,
                       lastEvent: BoxEventStatus.Idle,
@@ -99,7 +146,6 @@ export function useButtonBox() {
                     }
                   ];
                 }
-                // Do not overwrite standby color for existing boxes when mode logic triggers color updates
                 return prev;
               });
             }
@@ -232,6 +278,10 @@ export function useButtonBox() {
     resetAllDevices,
     mode,
     setMode,
-    handleModeChange
+    handleModeChange,
+    namingMode,
+    setNamingMode,
+    renameBox,
+    regenerateButtonNames
   };
 }

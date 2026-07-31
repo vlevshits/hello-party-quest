@@ -9,10 +9,12 @@ import { DeviceCardConfig } from "./DeviceCard/device-card-config";
 
 interface DeviceCardProps {
   box: ButtonBox;
+  ordinal: number;
   hotkey: string;
   onColorChange: (boxId: number, hexColor: string) => void;
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
+  onRenameBox?: (boxId: number, newName: string) => void;
   t: (key: any) => string;
   language?: "en" | "ru";
   mode: OperatingMode;
@@ -31,10 +33,12 @@ interface DeviceCardProps {
 
 export function DeviceCard({
   box,
+  ordinal,
   hotkey,
   onColorChange,
   onToggleLock,
   onSaveHotkey,
+  onRenameBox,
   t,
   language,
   mode,
@@ -63,10 +67,7 @@ export function DeviceCard({
     }
   }, [box.lastEventTime, box.lastEvent]);
 
-  const displayName =
-    box.id === 1 && box.name === "Default Box 1"
-      ? t("defaultBoxName")
-      : `${t("buttonBoxPrefix")} ${box.id}`;
+  const displayName = box.name || `${t("buttonBoxPrefix")} ${box.id}`;
 
   const isMole = mode === OperatingMode.WhackMole && roundStatus === RoundStatus.Active && moleBoxId === box.id;
 
@@ -103,10 +104,12 @@ export function DeviceCard({
       <DeviceCardHeader
         displayName={displayName}
         boxId={box.id}
+        ordinal={ordinal}
         isWinner={isWinner}
         isSuccess={isSuccess}
         assignedColor={assignedColor}
         onUnregister={onUnregister}
+        onRenameBox={onRenameBox}
         t={t}
       />
 
@@ -170,4 +173,3 @@ export function DeviceCard({
     </GlassCard>
   );
 }
-

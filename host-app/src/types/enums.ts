@@ -61,3 +61,9 @@ export enum FastestFingerPhase {
   Active   = "active",
   Finished = "finished"
 }
+
+export enum NamingMode {
+  Team   = "team",
+  Single = "single"
+}
+

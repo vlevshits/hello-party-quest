@@ -16,8 +16,9 @@ function App() {
   const params = new URLSearchParams(window.location.search);
   const isProjector = params.get("view") === "projector";
 
+  const { language, setLanguage, t } = useI18n();
   const connection = useSerialConnection();
-  const buttonBox = useButtonBox();
+  const buttonBox = useButtonBox(language);
   const accessibility = useAccessibilityPermission();
   const [gameState, setGameState] = useState<GameStateSync>({});
   const [isTestMode, setIsTestModeState] = useState<boolean>(() => {
@@ -45,8 +46,6 @@ function App() {
     gameState,
     setGameState
   });
-
-  const { language, setLanguage, t } = useI18n();
 
   const handleGameStateChange = useCallback((newState: GameStateSync) => {
     setGameState((prev) => ({ ...prev, ...newState }));
@@ -90,6 +89,9 @@ function App() {
           boxes={buttonBox.boxes}
           onTurnOffAll={buttonBox.turnOffAllStandbyColors}
           onApplyPalette={buttonBox.applyPaletteToAllBoxes}
+          namingMode={buttonBox.namingMode}
+          onNamingModeChange={buttonBox.setNamingMode}
+          onRegenerateNames={() => buttonBox.regenerateButtonNames()}
         />
 
         <div className="flex flex-col flex-1 h-full min-w-0 overflow-hidden">
@@ -106,6 +108,7 @@ function App() {
             onColorChange={buttonBox.handleColorChange}
             onToggleLock={buttonBox.toggleLock}
             onSaveHotkey={buttonBox.saveHotkey}
+            onRenameBox={buttonBox.renameBox}
             unregisterDevice={buttonBox.unregisterDevice}
             onResetAllDevices={buttonBox.resetAllDevices}
             t={t}

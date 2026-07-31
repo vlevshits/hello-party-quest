@@ -14,6 +14,7 @@ interface DeviceGridProps {
   onColorChange: (boxId: number, hexColor: string) => void;
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
+  onRenameBox?: (boxId: number, newName: string) => void;
   unregisterDevice: (boxId: number) => void;
   onResetAllDevices?: () => void;
   t: (key: any) => string;
@@ -40,6 +41,7 @@ export function DeviceGrid({
   onColorChange,
   onToggleLock,
   onSaveHotkey,
+  onRenameBox,
   unregisterDevice,
   onResetAllDevices,
   t,
@@ -138,14 +140,16 @@ export function DeviceGrid({
         </div>
       ) : (
         <Grid cols={3}>
-          {boxes.map((box) => (
+          {boxes.map((box, index) => (
             <DeviceCard
               key={box.id}
               box={box}
+              ordinal={index + 1}
               hotkey={hotkeys[box.id] || ""}
               onColorChange={onColorChange}
               onToggleLock={onToggleLock}
               onSaveHotkey={onSaveHotkey}
+              onRenameBox={onRenameBox}
               t={t}
               language={language}
               mode={mode}

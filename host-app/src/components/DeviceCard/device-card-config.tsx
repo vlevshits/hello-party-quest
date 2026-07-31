@@ -42,6 +42,7 @@ export function DeviceCardConfig({
           onSave={(hk) => onSaveHotkey(boxId, hk)}
           placeholder={t("pressHotkey")}
           saveText={t("save")}
+          cancelText={t("cancel")}
           recordText={boxId <= 9 ? String(boxId) : t("recordKey")}
         />
       </div>

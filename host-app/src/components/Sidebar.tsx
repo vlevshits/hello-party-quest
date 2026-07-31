@@ -1,8 +1,10 @@
 import { SidebarHeader } from "./Sidebar/sidebar-header";
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
 import { SidebarStandbySection } from "./Sidebar/sidebar-standby-section";
+import { SidebarNamingSection } from "./Sidebar/sidebar-naming-section";
 import { Language } from "../hooks/useI18n";
 import { ButtonBox } from "../modes/types";
+import { NamingMode } from "../types/enums";
 
 interface SidebarProps {
   ports: string[];
@@ -21,6 +23,9 @@ interface SidebarProps {
   boxes?: ButtonBox[];
   onTurnOffAll?: () => void;
   onApplyPalette?: (colors: string[]) => void;
+  namingMode?: NamingMode;
+  onNamingModeChange?: (mode: NamingMode) => void;
+  onRegenerateNames?: () => void;
 }
 
 export function Sidebar({
@@ -40,6 +45,9 @@ export function Sidebar({
   boxes = [],
   onTurnOffAll = () => {},
   onApplyPalette = () => {},
+  namingMode = NamingMode.Team,
+  onNamingModeChange = () => {},
+  onRegenerateNames = () => {},
 }: SidebarProps) {
   return (
     <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar">
@@ -60,6 +68,16 @@ export function Sidebar({
         t={t}
         isTestMode={isTestMode}
         setIsTestMode={setIsTestMode}
+      />
+
+      <hr className="border-zinc-800" />
+
+      <SidebarNamingSection
+        namingMode={namingMode}
+        onNamingModeChange={onNamingModeChange}
+        onRegenerateNames={onRegenerateNames}
+        hasBoxes={boxes.length > 0}
+        t={t}
       />
 
       <hr className="border-zinc-800" />
