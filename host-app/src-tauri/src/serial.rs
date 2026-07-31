@@ -192,7 +192,7 @@ fn handle_serial_line(line: &str, app_handle: &AppHandle) {
                         // Check accessibility permissions first to avoid SIGABRT/crashes on macOS
                         if !has_accessibility_permission() {
                             let _ = app_handle.emit("serial-rx",
-                                "ERROR: Keystroke emulation skipped. Quest Hub lacks Accessibility permissions. Please grant them in System Settings."
+                                "ERROR: Keystroke emulation skipped. Hello Party Quest lacks Accessibility permissions. Please grant them in System Settings."
                             );
                             return;
                         }

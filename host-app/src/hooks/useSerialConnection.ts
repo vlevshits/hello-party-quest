@@ -16,7 +16,7 @@ export function useSerialConnection() {
   }, [showRawLogs]);
 
   const [logs, setLogs] = useState<string[]>([
-    "System: Welcome to Quest Hub.",
+    "System: Welcome to Hello Party Quest.",
     "System: Ready to scan serial ports."
   ]);
 

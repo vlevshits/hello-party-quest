@@ -24,7 +24,7 @@ async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
             "projector",
             tauri::WebviewUrl::App("index.html?view=projector".into())
         )
-        .title("Quest Hub - Projector Screen")
+        .title("Hello Party Quest - Projector Screen")
         .inner_size(1024.0, 768.0)
         .build()
         .map_err(|e| e.to_string())?;
@@ -68,7 +68,7 @@ pub fn run() {
         ])
         .setup(|app| {
             // Create menu items for the system tray
-            let quit_i = MenuItem::with_id(app, "quit", "Quit Quest Hub", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Quit Hello Party Quest", true, None::<&str>)?;
             let show_i = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
 

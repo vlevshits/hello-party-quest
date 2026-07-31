@@ -199,7 +199,7 @@ export function ProjectorView(props: ProjectorViewProps) {
 
       {/* Footer */}
       <footer className="relative z-10 border-t border-zinc-900 pt-5 flex justify-between items-center text-[10px] text-zinc-500 font-mono">
-        <span>© QUEST HUB - {t("projectorCompanionScreen").toUpperCase()}</span>
+        <span>© HELLO PARTY QUEST - {t("projectorCompanionScreen").toUpperCase()}</span>
         <div className="flex items-center gap-3">
           <span>{t("projectorStatus")}</span>
           {!isConnected ? (

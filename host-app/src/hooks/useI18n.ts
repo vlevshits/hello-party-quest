@@ -42,7 +42,7 @@ const translations = {
 
     // Accessibility
     accessibilityTitle: "Accessibility Permissions Required",
-    accessibilityDesc: "Quest Hub needs Accessibility permissions to trigger keyboard macros. Emulation is currently paused.",
+    accessibilityDesc: "Hello Party Quest needs Accessibility permissions to trigger keyboard macros. Emulation is currently paused.",
     grantPermission: "Grant Permission",
 
     // DeviceGrid
@@ -340,7 +340,7 @@ const translations = {
 
     // Accessibility
     accessibilityTitle: "Требуются разрешения доступности",
-    accessibilityDesc: "Quest Hub требует разрешений специального назначения для отправки макросов клавиш. Эмуляция приостановлена.",
+    accessibilityDesc: "Hello Party Quest требует разрешений специального назначения для отправки макросов клавиш. Эмуляция приостановлена.",
     grantPermission: "Предоставить доступ",
 
     // DeviceGrid

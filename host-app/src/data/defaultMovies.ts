@@ -6,28 +6,49 @@ export const DEFAULT_MOVIE_LISTS: MovieList[] = [
     name: "Top All-Time Blockbusters",
     name_ru: "Главные блокбастеры",
     description: "Iconic record-breaking cinema classics.",
-    movieIds: ["m-1", "m-2", "m-3", "m-4", "m-5", "m-8", "m-9", "m-10", "m-11", "m-12", "m-13", "m-21", "m-22", "m-23"]
+    movieIds: ["m-1", "m-2", "m-3", "m-4", "m-5", "m-8", "m-9", "m-10", "m-11", "m-12", "m-13", "m-21", "m-22", "m-23", "m-36", "m-37", "m-41", "m-42"]
   },
   {
     id: "list-disney-animation",
     name: "Disney & Animation Magic",
     name_ru: "Дисней и Мультфильмы",
     description: "Family animation favorites for all ages.",
-    movieIds: ["c-1", "c-2", "c-3", "c-4", "c-5", "c-6", "c-7", "c-8", "c-9", "c-10", "m-20"]
+    movieIds: ["c-1", "c-2", "c-3", "c-4", "c-5", "c-6", "c-7", "c-8", "c-9", "c-10", "c-11", "c-12", "c-13", "c-14", "c-15", "c-16", "c-17", "c-18", "c-19", "c-20", "m-20"]
   },
   {
     id: "list-sci-fi",
     name: "Sci-Fi & Future Worlds",
     name_ru: "Фантастика и Космос",
     description: "Futuristic sagas, space travel, and cyberpunk thrillers.",
-    movieIds: ["m-3", "m-4", "m-5", "m-8", "m-9", "m-10", "m-14", "m-16", "m-17", "m-21", "s-3", "s-10"]
+    movieIds: ["m-3", "m-4", "m-5", "m-8", "m-9", "m-10", "m-14", "m-16", "m-17", "m-21", "m-36", "m-41", "s-3", "s-10", "s-12", "s-20"]
   },
   {
     id: "list-tv-series",
     name: "Binge-Worthy TV Series",
     name_ru: "Культовые сериалы",
     description: "Popular television shows and streaming hits.",
-    movieIds: ["s-1", "s-2", "s-3", "s-4", "s-5", "s-6", "s-7", "s-8", "s-9", "s-10"]
+    movieIds: ["s-1", "s-2", "s-3", "s-4", "s-5", "s-6", "s-7", "s-8", "s-9", "s-10", "s-11", "s-12", "s-13", "s-14", "s-15", "s-16", "s-17", "s-18", "s-19", "s-20"]
+  },
+  {
+    id: "list-russian-cinema",
+    name: "Soviet & Russian Cinema Classics",
+    name_ru: "Советское и российское кино",
+    description: "Cult Soviet comedies and legendary Russian movies.",
+    movieIds: ["m-38", "m-39", "m-40", "s-15", "c-21", "c-22"]
+  },
+  {
+    id: "list-family-holiday",
+    name: "Family & Holiday Favorites",
+    name_ru: "Семейные и новогодние",
+    description: "Heartwarming, festive, and family-friendly cinematic hits.",
+    movieIds: ["m-2", "m-37", "m-41", "c-1", "c-2", "c-3", "c-4", "c-5", "c-18", "c-19", "c-20", "c-22"]
+  },
+  {
+    id: "list-superheroes",
+    name: "Superheroes & Epic Action",
+    name_ru: "Супергерои и боевики",
+    description: "High-octane superhero sagas and action blockbusters.",
+    movieIds: ["m-5", "m-8", "m-14", "m-15", "m-21", "m-22", "m-23", "m-36", "s-20"]
   }
 ];
 
@@ -1030,6 +1051,253 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     emojis: ["🎸", "💀", "🌼", "🐕", "🇲🇽", "🕯️"],
     description_en: "Aspiring musician Miguel, confronted with his family's ancestral ban on music, enters the Land of the Dead to find his great-great-grandfather.",
     description_ru: "12-летний Мигель отправляется в потрясающий Мир Мертвых, чтобы узнать тайны своей семьи."
+  },
+  {
+    id: "m-36",
+    title: "Avatar",
+    title_en: "Avatar",
+    title_ru: "Аватар",
+    category: "Sci-Fi / Action",
+    category_ru: "Фантастика / Приключения",
+    type: "movie",
+    year: 2009,
+    emojis: ["🟦", "🏹", "🌌", "🦅", "🪐", "🌿"],
+    description_en: "A paraplegic Marine dispatched to the moon Pandora on a unique mission becomes torn between following his orders and protecting the world he feels is his home.",
+    description_ru: "Бывший морпех Джейк Салли отправляется на планету Пандора и встаёт на защиту её народа На'ви."
+  },
+  {
+    id: "m-37",
+    title: "Home Alone",
+    title_en: "Home Alone",
+    title_ru: "Один дома",
+    category: "Comedy / Family",
+    category_ru: "Комедия / Семейный",
+    type: "movie",
+    year: 1990,
+    emojis: ["🏠", "👶", "❄️", "🎄", "🍕", "📦"],
+    description_en: "An eight-year-old troublemaker, mistakenly left behind when his family flies to Paris, must defend his home against two bungling thieves.",
+    description_ru: "8-летний Кевин случайно остается один дома на Рождество и защищает свой дом от двух грабителей."
+  },
+  {
+    id: "m-38",
+    title: "Ivan Vasilievich Changes Profession",
+    title_en: "Ivan Vasilievich Changes Profession",
+    title_ru: "Иван Васильевич меняет профессию",
+    category: "Comedy / Sci-Fi",
+    category_ru: "Комедия / Фантастика",
+    type: "movie",
+    year: 1973,
+    emojis: ["👑", "🕰️", "🚪", "👨‍🔬", "🏛️", "🍾"],
+    description_en: "A Soviet engineer invents a time machine and accidentally swaps a Moscow apartment manager with Tsar Ivan the Terrible.",
+    description_ru: "Изобретатель Шурик создаёт машину времени и случайно меняет местами царя Ивана Грозного и управдома Буншу."
+  },
+  {
+    id: "m-39",
+    title: "The Diamond Arm",
+    title_en: "The Diamond Arm",
+    title_ru: "Бриллиантовая рука",
+    category: "Comedy / Crime",
+    category_ru: "Комедия / Приключения",
+    type: "movie",
+    year: 1968,
+    emojis: ["💎", "🩹", "🚢", "🍸", "🚕", "🏖️"],
+    description_en: "A modest Soviet worker inadvertently gets mixed up with smuggling mobsters after being fitted with a cast full of jewels.",
+    description_ru: "Скромный служащий Семён Семёныч Горбунков случайно становится мишенью контрабандистов из-за гипса с драгоценностями."
+  },
+  {
+    id: "m-40",
+    title: "Operation Y and Shurik's Other Adventures",
+    title_en: "Operation Y and Shurik's Other Adventures",
+    title_ru: "Операция «Ы» и другие приключения Шурика",
+    category: "Comedy / Classics",
+    category_ru: "Комедия / Классика",
+    type: "movie",
+    year: 1965,
+    emojis: ["👓", "🐶", "🏢", "🚗", "📦", "🐱"],
+    description_en: "Three humorous adventures of a polite Soviet student named Shurik, including stopping a warehouse burglary.",
+    description_ru: "Три веселые истории о приключениях вежливого студента Шурика и троицы жуликов — Труса, Балбеса и Бывалого."
+  },
+  {
+    id: "m-41",
+    title: "Back to the Future",
+    title_en: "Back to the Future",
+    title_ru: "Назад в будущее",
+    category: "Sci-Fi / Adventure",
+    category_ru: "Фантастика / Приключения",
+    type: "movie",
+    year: 1985,
+    emojis: ["🚗", "⚡", "🕰️", "🛹", "🔥", "🎸"],
+    description_en: "Marty McFly, a 17-year-old high school student, is accidentally sent thirty years into the past in a time-traveling DeLorean.",
+    description_ru: "Подросток Марти Макфлай отправляется на 30 лет в прошлое на автомобиле времени доктора Брауна."
+  },
+  {
+    id: "m-42",
+    title: "Pirates of the Caribbean",
+    title_en: "Pirates of the Caribbean: The Curse of the Black Pearl",
+    title_ru: "Пираты Карибского моря: Проклятие Чёрной жемчужины",
+    category: "Action / Fantasy",
+    category_ru: "Приключения / Фэнтези",
+    type: "movie",
+    year: 2003,
+    emojis: ["🏴‍☠️", "⚔️", "⛵", "💀", "🪙", "🦜"],
+    description_en: "Blacksmith Will Turner teams up with eccentric pirate Captain Jack Sparrow to save his love from cursed undead pirates.",
+    description_ru: "Кузнец Уилл Тернер и эксцентричный капитан Джек Воробей спасают дочку губернатора от проклятых пиратов-мертвецов."
+  },
+  {
+    id: "s-16",
+    title: "The Office",
+    title_en: "The Office",
+    title_ru: "Офис",
+    category: "Comedy / TV Series",
+    category_ru: "Комедия / Сериал",
+    type: "series",
+    year: 2005,
+    emojis: ["🏢", "☕", "📄", "👔", "📻", "📎"],
+    description_en: "A mockumentary on a group of typical office workers, where the workday consists of ego clashes and inappropriate behavior.",
+    description_ru: "Ситком о трудовых буднях сотрудников бумажной компании Dunder Mifflin во главе с непредсказуемым Майклом Скоттом."
+  },
+  {
+    id: "s-17",
+    title: "Wednesday",
+    title_en: "Wednesday",
+    title_ru: "Уэнсдэй",
+    category: "Mystery / Fantasy",
+    category_ru: "Детектив / Фэнтези",
+    type: "series",
+    year: 2022,
+    emojis: ["🖤", "🖐️", "🎻", "🏰", "🕷️", "💃"],
+    description_en: "Follows Wednesday Addams' years as a student, attempting to master her emerging psychic ability and solve a monster mystery.",
+    description_ru: "Уэнсдэй Аддамс поступает в академию Невермор, разгадывает мрачные тайны и расследует серийные убийства."
+  },
+  {
+    id: "s-18",
+    title: "The Last of Us",
+    title_en: "The Last of Us",
+    title_ru: "Одни из нас",
+    category: "Sci-Fi / Drama",
+    category_ru: "Фантастика / Драма",
+    type: "series",
+    year: 2023,
+    emojis: ["🍄", "🧟", "🦒", "🎒", "🎸", "❄️"],
+    description_en: "After a global pandemic destroys civilization, a hardened survivor takes charge of a 14-year-old girl who may be humanity's last hope.",
+    description_ru: "Закаленный контрабандист Джоэл сопровождает 14-летнюю Элли через разрушенные эпидемией США."
+  },
+  {
+    id: "s-19",
+    title: "Squid Game",
+    title_en: "Squid Game",
+    title_ru: "Игра в кальмара",
+    category: "Thriller / Drama",
+    category_ru: "Триллер / Драма",
+    type: "series",
+    year: 2021,
+    emojis: ["🦑", "👧", "🔺", "🟥", "💰", "👟"],
+    description_en: "Hundreds of cash-strapped players accept a strange invitation to compete in children's games for a tempting prize with deadly stakes.",
+    description_ru: "Сотни отчаявшихся должников участвуют в детских играх на выживание ради огромного денежного приза."
+  },
+  {
+    id: "s-20",
+    title: "Arcane",
+    title_en: "Arcane",
+    title_ru: "Аркейн",
+    category: "Animation / Action",
+    category_ru: "Мультсериал / Фэнтези",
+    type: "series",
+    year: 2021,
+    emojis: ["🔫", "🥊", "🔮", "🧪", "🏙️", "⚡"],
+    description_en: "Set in the League of Legends universe, two sisters fight on rival sides of a war between utopian Piltover and oppressed Zaun.",
+    description_ru: "История двух сестер Вай и Джинкс на фоне разгорающегося конфликта между богатым Пилтовером и трущобами Зауна."
+  },
+  {
+    id: "c-16",
+    title: "Spirited Away",
+    title_en: "Spirited Away",
+    title_ru: "Унесённые призраками",
+    category: "Animation / Fantasy",
+    category_ru: "Мультфильм / Фэнтези",
+    type: "cartoon",
+    year: 2001,
+    emojis: ["🐷", "🐉", "♨️", "🚂", "👻", "🍙"],
+    description_en: "During her family's move to the suburbs, a 10-year-old girl wanders into a world ruled by gods, witches, and spirits.",
+    description_ru: "Девочка Тихиро попадает в волшебный мир духов и колдуньи Юбабы, чтобы спасти своих превращенных в свиней родителей."
+  },
+  {
+    id: "c-17",
+    title: "Despicable Me",
+    title_en: "Despicable Me",
+    title_ru: "Гадкий я",
+    category: "Animation / Comedy",
+    category_ru: "Мультфильм / Комедия",
+    type: "cartoon",
+    year: 2010,
+    emojis: ["🟡", "🌙", "🚀", "👧", "🧪", "🦄"],
+    description_en: "When a criminal mastermind uses a trio of orphan girls as pawns for a grand scheme, he finds their love is profoundly changing him.",
+    description_ru: "Суперзлодей Грю решает похитить Луну при помощи миньонов, но забота о трёх сиротах меняет его планы."
+  },
+  {
+    id: "c-18",
+    title: "Frozen",
+    title_en: "Frozen",
+    title_ru: "Холодное сердце",
+    category: "Animation / Adventure",
+    category_ru: "Мультфильм / Фэнтези",
+    type: "cartoon",
+    year: 2013,
+    emojis: ["❄️", "👑", "☃️", "🦌", "🏰", "🧊"],
+    description_en: "When the newly crowned Queen Elsa accidentally uses her power to turn things into ice, her sister Anna teams up with a mountain man to undo the curse.",
+    description_ru: "Бесстрашная Анна вместе с оленеводом Кристоффом отправляется в опасное путешествие, чтобы снять ледяное заклятие своей сестры Эльзы."
+  },
+  {
+    id: "c-19",
+    title: "Zootopia",
+    title_en: "Zootopia",
+    title_ru: "Зверополис",
+    category: "Animation / Comedy",
+    category_ru: "Мультфильм / Детектив",
+    type: "cartoon",
+    year: 2016,
+    emojis: ["🐰", "🦊", "🏙️", "👮‍♀️", "🦥", "🍩"],
+    description_en: "In a city of anthropomorphic animals, a rookie bunny cop and a cynical con artist fox must work together to uncover a conspiracy.",
+    description_ru: "Офицер крольчиха Джуди Хоппс и хитрый лис Ник Уайлд расследуют заговор в огромном мегаполисе животных."
+  },
+  {
+    id: "c-20",
+    title: "Cars",
+    title_en: "Cars",
+    title_ru: "Тачки",
+    category: "Animation / Comedy",
+    category_ru: "Мультфильм / Семейный",
+    type: "cartoon",
+    year: 2006,
+    emojis: ["🏎️", "🚩", "🌵", "⛽", "🏆", "🛠️"],
+    description_en: "On the way to the biggest race of his life, a hotshot stock car gets stranded in a rundown town and finds the true meaning of friendship.",
+    description_ru: "Гоночный автомобиль Молния Маккуин застревает в заброшенном городке Радиатор-Спрингс и обретает верных друзей."
+  },
+  {
+    id: "c-21",
+    title: "Well, Just You Wait!",
+    title_en: "Well, Just You Wait!",
+    title_ru: "Ну, погоди!",
+    category: "Animation / Comedy",
+    category_ru: "Мультфильм / Классика",
+    type: "cartoon",
+    year: 1969,
+    emojis: ["🐺", "🐰", "🚬", "🎤", "⛵", "🎈"],
+    description_en: "The comic adventures of a mischievous Wolf who constantly tries and fails to catch a clever Rabbit.",
+    description_ru: "Легендарные приключения хулиганистого Волка, который неутомимо пытается поймать находчивого Зайца."
+  },
+  {
+    id: "c-22",
+    title: "Three from Prostokvashino",
+    title_en: "Three from Prostokvashino",
+    title_ru: "Трое из Простоквашино",
+    category: "Animation / Family",
+    category_ru: "Мультфильм / Семейный",
+    type: "cartoon",
+    year: 1978,
+    emojis: ["🐱", "🐶", "📮", "🥛", "✉️", "🏠"],
+    description_en: "A independent boy named Uncle Fyodor runs away to a rural village with a talking cat and dog.",
+    description_ru: "Дядя Фёдор, кот Матроскин и пёс Шарик поселяются в деревне Простоквашино и ведут самостоятельное хозяйство."
   }
 ];
 
