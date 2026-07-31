@@ -121,7 +121,7 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
           <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
             {t("simonExpectedSequence")}
           </span>
-          <div className="flex items-center gap-2 overflow-x-auto py-1">
+          <div className="flex items-center gap-2 overflow-x-auto py-2.5 px-1 font-mono">
             {simonSequence.map((boxId, idx) => {
               const box = boxes.find((b) => b.id === boxId);
               const color = boxColors[boxId] || box?.color || "#8b5cf6";
