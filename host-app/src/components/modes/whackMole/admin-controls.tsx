@@ -57,11 +57,13 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameSt
           <Target className="w-5 h-5 text-emerald-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeWhackMole")}</h4>
         </div>
-        <StatusBadge
-          variant={isRunning ? "success" : "neutral"}
-          pulse={isRunning}
-          label={isRunning ? t("statusActive") : t("statusIdle")}
-        />
+        {isRunning && (
+          <StatusBadge
+            variant="success"
+            pulse
+            label={t("statusActive")}
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-3 gap-2 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">

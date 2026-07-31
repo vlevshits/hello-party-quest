@@ -120,44 +120,42 @@ export function GuessMovieAdminControls({
           </div>
           <div>
             <h4 className="text-sm font-bold text-zinc-100">{t("modeGuessMovie")}</h4>
-            <span className="text-[10px] text-zinc-500 font-mono">
-              {t("movieLabel")} {currentMovieIndex + 1} / {movies.length} ({allMovies.length} {t("totalLabel")})
-            </span>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Stopwatch metric readout */}
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs font-mono text-zinc-300">
-            <Timer className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-            <span>{formatTime(elapsedTimeMs)}</span>
-          </div>
+          {/* Stopwatch metric readout (only when active session) */}
+          {status !== GuessMovieStatus.Idle && (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs font-mono text-zinc-200">
+              <Timer className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
+              <span>{formatTime(elapsedTimeMs)}</span>
+            </div>
+          )}
 
-          <StatusBadge
-            variant={
-              status === GuessMovieStatus.MovieSuccess
-                ? "winner"
-                : status === GuessMovieStatus.MovieFailed
-                ? "danger"
-                : status === GuessMovieStatus.Buzzed
-                ? "warning"
-                : status === GuessMovieStatus.Guessing
-                ? "info"
-                : "neutral"
-            }
-            pulse={status === GuessMovieStatus.Guessing || status === GuessMovieStatus.Buzzed}
-            label={
-              status === GuessMovieStatus.MovieSuccess
-                ? t("movieSuccess")
-                : status === GuessMovieStatus.MovieFailed
-                ? t("movieFailed")
-                : status === GuessMovieStatus.Buzzed
-                ? t("buzzedIn")
-                : status === GuessMovieStatus.Guessing
-                ? t("statusActive")
-                : t("statusIdle")
-            }
-          />
+          {/* Status badge (only when active session) */}
+          {status !== GuessMovieStatus.Idle && (
+            <StatusBadge
+              variant={
+                status === GuessMovieStatus.MovieSuccess
+                  ? "winner"
+                  : status === GuessMovieStatus.MovieFailed
+                  ? "danger"
+                  : status === GuessMovieStatus.Buzzed
+                  ? "warning"
+                  : "info"
+              }
+              pulse={status === GuessMovieStatus.Guessing || status === GuessMovieStatus.Buzzed}
+              label={
+                status === GuessMovieStatus.MovieSuccess
+                  ? t("movieSuccess")
+                  : status === GuessMovieStatus.MovieFailed
+                  ? t("movieFailed")
+                  : status === GuessMovieStatus.Buzzed
+                  ? t("buzzedIn")
+                  : t("statusActive")
+              }
+            />
+          )}
 
           <Button
             variant="secondary"
@@ -174,7 +172,7 @@ export function GuessMovieAdminControls({
       {/* Session Setup Options (Before Game Starts or in Idle) */}
       {status === GuessMovieStatus.Idle && (
         <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
-          <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+          <span className="text-xs font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             {t("sessionConfiguration")}
           </span>
@@ -182,8 +180,8 @@ export function GuessMovieAdminControls({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Playlist Selector */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] text-zinc-500 font-mono flex items-center gap-1">
-                <FolderHeart className="w-3 h-3 text-rose-400" />
+              <label className="text-xs text-zinc-300 font-sans font-medium flex items-center gap-1">
+                <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
                 {t("selectList")}
               </label>
               <select
@@ -202,7 +200,7 @@ export function GuessMovieAdminControls({
 
             {/* Category Subset Selector */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] text-zinc-500 font-mono">{t("categoryFilter")}</label>
+              <label className="text-xs text-zinc-300 font-sans font-medium">{t("categoryFilter")}</label>
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value as MovieCategory)}
@@ -217,7 +215,7 @@ export function GuessMovieAdminControls({
 
             {/* Total Rounds Selector */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] text-zinc-500 font-mono">{t("totalRounds")}</label>
+              <label className="text-xs text-zinc-300 font-sans font-medium">{t("totalRounds")}</label>
               <select
                 value={totalRounds}
                 onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}

@@ -32,23 +32,21 @@ export function PressAllAdminControls({ boxes, t, onRoundActiveChange, onGameSta
           <CheckSquare className="w-5 h-5 text-sky-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modePressAll")}</h4>
         </div>
-        <StatusBadge
-          variant={
-            roundStatus === RoundStatus.AllPressed
-              ? "success"
-              : roundStatus === RoundStatus.Active
-              ? "info"
-              : "neutral"
-          }
-          pulse={roundStatus === RoundStatus.Active}
-          label={
-            roundStatus === RoundStatus.AllPressed
-              ? t("allPressedComplete")
-              : roundStatus === RoundStatus.Active
-              ? `${pressedCount}/${boxes.length} ${t("pressed")}`
-              : t("statusIdle")
-          }
-        />
+        {roundStatus !== RoundStatus.Idle && (
+          <StatusBadge
+            variant={
+              roundStatus === RoundStatus.AllPressed
+                ? "success"
+                : "info"
+            }
+            pulse={roundStatus === RoundStatus.Active}
+            label={
+              roundStatus === RoundStatus.AllPressed
+                ? t("allPressedComplete")
+                : `${pressedCount}/${boxes.length} ${t("pressed")}`
+            }
+          />
+        )}
       </div>
 
       <div className="flex items-center gap-3">

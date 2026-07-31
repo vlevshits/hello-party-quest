@@ -59,30 +59,28 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
           <BrainCircuit className="w-5 h-5 text-violet-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeSimon")}</h4>
         </div>
-        <StatusBadge
-          variant={
-            roundResult === "SUCCESS"
-              ? "success"
-              : roundResult === "FAILED"
-              ? "danger"
-              : simonPhase === "player"
-              ? "info"
-              : simonPhase === "playback"
-              ? "warning"
-              : "neutral"
-          }
-          label={
-            roundResult === "SUCCESS"
-              ? t("statusSuccess")
-              : roundResult === "FAILED"
-              ? t("statusFailed")
-              : simonPhase === "playback"
-              ? t("simonPhasePlayback")
-              : simonPhase === "player"
-              ? t("simonPhasePlayer")
-              : t("statusIdle")
-          }
-        />
+        {(simonPhase !== "idle" || roundResult !== null) && (
+          <StatusBadge
+            variant={
+              roundResult === "SUCCESS"
+                ? "success"
+                : roundResult === "FAILED"
+                ? "danger"
+                : simonPhase === "player"
+                ? "info"
+                : "warning"
+            }
+            label={
+              roundResult === "SUCCESS"
+                ? t("statusSuccess")
+                : roundResult === "FAILED"
+                ? t("statusFailed")
+                : simonPhase === "playback"
+                ? t("simonPhasePlayback")
+                : t("simonPhasePlayer")
+            }
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">

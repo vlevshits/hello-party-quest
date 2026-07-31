@@ -51,26 +51,24 @@ export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange, onGa
           <Timer className="w-5 h-5 text-yellow-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeFastestFinger")}</h4>
         </div>
-        <StatusBadge
-          variant={
-            ffPhase === "active"
-              ? "success"
-              : ffPhase === "waiting"
-              ? "warning"
-              : ffPhase === "finished"
-              ? "info"
-              : "neutral"
-          }
-          label={
-            ffPhase === "waiting"
-              ? t("ffPhaseWaiting")
-              : ffPhase === "active"
-              ? t("ffPhaseActive")
-              : ffPhase === "finished"
-              ? t("statusFinished")
-              : t("statusIdle")
-          }
-        />
+        {ffPhase !== "idle" && (
+          <StatusBadge
+            variant={
+              ffPhase === "active"
+                ? "success"
+                : ffPhase === "waiting"
+                ? "warning"
+                : "info"
+            }
+            label={
+              ffPhase === "waiting"
+                ? t("ffPhaseWaiting")
+                : ffPhase === "active"
+                ? t("ffPhaseActive")
+                : t("statusFinished")
+            }
+          />
+        )}
       </div>
 
       {ffReactionMs !== null && ffReactionMs !== undefined && (

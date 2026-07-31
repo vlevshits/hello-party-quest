@@ -69,26 +69,24 @@ export function ColorMatchAdminControls({
           <Palette className="w-5 h-5 text-pink-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeColorMatch")}</h4>
         </div>
-        <StatusBadge
-          variant={
-            roundResult === "SUCCESS"
-              ? "success"
-              : roundResult === "FAILED"
-              ? "danger"
-              : roundStatus === RoundStatus.Active
-              ? "info"
-              : "neutral"
-          }
-          label={
-            roundResult === "SUCCESS"
-              ? t("statusSuccess")
-              : roundResult === "FAILED"
-              ? t("statusFailed")
-              : roundStatus === RoundStatus.Active
-              ? t("statusActive")
-              : t("statusIdle")
-          }
-        />
+        {(roundStatus !== RoundStatus.Idle || roundResult !== null) && (
+          <StatusBadge
+            variant={
+              roundResult === "SUCCESS"
+                ? "success"
+                : roundResult === "FAILED"
+                ? "danger"
+                : "info"
+            }
+            label={
+              roundResult === "SUCCESS"
+                ? t("statusSuccess")
+                : roundResult === "FAILED"
+                ? t("statusFailed")
+                : t("statusActive")
+            }
+          />
+        )}
       </div>
 
       {roundStatus === RoundStatus.Active && targetColorHex && (

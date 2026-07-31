@@ -57,31 +57,29 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
           <Swords className="w-5 h-5 text-red-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeElimination")}</h4>
         </div>
-        <StatusBadge
-          variant={
-            isFinished
-              ? "winner"
-              : ffPhase === "active"
-              ? "danger"
-              : ffPhase === "waiting"
-              ? "warning"
-              : ffPhase === "finished"
-              ? "info"
-              : "neutral"
-          }
-          pulse={isFinished || ffPhase === "active"}
-          label={
-            isFinished
-              ? `${t("winnerLabel")} #${elimWinnerId}`
-              : ffPhase === "waiting"
-              ? t("ffPhaseWaiting")
-              : ffPhase === "active"
-              ? t("ffPhaseActive")
-              : elimRound > 0
-              ? `${t("elimRoundLabel")} ${elimRound}/${maxRounds}`
-              : t("statusIdle")
-          }
-        />
+        {(isFinished || ffPhase !== "idle" || elimRound > 0) && (
+          <StatusBadge
+            variant={
+              isFinished
+                ? "winner"
+                : ffPhase === "active"
+                ? "danger"
+                : ffPhase === "waiting"
+                ? "warning"
+                : "info"
+            }
+            pulse={isFinished || ffPhase === "active"}
+            label={
+              isFinished
+                ? `${t("winnerLabel")} #${elimWinnerId}`
+                : ffPhase === "waiting"
+                ? t("ffPhaseWaiting")
+                : ffPhase === "active"
+                ? t("ffPhaseActive")
+                : `${t("elimRoundLabel")} ${elimRound}/${maxRounds}`
+            }
+          />
+        )}
       </div>
 
       <div className="flex items-center justify-between p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">

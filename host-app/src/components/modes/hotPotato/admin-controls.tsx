@@ -32,27 +32,25 @@ export function HotPotatoAdminControls({ boxes, t, onRoundActiveChange, onGameSt
           <Flame className="w-5 h-5 text-orange-400 animate-pulse" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeHotPotato")}</h4>
         </div>
-        <StatusBadge
-          variant={
-            roundResult === "SUCCESS"
-              ? "success"
-              : roundResult === "FAILED"
-              ? "danger"
-              : isRunning
-              ? "warning"
-              : "neutral"
-          }
-          pulse={isRunning}
-          label={
-            roundResult === "SUCCESS"
-              ? t("statusSuccess")
-              : roundResult === "FAILED"
-              ? t("statusFailed")
-              : isRunning
-              ? t("statusActive")
-              : t("statusIdle")
-          }
-        />
+        {(isRunning || roundResult !== null) && (
+          <StatusBadge
+            variant={
+              roundResult === "SUCCESS"
+                ? "success"
+                : roundResult === "FAILED"
+                ? "danger"
+                : "warning"
+            }
+            pulse={isRunning}
+            label={
+              roundResult === "SUCCESS"
+                ? t("statusSuccess")
+                : roundResult === "FAILED"
+                ? t("statusFailed")
+                : t("statusActive")
+            }
+          />
+        )}
       </div>
 
       {hotBoxId !== null && (

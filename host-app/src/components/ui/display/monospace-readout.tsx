@@ -42,7 +42,7 @@ export function MonospaceReadout({
   return (
     <div className="flex flex-col gap-0.5 inline-flex">
       {label && (
-        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
+        <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider font-sans">
           {label}
         </span>
       )}

@@ -56,7 +56,7 @@ export function Stepper({
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       {label && (
-        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
+        <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider font-sans">
           {label}
         </span>
       )}
