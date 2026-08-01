@@ -5,7 +5,6 @@ import { useWhackMoleMode } from "../../../modes/whackMole";
 import { Button } from "../../ui/button/button";
 import { Stepper } from "../../ui/button/stepper";
 import { Progress } from "../../ui/display/progress";
-import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface WhackMoleAdminControlsProps {
@@ -60,13 +59,6 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameSt
             <Target className="w-5 h-5 text-emerald-400" />
             <h4 className="text-sm font-bold text-zinc-200">{t("modeWhackMole")}</h4>
           </div>
-          {roundStatus !== RoundStatus.Idle && (
-            <StatusBadge
-              variant={isFinished ? "winner" : "success"}
-              pulse={isRunning}
-              label={isFinished ? t("statusFinished") : t("statusActive")}
-            />
-          )}
         </div>
 
         <div className="grid grid-cols-3 gap-2 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">

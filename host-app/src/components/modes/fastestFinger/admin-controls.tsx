@@ -3,7 +3,6 @@ import { Timer, Play, RotateCcw } from "lucide-react";
 import { ButtonBox, GameStateSync } from "../../../modes/types";
 import { useFastestFingerMode } from "../../../modes/fastestFinger";
 import { Button } from "../../ui/button/button";
-import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface FastestFingerAdminControlsProps {
@@ -51,24 +50,6 @@ export function FastestFingerAdminControls({ boxes, t, onRoundActiveChange, onGa
           <Timer className="w-5 h-5 text-yellow-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeFastestFinger")}</h4>
         </div>
-        {ffPhase !== "idle" && (
-          <StatusBadge
-            variant={
-              ffPhase === "active"
-                ? "success"
-                : ffPhase === "waiting"
-                ? "warning"
-                : "info"
-            }
-            label={
-              ffPhase === "waiting"
-                ? t("ffPhaseWaiting")
-                : ffPhase === "active"
-                ? t("ffPhaseActive")
-                : t("statusFinished")
-            }
-          />
-        )}
       </div>
 
       {ffReactionMs !== null && ffReactionMs !== undefined && (

@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { Trophy, Play, RotateCcw } from "lucide-react";
 import { useFirstWinMode } from "../../../modes/firstWin";
 import { Button } from "../../ui/button/button";
-import { StatusBadge } from "../../ui/display/status-badge";
 import { RoundStatus, GameStateSync, ButtonBox } from "../../../modes/types";
 
 interface FirstWinAdminControlsProps {
@@ -31,21 +30,6 @@ export function FirstWinAdminControls({ boxes = [], t, onRoundActiveChange, onGa
           <Trophy className="w-5 h-5 text-green-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeFirstWin")}</h4>
         </div>
-        {roundStatus !== RoundStatus.Idle && (
-          <StatusBadge
-            variant={
-              roundStatus === RoundStatus.Checking
-                ? "winner"
-                : "success"
-            }
-            pulse={roundStatus === RoundStatus.Active}
-            label={
-              roundStatus === RoundStatus.Checking
-                ? `${t("winnerLabel")} #${winnerId}`
-                : t("statusActive")
-            }
-          />
-        )}
       </div>
 
       <div className="flex items-center gap-3">

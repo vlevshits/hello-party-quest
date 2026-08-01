@@ -3,7 +3,6 @@ import { Palette, Play, SkipForward, RotateCcw } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { useColorMatchMode } from "../../../modes/colorMatch";
 import { Button } from "../../ui/button/button";
-import { StatusBadge } from "../../ui/display/status-badge";
 
 interface ColorMatchAdminControlsProps {
   boxes: ButtonBox[];
@@ -69,24 +68,6 @@ export function ColorMatchAdminControls({
           <Palette className="w-5 h-5 text-pink-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeColorMatch")}</h4>
         </div>
-        {(roundStatus !== RoundStatus.Idle || roundResult !== null) && (
-          <StatusBadge
-            variant={
-              roundResult === "SUCCESS"
-                ? "success"
-                : roundResult === "FAILED"
-                ? "danger"
-                : "info"
-            }
-            label={
-              roundResult === "SUCCESS"
-                ? t("statusSuccess")
-                : roundResult === "FAILED"
-                ? t("statusFailed")
-                : t("statusActive")
-            }
-          />
-        )}
       </div>
 
       {roundStatus === RoundStatus.Active && targetColorHex && (

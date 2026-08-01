@@ -18,6 +18,7 @@ export function ProjectorHeader({ mode, t }: ProjectorHeaderProps) {
     [OperatingMode.WhackMole]: { label: t("modeWhackMole"), color: "from-emerald-500 to-teal-600" },
     [OperatingMode.Elimination]: { label: t("modeElimination"), color: "from-red-600 to-rose-600" },
     [OperatingMode.GuessMovie]: { label: t("modeGuessMovie"), color: "from-rose-500 to-pink-600" },
+    [OperatingMode.GuessPicture]: { label: t("modeGuessPicture"), color: "from-cyan-500 to-blue-600" },
   };
 
   const currentModeInfo = modeInfo[mode] || { label: "Unknown", color: "from-zinc-500 to-zinc-600" };

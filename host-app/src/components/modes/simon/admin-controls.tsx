@@ -5,7 +5,6 @@ import { useSimonMode } from "../../../modes/simon";
 import { Button } from "../../ui/button/button";
 import { Stepper } from "../../ui/button/stepper";
 import { Switch } from "../../ui/input/switch";
-import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface SimonAdminControlsProps {
@@ -59,28 +58,6 @@ export function SimonAdminControls({ boxes, t, onRoundActiveChange, onGameStateC
           <BrainCircuit className="w-5 h-5 text-violet-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeSimon")}</h4>
         </div>
-        {(simonPhase !== "idle" || roundResult !== null) && (
-          <StatusBadge
-            variant={
-              roundResult === "SUCCESS"
-                ? "success"
-                : roundResult === "FAILED"
-                ? "danger"
-                : simonPhase === "player"
-                ? "info"
-                : "warning"
-            }
-            label={
-              roundResult === "SUCCESS"
-                ? t("statusSuccess")
-                : roundResult === "FAILED"
-                ? t("statusFailed")
-                : simonPhase === "playback"
-                ? t("simonPhasePlayback")
-                : t("simonPhasePlayer")
-            }
-          />
-        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">

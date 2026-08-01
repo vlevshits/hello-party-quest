@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { Flame, Play, RotateCcw } from "lucide-react";
 import { useHotPotatoMode } from "../../../modes/hotPotato";
 import { Button } from "../../ui/button/button";
-import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 
@@ -32,25 +31,6 @@ export function HotPotatoAdminControls({ boxes, t, onRoundActiveChange, onGameSt
           <Flame className="w-5 h-5 text-orange-400 animate-pulse" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeHotPotato")}</h4>
         </div>
-        {(isRunning || roundResult !== null) && (
-          <StatusBadge
-            variant={
-              roundResult === "SUCCESS"
-                ? "success"
-                : roundResult === "FAILED"
-                ? "danger"
-                : "warning"
-            }
-            pulse={isRunning}
-            label={
-              roundResult === "SUCCESS"
-                ? t("statusSuccess")
-                : roundResult === "FAILED"
-                ? t("statusFailed")
-                : t("statusActive")
-            }
-          />
-        )}
       </div>
 
       {hotBoxId !== null && (

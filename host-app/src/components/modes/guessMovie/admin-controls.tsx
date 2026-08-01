@@ -10,11 +10,11 @@ import {
   Timer,
   Sparkles,
   FolderHeart,
-  Eye
+  Eye,
+  AlertCircle
 } from "lucide-react";
 import { useGuessMovieMode } from "../../../modes/guessMovie";
 import { Button } from "../../ui/button/button";
-import { StatusBadge } from "../../ui/display/status-badge";
 import { Scoreboard } from "../../ui/display/scoreboard";
 import {
   GuessMovieStatus,
@@ -43,6 +43,7 @@ export function GuessMovieAdminControls({
     gameState,
     currentMovie,
     stagePoints,
+    nextStage,
     handleCorrect,
     handleIncorrect,
     nextMovie,
@@ -133,29 +134,17 @@ export function GuessMovieAdminControls({
             </div>
           )}
 
-          {/* Status badge (only when active session) */}
+          {/* Reset Game button (always accessible after game starts) */}
           {status !== GuessMovieStatus.Idle && (
-            <StatusBadge
-              variant={
-                status === GuessMovieStatus.MovieSuccess
-                  ? "winner"
-                  : status === GuessMovieStatus.MovieFailed
-                  ? "danger"
-                  : status === GuessMovieStatus.Buzzed
-                  ? "warning"
-                  : "info"
-              }
-              pulse={status === GuessMovieStatus.Guessing || status === GuessMovieStatus.Buzzed}
-              label={
-                status === GuessMovieStatus.MovieSuccess
-                  ? t("movieSuccess")
-                  : status === GuessMovieStatus.MovieFailed
-                  ? t("movieFailed")
-                  : status === GuessMovieStatus.Buzzed
-                  ? t("buzzedIn")
-                  : t("statusActive")
-              }
-            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={resetGame}
+              className="gap-1.5 font-semibold text-xs text-red-400 hover:text-red-300 border-red-500/30 hover:bg-red-500/10 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{t("resetGame")}</span>
+            </Button>
           )}
 
           <Button
@@ -230,6 +219,13 @@ export function GuessMovieAdminControls({
               </select>
             </div>
           </div>
+
+          {boxes.length === 0 && (
+            <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center gap-2.5 text-xs text-amber-300 font-medium">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>{t("connectDevicesToStart")}</span>
+            </div>
+          )}
 
           <Button
             variant="primary"
@@ -328,16 +324,30 @@ export function GuessMovieAdminControls({
             </div>
           )}
 
-          {(status === GuessMovieStatus.MovieSuccess || status === GuessMovieStatus.MovieFailed) && (
+          {/* Stage Progression & Round Actions */}
+          {status !== GuessMovieStatus.Buzzed && (
             <div className="flex items-center gap-3">
               <Button
                 variant="primary"
+                onClick={nextStage}
+                disabled={currentStage >= 3 || status === GuessMovieStatus.MovieSuccess || status === GuessMovieStatus.MovieFailed}
+                className="flex-1 bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:hover:bg-rose-600 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-rose-950/40 cursor-pointer text-xs"
+              >
+                <Eye className="w-4 h-4" /> {t("pictureNextStageBtn")}
+              </Button>
+
+              <Button
+                variant="primary"
                 onClick={nextMovie}
-                disabled={currentMovieIndex >= movies.length - 1}
-                className="flex-1 py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                disabled={
+                  currentMovieIndex >= movies.length - 1 ||
+                  (status !== GuessMovieStatus.MovieSuccess && status !== GuessMovieStatus.MovieFailed && currentStage < 3)
+                }
+                className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:hover:bg-emerald-600 text-white font-extrabold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 cursor-pointer text-xs"
               >
                 <Play className="w-4 h-4 fill-current" /> {t("nextMovie")}
               </Button>
+
               <Button
                 variant="secondary"
                 onClick={resetMovie}
@@ -356,7 +366,7 @@ export function GuessMovieAdminControls({
           teams={Object.values(teams)}
           activeTeamId={activeTeamId}
           t={t}
-          onResetGame={resetGame}
+          showReset={false}
         />
       )}
 

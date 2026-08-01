@@ -23,6 +23,7 @@ export interface GuessMovieModeState {
   currentMovie: MovieItem;
   stagePoints: number;
   startMovie: () => void;
+  nextStage: () => void;
   handleCorrect: () => void;
   handleIncorrect: () => void;
   nextMovie: () => void;
@@ -324,13 +325,12 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
     return false;
   }, [saveAllMovies, saveCustomLists, totalRounds]);
 
-  // Sync teams with connected button boxes and fallback keyboard keys
+  // Sync teams strictly with connected button boxes: 1 box = 1 team
   useEffect(() => {
     setTeams((prevTeams) => {
       const nextTeams: Record<string, Team> = {};
 
       if (boxes.length > 0) {
-        // Connected physical boxes: 1 box = 1 team
         boxes.forEach((box) => {
           const teamId = `box-${box.id}`;
           const existing = prevTeams[teamId];
@@ -338,22 +338,6 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
             id: teamId,
             name: box.name || `Team ${box.id}`,
             buttonKey: `Key${box.id}`,
-            score: existing ? existing.score : 0,
-            isLockedOut: existing ? existing.isLockedOut : false
-          };
-        });
-      } else {
-        // Fallback default teams when no physical boxes are connected
-        const defaultTeams: Team[] = [
-          { id: "team-1", name: "Team 1", buttonKey: "KeyA", score: 0, isLockedOut: false },
-          { id: "team-2", name: "Team 2", buttonKey: "KeyS", score: 0, isLockedOut: false },
-          { id: "team-3", name: "Team 3", buttonKey: "KeyD", score: 0, isLockedOut: false },
-          { id: "team-4", name: "Team 4", buttonKey: "KeyF", score: 0, isLockedOut: false }
-        ];
-        defaultTeams.forEach((t) => {
-          const existing = prevTeams[t.id];
-          nextTeams[t.id] = {
-            ...t,
             score: existing ? existing.score : 0,
             isLockedOut: existing ? existing.isLockedOut : false
           };
@@ -527,6 +511,16 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
     }
   }, [currentMovieIndex, startMovie]);
 
+  const nextStage = useCallback(() => {
+    if (currentStage === 1) {
+      setCurrentStage(2);
+    } else if (currentStage === 2) {
+      setCurrentStage(3);
+    } else {
+      setStatus(GuessMovieStatus.MovieFailed);
+    }
+  }, [currentStage]);
+
   const resetMovie = useCallback(() => {
     startMovie();
   }, [startMovie]);
@@ -574,6 +568,7 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
     currentMovie,
     stagePoints,
     startMovie,
+    nextStage,
     handleCorrect,
     handleIncorrect,
     nextMovie,

@@ -3,7 +3,6 @@ import { Swords, RotateCcw, Play } from "lucide-react";
 import { ButtonBox, GameStateSync } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
 import { Button } from "../../ui/button/button";
-import { StatusBadge } from "../../ui/display/status-badge";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 
 interface EliminationAdminControlsProps {
@@ -27,7 +26,6 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
   } = useEliminationMode({ boxes });
 
   const totalPlayers = boxes.length;
-  const maxRounds = Math.max(1, totalPlayers - 1);
   const isFinished = elimWinnerId !== null && elimWinnerId !== undefined;
   const isActive = ffPhase === "waiting" || ffPhase === "active";
 
@@ -57,29 +55,6 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
           <Swords className="w-5 h-5 text-red-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modeElimination")}</h4>
         </div>
-        {(isFinished || ffPhase !== "idle" || elimRound > 0) && (
-          <StatusBadge
-            variant={
-              isFinished
-                ? "winner"
-                : ffPhase === "active"
-                ? "danger"
-                : ffPhase === "waiting"
-                ? "warning"
-                : "info"
-            }
-            pulse={isFinished || ffPhase === "active"}
-            label={
-              isFinished
-                ? `${t("winnerLabel")} #${elimWinnerId}`
-                : ffPhase === "waiting"
-                ? t("ffPhaseWaiting")
-                : ffPhase === "active"
-                ? t("ffPhaseActive")
-                : `${t("elimRoundLabel")} ${elimRound}/${maxRounds}`
-            }
-          />
-        )}
       </div>
 
       <div className="flex items-center justify-between p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">

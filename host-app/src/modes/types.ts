@@ -6,7 +6,10 @@ import {
   SimonPhase,
   FastestFingerPhase,
   GuessMovieStatus,
-  GuessMovieStage
+  GuessMovieStage,
+  GuessPictureStatus,
+  GuessPictureStage,
+  PictureRevealMode
 } from "../types/enums";
 
 export {
@@ -17,8 +20,44 @@ export {
   SimonPhase,
   FastestFingerPhase,
   GuessMovieStatus,
-  GuessMovieStage
+  GuessMovieStage,
+  GuessPictureStatus,
+  GuessPictureStage,
+  PictureRevealMode
 };
+
+export interface PictureItem {
+  id: string;
+  imageUrl: string;
+  setId: string;
+  title?: string;
+  zoomPoint?: { x: number; y: number };
+}
+
+export interface PictureSet {
+  id: string;
+  name: string;
+  items: PictureItem[];
+}
+
+export interface GuessPictureGameState {
+  sets: PictureSet[];
+  primarySetId: string;
+  secondarySetId: string;
+  activeSetId: string | 'all';
+  activeItems: PictureItem[];
+  currentItemIndex: number;
+  currentStage: 1 | 2 | 3;
+  revealMode: PictureRevealMode;
+  effectiveRevealMode?: PictureRevealMode.Zoom | PictureRevealMode.Blur;
+  status: GuessPictureStatus;
+  activeTeamId: string | null;
+  teams: Record<string, Team>;
+  elapsedTimeMs: number;
+  lastLockedOutTeamId?: string | null;
+  totalRounds: number;
+  randomizeOrder: boolean;
+}
 
 export type RoundResultType = RoundResult | null;
 
@@ -106,4 +145,5 @@ export interface GameStateSync {
   elimRound?: number;
   elimWinnerId?: number | null;
   guessMovieState?: GameState;
+  guessPictureState?: GuessPictureGameState;
 }

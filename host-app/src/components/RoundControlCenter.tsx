@@ -11,6 +11,7 @@ import { AdminControls as FastestFingerControls } from "./modes/fastestFinger/ad
 import { AdminControls as WhackMoleControls } from "./modes/whackMole/admin-controls";
 import { AdminControls as EliminationControls } from "./modes/elimination/admin-controls";
 import { AdminControls as GuessMovieControls } from "./modes/guessMovie/admin-controls";
+import { AdminControls as GuessPictureControls } from "./modes/guessPicture/admin-controls";
 
 interface RoundControlCenterProps {
   mode: OperatingMode;
@@ -61,6 +62,10 @@ const MODE_ACCENT_STYLES: Record<OperatingMode, { border: string; glow: string }
   [OperatingMode.GuessMovie]: {
     border: "border-rose-500/30 hover:border-rose-500/50",
     glow: "shadow-rose-950/20"
+  },
+  [OperatingMode.GuessPicture]: {
+    border: "border-cyan-500/30 hover:border-cyan-500/50",
+    glow: "shadow-cyan-950/20"
   },
 };
 
@@ -123,6 +128,15 @@ export function RoundControlCenter({
       )}
       {mode === OperatingMode.GuessMovie && (
         <GuessMovieControls
+          boxes={boxes}
+          t={t}
+          language={language}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={onGameStateChange}
+        />
+      )}
+      {mode === OperatingMode.GuessPicture && (
+        <GuessPictureControls
           boxes={boxes}
           t={t}
           language={language}

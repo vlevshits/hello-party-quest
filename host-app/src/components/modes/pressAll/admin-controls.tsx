@@ -3,7 +3,6 @@ import { CheckSquare, Play, RotateCcw } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { usePressAllMode } from "../../../modes/pressAll";
 import { Button } from "../../ui/button/button";
-import { StatusBadge } from "../../ui/display/status-badge";
 
 interface PressAllAdminControlsProps {
   boxes: ButtonBox[];
@@ -32,21 +31,6 @@ export function PressAllAdminControls({ boxes, t, onRoundActiveChange, onGameSta
           <CheckSquare className="w-5 h-5 text-sky-400" />
           <h4 className="text-sm font-bold text-zinc-200">{t("modePressAll")}</h4>
         </div>
-        {roundStatus !== RoundStatus.Idle && (
-          <StatusBadge
-            variant={
-              roundStatus === RoundStatus.AllPressed
-                ? "success"
-                : "info"
-            }
-            pulse={roundStatus === RoundStatus.Active}
-            label={
-              roundStatus === RoundStatus.AllPressed
-                ? t("allPressedComplete")
-                : `${pressedCount}/${boxes.length} ${t("pressed")}`
-            }
-          />
-        )}
       </div>
 
       <div className="flex items-center gap-3">

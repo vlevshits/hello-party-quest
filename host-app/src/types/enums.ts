@@ -8,7 +8,28 @@ export enum OperatingMode {
   FastestFinger   = 6,
   WhackMole       = 7,
   Elimination     = 8,
-  GuessMovie      = 9
+  GuessMovie      = 9,
+  GuessPicture    = 10
+}
+
+export enum GuessPictureStatus {
+  Idle           = "IDLE",
+  Guessing       = "GUESSING",
+  Buzzed         = "BUZZED",
+  PictureSuccess = "PICTURE_SUCCESS",
+  PictureFailed  = "PICTURE_FAILED"
+}
+
+export enum GuessPictureStage {
+  Stage1 = 1,
+  Stage2 = 2,
+  Stage3 = 3
+}
+
+export enum PictureRevealMode {
+  Zoom = "zoom",
+  Blur = "blur",
+  Random = "random"
 }
 
 export enum GuessMovieStatus {
