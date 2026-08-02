@@ -50,25 +50,27 @@ async fn save_json_file(default_name: String, content: String) -> Result<bool, S
 
 #[cfg(target_os = "macos")]
 fn set_macos_dock_icon() {
-    use cocoa::appkit::{NSApp, NSImage};
-    use cocoa::base::nil;
-    use cocoa::foundation::NSData;
-    use objc::{msg_send, sel, sel_impl};
+    use objc2::AnyThread;
+    use objc2_app_kit::{NSApplication, NSImage};
+    use objc2_foundation::{MainThreadMarker, NSData};
 
-    unsafe {
-        let icon_bytes = include_bytes!("../icons/icon.png");
-        let data = NSData::dataWithBytes_length_(
-            nil,
-            icon_bytes.as_ptr() as *const std::ffi::c_void,
-            icon_bytes.len() as u64,
-        );
-        let ns_image = NSImage::initWithData_(NSImage::alloc(nil), data);
-        if !ns_image.is_null() {
-            let app = NSApp();
-            let _: () = msg_send![app, setApplicationIconImage: ns_image];
+    let icon_bytes = include_bytes!("../icons/icon.png");
+    let data = NSData::with_bytes(icon_bytes);
+    if let Some(ns_image) = NSImage::initWithData(NSImage::alloc(), &data) {
+
+        if let Some(mtm) = MainThreadMarker::new() {
+            let app = NSApplication::sharedApplication(mtm);
+            unsafe {
+                app.setApplicationIconImage(Some(&ns_image));
+            }
         }
     }
 }
+
+
+
+
+
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
