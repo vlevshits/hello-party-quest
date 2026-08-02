@@ -105,6 +105,8 @@ public class ExternalDisplayManager: NSObject {
             let config = WKWebViewConfiguration()
             config.allowsInlineMediaPlayback = true
             config.mediaTypesRequiringUserActionForPlayback = []
+            config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
+            config.setValue(true, forKey: "allowUniversalAccessFromFileURLs")
 
             let webView = WKWebView(frame: bounds, configuration: config)
             webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
