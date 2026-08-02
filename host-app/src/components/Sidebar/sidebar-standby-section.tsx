@@ -1,38 +1,30 @@
 import { Palette, PowerOff, Sparkles } from "lucide-react";
-import { Button } from "../ui/button/button";
 import { ButtonBox } from "../../modes/types";
+import { COLOR_PALETTES } from "../../data/palettes";
 
 interface SidebarStandbySectionProps {
   boxes: ButtonBox[];
   onTurnOffAll: () => void;
-  onApplyPalette: (colors: string[]) => void;
+  selectedPaletteId?: string | null;
+  onSelectPalette?: (paletteId: string) => void;
+  onApplyPalette?: (paletteId: string) => void;
   t: (key: any) => string;
 }
 
-export const COLOR_PALETTES = [
-  {
-    id: "neon",
-    nameKey: "paletteNeon",
-    colors: ["#ef4444", "#10b981", "#ec4899", "#eab308", "#3b82f6", "#a855f7"]
-  },
-  {
-    id: "sunset",
-    nameKey: "paletteSunset",
-    colors: ["#ff4500", "#06b6d4", "#eab308", "#8b5cf6", "#f43f5e", "#10b981"]
-  },
-  {
-    id: "aurora",
-    nameKey: "paletteAurora",
-    colors: ["#3b82f6", "#f97316", "#10b981", "#d946ef", "#eab308", "#6366f1"]
-  }
-];
-
 export function SidebarStandbySection({
-  boxes,
-  onTurnOffAll,
+  selectedPaletteId = "neon",
+  onSelectPalette,
   onApplyPalette,
   t
 }: SidebarStandbySectionProps) {
+  const handlePaletteClick = (paletteId: string) => {
+    if (onSelectPalette) {
+      onSelectPalette(paletteId);
+    } else if (onApplyPalette) {
+      onApplyPalette(paletteId);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
@@ -42,50 +34,50 @@ export function SidebarStandbySection({
         </span>
       </div>
 
-      <div className="bg-zinc-950/40 rounded-2xl p-3 border border-zinc-800/80 flex flex-col gap-3">
-        {/* Turn Off All LEDs button */}
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onTurnOffAll}
-          disabled={boxes.length === 0}
-          className="w-full justify-center text-xs font-semibold gap-2 border-zinc-800 hover:border-red-500/40 hover:text-red-400 transition-all cursor-pointer"
-        >
-          <PowerOff className="w-3.5 h-3.5 text-zinc-400" />
-          <span>{t("turnOffLeds")}</span>
-        </Button>
+      <div className="bg-zinc-950/40 rounded-2xl p-3 border border-zinc-800/80 flex flex-col gap-2">
+        <span className="text-[10px] text-zinc-500 font-mono flex items-center gap-1 mb-1">
+          <Sparkles className="w-3 h-3 text-amber-400" />
+          {t("applyPalette")}
+        </span>
 
-        {/* Preset Palettes */}
-        <div className="flex flex-col gap-2">
-          <span className="text-[10px] text-zinc-500 font-mono flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-amber-400" />
-            {t("applyPalette")}
-          </span>
+        <div className="flex flex-col gap-1.5">
+          {COLOR_PALETTES.map((p) => {
+            const isSelected = selectedPaletteId === p.id;
+            const isOff = p.id === "off";
 
-          <div className="flex flex-col gap-1.5">
-            {COLOR_PALETTES.map((p) => (
+            return (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => onApplyPalette(p.colors)}
-                disabled={boxes.length === 0}
-                className="w-full p-2 rounded-xl bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-amber-500/40 flex items-center justify-between gap-2 transition-all cursor-pointer group disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={() => handlePaletteClick(p.id)}
+                className={`w-full p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all cursor-pointer group ${
+                  isSelected
+                    ? "border-amber-500/80 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/40 text-amber-200 font-semibold"
+                    : "bg-zinc-900/60 hover:bg-zinc-800/80 border-zinc-800/80 hover:border-amber-500/40 text-zinc-300"
+                }`}
               >
-                <span className="text-xs text-zinc-300 font-medium group-hover:text-zinc-100">
+                <span className="text-xs font-medium whitespace-nowrap">
                   {t(p.nameKey)}
                 </span>
-                <div className="flex items-center gap-1">
-                  {p.colors.map((color, i) => (
-                    <span
-                      key={i}
-                      className="w-3 h-3 rounded-full border border-black/40 shadow-sm transition-transform group-hover:scale-110"
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
-                </div>
+
+                {isOff ? (
+                  <PowerOff className="w-4 h-4 text-zinc-400 shrink-0" />
+                ) : (
+                  <div className="flex items-center gap-1">
+                    {p.colors.map((color, i) => (
+                      <span
+                        key={i}
+                        className={`w-3 h-3 rounded-full border border-black/40 shadow-sm transition-transform ${
+                          isSelected ? "scale-110 ring-1 ring-amber-400/50" : "group-hover:scale-110"
+                        }`}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </div>
+                )}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
       </div>
     </div>

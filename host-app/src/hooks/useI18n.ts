@@ -34,6 +34,8 @@ const translations = {
     paletteAurora: "Aurora",
     buttonNaming: "Button Naming",
     gameFormat: "Game Format",
+    gameFormatDesc: "Select interactive game rules and button mechanics for the active session",
+    availableModes: "Select Mode",
     teamGame: "Teams",
     singleGame: "Solo",
     teamGameDesc: "Plural names (e.g. Moon Foxes)",
@@ -338,7 +340,11 @@ const translations = {
     importFailed: "Failed to parse JSON file. Please verify format.",
     boom: "BOOM!",
     titleEnPlaceholder: "Title in English",
-    titleRuPlaceholder: "Title in Russian"
+    titleRuPlaceholder: "Title in Russian",
+    toggleSidebar: "Toggle Sidebar",
+    sidebarShortcut: "Cmd+B",
+    questHub: "HELLO PARTY QUEST",
+    appSubtitle: "Interactive Ecosystem"
   },
   ru: {
     // Sidebar
@@ -371,6 +377,8 @@ const translations = {
     paletteAurora: "Аврора",
     buttonNaming: "Именование кнопок",
     gameFormat: "Формат игры",
+    gameFormatDesc: "Выберите правила викторины и механику обработки нажатий для сессии",
+    availableModes: "Выбор режима",
     teamGame: "Командная",
     singleGame: "Одиночная",
     teamGameDesc: "Множественное число (напр. Лунные лисы)",
@@ -675,7 +683,11 @@ const translations = {
     importFailed: "Ошибка разбора файла JSON. Проверьте формат.",
     boom: "БУМ!",
     titleEnPlaceholder: "Название на английском",
-    titleRuPlaceholder: "Название на русском"
+    titleRuPlaceholder: "Название на русском",
+    toggleSidebar: "Скрыть/показать панель",
+    sidebarShortcut: "Cmd+B",
+    questHub: "HELLO PARTY QUEST",
+    appSubtitle: "Интерактивная экосистема"
   }
 };
 

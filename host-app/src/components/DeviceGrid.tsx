@@ -69,37 +69,15 @@ export function DeviceGrid({
 
   return (
     <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto p-6 md:p-8 custom-scrollbar">
-      {/* Header */}
-      <header className="flex justify-between items-center mb-6">
-        <div>
-          <h2 className="text-2xl font-bold text-zinc-100 tracking-tight">
-            {t("interactiveDevices")}
-          </h2>
-          <p className="text-xs text-zinc-500 mt-1 font-sans">
-            {t("subHeader")}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 px-3.5 rounded-xl border border-zinc-800/80 bg-zinc-900/60 backdrop-blur-md flex items-center gap-2 text-xs font-mono text-zinc-300 select-none">
-            <Cpu className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="font-bold text-[11px] uppercase tracking-wider text-zinc-400">{t("activeNodes")}</span>
-            <span className="font-bold text-zinc-100 bg-zinc-800 px-1.5 py-0.5 rounded-md text-[11px]">{boxes.length}</span>
-          </div>
-
-          {onResetAllDevices && boxes.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onResetAllDevices}
-              className="h-9 px-3.5 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50 rounded-xl"
-            >
-              <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-              {t("resetDevices")}
-            </Button>
-          )}
-        </div>
-      </header>
+      {/* Operating Modes Section Header */}
+      <div className="mb-4">
+        <h2 className="text-xl font-bold text-zinc-100 tracking-tight">
+          {t("gameFormat")}
+        </h2>
+        <p className="text-xs text-zinc-500 mt-0.5 font-sans">
+          {t("gameFormatDesc")}
+        </p>
+      </div>
 
       {/* Mode Selector */}
       <ModeSelector
@@ -118,6 +96,30 @@ export function DeviceGrid({
         onRoundActiveChange={setIsGameActive}
         onGameStateChange={onGameStateChange}
       />
+
+      {/* Devices Section Header */}
+      <div className="flex justify-between items-center mb-4 mt-2">
+        <div>
+          <h2 className="text-xl font-bold text-zinc-100 tracking-tight">
+            {t("interactiveDevices")}
+          </h2>
+          <p className="text-xs text-zinc-500 mt-0.5 font-sans">
+            {t("subHeader")}
+          </p>
+        </div>
+
+        {onResetAllDevices && boxes.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onResetAllDevices}
+            className="h-8 px-3 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50 rounded-xl"
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            {t("resetDevices")}
+          </Button>
+        )}
+      </div>
 
       {/* Device Cards Grid */}
       {boxes.length === 0 ? (

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { RefreshCw, Unlink, Link, Tv, FlaskConical, Bluetooth, Cpu } from "lucide-react";
+import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "../ui/button/button";
 import { Select } from "../ui/input/select";
@@ -16,13 +16,12 @@ interface SidebarPortSectionProps {
   setSelectedPort: (port: string) => void;
   isConnected: boolean;
   isConnecting: boolean;
+  isScanning?: boolean;
   toggleConnection: () => void;
   scanPorts: () => void;
   lastPingTime: number | null;
   language: Language;
   t: (key: any) => string;
-  isTestMode: boolean;
-  setIsTestMode: (val: boolean) => void;
 }
 
 export function SidebarPortSection({
@@ -34,13 +33,12 @@ export function SidebarPortSection({
   setSelectedPort,
   isConnected,
   isConnecting,
+  isScanning = false,
   toggleConnection,
   scanPorts,
   lastPingTime,
   language,
   t,
-  isTestMode,
-  setIsTestMode,
 }: SidebarPortSectionProps) {
   const [secondsSinceLastPing, setSecondsSinceLastPing] = useState<number | null>(null);
 
@@ -131,11 +129,11 @@ export function SidebarPortSection({
         <button
           type="button"
           onClick={scanPorts}
-          disabled={isConnecting || isConnected}
+          disabled={isConnecting || isConnected || isScanning}
           className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
           title={connectionMode === "ble" ? t("scanBleDevices") : t("rescanUsbPorts")}
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isConnecting ? "animate-spin" : ""}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />
         </button>
       </div>
 
@@ -179,34 +177,6 @@ export function SidebarPortSection({
         <Tv className="w-3.5 h-3.5 text-sky-400" />
         {t("openProjector")}
       </Button>
-
-      {/* Test Mode Toggle */}
-      <div className="mt-3 pt-3 border-t border-zinc-800/80 flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FlaskConical className={`w-3.5 h-3.5 ${isTestMode ? "text-amber-400" : "text-zinc-400"}`} />
-            <span className="text-xs font-medium text-zinc-200">{t("testMode")}</span>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isTestMode}
-            onClick={() => setIsTestMode(!isTestMode)}
-            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-              isTestMode ? "bg-amber-500" : "bg-zinc-800"
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
-                isTestMode ? "translate-x-4" : "translate-x-0"
-              }`}
-            />
-          </button>
-        </div>
-        <p className="text-[10px] text-zinc-500 leading-tight">
-          {t("testModeDesc")}
-        </p>
-      </div>
     </div>
   );
 }
