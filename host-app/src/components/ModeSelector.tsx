@@ -203,7 +203,7 @@ export function ModeSelector({
         <div className="flex items-center gap-3">
           <Layers className="w-4 h-4 text-zinc-400" />
           <h3 className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
-            {t("operatingMode")}
+            {t("availableModes")}
           </h3>
 
           {/* Active Mode pill when collapsed */}

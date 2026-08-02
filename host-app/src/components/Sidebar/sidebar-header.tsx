@@ -1,19 +1,11 @@
-import { Zap } from "lucide-react";
-import { Language } from "../../hooks/useI18n";
-import { SegmentedButton } from "../ui/button/segmented-button";
+import { Zap, PanelLeftClose } from "lucide-react";
 
 interface SidebarHeaderProps {
-  language: Language;
-  setLanguage: (lang: Language) => void;
   t: (key: any) => string;
+  onCloseSidebar?: () => void;
 }
 
-export function SidebarHeader({ language, setLanguage, t }: SidebarHeaderProps) {
-  const languageOptions = [
-    { value: "en" as Language, label: "EN" },
-    { value: "ru" as Language, label: "RU" },
-  ];
-
+export function SidebarHeader({ t, onCloseSidebar }: SidebarHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2.5 min-w-0">
@@ -27,11 +19,16 @@ export function SidebarHeader({ language, setLanguage, t }: SidebarHeaderProps) 
         </div>
       </div>
 
-      <SegmentedButton
-        options={languageOptions}
-        value={language}
-        onChange={setLanguage}
-      />
+      {onCloseSidebar && (
+        <button
+          type="button"
+          onClick={onCloseSidebar}
+          className="p-1.5 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer shrink-0"
+          title={t("toggleSidebar")}
+        >
+          <PanelLeftClose className="w-4 h-4 text-zinc-400 hover:text-amber-400" />
+        </button>
+      )}
     </div>
   );
 }

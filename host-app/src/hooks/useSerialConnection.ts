@@ -12,6 +12,7 @@ export function useSerialConnection() {
   const [selectedPort, setSelectedPort] = useState<string>("");
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
+  const [isScanning, setIsScanning] = useState<boolean>(false);
 
   const [lastPingTime, setLastPingTime] = useState<number | null>(null);
   const [showRawLogs, setShowRawLogs] = useState<boolean>(false);
@@ -39,10 +40,10 @@ export function useSerialConnection() {
   }, []);
 
   const scanPorts = useCallback(async () => {
+    setIsScanning(true);
     if (connectionMode === "ble") {
       try {
         addLog("Scanning for Bluetooth LE receivers (QuestHub / PartyQuest / NUS)...");
-        setIsConnecting(true);
         const available = await serialReceiver.listBleDevices();
         setBleDevices(available);
         if (available.length > 0) {
@@ -54,7 +55,7 @@ export function useSerialConnection() {
       } catch (e: any) {
         addLog(`BLE Scan failed: ${e.toString()}`);
       } finally {
-        setIsConnecting(false);
+        setIsScanning(false);
       }
     } else {
       try {
@@ -69,6 +70,8 @@ export function useSerialConnection() {
         }
       } catch (e: any) {
         addLog(`Serial scan failed: ${e.toString()}`);
+      } finally {
+        setIsScanning(false);
       }
     }
   }, [connectionMode, addLog]);
@@ -160,6 +163,7 @@ export function useSerialConnection() {
     setIsConnected,
     isConnecting,
     setIsConnecting,
+    isScanning,
     logs,
     addLog,
     lastPingTime,

@@ -5,6 +5,13 @@ import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
 import { NamingMode } from "../types/enums";
 import { generateRandomButtonName, regenerateAllButtonNames } from "../lib/nameGenerator";
 import { Language } from "./useI18n";
+import { COLOR_PALETTES } from "../data/palettes";
+
+const getColorForBoxIndex = (index: number, paletteId: string | null): string => {
+  if (!paletteId || paletteId === "off") return "#000000";
+  const palette = COLOR_PALETTES.find((p) => p.id === paletteId) || COLOR_PALETTES[0];
+  return palette.colors[index % palette.colors.length];
+};
 
 export function useButtonBox(language: Language = "ru") {
   const [boxes, setBoxes] = useState<ButtonBox[]>([]);
@@ -14,6 +21,16 @@ export function useButtonBox(language: Language = "ru") {
     const saved = localStorage.getItem("quest_hub_naming_mode");
     return saved === NamingMode.Single ? NamingMode.Single : NamingMode.Team;
   });
+
+  const [selectedPaletteId, setSelectedPaletteIdState] = useState<string | null>(() => {
+    const saved = localStorage.getItem("quest_hub_selected_palette");
+    return saved !== null ? (saved === "off" ? null : saved) : "neon";
+  });
+
+  const selectedPaletteIdRef = useRef(selectedPaletteId);
+  useEffect(() => {
+    selectedPaletteIdRef.current = selectedPaletteId;
+  }, [selectedPaletteId]);
 
   const langRef = useRef(language);
   useEffect(() => {
@@ -76,12 +93,14 @@ export function useButtonBox(language: Language = "ru") {
               langRef.current,
               usedNames
             );
+            const assignedColor = getColorForBoxIndex(prev.length, selectedPaletteIdRef.current);
+            serialReceiver.setHexColor(box_id, assignedColor).catch(console.error);
             return [
               ...prev,
               {
                 id: box_id,
                 name: randomName,
-                color: "#007acc",
+                color: assignedColor,
                 isLocked: status === BoxEventStatus.Locked || status === BoxEventStatus.Success,
                 lastEvent: status,
                 lastEventTime: time
@@ -233,31 +252,30 @@ export function useButtonBox(language: Language = "ru") {
     setBoxes((prev) => prev.filter((b) => b.id !== boxId));
   }, []);
 
-  const turnOffAllStandbyColors = useCallback(async () => {
-    setBoxes((prev) =>
-      prev.map((b) => ({ ...b, color: "#000000" }))
-    );
-    for (const box of boxes) {
-      await serialReceiver.setHexColor(box.id, "#000000").catch(console.error);
-    }
-  }, [boxes]);
+  const selectPalette = useCallback(async (paletteId: string) => {
+    setSelectedPaletteIdState(paletteId);
+    localStorage.setItem("quest_hub_selected_palette", paletteId);
 
-  const applyPaletteToAllBoxes = useCallback(async (paletteColors: string[]) => {
-    if (paletteColors.length === 0 || boxes.length === 0) return;
+    const palette = COLOR_PALETTES.find((p) => p.id === paletteId) || COLOR_PALETTES[0];
+    const paletteColors = palette.colors;
 
     setBoxes((prev) =>
       prev.map((box, index) => {
-        const color = paletteColors[index % paletteColors.length];
+        const color = paletteId === "off" ? "#000000" : paletteColors[index % paletteColors.length];
         return { ...box, color };
       })
     );
 
     for (let i = 0; i < boxes.length; i++) {
       const box = boxes[i];
-      const color = paletteColors[i % paletteColors.length];
+      const color = paletteId === "off" ? "#000000" : paletteColors[i % paletteColors.length];
       await serialReceiver.setHexColor(box.id, color).catch(console.error);
     }
   }, [boxes]);
+
+  const turnOffAllStandbyColors = useCallback(async () => {
+    await selectPalette("off");
+  }, [selectPalette]);
 
   const resetAllDevices = useCallback(async () => {
     await serialReceiver.resetAllDevices();
@@ -271,7 +289,9 @@ export function useButtonBox(language: Language = "ru") {
     handleColorChange,
     reapplyStandbyColors,
     turnOffAllStandbyColors,
-    applyPaletteToAllBoxes,
+    selectedPaletteId,
+    selectPalette,
+    applyPaletteToAllBoxes: selectPalette,
     toggleLock,
     saveHotkey,
     unregisterDevice,

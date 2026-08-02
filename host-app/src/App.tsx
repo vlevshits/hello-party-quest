@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useSerialConnection } from "./hooks/useSerialConnection";
 import { useButtonBox } from "./hooks/useButtonBox";
 import { useProjectorSync } from "./hooks/useProjectorSync";
@@ -10,6 +10,7 @@ import { DeviceGrid } from "./components/DeviceGrid";
 import { ProjectorView } from "./components/ProjectorView";
 import { AccessibilityPermissionBanner } from "./components/AccessibilityPermissionBanner";
 import { Console } from "./components/Console";
+import { IpadToolbar } from "./components/IpadToolbar";
 import { GameStateSync, OperatingMode } from "./modes/types";
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
   const buttonBox = useButtonBox(language);
   const accessibility = useAccessibilityPermission();
   const [gameState, setGameState] = useState<GameStateSync>({});
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isTestMode, setIsTestModeState] = useState<boolean>(() => {
     return localStorage.getItem("quest_hub_test_mode") === "true";
   });
@@ -28,6 +30,22 @@ function App() {
   const setIsTestMode = useCallback((val: boolean) => {
     setIsTestModeState(val);
     localStorage.setItem("quest_hub_test_mode", val ? "true" : "false");
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarOpen((prev) => !prev);
+  }, []);
+
+  // Keyboard shortcut listener for iPad OS navigation (Cmd+B / Ctrl+B)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setIsSidebarOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   const handleEmulateClick = useCallback(async (boxId: number) => {
@@ -70,33 +88,57 @@ function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
-      <div className="flex flex-1 min-h-0 w-full overflow-hidden">
-        <Sidebar
-          connectionMode={connection.connectionMode}
-          setConnectionMode={connection.setConnectionMode}
-          ports={connection.ports}
-          bleDevices={connection.bleDevices}
-          selectedPort={connection.selectedPort}
-          setSelectedPort={connection.setSelectedPort}
-          isConnected={connection.isConnected}
-          isConnecting={connection.isConnecting}
-          toggleConnection={connection.toggleConnection}
-          scanPorts={connection.scanPorts}
-          lastPingTime={connection.lastPingTime}
-          language={language}
-          setLanguage={setLanguage}
-          t={t}
-          isTestMode={isTestMode}
-          setIsTestMode={setIsTestMode}
-          boxes={buttonBox.boxes}
-          onTurnOffAll={buttonBox.turnOffAllStandbyColors}
-          onApplyPalette={buttonBox.applyPaletteToAllBoxes}
-          namingMode={buttonBox.namingMode}
-          onNamingModeChange={buttonBox.setNamingMode}
-          onRegenerateNames={() => buttonBox.regenerateButtonNames()}
-        />
+    <div className="flex flex-col h-screen min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
+      {/* Top iPadOS Navigation Toolbar */}
+      <IpadToolbar
+        isSidebarOpen={isSidebarOpen}
+        onToggleSidebar={toggleSidebar}
+        isConnected={connection.isConnected}
+        isConnecting={connection.isConnecting}
+        activeDevicesCount={buttonBox.boxes.length}
+        isTestMode={isTestMode}
+        onToggleTestMode={setIsTestMode}
+        language={language}
+        onLanguageChange={setLanguage}
+        t={t}
+      />
 
+      <div className="flex flex-1 min-h-0 w-full overflow-hidden relative">
+        {/* Sidebar Container with smooth collapse transition */}
+        <div
+          className={`h-full transition-all duration-300 ease-in-out shrink-0 z-20 ${
+            isSidebarOpen
+              ? "w-80 opacity-100"
+              : "w-0 opacity-0 overflow-hidden pointer-events-none"
+          }`}
+        >
+          <Sidebar
+            connectionMode={connection.connectionMode}
+            setConnectionMode={connection.setConnectionMode}
+            ports={connection.ports}
+            bleDevices={connection.bleDevices}
+            selectedPort={connection.selectedPort}
+            setSelectedPort={connection.setSelectedPort}
+            isConnected={connection.isConnected}
+            isConnecting={connection.isConnecting}
+            isScanning={connection.isScanning}
+            toggleConnection={connection.toggleConnection}
+            scanPorts={connection.scanPorts}
+            lastPingTime={connection.lastPingTime}
+            language={language}
+            t={t}
+            boxes={buttonBox.boxes}
+            onTurnOffAll={buttonBox.turnOffAllStandbyColors}
+            selectedPaletteId={buttonBox.selectedPaletteId}
+            onSelectPalette={buttonBox.selectPalette}
+            onApplyPalette={buttonBox.selectPalette}
+            namingMode={buttonBox.namingMode}
+            onNamingModeChange={buttonBox.setNamingMode}
+            onRegenerateNames={() => buttonBox.regenerateButtonNames()}
+          />
+        </div>
+
+        {/* Main Content Viewport */}
         <div className="flex flex-col flex-1 h-full min-w-0 overflow-hidden">
           {accessibility.hasAccessibilityPermission === false && (
             <AccessibilityPermissionBanner
@@ -132,6 +174,7 @@ function App() {
         </div>
       </div>
 
+      {/* Bottom Live Serial Console */}
       <Console
         logs={connection.logs}
         showRawLogs={connection.showRawLogs}

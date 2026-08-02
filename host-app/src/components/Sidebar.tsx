@@ -1,4 +1,3 @@
-import { SidebarHeader } from "./Sidebar/sidebar-header";
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
 import { SidebarStandbySection } from "./Sidebar/sidebar-standby-section";
 import { SidebarNamingSection } from "./Sidebar/sidebar-naming-section";
@@ -16,17 +15,17 @@ interface SidebarProps {
   setSelectedPort: (port: string) => void;
   isConnected: boolean;
   isConnecting: boolean;
+  isScanning?: boolean;
   toggleConnection: () => void;
   scanPorts: () => void;
   lastPingTime?: number | null;
   language: Language;
-  setLanguage: (lang: Language) => void;
   t: (key: any) => string;
-  isTestMode: boolean;
-  setIsTestMode: (val: boolean) => void;
   boxes?: ButtonBox[];
   onTurnOffAll?: () => void;
-  onApplyPalette?: (colors: string[]) => void;
+  onApplyPalette?: (paletteId: string) => void;
+  selectedPaletteId?: string | null;
+  onSelectPalette?: (paletteId: string) => void;
   namingMode?: NamingMode;
   onNamingModeChange?: (mode: NamingMode) => void;
   onRegenerateNames?: () => void;
@@ -41,27 +40,23 @@ export function Sidebar({
   setSelectedPort,
   isConnected,
   isConnecting,
+  isScanning = false,
   toggleConnection,
   scanPorts,
   lastPingTime = null,
   language,
-  setLanguage,
   t,
-  isTestMode,
-  setIsTestMode,
   boxes = [],
   onTurnOffAll = () => {},
   onApplyPalette = () => {},
+  selectedPaletteId = "neon",
+  onSelectPalette,
   namingMode = NamingMode.Team,
   onNamingModeChange = () => {},
   onRegenerateNames = () => {},
 }: SidebarProps) {
   return (
-    <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar">
-      <SidebarHeader language={language} setLanguage={setLanguage} t={t} />
-
-      <hr className="border-zinc-800" />
-
+    <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar transition-all duration-300">
       <SidebarPortSection
         connectionMode={connectionMode}
         setConnectionMode={setConnectionMode}
@@ -71,13 +66,12 @@ export function Sidebar({
         setSelectedPort={setSelectedPort}
         isConnected={isConnected}
         isConnecting={isConnecting}
+        isScanning={isScanning}
         toggleConnection={toggleConnection}
         scanPorts={scanPorts}
         lastPingTime={lastPingTime}
         language={language}
         t={t}
-        isTestMode={isTestMode}
-        setIsTestMode={setIsTestMode}
       />
 
       <hr className="border-zinc-800" />
@@ -95,6 +89,8 @@ export function Sidebar({
       <SidebarStandbySection
         boxes={boxes}
         onTurnOffAll={onTurnOffAll}
+        selectedPaletteId={selectedPaletteId}
+        onSelectPalette={onSelectPalette || onApplyPalette}
         onApplyPalette={onApplyPalette}
         t={t}
       />

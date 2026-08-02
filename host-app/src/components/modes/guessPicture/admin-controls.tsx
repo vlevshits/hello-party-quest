@@ -12,8 +12,7 @@ import {
   Eye,
   Plus,
   Trash2,
-  Upload,
-  AlertCircle
+  Upload
 } from "lucide-react";
 import { useGuessPictureMode } from "../../../modes/guessPicture";
 import { Button } from "../../ui/button/button";
@@ -380,13 +379,6 @@ export function GuessPictureAdminControls({
                 </select>
               </div>
             </div>
-
-          {boxes.length === 0 && (
-            <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center gap-2.5 text-xs text-amber-300 font-medium">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>{t("connectDevicesToStart")}</span>
-            </div>
-          )}
 
           <Button
             variant="primary"
