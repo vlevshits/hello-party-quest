@@ -153,6 +153,9 @@ public class ExternalDisplayManager: NSObject {
             ucc.add(self, name: "requestProjectorSync")
 
             let webView = WKWebView(frame: bounds, configuration: config)
+            if #available(iOS 14.0, *) {
+                webView.pageZoom = 2.0
+            }
             webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             webView.isOpaque = true
             webView.backgroundColor = .black

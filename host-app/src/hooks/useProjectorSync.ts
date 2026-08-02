@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useCallback } from "react";
 import { emit, listen, UnlistenFn } from "@tauri-apps/api/event";
 import { OperatingMode, ButtonBox, GameStateSync } from "../modes/types";
 
@@ -23,6 +23,38 @@ interface StatePayload {
   gameState?: GameStateSync;
 }
 
+// Centralized sync channel identifiers and action names (No Magic Strings rule)
+const SYNC_CONSTANTS = {
+  TAURI_EVENT_STATE_SYNC: "quest-hub-state-sync",
+  TAURI_EVENT_REQUEST_SYNC: "quest-hub-request-sync",
+  BROADCAST_CHANNEL_NAME: "quest-hub-sync",
+  LOCAL_STORAGE_KEY: "quest_hub_state_sync",
+  ACTION_STATE_SYNC: "STATE_SYNC",
+  ACTION_REQUEST_SYNC: "REQUEST_SYNC",
+} as const;
+
+// WebKit & global Window interface augmentation for type safety
+declare global {
+  interface Window {
+    webkit?: {
+      messageHandlers?: {
+        projectorSync?: {
+          postMessage: (message: string) => void;
+        };
+        requestProjectorSync?: {
+          postMessage: (message: string) => void;
+        };
+      };
+    };
+    __PROJECTOR_LAST_STATE__?: StatePayload;
+  }
+}
+
+/**
+ * Custom React hook for real-time bidirectional state synchronization between
+ * the primary host admin app and external projector view instances across multiple
+ * webview boundaries (Tauri IPC, WebKit message handlers, LocalStorage, BroadcastChannel).
+ */
 export function useProjectorSync(
   isProjector: boolean,
   hubState: ProjectorSyncState
@@ -37,26 +69,31 @@ export function useProjectorSync(
     isConnecting,
     setIsConnecting,
     gameState,
-    setGameState
+    setGameState,
   } = hubState;
 
-  // Apply state payload helper
-  const applyState = (s: StatePayload) => {
-    if (s.mode !== undefined && setMode) setMode(s.mode);
-    if (s.boxes !== undefined && setBoxes) setBoxes(s.boxes);
-    if (s.isConnected !== undefined && setIsConnected) setIsConnected(s.isConnected);
-    if (s.isConnecting !== undefined && setIsConnecting) setIsConnecting(s.isConnecting);
-    if (s.gameState !== undefined && setGameState) setGameState(s.gameState);
-  };
+  // Safely apply incoming state payload to local component state hooks
+  const applyState = useCallback(
+    (payload: StatePayload) => {
+      if (payload.mode !== undefined && setMode) setMode(payload.mode);
+      if (payload.boxes !== undefined && setBoxes) setBoxes(payload.boxes);
+      if (payload.isConnected !== undefined && setIsConnected) setIsConnected(payload.isConnected);
+      if (payload.isConnecting !== undefined && setIsConnecting) setIsConnecting(payload.isConnecting);
+      if (payload.gameState !== undefined && setGameState) setGameState(payload.gameState);
+    },
+    [setMode, setBoxes, setIsConnected, setIsConnecting, setGameState]
+  );
 
-  // Projector Receiver Mode: Listen for incoming STATE_SYNC and request initial state
+  // ------------------------------------------------------------------
+  // Projector Receiver Mode: Listen for incoming state updates & request initial state
+  // ------------------------------------------------------------------
   useEffect(() => {
     if (!isProjector) return;
 
     let unlistenSync: UnlistenFn | undefined;
 
-    // 1. Listen via Tauri Event API
-    listen<StatePayload>("quest-hub-state-sync", (event) => {
+    // 1. Tauri IPC Event Listener
+    listen<StatePayload>(SYNC_CONSTANTS.TAURI_EVENT_STATE_SYNC, (event) => {
       if (event.payload) {
         applyState(event.payload);
       }
@@ -66,46 +103,47 @@ export function useProjectorSync(
       })
       .catch(() => {});
 
-    // 2. BroadcastChannel
-    const channel = new BroadcastChannel("quest-hub-sync");
+    // 2. Same-Origin BroadcastChannel Listener
+    const channel = new BroadcastChannel(SYNC_CONSTANTS.BROADCAST_CHANNEL_NAME);
     channel.onmessage = (event) => {
-      if (event.data && event.data.type === "STATE_SYNC") {
+      if (event.data && event.data.type === SYNC_CONSTANTS.ACTION_STATE_SYNC) {
         applyState(event.data.state);
       }
     };
 
-    // 3. LocalStorage Event Listener
+    // 3. LocalStorage Event Listener (cross-window storage sync)
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === "quest_hub_state_sync" && e.newValue) {
+      if (e.key === SYNC_CONSTANTS.LOCAL_STORAGE_KEY && e.newValue) {
         try {
-          const s = JSON.parse(e.newValue);
-          applyState(s);
+          const parsed = JSON.parse(e.newValue);
+          applyState(parsed);
         } catch {}
       }
     };
     window.addEventListener("storage", handleStorage);
 
-    // 4. Window Message Listener (for native Swift eval)
+    // 4. Window Message Listener (Native Swift evaluateJavaScript injection bridge)
     const handleWindowMessage = (e: MessageEvent) => {
-      if (e.data && e.data.type === "STATE_SYNC" && e.data.state) {
+      if (e.data && e.data.type === SYNC_CONSTANTS.ACTION_STATE_SYNC && e.data.state) {
         applyState(e.data.state);
       }
     };
     window.addEventListener("message", handleWindowMessage);
 
-    // Request Sync via all channels
-    emit("quest-hub-request-sync").catch(() => {});
-    channel.postMessage({ type: "REQUEST_SYNC" });
+    // Request initial sync across all communication buses
+    emit(SYNC_CONSTANTS.TAURI_EVENT_REQUEST_SYNC).catch(() => {});
+    channel.postMessage({ type: SYNC_CONSTANTS.ACTION_REQUEST_SYNC });
 
-    if ((window as any).webkit?.messageHandlers?.requestProjectorSync) {
+    // Request initial state via native WebKit script message handler (iOS)
+    if (window.webkit?.messageHandlers?.requestProjectorSync) {
       try {
-        (window as any).webkit.messageHandlers.requestProjectorSync.postMessage("");
+        window.webkit.messageHandlers.requestProjectorSync.postMessage("");
       } catch {}
     }
 
-    // Initial check from localStorage
+    // Initial fallback check from localStorage
     try {
-      const saved = localStorage.getItem("quest_hub_state_sync");
+      const saved = localStorage.getItem(SYNC_CONSTANTS.LOCAL_STORAGE_KEY);
       if (saved) {
         applyState(JSON.parse(saved));
       }
@@ -117,9 +155,11 @@ export function useProjectorSync(
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("message", handleWindowMessage);
     };
-  }, [isProjector, setMode, setBoxes, setIsConnected, setIsConnecting, setGameState]);
+  }, [isProjector, applyState]);
 
-  // Host Broadcaster Mode: Broadcast STATE_SYNC on every state update
+  // ------------------------------------------------------------------
+  // Host Broadcaster Mode: Broadcast current state payload on every change
+  // ------------------------------------------------------------------
   useEffect(() => {
     if (isProjector) return;
 
@@ -128,40 +168,38 @@ export function useProjectorSync(
       boxes,
       isConnected,
       isConnecting,
-      gameState
+      gameState,
     };
 
-    // Store in global window variable for Swift query
-    (window as any).__PROJECTOR_LAST_STATE__ = payload;
+    // Store in global window property for native Swift query fallback
+    window.__PROJECTOR_LAST_STATE__ = payload;
 
     // 1. Emit via Tauri Event API
-    emit("quest-hub-state-sync", payload).catch(() => {});
+    emit(SYNC_CONSTANTS.TAURI_EVENT_STATE_SYNC, payload).catch(() => {});
 
-    // 2. Native Swift Message Handler Bridge
-    if ((window as any).webkit?.messageHandlers?.projectorSync) {
+    // 2. Native WebKit Script Message Handler Bridge (iOS native external window)
+    if (window.webkit?.messageHandlers?.projectorSync) {
       try {
-        (window as any).webkit.messageHandlers.projectorSync.postMessage(
-          JSON.stringify(payload)
-        );
+        window.webkit.messageHandlers.projectorSync.postMessage(JSON.stringify(payload));
       } catch {}
     }
 
     // 3. BroadcastChannel
-    const channel = new BroadcastChannel("quest-hub-sync");
+    const channel = new BroadcastChannel(SYNC_CONSTANTS.BROADCAST_CHANNEL_NAME);
     channel.postMessage({
-      type: "STATE_SYNC",
-      state: payload
+      type: SYNC_CONSTANTS.ACTION_STATE_SYNC,
+      state: payload,
     });
 
-    // 4. Save to localStorage
+    // 4. LocalStorage
     try {
-      localStorage.setItem("quest_hub_state_sync", JSON.stringify(payload));
+      localStorage.setItem(SYNC_CONSTANTS.LOCAL_STORAGE_KEY, JSON.stringify(payload));
     } catch {}
 
-    // Listen for REQUEST_SYNC
+    // Handle incoming REQUEST_SYNC from newly opened projector windows
     let unlistenReq: UnlistenFn | undefined;
-    listen("quest-hub-request-sync", () => {
-      emit("quest-hub-state-sync", payload).catch(() => {});
+    listen(SYNC_CONSTANTS.TAURI_EVENT_REQUEST_SYNC, () => {
+      emit(SYNC_CONSTANTS.TAURI_EVENT_STATE_SYNC, payload).catch(() => {});
     })
       .then((unlisten) => {
         unlistenReq = unlisten;
@@ -169,10 +207,10 @@ export function useProjectorSync(
       .catch(() => {});
 
     channel.onmessage = (event) => {
-      if (event.data && event.data.type === "REQUEST_SYNC") {
+      if (event.data && event.data.type === SYNC_CONSTANTS.ACTION_REQUEST_SYNC) {
         channel.postMessage({
-          type: "STATE_SYNC",
-          state: payload
+          type: SYNC_CONSTANTS.ACTION_STATE_SYNC,
+          state: payload,
         });
       }
     };
