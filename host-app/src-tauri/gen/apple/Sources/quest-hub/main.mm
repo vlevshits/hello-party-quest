@@ -1,6 +1,9 @@
+#import <UIKit/UIKit.h>
 #include "bindings/bindings.h"
 
 int main(int argc, char * argv[]) {
-	ffi::start_app();
-	return 0;
+    @autoreleasepool {
+        ffi::start_app();
+    }
+    return 0;
 }

@@ -21,38 +21,30 @@ use ble::{
 };
 
 
-#[cfg(target_os = "ios")]
-fn call_ios_open_projector_view(url_str: &str) {
-    use objc2::runtime::AnyClass;
-    use objc2::msg_send;
-    use objc2_foundation::NSString;
-    use std::ffi::CStr;
-
-    let ns_url = NSString::from_str(url_str);
-    let name1 = CStr::from_bytes_with_nul(b"ExternalDisplayManager\0").unwrap();
-    let name2 = CStr::from_bytes_with_nul(b"Hello_Party_Quest.ExternalDisplayManager\0").unwrap();
-
-    let cls = AnyClass::get(name1).or_else(|| AnyClass::get(name2));
-
-    if let Some(cls) = cls {
-        unsafe {
-            let shared: *mut objc2::runtime::AnyObject = msg_send![cls, shared];
-            if !shared.is_null() {
-                let _: () = msg_send![shared, openProjectorView: &*ns_url];
-            } else {
-                eprintln!("[Rust] ExternalDisplayManager.shared is null");
-            }
-        }
-    } else {
-        eprintln!("[Rust] ExternalDisplayManager class not found in ObjC runtime");
-    }
-}
-
 #[tauri::command]
 async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(target_os = "ios")]
     {
-        call_ios_open_projector_view("index.html?view=projector");
+        use objc2::runtime::{AnyClass, AnyObject};
+        use objc2::msg_send;
+        use objc2_foundation::NSString;
+        use std::ffi::CStr;
+
+        let url = "index.html?view=projector";
+        if let Ok(c_url) = std::ffi::CString::new(url) {
+            if let Ok(ns_url_str) = c_url.to_str() {
+                let ns_url = NSString::from_str(ns_url_str);
+                let cls_name = CStr::from_bytes_with_nul(b"ExternalDisplayManager\0").unwrap();
+                if let Some(cls) = AnyClass::get(cls_name) {
+                    unsafe {
+                        let shared: *mut AnyObject = msg_send![cls, shared];
+                        if !shared.is_null() {
+                            let _: () = msg_send![shared, openProjectorView: &*ns_url];
+                        }
+                    }
+                }
+            }
+        }
         let _ = app;
         Ok(())
     }
@@ -122,8 +114,12 @@ fn set_macos_dock_icon() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let builder = tauri::Builder::default();
+
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_opener::init());
+
+    let builder = builder
         .manage(AppState::default())
         .manage(BleState::default())
         .invoke_handler(tauri::generate_handler![
@@ -150,6 +146,17 @@ pub fn run() {
 
             #[cfg(desktop)]
             {
+                if app.get_webview_window("main").is_none() {
+                    let _ = tauri::WebviewWindowBuilder::new(
+                        app,
+                        "main",
+                        tauri::WebviewUrl::default(),
+                    )
+                    .title("Hello Party Quest")
+                    .inner_size(800.0, 600.0)
+                    .build();
+                }
+
                 // Create menu items for the system tray
                 let quit_i = MenuItem::with_id(app, "quit", "Quit Hello Party Quest", true, None::<&str>)?;
                 let show_i = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;

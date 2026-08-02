@@ -2,6 +2,7 @@ import UIKit
 import WebKit
 
 @objc(ExternalDisplayManager)
+@objcMembers
 public class ExternalDisplayManager: NSObject {
     @objc public static let shared = ExternalDisplayManager()
 
@@ -52,39 +53,29 @@ public class ExternalDisplayManager: NSObject {
         }
     }
 
-    public func attachExternalWindowScene(_ windowScene: UIWindowScene) {
-        DispatchQueue.main.async { [weak self] in
-            self?.attachBridgeToMainWebView()
-            self?.setupWindowForScene(windowScene, isExternal: true)
-        }
-    }
 
-    public func detachExternalWindowScene(_ windowScene: UIWindowScene) {
-        DispatchQueue.main.async { [weak self] in
-            if self?.externalWindow?.windowScene == windowScene {
-                self?.closeExternalWindow()
-            }
-        }
-    }
+
+    private var mainRegisteredHandlers = Set<String>()
 
     public func attachBridgeToMainWebView() {
         guard let mainWebView = findMainWebView() else { return }
         let ucc = mainWebView.configuration.userContentController
-        ucc.removeScriptMessageHandler(forName: "projectorSync")
-        ucc.removeScriptMessageHandler(forName: "requestProjectorSync")
-        ucc.add(self, name: "projectorSync")
-        ucc.add(self, name: "requestProjectorSync")
+        if !mainRegisteredHandlers.contains("projectorSync") {
+            ucc.add(self, name: "projectorSync")
+            mainRegisteredHandlers.insert("projectorSync")
+        }
+        if !mainRegisteredHandlers.contains("requestProjectorSync") {
+            ucc.add(self, name: "requestProjectorSync")
+            mainRegisteredHandlers.insert("requestProjectorSync")
+        }
         print("[ExternalDisplayManager] Attached projectorSync script message handlers to main webview")
     }
 
     private func findMainWebView() -> WKWebView? {
-        for scene in UIApplication.shared.connectedScenes {
-            guard let windowScene = scene as? UIWindowScene else { continue }
-            for window in windowScene.windows {
-                if window != self.externalWindow {
-                    if let webView = findWebViewInView(window.rootViewController?.view) {
-                        return webView
-                    }
+        for window in UIApplication.shared.windows {
+            if window != self.externalWindow {
+                if let webView = findWebViewInView(window.rootViewController?.view) {
+                    return webView
                 }
             }
         }
@@ -105,54 +96,47 @@ public class ExternalDisplayManager: NSObject {
     }
 
     private func findAndAttachExternalScene() {
-        let connectedScenes = UIApplication.shared.connectedScenes
-        print("[ExternalDisplayManager] Connected scenes count: \(connectedScenes.count), screens count: \(UIScreen.screens.count)")
+        let screens = UIScreen.screens
+        print("[ExternalDisplayManager] Screens count: \(screens.count)")
 
-        // 1. Try finding dedicated external display scene
-        for scene in connectedScenes {
-            if let windowScene = scene as? UIWindowScene {
-                var isExternalRole = false
-                if #available(iOS 16.0, *) {
-                    isExternalRole = (windowScene.session.role == .windowExternalDisplayNonInteractive)
-                }
-                if isExternalRole || windowScene.screen != UIScreen.main {
-                    print("[ExternalDisplayManager] Attaching to external window scene")
-                    setupWindowForScene(windowScene, isExternal: true)
-                    return
-                }
-            }
+        // 1. Try finding dedicated external display
+        if screens.count > 1 {
+            let externalScreen = screens.first(where: { $0 != UIScreen.main }) ?? UIScreen.main
+            print("[ExternalDisplayManager] Attaching to external screen: \(externalScreen)")
+            setupExternalDisplay(with: externalScreen)
+            return
         }
 
-        // 2. Fallback: No external monitor connected -> Present Projector View overlay on primary iPad scene
-        if let primaryScene = connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
-            print("[ExternalDisplayManager] Presenting Projector View on primary scene fallback")
-            setupWindowForScene(primaryScene, isExternal: false)
-        } else {
-            print("[ExternalDisplayManager] Error: No valid UIWindowScene found")
-        }
+        // 2. Fallback: Present Projector View overlay on primary iPad screen
+        print("[ExternalDisplayManager] Presenting Projector View on primary screen fallback")
+        setupExternalDisplay(with: UIScreen.main)
     }
 
-    private func setupWindowForScene(_ windowScene: UIWindowScene, isExternal: Bool) {
-        let bounds = windowScene.coordinateSpace.bounds
+    private func setupExternalDisplay(with screen: UIScreen) {
+        let isExternal = screen != UIScreen.main
+        let bounds = screen.bounds
 
-        if externalWindow == nil || externalWindow?.windowScene != windowScene {
-            let window = UIWindow(windowScene: windowScene)
-            window.frame = bounds
+        if externalWindow == nil || externalWindow?.screen != screen {
+            let window = UIWindow(frame: bounds)
+            window.screen = screen
             if !isExternal {
                 window.windowLevel = .normal + 1
             }
 
-            let config = WKWebViewConfiguration()
-            config.allowsInlineMediaPlayback = true
-            config.mediaTypesRequiringUserActionForPlayback = []
-            config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
-            config.setValue(true, forKey: "allowUniversalAccessFromFileURLs")
+            guard let mainWebView = findMainWebView() else {
+                print("[ExternalDisplayManager] Error: Could not find main WKWebView to clone configuration")
+                return
+            }
 
-            let ucc = config.userContentController
-            ucc.removeScriptMessageHandler(forName: "requestProjectorSync")
-            ucc.add(self, name: "requestProjectorSync")
-
+            // Reuse Tauri's WKWebViewConfiguration to inherit the app:// scheme handler
+            let config = mainWebView.configuration
             let webView = WKWebView(frame: bounds, configuration: config)
+
+            #if DEBUG
+            if #available(iOS 16.4, *) {
+                webView.isInspectable = true
+            }
+            #endif
             if #available(iOS 14.0, *) {
                 webView.pageZoom = 2.0
             }
@@ -168,7 +152,6 @@ public class ExternalDisplayManager: NSObject {
             rootVC.view.addSubview(webView)
             webView.frame = rootVC.view.bounds
 
-            // If rendering on iPad's primary screen, provide a Close button to dismiss
             if !isExternal {
                 let closeButton = UIButton(type: .system)
                 closeButton.setTitle("✕ Close Projector", for: .normal)
@@ -200,33 +183,20 @@ public class ExternalDisplayManager: NSObject {
 
     private func loadActiveUrl() {
         guard let webView = externalWebView else { return }
-
-        // Find dist/index.html inside Bundle.main
-        guard let indexUrl = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "dist") else {
-            print("[ExternalDisplayManager] Error: dist/index.html not found in app bundle")
+        
+        // Find the main webview's current URL (which will be app://localhost or something similar)
+        guard let mainWebView = findMainWebView(), let mainUrl = mainWebView.url else {
+            print("[ExternalDisplayManager] Error: Could not determine main URL")
             return
         }
 
-        do {
-            var htmlString = try String(contentsOf: indexUrl, encoding: .utf8)
-
-            // Convert root-relative /assets/ paths to relative assets/
-            htmlString = htmlString.replacingOccurrences(of: "src=\"/assets/", with: "src=\"assets/")
-            htmlString = htmlString.replacingOccurrences(of: "href=\"/assets/", with: "href=\"assets/")
-
-            // Inject search query ?view=projector into window.location
-            let injectScript = "<script>try { history.replaceState(null, '', '?view=projector'); } catch(e){}</script>"
-            if htmlString.contains("<head>") {
-                htmlString = htmlString.replacingOccurrences(of: "<head>", with: "<head>" + injectScript)
-            } else {
-                htmlString = injectScript + htmlString
-            }
-
-            let bundleDir = indexUrl.deletingLastPathComponent()
-            print("[ExternalDisplayManager] Loading dist HTML string with baseURL: \(bundleDir.absoluteString)")
-            webView.loadHTMLString(htmlString, baseURL: bundleDir)
-        } catch {
-            print("[ExternalDisplayManager] Error reading index.html: \(error.localizedDescription)")
+        var components = URLComponents(url: mainUrl, resolvingAgainstBaseURL: false)
+        components?.path = "/"
+        components?.query = "view=projector"
+        
+        if let projectorUrl = components?.url {
+            print("[ExternalDisplayManager] Loading projector URL: \(projectorUrl.absoluteString)")
+            webView.load(URLRequest(url: projectorUrl))
         }
     }
 
@@ -292,7 +262,12 @@ extension ExternalDisplayManager: WKNavigationDelegate {
 
 @_cdecl("open_ios_projector_view")
 public func open_ios_projector_view(urlPtr: UnsafePointer<CChar>?) {
-    guard let urlPtr = urlPtr else { return }
-    let urlString = String(cString: urlPtr)
-    ExternalDisplayManager.shared.openProjectorView(urlString)
+    guard let urlPtr = urlPtr,
+          let urlString = String(validatingUTF8: urlPtr) else {
+        print("[Projector Error] Received null or invalid URL pointer from Rust FFI.")
+        return
+    }
+    DispatchQueue.main.async {
+        ExternalDisplayManager.shared.openProjectorView(urlString)
+    }
 }

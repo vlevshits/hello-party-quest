@@ -14,6 +14,7 @@ settingGroups:
       PRODUCT_BUNDLE_IDENTIFIER: com.levshitsvv.quest-hub
       DEVELOPMENT_TEAM: 655DSS539B
       CODE_SIGN_STYLE: Automatic
+      TARGETED_DEVICE_FAMILY: "2"
 targetTemplates:
   app:
     type: application
@@ -57,15 +58,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
-        UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: true
-          UISceneConfigurations:
-            UIWindowSceneSessionRoleApplication:
-              - UISceneConfigurationName: Default Configuration
-                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
-            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
-              - UISceneConfigurationName: External Display Configuration
-                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).ExternalSceneDelegate
+        LSRequiresIPhoneOS: true
     entitlements:
       path: quest-hub_iOS/quest-hub_iOS.entitlements
     scheme:
