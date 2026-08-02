@@ -4,11 +4,82 @@
 #include <esp_wifi.h>
 #include <esp_arduino_version.h>
 #include <Preferences.h>
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+
+#define SERVICE_UUID           "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+#define CHARACTERISTIC_UUID_RX "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+#define CHARACTERISTIC_UUID_TX "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 
 ButtonBoxDevice registry[MAX_DEVICES];
 int deviceCount = 0;
 
 Preferences preferences;
+
+// BLE Globals
+BLEServer *pServer = NULL;
+BLECharacteristic *pTxCharacteristic = NULL;
+bool deviceConnected = false;
+bool oldDeviceConnected = false;
+
+void broadcastOutput(const String& msg) {
+    Serial.println(msg);
+    if (deviceConnected && pTxCharacteristic != NULL) {
+        String notification = msg + "\n";
+        pTxCharacteristic->setValue((uint8_t*)notification.c_str(), notification.length());
+        pTxCharacteristic->notify();
+        delay(10);
+    }
+}
+
+void broadcastPrintf(const char *format, ...) {
+    char buf[256];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(buf, sizeof(buf), format, args);
+    va_end(args);
+    String str(buf);
+    if (str.endsWith("\n")) {
+        str.trim();
+    }
+    broadcastOutput(str);
+}
+
+class MyServerCallbacks: public BLEServerCallbacks {
+    void onConnect(BLEServer* pServer) {
+        deviceConnected = true;
+        BLEDevice::stopAdvertising();
+    };
+
+    void onDisconnect(BLEServer* pServer) {
+        deviceConnected = false;
+    }
+};
+
+class MyRxCallbacks: public BLECharacteristicCallbacks {
+    void onWrite(BLECharacteristic *pCharacteristic) {
+        String rxValue = pCharacteristic->getValue();
+        if (rxValue.length() > 0) {
+            String inputBuffer = "";
+            for (size_t i = 0; i < rxValue.length(); i++) {
+                char c = rxValue[i];
+                if (c == '\n') {
+                    if (inputBuffer.length() > 0) {
+                        processCommand(inputBuffer);
+                        inputBuffer = "";
+                    }
+                } else if (c != '\r') {
+                    inputBuffer += c;
+                }
+            }
+            if (inputBuffer.length() > 0) {
+                processCommand(inputBuffer);
+            }
+        }
+    }
+};
 
 void saveDevice(int idx) {
     if (idx < 0 || idx >= deviceCount) return;
@@ -71,7 +142,7 @@ void loadRegistry() {
                 String keyLock = "lock_" + String(box_id);
                 registry[idx].locked = preferences.getBool(keyLock.c_str(), false);
                 
-                Serial.printf("SYSTEM_MSG:Loaded Box %d from NVS (MAC %02X:%02X:%02X:%02X:%02X:%02X, Color R:%d G:%d B:%d, Locked:%s)\n",
+                broadcastPrintf("SYSTEM_MSG:Loaded Box %d from NVS (MAC %02X:%02X:%02X:%02X:%02X:%02X, Color R:%d G:%d B:%d, Locked:%s)",
                               box_id,
                               registry[idx].mac[0], registry[idx].mac[1], registry[idx].mac[2],
                               registry[idx].mac[3], registry[idx].mac[4], registry[idx].mac[5],
@@ -91,15 +162,25 @@ void setup() {
     
     initWiFi();
     initESPNow();
+    initBLE();
     loadRegistry();
 }
 
 void loop() {
     handleSerialInput();
     
+    if (!deviceConnected && oldDeviceConnected) {
+        delay(500);
+        pServer->startAdvertising();
+        oldDeviceConnected = deviceConnected;
+    }
+    if (deviceConnected && !oldDeviceConnected) {
+        oldDeviceConnected = deviceConnected;
+    }
+
     static unsigned long lastHeartbeat = 0;
     if (millis() - lastHeartbeat > 3000) {
-        Serial.println("SYSTEM_MSG:Receiver hub is active and listening...");
+        broadcastOutput("SYSTEM_MSG:Receiver hub is active and listening...");
         lastHeartbeat = millis();
     }
 }
@@ -111,9 +192,9 @@ void initWiFi() {
     uint8_t customMac[] = {0xDE, 0xAD, 0xBE, 0xEF, 0x32, 0x01};
     esp_err_t err = esp_wifi_set_mac(WIFI_IF_STA, customMac);
     if (err == ESP_OK) {
-        Serial.println("SYSTEM_MSG:WiFi MAC set to DE:AD:BE:EF:32:01 (Channel 1 locked)");
+        broadcastOutput("SYSTEM_MSG:WiFi MAC set to DE:AD:BE:EF:32:01 (Channel 1 locked)");
     } else {
-        Serial.printf("SYSTEM_MSG:Failed to set MAC: %d\n", err);
+        broadcastPrintf("SYSTEM_MSG:Failed to set MAC: %d", err);
     }
     
     WiFi.disconnect();
@@ -121,7 +202,7 @@ void initWiFi() {
 
 void initESPNow() {
     if (esp_now_init() != ESP_OK) {
-        Serial.println("SYSTEM_MSG:Error initializing ESP-NOW");
+        broadcastOutput("SYSTEM_MSG:Error initializing ESP-NOW");
         return;
     }
     
@@ -133,7 +214,38 @@ void initESPNow() {
     esp_now_register_recv_cb(onDataRecv);
 #endif
 
-    Serial.println("SYSTEM_MSG:ESP-NOW Initialized Successfully");
+    broadcastOutput("SYSTEM_MSG:ESP-NOW Initialized Successfully");
+}
+
+void initBLE() {
+    BLEDevice::init("QuestHub-Receiver");
+    pServer = BLEDevice::createServer();
+    pServer->setCallbacks(new MyServerCallbacks());
+
+    BLEService *pService = pServer->createService(SERVICE_UUID);
+
+    pTxCharacteristic = pService->createCharacteristic(
+        CHARACTERISTIC_UUID_TX,
+        BLECharacteristic::PROPERTY_NOTIFY
+    );
+    pTxCharacteristic->addDescriptor(new BLE2902());
+
+    BLECharacteristic *pRxCharacteristic = pService->createCharacteristic(
+        CHARACTERISTIC_UUID_RX,
+        BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
+    );
+    pRxCharacteristic->setCallbacks(new MyRxCallbacks());
+
+    pService->start();
+
+    BLEAdvertising *pAdvertising = BLEDevice::getAdvertising();
+    pAdvertising->addServiceUUID(SERVICE_UUID);
+    pAdvertising->setScanResponse(true);
+    pAdvertising->setMinPreferred(0x06);
+    pAdvertising->setMinPreferred(0x12);
+    BLEDevice::startAdvertising();
+
+    broadcastOutput("SYSTEM_MSG:BLE Initialized. Advertising as 'QuestHub-Receiver'");
 }
 
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
@@ -173,7 +285,7 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
         } else if (packet.status == 2 || isLocked) {
             statusStr = "LOCKED";
         }
-        Serial.printf("BOX_ID:%d:STATUS:%s\n", assigned_id, statusStr);
+        broadcastPrintf("BOX_ID:%d:STATUS:%s", assigned_id, statusStr);
         sendConfigToBox(idx);
     }
 }
@@ -221,7 +333,7 @@ void processCommand(const String& cmd) {
                     if (registry[idx].active) {
                         sendConfigToBox(idx);
                     }
-                    Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", box_id, r, g, b);
+                    broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", box_id, r, g, b);
                 }
             }
         }
@@ -241,7 +353,7 @@ void processCommand(const String& cmd) {
                 if (registry[idx].active) {
                     sendConfigToBox(idx);
                 }
-                Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", box_id);
+                broadcastPrintf("BOX_ID:%d:STATUS:LOCKED", box_id);
             }
         }
     } else if (cmd == "LOCK_ALL") {
@@ -250,7 +362,7 @@ void processCommand(const String& cmd) {
                 registry[i].locked = true;
                 saveDevice(i);
                 sendConfigToBox(i);
-                Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
+                broadcastPrintf("BOX_ID:%d:STATUS:LOCKED", registry[i].box_id);
             }
         }
     } else if (cmd.startsWith("LOCK_OTHERS:")) {
@@ -262,7 +374,7 @@ void processCommand(const String& cmd) {
                     registry[i].locked = true;
                     saveDevice(i);
                     sendConfigToBox(i);
-                    Serial.printf("BOX_ID:%d:STATUS:LOCKED\n", registry[i].box_id);
+                    broadcastPrintf("BOX_ID:%d:STATUS:LOCKED", registry[i].box_id);
                 }
             }
         }
@@ -272,7 +384,7 @@ void processCommand(const String& cmd) {
                 registry[i].locked = false;
                 saveDevice(i);
                 sendConfigToBox(i);
-                Serial.printf("BOX_ID:%d:STATUS:IDLE\n", registry[i].box_id);
+                broadcastPrintf("BOX_ID:%d:STATUS:IDLE", registry[i].box_id);
             }
         }
     } else if (cmd.startsWith("UNLOCK:")) {
@@ -286,7 +398,7 @@ void processCommand(const String& cmd) {
                 if (registry[idx].active) {
                     sendConfigToBox(idx);
                 }
-                Serial.printf("BOX_ID:%d:STATUS:IDLE\n", box_id);
+                broadcastPrintf("BOX_ID:%d:STATUS:IDLE", box_id);
             }
         }
     } else if (cmd.startsWith("UNREGISTER:")) {
@@ -305,8 +417,8 @@ void processCommand(const String& cmd) {
                 preferences.remove(keyMac.c_str());
                 preferences.end();
                 
-                Serial.printf("BOX_ID:%d:STATUS:UNREGISTERED\n", box_id);
-                Serial.printf("SYSTEM_MSG:Unregistered Box ID %d\n", box_id);
+                broadcastPrintf("BOX_ID:%d:STATUS:UNREGISTERED", box_id);
+                broadcastPrintf("SYSTEM_MSG:Unregistered Box ID %d", box_id);
             }
         }
     } else if (cmd == "LIST_DEVICES") {
@@ -314,25 +426,25 @@ void processCommand(const String& cmd) {
         for (int i = 0; i < deviceCount; i++) {
             if (registry[i].active) {
                 const char* statusStr = registry[i].locked ? "LOCKED" : "IDLE";
-                Serial.printf("BOX_ID:%d:STATUS:%s\n", registry[i].box_id, statusStr);
-                Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+                broadcastPrintf("BOX_ID:%d:STATUS:%s", registry[i].box_id, statusStr);
+                broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
                 reported++;
             }
         }
         if (reported == 0) {
-            Serial.println("SYSTEM_MSG:No active devices in registry.");
+            broadcastOutput("SYSTEM_MSG:No active devices in registry.");
         }
     } else if (cmd == "RESET_ALL" || cmd == "CLEAR_DEVICES") {
         for (int i = 0; i < deviceCount; i++) {
             if (registry[i].active) {
-                Serial.printf("BOX_ID:%d:STATUS:UNREGISTERED\n", registry[i].box_id);
+                broadcastPrintf("BOX_ID:%d:STATUS:UNREGISTERED", registry[i].box_id);
             }
         }
         deviceCount = 0;
         preferences.begin("receiver-hub", false);
         preferences.clear();
         preferences.end();
-        Serial.println("SYSTEM_MSG:All devices reset and NVS cleared. Devices will re-register on next ping.");
+        broadcastOutput("SYSTEM_MSG:All devices reset and NVS cleared. Devices will re-register on next ping.");
     }
 }
 
@@ -378,7 +490,7 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
             registry[idx].locked = false;
             memset(registry[idx].mac, 0, 6);
         } else {
-            Serial.println("SYSTEM_MSG:ERROR - Device registry full, cannot register new box.");
+            broadcastOutput("SYSTEM_MSG:ERROR - Device registry full, cannot register new box.");
             return 0;
         }
     }
@@ -390,16 +502,16 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
     if (!registry[idx].active) {
         registry[idx].active = true;
         saveDevice(idx);
-        Serial.printf("BOX_ID:%d:STATUS:%s\n", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
-        Serial.printf("BOX_ID:%d:COLOR:%d,%d,%d\n", assigned_id, registry[idx].r, registry[idx].g, registry[idx].b);
-        Serial.printf("SYSTEM_MSG:[NEW DEVICE] Box ID:%d | MAC:%02X:%02X:%02X:%02X:%02X:%02X | Lock:%s\n",
+        broadcastPrintf("BOX_ID:%d:STATUS:%s", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
+        broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", assigned_id, registry[idx].r, registry[idx].g, registry[idx].b);
+        broadcastPrintf("SYSTEM_MSG:[NEW DEVICE] Box ID:%d | MAC:%02X:%02X:%02X:%02X:%02X:%02X | Lock:%s",
                       assigned_id,
                       mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
                       registry[idx].locked ? "YES" : "NO");
     } else if (macChanged) {
         saveDevice(idx);
-        Serial.printf("BOX_ID:%d:STATUS:%s\n", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
-        Serial.printf("SYSTEM_MSG:[MAC UPDATE] Box ID:%d | New MAC:%02X:%02X:%02X:%02X:%02X:%02X\n",
+        broadcastPrintf("BOX_ID:%d:STATUS:%s", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
+        broadcastPrintf("SYSTEM_MSG:[MAC UPDATE] Box ID:%d | New MAC:%02X:%02X:%02X:%02X:%02X:%02X",
                       assigned_id,
                       mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     }

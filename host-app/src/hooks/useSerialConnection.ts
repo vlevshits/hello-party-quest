@@ -1,8 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { serialReceiver } from "../services/serialReceiver";
+import { serialReceiver, ConnectionMode, BleDeviceInfo } from "../services/serialReceiver";
 
 export function useSerialConnection() {
+  const [connectionMode, setConnectionModeState] = useState<ConnectionMode>(() => {
+    const saved = localStorage.getItem("quest_hub_connection_mode");
+    return saved === "ble" ? "ble" : "serial";
+  });
+
   const [ports, setPorts] = useState<string[]>([]);
+  const [bleDevices, setBleDevices] = useState<BleDeviceInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState<string>("");
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
@@ -17,7 +23,7 @@ export function useSerialConnection() {
 
   const [logs, setLogs] = useState<string[]>([
     "System: Welcome to Hello Party Quest.",
-    "System: Ready to scan serial ports."
+    "System: Ready for receiver connection."
   ]);
 
   const addLog = useCallback((msg: string) => {
@@ -25,21 +31,47 @@ export function useSerialConnection() {
     setLogs((prev) => [...prev, `[${timestamp}] ${msg}`]);
   }, []);
 
+  const setConnectionMode = useCallback((mode: ConnectionMode) => {
+    setConnectionModeState(mode);
+    serialReceiver.setConnectionMode(mode);
+    localStorage.setItem("quest_hub_connection_mode", mode);
+    setSelectedPort("");
+  }, []);
+
   const scanPorts = useCallback(async () => {
-    try {
-      addLog("Scanning active USB serial devices...");
-      const available = await serialReceiver.listPorts();
-      setPorts(available);
-      if (available.length > 0) {
-        setSelectedPort(available[0]);
-        addLog(`Discovered ${available.length} potential receiver(s).`);
-      } else {
-        addLog("No active USB serial bridges detected. Ensure dongle is plugged in.");
+    if (connectionMode === "ble") {
+      try {
+        addLog("Scanning for Bluetooth LE receivers (QuestHub / PartyQuest / NUS)...");
+        setIsConnecting(true);
+        const available = await serialReceiver.listBleDevices();
+        setBleDevices(available);
+        if (available.length > 0) {
+          setSelectedPort(available[0].id);
+          addLog(`Discovered ${available.length} BLE receiver(s).`);
+        } else {
+          addLog("No BLE receivers found nearby. Ensure Bluetooth is ON and device is powered.");
+        }
+      } catch (e: any) {
+        addLog(`BLE Scan failed: ${e.toString()}`);
+      } finally {
+        setIsConnecting(false);
       }
-    } catch (e: any) {
-      addLog(`Scan failed: ${e.toString()}`);
+    } else {
+      try {
+        addLog("Scanning active USB serial devices...");
+        const available = await serialReceiver.listPorts();
+        setPorts(available);
+        if (available.length > 0) {
+          setSelectedPort(available[0]);
+          addLog(`Discovered ${available.length} potential serial receiver(s).`);
+        } else {
+          addLog("No active USB serial bridges detected. Ensure dongle is plugged in.");
+        }
+      } catch (e: any) {
+        addLog(`Serial scan failed: ${e.toString()}`);
+      }
     }
-  }, [addLog]);
+  }, [connectionMode, addLog]);
 
   useEffect(() => {
     scanPorts();
@@ -58,7 +90,7 @@ export function useSerialConnection() {
 
       const unlistenDisconnect = await serialReceiver.onDisconnected(() => {
         setIsConnected(false);
-        addLog("Error: Serial dongle disconnected from macOS Host.");
+        addLog("Error: Receiver disconnected from macOS/Windows Host.");
       });
 
       return () => {
@@ -78,32 +110,50 @@ export function useSerialConnection() {
       try {
         await serialReceiver.disconnectPort();
         setIsConnected(false);
-        addLog("Disconnected from serial port.");
+        addLog(`Disconnected from ${connectionMode === "ble" ? "BLE Device" : "Serial Port"}.`);
       } catch (e: any) {
         addLog(`Disconnect error: ${e.toString()}`);
       }
     } else {
       if (!selectedPort) {
-        addLog("Please select a valid port first.");
+        addLog(`Please select a valid ${connectionMode === "ble" ? "BLE device" : "port"} first.`);
         return;
       }
       setIsConnecting(true);
-      addLog(`Opening port ${selectedPort} at 115200 baud...`);
-      try {
-        const res = await serialReceiver.connectPort(selectedPort);
-        setIsConnected(true);
-        addLog(res);
-        await serialReceiver.listDevices();
-      } catch (e: any) {
-        addLog(`Connection failed: ${e.toString()}`);
-      } finally {
-        setIsConnecting(false);
+      if (connectionMode === "ble") {
+        const devName = bleDevices.find((d) => d.id === selectedPort)?.name || selectedPort;
+        addLog(`Connecting to BLE device ${devName}...`);
+        try {
+          const res = await serialReceiver.connectBleDevice(selectedPort, devName);
+          setIsConnected(true);
+          addLog(res);
+          await serialReceiver.listDevices();
+        } catch (e: any) {
+          addLog(`BLE Connection failed: ${e.toString()}`);
+        } finally {
+          setIsConnecting(false);
+        }
+      } else {
+        addLog(`Opening port ${selectedPort} at 115200 baud...`);
+        try {
+          const res = await serialReceiver.connectPort(selectedPort);
+          setIsConnected(true);
+          addLog(res);
+          await serialReceiver.listDevices();
+        } catch (e: any) {
+          addLog(`Connection failed: ${e.toString()}`);
+        } finally {
+          setIsConnecting(false);
+        }
       }
     }
-  }, [isConnected, selectedPort, addLog]);
+  }, [isConnected, connectionMode, selectedPort, bleDevices, addLog]);
 
   return {
+    connectionMode,
+    setConnectionMode,
     ports,
+    bleDevices,
     selectedPort,
     setSelectedPort,
     isConnected,

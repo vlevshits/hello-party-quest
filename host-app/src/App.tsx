@@ -73,7 +73,10 @@ function App() {
     <div className="flex flex-col h-screen h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
       <div className="flex flex-1 min-h-0 w-full overflow-hidden">
         <Sidebar
+          connectionMode={connection.connectionMode}
+          setConnectionMode={connection.setConnectionMode}
           ports={connection.ports}
+          bleDevices={connection.bleDevices}
           selectedPort={connection.selectedPort}
           setSelectedPort={connection.setSelectedPort}
           isConnected={connection.isConnected}

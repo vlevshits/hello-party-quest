@@ -155,8 +155,8 @@ pub fn get_hotkey_map(state: State<'_, AppState>) -> HashMap<u8, String> {
     hotkeys_guard.clone()
 }
 
-// Private helper to process events from the ESP32 Receiver
-fn handle_serial_line(line: &str, app_handle: &AppHandle) {
+// Helper to process events from the ESP32 Receiver (shared between Serial and BLE)
+pub fn handle_serial_line(line: &str, app_handle: &AppHandle) {
     // Device discovery is handled via the LIST_DEVICES command sent on connect.
     // The receiver responds with BOX_ID:X:STATUS:Y lines which are parsed below.
     let parts: Vec<&str> = line.split(':').collect();

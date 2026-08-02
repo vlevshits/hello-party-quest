@@ -1,5 +1,6 @@
 mod macros;
 mod serial;
+mod ble;
 
 use tauri::{
     Manager, 
@@ -12,6 +13,11 @@ use serial::{
     disconnect_serial_port, send_serial_cmd, update_hotkey_map, get_hotkey_map,
     has_accessibility_permission, open_accessibility_settings, emulate_button_press
 };
+
+use ble::{
+    BleState, list_ble_devices, connect_ble_device, disconnect_ble_device, send_ble_cmd
+};
+
 
 #[tauri::command]
 async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
@@ -77,6 +83,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
+        .manage(BleState::default())
         .invoke_handler(tauri::generate_handler![
             list_serial_ports,
             connect_serial_port,
@@ -88,7 +95,11 @@ pub fn run() {
             open_accessibility_settings,
             open_projector_window,
             emulate_button_press,
-            save_json_file
+            save_json_file,
+            list_ble_devices,
+            connect_ble_device,
+            disconnect_ble_device,
+            send_ble_cmd
         ])
         .setup(|app| {
             #[cfg(target_os = "macos")]

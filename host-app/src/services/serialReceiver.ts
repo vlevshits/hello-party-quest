@@ -6,9 +6,18 @@ export interface ButtonEventPayload {
   status: string;
 }
 
+export type ConnectionMode = "serial" | "ble";
+
+export interface BleDeviceInfo {
+  id: string;
+  name: string;
+  rssi?: number;
+}
+
 export class SerialReceiverService {
   private isConnected: boolean = false;
   private selectedPort: string = "";
+  private connectionMode: ConnectionMode = "serial";
   private lastPingTime: number | null = null;
 
   public getIsConnected(): boolean {
@@ -17,6 +26,14 @@ export class SerialReceiverService {
 
   public getSelectedPort(): string {
     return this.selectedPort;
+  }
+
+  public getConnectionMode(): ConnectionMode {
+    return this.connectionMode;
+  }
+
+  public setConnectionMode(mode: ConnectionMode): void {
+    this.connectionMode = mode;
   }
 
   public getLastPingTime(): number | null {
@@ -33,24 +50,50 @@ export class SerialReceiverService {
     return await invoke<string[]>("list_serial_ports");
   }
 
+  public async listBleDevices(): Promise<BleDeviceInfo[]> {
+    return await invoke<BleDeviceInfo[]>("list_ble_devices");
+  }
+
   public async connectPort(portName: string): Promise<string> {
     const res = await invoke<string>("connect_serial_port", { portName });
     this.isConnected = true;
     this.selectedPort = portName;
+    this.connectionMode = "serial";
+    return res;
+  }
+
+  public async connectBleDevice(deviceId: string, deviceName?: string): Promise<string> {
+    const res = await invoke<string>("connect_ble_device", { deviceId });
+    this.isConnected = true;
+    this.selectedPort = deviceName || deviceId;
+    this.connectionMode = "ble";
     return res;
   }
 
   public async disconnectPort(): Promise<void> {
-    await invoke("disconnect_serial_port");
+    if (this.connectionMode === "ble") {
+      await invoke("disconnect_ble_device");
+    } else {
+      await invoke("disconnect_serial_port");
+    }
+    this.isConnected = false;
+  }
+
+  public async disconnectBleDevice(): Promise<void> {
+    await invoke("disconnect_ble_device");
     this.isConnected = false;
   }
 
   public async sendRawCommand(cmd: string): Promise<void> {
     if (!this.isConnected) return;
-    await invoke("send_serial_cmd", { cmd });
+    if (this.connectionMode === "ble") {
+      await invoke("send_ble_cmd", { cmd });
+    } else {
+      await invoke("send_serial_cmd", { cmd });
+    }
   }
 
-  // ── Primitive Serial Commands ───────────────────────────────────────────────
+  // ── Primitive Serial / BLE Commands ─────────────────────────────────────────
 
   /** Set RGB color of a specific button box */
   public async setColor(boxId: number, r: number, g: number, b: number): Promise<void> {
@@ -110,7 +153,6 @@ export class SerialReceiverService {
   public async emulateButtonPress(boxId: number): Promise<void> {
     await invoke("emulate_button_press", { boxId });
   }
-
 
   // ── Event Listener Subscriptions ────────────────────────────────────────────
 

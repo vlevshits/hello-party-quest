@@ -1,13 +1,17 @@
 import { useState, useEffect } from "react";
-import { RefreshCw, Unlink, Link, Tv, FlaskConical } from "lucide-react";
+import { RefreshCw, Unlink, Link, Tv, FlaskConical, Bluetooth, Cpu } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "../ui/button/button";
 import { Select } from "../ui/input/select";
 import { StatusBadge } from "../ui/display/status-badge";
 import { Language } from "../../hooks/useI18n";
+import { ConnectionMode, BleDeviceInfo } from "../../services/serialReceiver";
 
 interface SidebarPortSectionProps {
+  connectionMode: ConnectionMode;
+  setConnectionMode: (mode: ConnectionMode) => void;
   ports: string[];
+  bleDevices: BleDeviceInfo[];
   selectedPort: string;
   setSelectedPort: (port: string) => void;
   isConnected: boolean;
@@ -22,7 +26,10 @@ interface SidebarPortSectionProps {
 }
 
 export function SidebarPortSection({
+  connectionMode,
+  setConnectionMode,
   ports,
+  bleDevices,
   selectedPort,
   setSelectedPort,
   isConnected,
@@ -59,7 +66,7 @@ export function SidebarPortSection({
 
   const getBadgeLabel = () => {
     if (!isConnected) return t("inactive");
-    const base = t("receiverConnected");
+    const base = `${t("receiverConnected")} (${connectionMode === "ble" ? "BLE" : "USB"})`;
     if (secondsSinceLastPing !== null) {
       const agoText = language === "ru" ? "назад" : "ago";
       return (
@@ -74,31 +81,69 @@ export function SidebarPortSection({
     return base;
   };
 
+  const selectOptions = connectionMode === "ble"
+    ? bleDevices.length === 0
+      ? [{ value: "", label: t("noBleDevicesFound") }]
+      : bleDevices.map((d) => ({
+          value: d.id,
+          label: `${d.name} ${d.rssi ? `(${d.rssi} dBm)` : ""}`,
+        }))
+    : ports.length === 0
+      ? [{ value: "", label: t("noPortsFound") }]
+      : ports.map((p) => ({ value: p, label: p }));
+
   return (
     <div className="flex flex-col gap-2.5">
+      {/* Mode Selector Tabs (USB Serial vs Bluetooth LE) */}
+      <div className="flex bg-zinc-900/80 p-1 rounded-xl border border-zinc-800/80 gap-1">
+        <button
+          type="button"
+          disabled={isConnected}
+          onClick={() => setConnectionMode("serial")}
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
+            connectionMode === "serial"
+              ? "bg-zinc-800 text-sky-400 shadow-sm border border-sky-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          } ${isConnected ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+        >
+          <Cpu className="w-3.5 h-3.5" />
+          <span>{t("usbSerial")}</span>
+        </button>
+        <button
+          type="button"
+          disabled={isConnected}
+          onClick={() => setConnectionMode("ble")}
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
+            connectionMode === "ble"
+              ? "bg-zinc-800 text-blue-400 shadow-sm border border-blue-500/30"
+              : "text-zinc-400 hover:text-zinc-200"
+          } ${isConnected ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+        >
+          <Bluetooth className="w-3.5 h-3.5" />
+          <span>{t("bluetoothLe")}</span>
+        </button>
+      </div>
+
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
-          {t("usbReceiverPort")}
+          {connectionMode === "ble" ? t("bleReceiverDevice") : t("usbReceiverPort")}
         </span>
         <button
           type="button"
           onClick={scanPorts}
-          className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
-          title={t("rescanUsbPorts")}
+          disabled={isConnecting || isConnected}
+          className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+          title={connectionMode === "ble" ? t("scanBleDevices") : t("rescanUsbPorts")}
         >
-          <RefreshCw className="w-3.5 h-3.5" />
+          <RefreshCw className={`w-3.5 h-3.5 ${isConnecting ? "animate-spin" : ""}`} />
         </button>
       </div>
 
       <Select
         value={selectedPort}
         onChange={(e) => setSelectedPort(e.target.value)}
-        disabled={isConnected}
-        options={
-          ports.length === 0
-            ? [{ value: "", label: t("noPortsFound") }]
-            : ports.map((p) => ({ value: p, label: p }))
-        }
+        disabled={isConnected || isConnecting}
+        options={selectOptions}
       />
 
       <Button
@@ -113,12 +158,13 @@ export function SidebarPortSection({
           </>
         ) : (
           <>
-            <Link className="w-3.5 h-3.5" /> {isConnecting ? t("connecting") : t("connectReceiver")}
+            {connectionMode === "ble" ? <Bluetooth className="w-3.5 h-3.5" /> : <Link className="w-3.5 h-3.5" />}
+            {isConnecting ? t("connecting") : t("connectReceiver")}
           </>
         )}
       </Button>
 
-      {/* Connection status badge (Full width) */}
+      {/* Connection status badge */}
       <div className="flex items-center mt-1">
         <StatusBadge
           variant={isConnected ? "success" : "neutral"}
