@@ -27,6 +27,7 @@ yarn-error.log*
 
 # Tauri & Rust
 /host-app/src-tauri/target/
+/host-app/src-tauri/gen/apple/build/
 target/
 Cargo.lock
 **/tauri.conf.json.user

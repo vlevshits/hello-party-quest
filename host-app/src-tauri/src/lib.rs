@@ -2,8 +2,10 @@ mod macros;
 mod serial;
 mod ble;
 
+use tauri::Manager;
+
+#[cfg(desktop)]
 use tauri::{
-    Manager, 
     menu::{Menu, MenuItem}, 
     tray::{TrayIconBuilder, TrayIconEvent, MouseButton}
 };
@@ -40,17 +42,25 @@ async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 async fn save_json_file(default_name: String, content: String) -> Result<bool, String> {
-    let file_path = rfd::AsyncFileDialog::new()
-        .set_file_name(&default_name)
-        .add_filter("JSON", &["json"])
-        .save_file()
-        .await;
-
-    if let Some(file) = file_path {
-        std::fs::write(file.path(), content).map_err(|e| e.to_string())?;
-        Ok(true)
-    } else {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (default_name, content);
         Ok(false)
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let file_path = rfd::AsyncFileDialog::new()
+            .set_file_name(&default_name)
+            .add_filter("JSON", &["json"])
+            .save_file()
+            .await;
+
+        if let Some(file) = file_path {
+            std::fs::write(file.path(), content).map_err(|e| e.to_string())?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
     }
 }
 
@@ -74,13 +84,9 @@ fn set_macos_dock_icon() {
 }
 
 
-
-
-
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .manage(BleState::default())
@@ -102,56 +108,63 @@ pub fn run() {
             send_ble_cmd
         ])
         .setup(|app| {
+            let _ = app;
             #[cfg(target_os = "macos")]
             set_macos_dock_icon();
 
-            // Create menu items for the system tray
-            let quit_i = MenuItem::with_id(app, "quit", "Quit Hello Party Quest", true, None::<&str>)?;
-            let show_i = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
+            #[cfg(desktop)]
+            {
+                // Create menu items for the system tray
+                let quit_i = MenuItem::with_id(app, "quit", "Quit Hello Party Quest", true, None::<&str>)?;
+                let show_i = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
 
-            // Build Tray Icon from the monochrome template image
-            let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-icon.png"))
-                .expect("failed to load tray icon");
+                // Build Tray Icon from the monochrome template image
+                let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-icon.png"))
+                    .expect("failed to load tray icon");
 
-            let _tray = TrayIconBuilder::new()
-                .icon(icon)
-                .icon_as_template(true)
-                .menu(&menu)
-                .on_menu_event(|app, event| {
-                    match event.id.as_ref() {
-                        "quit" => {
-                            std::process::exit(0);
+                let _tray = TrayIconBuilder::new()
+                    .icon(icon)
+                    .icon_as_template(true)
+                    .menu(&menu)
+                    .on_menu_event(|app, event| {
+                        match event.id.as_ref() {
+                            "quit" => {
+                                std::process::exit(0);
+                            }
+                            "show" => {
+                                if let Some(window) = app.get_webview_window("main") {
+                                    let _ = window.show();
+                                    let _ = window.set_focus();
+                                }
+                            }
+                            _ => {}
                         }
-                        "show" => {
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click { button: MouseButton::Left, .. } = event {
+                            let app = tray.app_handle();
                             if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.show();
                                 let _ = window.set_focus();
                             }
                         }
-                        _ => {}
-                    }
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, .. } = event {
-                        let app = tray.app_handle();
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
-                    }
-                })
-                .build(app)?;
+                    })
+                    .build(app)?;
+            }
 
             Ok(())
-        })
-        // Intercept close button clicks to hide window in tray instead of quitting
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-        })
+        });
+
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(|window, event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = window.hide();
+        }
+    });
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

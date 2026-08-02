@@ -1,6 +1,8 @@
 use tauri::{AppHandle, State, Emitter, Manager};
+#[cfg(not(target_os = "ios"))]
 use serialport::{SerialPort, available_ports};
 use std::sync::{Arc, Mutex};
+#[cfg(not(target_os = "ios"))]
 use std::io::{BufRead, BufReader, Write};
 use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
@@ -9,7 +11,10 @@ use crate::macros::trigger_macro;
 // Application global state
 #[derive(Default)]
 pub struct AppState {
+    #[cfg(not(target_os = "ios"))]
     pub port: Arc<Mutex<Option<Box<dyn SerialPort>>>>,
+    #[cfg(target_os = "ios")]
+    pub port: Arc<Mutex<Option<()>>>,
     pub hotkeys: Arc<Mutex<HashMap<u8, String>>>,
 }
 
@@ -23,13 +28,20 @@ struct ButtonEventPayload {
 
 #[tauri::command]
 pub fn list_serial_ports() -> Vec<String> {
-    match available_ports() {
-        Ok(ports) => ports
-            .into_iter()
-            .map(|p| p.port_name)
-            .filter(|name| name.contains("usbserial") || name.contains("usbmodem") || name.contains("tty.usb"))
-            .collect(),
-        Err(_) => vec![],
+    #[cfg(target_os = "ios")]
+    {
+        vec![]
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        match available_ports() {
+            Ok(ports) => ports
+                .into_iter()
+                .map(|p| p.port_name)
+                .filter(|name| name.contains("usbserial") || name.contains("usbmodem") || name.contains("tty.usb"))
+                .collect(),
+            Err(_) => vec![],
+        }
     }
 }
 
@@ -39,83 +51,90 @@ pub fn connect_serial_port(
     state: State<'_, AppState>,
     port_name: String,
 ) -> Result<String, String> {
-    // Close existing connection if open
+    #[cfg(target_os = "ios")]
     {
-        let mut port_guard = state.port.lock().unwrap();
-        if port_guard.is_some() {
-            *port_guard = None; // Drop will close the port
-            std::thread::sleep(std::time::Duration::from_millis(150));
-        }
+        let _ = (app_handle, state, port_name);
+        Err("USB Serial port is not supported on iOS/iPadOS. Please use Bluetooth LE connection.".to_string())
     }
-
-    // Open connection at 115200 baud
-    let port = serialport::new(&port_name, 115_200)
-        .timeout(std::time::Duration::from_millis(100))
-        .open()
-        .map_err(|e| format!("Failed to open port: {}", e))?;
-
-    // Clone port reference for reading thread
-    let port_read = port.try_clone().map_err(|e| format!("Failed to clone port: {}", e))?;
-
-    // Store primary port in app state (for writes)
+    #[cfg(not(target_os = "ios"))]
     {
-        let mut port_guard = state.port.lock().unwrap();
-        *port_guard = Some(port);
-    }
-
-    // Spawn reading thread
-    let state_port_clone = state.port.clone();
-    let app_handle_clone = app_handle.clone();
-    
-    std::thread::spawn(move || {
-        let mut reader = BufReader::new(port_read);
-        let mut line = String::new();
-        
-        loop {
-            // Check if connection was closed in state
-            {
-                let guard = state_port_clone.lock().unwrap();
-                if guard.is_none() {
-                    break;
-                }
+        // Close existing connection if open
+        {
+            let mut port_guard = state.port.lock().unwrap();
+            if port_guard.is_some() {
+                *port_guard = None; // Drop will close the port
+                std::thread::sleep(std::time::Duration::from_millis(150));
             }
+        }
 
-            match reader.read_line(&mut line) {
-                Ok(bytes_read) => {
-                    if bytes_read > 0 {
-                        let trimmed = line.trim();
-                        if !trimmed.is_empty() {
-                            let _ = app_handle_clone.emit("serial-rx", trimmed.to_string());
-                            handle_serial_line(trimmed, &app_handle_clone);
-                        }
-                        line.clear();
+        // Open connection at 115200 baud
+        let port = serialport::new(&port_name, 115_200)
+            .timeout(std::time::Duration::from_millis(100))
+            .open()
+            .map_err(|e| format!("Failed to open port: {}", e))?;
+
+        // Clone port reference for reading thread
+        let port_read = port.try_clone().map_err(|e| format!("Failed to clone port: {}", e))?;
+
+        // Store primary port in app state (for writes)
+        {
+            let mut port_guard = state.port.lock().unwrap();
+            *port_guard = Some(port);
+        }
+
+        // Spawn reading thread
+        let state_port_clone = state.port.clone();
+        let app_handle_clone = app_handle.clone();
+        
+        std::thread::spawn(move || {
+            let mut reader = BufReader::new(port_read);
+            let mut line = String::new();
+            
+            loop {
+                // Check if connection was closed in state
+                {
+                    let guard = state_port_clone.lock().unwrap();
+                    if guard.is_none() {
+                        break;
                     }
                 }
-                Err(ref e) if e.kind() == std::io::ErrorKind::TimedOut => {
-                    // Normal timeout, continue loop
-                }
-                Err(_) => {
-                    // Port error (e.g. device disconnected)
-                    let _ = app_handle_clone.emit("serial-disconnected", ());
-                    let mut guard = state_port_clone.lock().unwrap();
-                    *guard = None;
-                    break;
+
+                match reader.read_line(&mut line) {
+                    Ok(bytes_read) => {
+                        if bytes_read > 0 {
+                            let trimmed = line.trim();
+                            if !trimmed.is_empty() {
+                                let _ = app_handle_clone.emit("serial-rx", trimmed.to_string());
+                                handle_serial_line(trimmed, &app_handle_clone);
+                            }
+                            line.clear();
+                        }
+                    }
+                    Err(ref e) if e.kind() == std::io::ErrorKind::TimedOut => {
+                        // Normal timeout, continue loop
+                    }
+                    Err(_) => {
+                        // Port error (e.g. device disconnected)
+                        let _ = app_handle_clone.emit("serial-disconnected", ());
+                        let mut guard = state_port_clone.lock().unwrap();
+                        *guard = None;
+                        break;
+                    }
                 }
             }
-        }
-    });
+        });
 
-    // Send LIST_DEVICES to populate the host UI with already-paired button boxes.
-    // The receiver will respond with one BOX_ID:X:STATUS:Y line per active device.
-    {
-        let mut port_guard = state.port.lock().unwrap();
-        if let Some(ref mut port) = *port_guard {
-            let _ = port.write_all(b"LIST_DEVICES\n");
-            let _ = port.flush();
+        // Send LIST_DEVICES to populate the host UI with already-paired button boxes.
+        {
+            let mut port_guard = state.port.lock().unwrap();
+            if let Some(ref mut port) = *port_guard {
+                let _ = port.write_all(b"LIST_DEVICES\n");
+                let _ = port.flush();
+            }
         }
+
+        Ok(format!("Successfully connected to {}", port_name))
     }
-
-    Ok(format!("Successfully connected to {}", port_name))
 }
 
 #[tauri::command]
@@ -131,15 +150,23 @@ pub fn disconnect_serial_port(state: State<'_, AppState>) -> Result<String, Stri
 
 #[tauri::command]
 pub fn send_serial_cmd(state: State<'_, AppState>, cmd: String) -> Result<String, String> {
-    let mut port_guard = state.port.lock().unwrap();
-    if let Some(ref mut port) = *port_guard {
-        let formatted = if cmd.ends_with('\n') { cmd } else { format!("{}\n", cmd) };
-        port.write_all(formatted.as_bytes())
-            .map_err(|e| format!("Write error: {}", e))?;
-        port.flush().map_err(|e| format!("Flush error: {}", e))?;
-        Ok("Command sent".to_string())
-    } else {
-        Err("Serial port is not connected".to_string())
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (state, cmd);
+        Err("Serial port is not supported on iOS/iPadOS".to_string())
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let mut port_guard = state.port.lock().unwrap();
+        if let Some(ref mut port) = *port_guard {
+            let formatted = if cmd.ends_with('\n') { cmd } else { format!("{}\n", cmd) };
+            port.write_all(formatted.as_bytes())
+                .map_err(|e| format!("Write error: {}", e))?;
+            port.flush().map_err(|e| format!("Flush error: {}", e))?;
+            Ok("Command sent".to_string())
+        } else {
+            Err("Serial port is not connected".to_string())
+        }
     }
 }
 

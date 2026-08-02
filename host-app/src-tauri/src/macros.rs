@@ -1,7 +1,14 @@
 #![allow(dead_code)]
 
+#[cfg(target_os = "ios")]
+pub fn trigger_macro(_macro_str: &str) {
+    // OS hotkey macro emulation is unavailable in iOS sandbox
+}
+
+#[cfg(not(target_os = "ios"))]
 use enigo::{Enigo, Key, KeyboardControllable};
 
+#[cfg(not(target_os = "ios"))]
 fn char_to_key(ch: char) -> Key {
     #[cfg(target_os = "macos")]
     {
@@ -53,6 +60,7 @@ fn char_to_key(ch: char) -> Key {
     Key::Layout(ch)
 }
 
+#[cfg(not(target_os = "ios"))]
 pub fn trigger_macro(macro_str: &str) {
     let mut enigo = Enigo::new();
     
@@ -108,6 +116,7 @@ pub fn trigger_macro(macro_str: &str) {
     }
 }
 
+#[cfg(not(target_os = "ios"))]
 fn parse_special_key(s: &str) -> Option<Key> {
     match s.to_lowercase().as_str() {
         "return" | "enter" => Some(Key::Return),
