@@ -21,23 +21,59 @@ use ble::{
 };
 
 
+#[cfg(target_os = "ios")]
+fn call_ios_open_projector_view(url_str: &str) {
+    use objc2::runtime::AnyClass;
+    use objc2::msg_send;
+    use objc2_foundation::NSString;
+    use std::ffi::CStr;
+
+    let ns_url = NSString::from_str(url_str);
+    let name1 = CStr::from_bytes_with_nul(b"ExternalDisplayManager\0").unwrap();
+    let name2 = CStr::from_bytes_with_nul(b"Hello_Party_Quest.ExternalDisplayManager\0").unwrap();
+
+    let cls = AnyClass::get(name1).or_else(|| AnyClass::get(name2));
+
+    if let Some(cls) = cls {
+        unsafe {
+            let shared: *mut objc2::runtime::AnyObject = msg_send![cls, shared];
+            if !shared.is_null() {
+                let _: () = msg_send![shared, openProjectorView: &*ns_url];
+            } else {
+                eprintln!("[Rust] ExternalDisplayManager.shared is null");
+            }
+        }
+    } else {
+        eprintln!("[Rust] ExternalDisplayManager class not found in ObjC runtime");
+    }
+}
+
 #[tauri::command]
 async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("projector") {
-        let _ = window.show();
-        let _ = window.set_focus();
-    } else {
-        let _window = tauri::WebviewWindowBuilder::new(
-            &app,
-            "projector",
-            tauri::WebviewUrl::App("index.html?view=projector".into())
-        )
-        .title("Hello Party Quest - Projector Screen")
-        .inner_size(1024.0, 768.0)
-        .build()
-        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "ios")]
+    {
+        call_ios_open_projector_view("index.html?view=projector");
+        let _ = app;
+        Ok(())
     }
-    Ok(())
+    #[cfg(not(target_os = "ios"))]
+    {
+        if let Some(window) = app.get_webview_window("projector") {
+            let _ = window.show();
+            let _ = window.set_focus();
+        } else {
+            let _window = tauri::WebviewWindowBuilder::new(
+                &app,
+                "projector",
+                tauri::WebviewUrl::App("index.html?view=projector".into()),
+            )
+            .title("Hello Party Quest - Projector Screen")
+            .inner_size(1024.0, 768.0)
+            .build()
+            .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
 }
 
 #[tauri::command]

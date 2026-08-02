@@ -12,6 +12,8 @@ settingGroups:
     base:
       PRODUCT_NAME: Hello Party Quest
       PRODUCT_BUNDLE_IDENTIFIER: com.levshitsvv.quest-hub
+      DEVELOPMENT_TEAM: 655DSS539B
+      CODE_SIGN_STYLE: Automatic
 targetTemplates:
   app:
     type: application
@@ -30,9 +32,11 @@ targets:
     sources:
       - path: Sources
       - path: Assets.xcassets
-      - path: Externals
       - path: quest-hub_iOS
       - path: assets
+        buildPhase: resources
+        type: folder
+      - path: ../../../dist
         buildPhase: resources
         type: folder
       - path: LaunchScreen.storyboard
@@ -53,6 +57,15 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default Configuration
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
+              - UISceneConfigurationName: External Display Configuration
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).ExternalSceneDelegate
     entitlements:
       path: quest-hub_iOS/quest-hub_iOS.entitlements
     scheme:

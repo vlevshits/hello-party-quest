@@ -12,22 +12,27 @@
 		162B46146A2F19B318307CEC /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 52578871BAD40960EA744C23 /* assets */; };
 		1EAF33659C2F9C1A2FC12CA8 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 52A9DC5D24D77DBC617B616D /* main.mm */; };
 		3B7EA4B0FF86AD650A1B6386 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 674EE2EC6ED96B59A43899F2 /* Security.framework */; };
+		445052BF9584028FC32E36C3 /* dist in Resources */ = {isa = PBXBuildFile; fileRef = 45AB40B471EA9728AA6D625A /* dist */; };
 		6B9A5A5BF890ED356DE71FEF /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BD8E1679C04A08BFA48F1A48 /* QuartzCore.framework */; };
 		71F9FF61BE25D042F270E288 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AF1E5E6D239FDDD5D540D92F /* libapp.a */; };
 		79517FCCA1CAC5E029403CFA /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6435006DDC220D786B9A875E /* WebKit.framework */; };
+		912F0EA64A04757144DF8678 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAFCF6F489039B006AF91D2A /* SceneDelegate.swift */; };
+		A293B17B142A507856ACCA1C /* ExternalDisplayManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE5B7D132537D2876276CE67 /* ExternalDisplayManager.swift */; };
 		AD63803F1C5B742F782D2AFE /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 00A9D74049DEC3969C153360 /* CoreGraphics.framework */; };
 		B25AE55516FEB3A74DEB9BC7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6F960AFACCC64EB891A46DED /* Assets.xcassets */; };
 		C256F2D5801372CCAB4903BF /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 756DA8574374C7C110683C3F /* MetalKit.framework */; };
 		C403A2C6121DEC34C5CC792A /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 75B35112AD497404401AEE2D /* LaunchScreen.storyboard */; };
-		CF28B0BAD68C215BD2BE8A0F /* libapp.a in Resources */ = {isa = PBXBuildFile; fileRef = 7D02772E7D6733C84521ABCD /* libapp.a */; };
 		D31C4612F913A18130B33B35 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E9CFCF0BDAD5838554B1A63 /* UIKit.framework */; };
+		E58F8E7702FD15ADED75A896 /* ExternalSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34823E515D7E5884270F27D6 /* ExternalSceneDelegate.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		00A9D74049DEC3969C153360 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
-		252BAA809FCF523C9E5B3284 /* Hello Party Quest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Hello Party Quest.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		2642CF0F1CBA9EB4ED0DDBC6 /* ble.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = ble.rs; sourceTree = "<group>"; };
-		32E431401528B7AC235CAA11 /* macros.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = macros.rs; sourceTree = "<group>"; };
+		252BAA809FCF523C9E5B3284 /* quest-hub_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "quest-hub_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		2642CF0F1CBA9EB4ED0DDBC6 /* ble.rs */ = {isa = PBXFileReference; path = ble.rs; sourceTree = "<group>"; };
+		32E431401528B7AC235CAA11 /* macros.rs */ = {isa = PBXFileReference; path = macros.rs; sourceTree = "<group>"; };
+		34823E515D7E5884270F27D6 /* ExternalSceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalSceneDelegate.swift; sourceTree = "<group>"; };
+		45AB40B471EA9728AA6D625A /* dist */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dist; path = ../../../dist; sourceTree = SOURCE_ROOT; };
 		52578871BAD40960EA744C23 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
 		52A9DC5D24D77DBC617B616D /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		6435006DDC220D786B9A875E /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
@@ -36,14 +41,15 @@
 		70FD40A2A9FD4806A2AEBDE7 /* quest-hub_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "quest-hub_iOS.entitlements"; sourceTree = "<group>"; };
 		756DA8574374C7C110683C3F /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		75B35112AD497404401AEE2D /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
-		7D02772E7D6733C84521ABCD /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
-		968869F27C87BA6415B5A3EB /* lib.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = lib.rs; sourceTree = "<group>"; };
+		968869F27C87BA6415B5A3EB /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
 		9E9CFCF0BDAD5838554B1A63 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		A207DD89EC67D7BC60A8E7D2 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
 		AF1E5E6D239FDDD5D540D92F /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
-		B53A78EF66328FD5B169E740 /* serial.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = serial.rs; sourceTree = "<group>"; };
+		B53A78EF66328FD5B169E740 /* serial.rs */ = {isa = PBXFileReference; path = serial.rs; sourceTree = "<group>"; };
+		BAFCF6F489039B006AF91D2A /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		BD8E1679C04A08BFA48F1A48 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
-		D47FD8EDE0409E81B0389CC4 /* main.rs */ = {isa = PBXFileReference; lastKnownFileType = text; path = main.rs; sourceTree = "<group>"; };
+		BE5B7D132537D2876276CE67 /* ExternalDisplayManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalDisplayManager.swift; sourceTree = "<group>"; };
+		D47FD8EDE0409E81B0389CC4 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
 		D93054DAF15AF905A6A861D1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D937C89B964AE9638A4CE443 /* CoreBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreBluetooth.framework; path = System/Library/Frameworks/CoreBluetooth.framework; sourceTree = SDKROOT; };
 		FE8359FA8FD67AAC5683D592 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
@@ -72,7 +78,7 @@
 		007B4C065C9546BECCB05FBC /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				252BAA809FCF523C9E5B3284 /* Hello Party Quest.app */,
+				252BAA809FCF523C9E5B3284 /* quest-hub_iOS.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -82,22 +88,14 @@
 			children = (
 				52578871BAD40960EA744C23 /* assets */,
 				6F960AFACCC64EB891A46DED /* Assets.xcassets */,
+				45AB40B471EA9728AA6D625A /* dist */,
 				75B35112AD497404401AEE2D /* LaunchScreen.storyboard */,
-				EA345D6B92C56A043A7D40D9 /* Externals */,
 				740B1986715F5DC4556A23FB /* quest-hub_iOS */,
 				DB924EA0EF03A3C963F4C248 /* Sources */,
 				AD3269918B9824E748F73711 /* src */,
 				75105D67B6E485867B4DD05D /* Frameworks */,
 				007B4C065C9546BECCB05FBC /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		5E1AA865E58812BD153463C8 /* arm64 */ = {
-			isa = PBXGroup;
-			children = (
-				793EC5C52BFD2FD3A260E738 /* release */,
-			);
-			path = arm64;
 			sourceTree = "<group>";
 		};
 		740B1986715F5DC4556A23FB /* quest-hub_iOS */ = {
@@ -123,14 +121,6 @@
 				6435006DDC220D786B9A875E /* WebKit.framework */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		793EC5C52BFD2FD3A260E738 /* release */ = {
-			isa = PBXGroup;
-			children = (
-				7D02772E7D6733C84521ABCD /* libapp.a */,
-			);
-			path = release;
 			sourceTree = "<group>";
 		};
 		8F9AAD9289AC4EDCFECACE77 /* bindings */ = {
@@ -165,18 +155,13 @@
 		DE45EB7FAEAA2933EC6D2966 /* quest-hub */ = {
 			isa = PBXGroup;
 			children = (
+				BE5B7D132537D2876276CE67 /* ExternalDisplayManager.swift */,
+				34823E515D7E5884270F27D6 /* ExternalSceneDelegate.swift */,
 				52A9DC5D24D77DBC617B616D /* main.mm */,
+				BAFCF6F489039B006AF91D2A /* SceneDelegate.swift */,
 				8F9AAD9289AC4EDCFECACE77 /* bindings */,
 			);
 			path = "quest-hub";
-			sourceTree = "<group>";
-		};
-		EA345D6B92C56A043A7D40D9 /* Externals */ = {
-			isa = PBXGroup;
-			children = (
-				5E1AA865E58812BD153463C8 /* arm64 */,
-			);
-			path = Externals;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -199,7 +184,7 @@
 			packageProductDependencies = (
 			);
 			productName = "quest-hub_iOS";
-			productReference = 252BAA809FCF523C9E5B3284 /* Hello Party Quest.app */;
+			productReference = 252BAA809FCF523C9E5B3284 /* quest-hub_iOS.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -210,6 +195,12 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					B855E0CFBEE9EFA1D847EB5F = {
+						DevelopmentTeam = 655DSS539B;
+						ProvisioningStyle = Automatic;
+					};
+				};
 			};
 			buildConfigurationList = 785BCFD69806B4A5F7991C69 /* Build configuration list for PBXProject "quest-hub" */;
 			developmentRegion = en;
@@ -238,7 +229,7 @@
 				B25AE55516FEB3A74DEB9BC7 /* Assets.xcassets in Resources */,
 				C403A2C6121DEC34C5CC792A /* LaunchScreen.storyboard in Resources */,
 				162B46146A2F19B318307CEC /* assets in Resources */,
-				CF28B0BAD68C215BD2BE8A0F /* libapp.a in Resources */,
+				445052BF9584028FC32E36C3 /* dist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -273,6 +264,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A293B17B142A507856ACCA1C /* ExternalDisplayManager.swift in Sources */,
+				E58F8E7702FD15ADED75A896 /* ExternalSceneDelegate.swift in Sources */,
+				912F0EA64A04757144DF8678 /* SceneDelegate.swift in Sources */,
 				1EAF33659C2F9C1A2FC12CA8 /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -284,10 +278,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
-				ARCHS = arm64;
+				ARCHS = (
+					arm64,
+				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "quest-hub_iOS/quest-hub_iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 655DSS539B;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
@@ -300,20 +297,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				"LIBRARY_SEARCH_PATHS[arch=arm64]" = (
-					"$(inherited)",
-					"$(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION)",
-					"$(SDKROOT)/usr/lib/swift",
-					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
-					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)",
-				);
-				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = (
-					"$(inherited)",
-					"$(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION)",
-					"$(SDKROOT)/usr/lib/swift",
-					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
-					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)",
-				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.levshitsvv.quest-hub;
 				PRODUCT_NAME = "Hello Party Quest";
 				SDKROOT = iphoneos;
@@ -382,10 +367,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
-				ARCHS = arm64;
+				ARCHS = (
+					arm64,
+				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = "quest-hub_iOS/quest-hub_iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 655DSS539B;
 				ENABLE_BITCODE = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
@@ -398,20 +386,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				"LIBRARY_SEARCH_PATHS[arch=arm64]" = (
-					"$(inherited)",
-					"$(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION)",
-					"$(SDKROOT)/usr/lib/swift",
-					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
-					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)",
-				);
-				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = (
-					"$(inherited)",
-					"$(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION)",
-					"$(SDKROOT)/usr/lib/swift",
-					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
-					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)",
-				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.levshitsvv.quest-hub;
 				PRODUCT_NAME = "Hello Party Quest";
 				SDKROOT = iphoneos;
