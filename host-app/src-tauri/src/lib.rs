@@ -114,10 +114,8 @@ fn set_macos_dock_icon() {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
-
-    #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_opener::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init());
 
     let builder = builder
         .manage(AppState::default())

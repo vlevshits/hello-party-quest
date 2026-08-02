@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   OperatingMode,
   GuessMovieStatus,
@@ -545,7 +545,7 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
   const safeMovieIndex = Math.min(currentMovieIndex, Math.max(0, sessionMovies.length - 1));
   const currentMovie = sessionMovies[safeMovieIndex] || DEFAULT_MOVIES[0];
 
-  const gameState: GameState = {
+  const gameState: GameState = useMemo(() => ({
     movies: sessionMovies,
     allMovies,
     customLists,
@@ -560,7 +560,11 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
     totalRounds,
     selectedCategory,
     randomizeOrder
-  };
+  }), [
+    sessionMovies, allMovies, customLists, selectedListId, safeMovieIndex, currentStage,
+    status, activeTeamId, teams, elapsedTimeMs, lastLockedOutTeamId,
+    totalRounds, selectedCategory, randomizeOrder
+  ]);
 
   return {
     mode: OperatingMode.GuessMovie,

@@ -18,24 +18,19 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+tauri = { version = "2", features = ["custom-protocol", "tray-icon", "image-png"] }
+tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+btleplug = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 futures = "0.3"
 uuid = "1"
 
 [target.'cfg(not(target_os = "ios"))'.dependencies]
-tauri = { version = "2", features = ["custom-protocol", "tray-icon", "image-png"] }
-tauri-plugin-opener = "2"
-btleplug = "0.11"
 serialport = "4.3.0"
 enigo = "0.1.3"
 rfd = "0.15"
-tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
-
-[target.'cfg(target_os = "ios")'.dependencies]
-tauri = { version = "2", features = ["tray-icon", "custom-protocol", "image-png"] }
-tokio = { version = "1", features = ["rt", "sync", "time"] }
-libc = "0.2"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 objc2 = "0.6"

@@ -2,11 +2,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
-#[cfg(not(target_os = "ios"))]
 use btleplug::api::{
     Central, Manager as _, Peripheral as _, ScanFilter, WriteType, Characteristic
 };
-#[cfg(not(target_os = "ios"))]
 use btleplug::platform::{Manager, Peripheral};
 use uuid::Uuid;
 use futures::stream::StreamExt;
@@ -26,9 +24,7 @@ pub struct BleDeviceInfo {
 }
 
 pub struct BleSession {
-    #[cfg(not(target_os = "ios"))]
     pub peripheral: Peripheral,
-    #[cfg(not(target_os = "ios"))]
     pub rx_char: Characteristic,
 }
 
@@ -39,13 +35,7 @@ pub struct BleState {
 
 #[tauri::command]
 pub async fn list_ble_devices() -> Result<Vec<BleDeviceInfo>, String> {
-    #[cfg(target_os = "ios")]
-    {
-        Ok(vec![])
-    }
-    #[cfg(not(target_os = "ios"))]
-    {
-        let manager = Manager::new().await.map_err(|e| format!("Failed to init BLE manager: {}", e))?;
+    let manager = Manager::new().await.map_err(|e| format!("Failed to init BLE manager: {}", e))?;
         let adapters = manager.adapters().await.map_err(|e| format!("Failed to get BLE adapters: {}", e))?;
         let adapter = match adapters.into_iter().next() {
             Some(a) => a,
@@ -82,7 +72,6 @@ pub async fn list_ble_devices() -> Result<Vec<BleDeviceInfo>, String> {
 
         let _ = adapter.stop_scan().await;
         Ok(devices)
-    }
 }
 
 #[tauri::command]
@@ -92,14 +81,7 @@ pub async fn connect_ble_device(
     ble_state: State<'_, BleState>,
     device_id: String,
 ) -> Result<String, String> {
-    #[cfg(target_os = "ios")]
-    {
-        let _ = (app_handle, state, ble_state, device_id);
-        Err("BLE direct connection is not supported on this build for iOS.".to_string())
-    }
-    #[cfg(not(target_os = "ios"))]
-    {
-        // Disconnect existing BLE session if any
+    // Disconnect existing BLE session if any
         {
             let mut session_guard = ble_state.session.lock().await;
             if let Some(s) = session_guard.take() {
@@ -206,42 +188,49 @@ pub async fn connect_ble_device(
         }
 
         Ok(format!("Connected to BLE device {}", device_id))
-    }
 }
 
 #[tauri::command]
 pub async fn disconnect_ble_device(ble_state: State<'_, BleState>) -> Result<String, String> {
-    let mut session_guard = ble_state.session.lock().await;
-    if let Some(s) = session_guard.take() {
-        #[cfg(not(target_os = "ios"))]
-        {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = ble_state;
+        Err("BLE direct connection is not supported on iOS.".to_string())
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let mut session_guard = ble_state.session.lock().await;
+        if let Some(s) = session_guard.take() {
             let _ = s.peripheral.disconnect().await;
+            Ok("BLE Device Disconnected".to_string())
+        } else {
+            Err("No active BLE connection".to_string())
         }
-        let _ = s;
-        Ok("BLE Device Disconnected".to_string())
-    } else {
-        Err("No active BLE connection".to_string())
     }
 }
 
 #[tauri::command]
 pub async fn send_ble_cmd(ble_state: State<'_, BleState>, cmd: String) -> Result<String, String> {
-    let session_guard = ble_state.session.lock().await;
-    if let Some(ref session) = *session_guard {
-        let _ = session;
-        let _ = cmd;
-        #[cfg(not(target_os = "ios"))]
-        {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (ble_state, cmd);
+        Err("BLE direct connection is not supported on iOS.".to_string())
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        use btleplug::api::{Peripheral as _, WriteType};
+        let session_guard = ble_state.session.lock().await;
+        if let Some(ref session) = *session_guard {
             let formatted = if cmd.ends_with('\n') { cmd } else { format!("{}\n", cmd) };
             session
                 .peripheral
                 .write(&session.rx_char, formatted.as_bytes(), WriteType::WithoutResponse)
                 .await
                 .map_err(|e| format!("BLE write error: {}", e))?;
-        }
 
-        Ok("BLE command sent".to_string())
-    } else {
-        Err("BLE device is not connected".to_string())
+            Ok("BLE command sent".to_string())
+        } else {
+            Err("BLE device is not connected".to_string())
+        }
     }
 }
