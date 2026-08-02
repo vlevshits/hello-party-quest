@@ -8,6 +8,7 @@ public class ExternalDisplayManager: NSObject {
     public private(set) var externalWindow: UIWindow?
     public private(set) var externalWebView: WKWebView?
     public var activeUrlString: String = "index.html?view=projector"
+    private var lastStateJson: String?
 
     private override init() {
         super.init()
@@ -46,12 +47,14 @@ public class ExternalDisplayManager: NSObject {
         print("[ExternalDisplayManager] openProjectorView called with url: \(urlString)")
         self.activeUrlString = urlString
         DispatchQueue.main.async { [weak self] in
+            self?.attachBridgeToMainWebView()
             self?.findAndAttachExternalScene()
         }
     }
 
     public func attachExternalWindowScene(_ windowScene: UIWindowScene) {
         DispatchQueue.main.async { [weak self] in
+            self?.attachBridgeToMainWebView()
             self?.setupWindowForScene(windowScene, isExternal: true)
         }
     }
@@ -62,6 +65,43 @@ public class ExternalDisplayManager: NSObject {
                 self?.closeExternalWindow()
             }
         }
+    }
+
+    public func attachBridgeToMainWebView() {
+        guard let mainWebView = findMainWebView() else { return }
+        let ucc = mainWebView.configuration.userContentController
+        ucc.removeScriptMessageHandler(forName: "projectorSync")
+        ucc.removeScriptMessageHandler(forName: "requestProjectorSync")
+        ucc.add(self, name: "projectorSync")
+        ucc.add(self, name: "requestProjectorSync")
+        print("[ExternalDisplayManager] Attached projectorSync script message handlers to main webview")
+    }
+
+    private func findMainWebView() -> WKWebView? {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                if window != self.externalWindow {
+                    if let webView = findWebViewInView(window.rootViewController?.view) {
+                        return webView
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
+    private func findWebViewInView(_ view: UIView?) -> WKWebView? {
+        guard let view = view else { return nil }
+        if let webView = view as? WKWebView {
+            return webView
+        }
+        for subview in view.subviews {
+            if let found = findWebViewInView(subview) {
+                return found
+            }
+        }
+        return nil
     }
 
     private func findAndAttachExternalScene() {
@@ -107,6 +147,10 @@ public class ExternalDisplayManager: NSObject {
             config.mediaTypesRequiringUserActionForPlayback = []
             config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
             config.setValue(true, forKey: "allowUniversalAccessFromFileURLs")
+
+            let ucc = config.userContentController
+            ucc.removeScriptMessageHandler(forName: "requestProjectorSync")
+            ucc.add(self, name: "requestProjectorSync")
 
             let webView = WKWebView(frame: bounds, configuration: config)
             webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -190,11 +234,48 @@ public class ExternalDisplayManager: NSObject {
         externalWindow?.isHidden = true
         externalWindow = nil
     }
+
+    private func syncToExternalWebView(jsonString: String) {
+        guard let webView = externalWebView else { return }
+        let js = "window.postMessage({ type: 'STATE_SYNC', state: \(jsonString) }, '*');"
+        webView.evaluateJavaScript(js) { _, error in
+            if let error = error {
+                print("[ExternalDisplayManager] Error evaluating JS on external webview: \(error.localizedDescription)")
+            }
+        }
+    }
+}
+
+extension ExternalDisplayManager: WKScriptMessageHandler {
+    public func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "projectorSync" {
+            if let bodyString = message.body as? String {
+                print("[ExternalDisplayManager] Received projectorSync from main webview (length: \(bodyString.count))")
+                self.lastStateJson = bodyString
+                syncToExternalWebView(jsonString: bodyString)
+            }
+        } else if message.name == "requestProjectorSync" {
+            print("[ExternalDisplayManager] Received requestProjectorSync")
+            if let lastState = self.lastStateJson {
+                syncToExternalWebView(jsonString: lastState)
+            } else {
+                findMainWebView()?.evaluateJavaScript("JSON.stringify(window.__PROJECTOR_LAST_STATE__ || {})") { [weak self] result, _ in
+                    if let jsonString = result as? String, jsonString != "{}" {
+                        self?.lastStateJson = jsonString
+                        self?.syncToExternalWebView(jsonString: jsonString)
+                    }
+                }
+            }
+        }
+    }
 }
 
 extension ExternalDisplayManager: WKNavigationDelegate {
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         print("[ExternalDisplayManager] WKWebView finished loading: \(webView.url?.absoluteString ?? "")")
+        if let lastState = self.lastStateJson {
+            syncToExternalWebView(jsonString: lastState)
+        }
     }
 
     public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
