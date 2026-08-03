@@ -137,6 +137,7 @@ export function useSerialConnection() {
       try {
         await serialReceiver.disconnectPort();
         setIsConnected(false);
+        setLastPingTime(null);
         addLog(`Disconnected from ${connectionMode === "ble" ? "BLE Device" : "Serial Port"}.`);
       } catch (e: any) {
         addLog(`Disconnect error: ${e.toString()}`);

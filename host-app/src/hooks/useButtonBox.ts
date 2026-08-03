@@ -42,6 +42,13 @@ export function useButtonBox(language: Language = "ru") {
     namingModeRef.current = namingMode;
   }, [namingMode]);
 
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  const resetTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+
   const setNamingMode = useCallback((newMode: NamingMode) => {
     setNamingModeState(newMode);
     localStorage.setItem("quest_hub_naming_mode", newMode);
@@ -82,6 +89,22 @@ export function useButtonBox(language: Language = "ru") {
         if (status === BoxEventStatus.Unregistered) {
           setBoxes((prev) => prev.filter((b) => b.id !== box_id));
           return;
+        }
+
+        // Direct Emulation (Simple mode) auto-reset after 1 second
+        if (status === BoxEventStatus.Pressed && modeRef.current === OperatingMode.Simple) {
+          if (resetTimersRef.current[box_id]) {
+            clearTimeout(resetTimersRef.current[box_id]);
+          }
+          resetTimersRef.current[box_id] = setTimeout(() => {
+            setBoxes((prev) =>
+              prev.map((b) =>
+                b.id === box_id && b.lastEvent === BoxEventStatus.Pressed
+                  ? { ...b, lastEvent: BoxEventStatus.Idle }
+                  : b
+              )
+            );
+          }, 1000);
         }
 
         setBoxes((prev) => {
@@ -172,9 +195,14 @@ export function useButtonBox(language: Language = "ru") {
         }
       });
 
+      const unlistenDisconnect = await serialReceiver.onDisconnected(() => {
+        setBoxes([]);
+      });
+
       return () => {
         unlistenButton();
         unlistenRx();
+        unlistenDisconnect();
       };
     };
 
@@ -230,6 +258,9 @@ export function useButtonBox(language: Language = "ru") {
   const handleModeChange = useCallback(async (newMode: OperatingMode) => {
     setMode(newMode);
 
+    Object.values(resetTimersRef.current).forEach((timer) => clearTimeout(timer));
+    resetTimersRef.current = {};
+
     setBoxes((prev) => {
       prev.forEach((box) => {
         if (box.color) {
@@ -278,6 +309,9 @@ export function useButtonBox(language: Language = "ru") {
   }, [selectPalette]);
 
   const clearAllPressedStates = useCallback(async () => {
+    Object.values(resetTimersRef.current).forEach((timer) => clearTimeout(timer));
+    resetTimersRef.current = {};
+
     setBoxes((prev) =>
       prev.map((b) => ({
         ...b,

@@ -71,16 +71,19 @@ export class SerialReceiverService {
   }
 
   public async disconnectPort(): Promise<void> {
-    if (this.connectionMode === "ble") {
+    try {
       await invoke("disconnect_ble_device");
-    } else {
+    } catch (_) {}
+    try {
       await invoke("disconnect_serial_port");
-    }
+    } catch (_) {}
     this.isConnected = false;
   }
 
   public async disconnectBleDevice(): Promise<void> {
-    await invoke("disconnect_ble_device");
+    try {
+      await invoke("disconnect_ble_device");
+    } catch (_) {}
     this.isConnected = false;
   }
 
