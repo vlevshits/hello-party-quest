@@ -20,6 +20,12 @@ use ble::{
 };
 
 
+#[cfg(target_os = "ios")]
+extern "C" {
+    fn open_ios_projector_view(url: *const std::ffi::c_char);
+    fn is_external_screen_connected() -> bool;
+}
+
 #[tauri::command]
 fn is_ios() -> bool {
     cfg!(target_os = "ios")
@@ -29,21 +35,7 @@ fn is_ios() -> bool {
 fn has_external_display() -> bool {
     #[cfg(target_os = "ios")]
     {
-        use objc2::runtime::{AnyClass, AnyObject};
-        use objc2::msg_send;
-        use std::ffi::CStr;
-
-        let cls_name = CStr::from_bytes_with_nul(b"ExternalDisplayManager\0").unwrap();
-        if let Some(cls) = AnyClass::get(cls_name) {
-            unsafe {
-                let shared: *mut AnyObject = msg_send![cls, shared];
-                if !shared.is_null() {
-                    let connected: bool = msg_send![shared, isExternalScreenConnected];
-                    return connected;
-                }
-            }
-        }
-        false
+        unsafe { is_external_screen_connected() }
     }
     #[cfg(not(target_os = "ios"))]
     {
@@ -55,24 +47,10 @@ fn has_external_display() -> bool {
 async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(target_os = "ios")]
     {
-        use objc2::runtime::{AnyClass, AnyObject};
-        use objc2::msg_send;
-        use objc2_foundation::NSString;
-        use std::ffi::CStr;
-
         let url = "index.html?view=projector";
         if let Ok(c_url) = std::ffi::CString::new(url) {
-            if let Ok(ns_url_str) = c_url.to_str() {
-                let ns_url = NSString::from_str(ns_url_str);
-                let cls_name = CStr::from_bytes_with_nul(b"ExternalDisplayManager\0").unwrap();
-                if let Some(cls) = AnyClass::get(cls_name) {
-                    unsafe {
-                        let shared: *mut AnyObject = msg_send![cls, shared];
-                        if !shared.is_null() {
-                            let _: () = msg_send![shared, openProjectorView: &*ns_url];
-                        }
-                    }
-                }
+            unsafe {
+                open_ios_projector_view(c_url.as_ptr());
             }
         }
         let _ = app;

@@ -131,8 +131,18 @@ public class ExternalDisplayManager: NSObject {
         let bounds = screen.bounds
 
         if externalWindow == nil || externalWindow?.screen != screen {
-            let window = UIWindow(frame: bounds)
-            window.screen = screen
+            let window: UIWindow
+            let matchingScene = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.screen == screen })
+                ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first
+
+            if let scene = matchingScene {
+                window = UIWindow(windowScene: scene)
+            } else {
+                window = UIWindow(frame: bounds)
+                window.screen = screen
+            }
             if !isExternal {
                 window.windowLevel = .normal + 1
             }
@@ -284,4 +294,9 @@ public func open_ios_projector_view(urlPtr: UnsafePointer<CChar>?) {
     DispatchQueue.main.async {
         ExternalDisplayManager.shared.openProjectorView(urlString)
     }
+}
+
+@_cdecl("is_external_screen_connected")
+public func is_external_screen_connected() -> Bool {
+    return ExternalDisplayManager.shared.isExternalScreenConnected()
 }

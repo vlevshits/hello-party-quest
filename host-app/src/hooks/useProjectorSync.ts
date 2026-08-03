@@ -52,18 +52,28 @@ export function useProjectorSync(
   useEffect(() => {
     if (!isProjector) return;
 
-    const channel = new BroadcastChannel("quest-hub-sync");
-
-    channel.onmessage = (event) => {
-      if (event.data && event.data.type === "STATE_SYNC") {
-        const s = event.data.state;
-        if (s.mode !== undefined && setMode) setMode(s.mode);
-        if (s.boxes !== undefined && setBoxes) setBoxes(s.boxes);
-        if (s.isConnected !== undefined && setIsConnected) setIsConnected(s.isConnected);
-        if (s.isConnecting !== undefined && setIsConnecting) setIsConnecting(s.isConnecting);
-        if (s.gameState !== undefined && setGameState) setGameState(s.gameState);
+    const handleStateSync = (data: any) => {
+      if (data && data.type === "STATE_SYNC") {
+        const s = data.state;
+        if (s) {
+          if (s.mode !== undefined && setMode) setMode(s.mode);
+          if (s.boxes !== undefined && setBoxes) setBoxes(s.boxes);
+          if (s.isConnected !== undefined && setIsConnected) setIsConnected(s.isConnected);
+          if (s.isConnecting !== undefined && setIsConnecting) setIsConnecting(s.isConnecting);
+          if (s.gameState !== undefined && setGameState) setGameState(s.gameState);
+        }
       }
     };
+
+    const channel = new BroadcastChannel("quest-hub-sync");
+    channel.onmessage = (event) => {
+      handleStateSync(event.data);
+    };
+
+    const handleWindowMessage = (event: MessageEvent) => {
+      handleStateSync(event.data);
+    };
+    window.addEventListener("message", handleWindowMessage);
 
     channel.postMessage({ type: "REQUEST_SYNC" });
 
@@ -75,6 +85,7 @@ export function useProjectorSync(
 
     return () => {
       channel.close();
+      window.removeEventListener("message", handleWindowMessage);
     };
   }, [isProjector, setMode, setBoxes, setIsConnected, setIsConnecting, setGameState]);
 
