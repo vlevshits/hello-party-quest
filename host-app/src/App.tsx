@@ -88,7 +88,13 @@ function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
+    <div
+      style={{
+        paddingLeft: "env(safe-area-inset-left, 0px)",
+        paddingRight: "env(safe-area-inset-right, 0px)",
+      }}
+      className="flex flex-col h-screen min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden"
+    >
       {/* Top iPadOS Navigation Toolbar */}
       <IpadToolbar
         isSidebarOpen={isSidebarOpen}

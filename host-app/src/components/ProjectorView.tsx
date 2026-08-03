@@ -84,7 +84,15 @@ export function ProjectorView(props: ProjectorViewProps) {
   } = props;
 
   return (
-    <div className="min-h-screen w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between p-8 relative overflow-hidden select-none">
+    <div
+      style={{
+        paddingTop: "max(2rem, env(safe-area-inset-top, 0px))",
+        paddingBottom: "max(2rem, env(safe-area-inset-bottom, 0px))",
+        paddingLeft: "max(2rem, env(safe-area-inset-left, 0px))",
+        paddingRight: "max(2rem, env(safe-area-inset-right, 0px))",
+      }}
+      className="min-h-screen w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between relative overflow-hidden select-none"
+    >
       {/* Background ambient glow effect */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <div className="absolute -top-[40%] -left-[20%] w-[80%] h-[80%] rounded-full bg-indigo-500/5 blur-[120px]" />

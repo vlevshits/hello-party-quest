@@ -59,6 +59,11 @@ export function ConsoleViewer({
 
   return (
     <div
+      style={{
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        paddingLeft: "env(safe-area-inset-left, 0px)",
+        paddingRight: "env(safe-area-inset-right, 0px)",
+      }}
       className={cn(
         "w-full bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800/80 flex flex-col shrink-0 transition-all duration-200 select-none",
         className
