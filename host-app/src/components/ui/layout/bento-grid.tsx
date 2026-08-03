@@ -27,7 +27,7 @@ export function BentoItem({
   return (
     <div
       className={cn(
-        "flex flex-col items-start text-left p-4 rounded-xl border transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-[0.98]",
+        "flex flex-col items-start text-left p-4 rounded-xl border transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-[0.98] min-w-0",
         className
       )}
       {...props}

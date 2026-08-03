@@ -208,13 +208,13 @@ export function ModeSelector({
 
           {/* Active Mode pill when collapsed */}
           {isCollapsed && (
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950/80 border border-zinc-800 animate-in fade-in">
-              <CurrentIcon className={`w-3.5 h-3.5 ${currentModeInfo.color}`} />
-              <span className="text-xs font-semibold text-zinc-200">
+            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950/80 border border-zinc-800 animate-in fade-in max-w-xs overflow-hidden">
+              <CurrentIcon className={`w-3.5 h-3.5 shrink-0 ${currentModeInfo.color}`} />
+              <span className="text-xs font-semibold text-zinc-200 truncate">
                 {currentModeInfo.label}
               </span>
               {isGameActive && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.8)] animate-pulse" />
+                <span className="w-2 h-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.8)] animate-pulse" />
               )}
             </div>
           )}
@@ -223,13 +223,13 @@ export function ModeSelector({
         <button
           type="button"
           onClick={() => setIsCollapsed((prev) => !prev)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-zinc-950/60 hover:bg-zinc-800/80 border border-zinc-800 text-zinc-400 hover:text-zinc-200 text-xs font-mono transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-zinc-950/60 hover:bg-zinc-800/80 border border-zinc-800 text-zinc-400 hover:text-zinc-200 text-xs font-mono transition-all cursor-pointer shrink-0"
         >
           <span>{isCollapsed ? t("expandModes") : t("collapseModes")}</span>
           {isCollapsed ? (
-            <ChevronDown className="w-3.5 h-3.5" />
+            <ChevronDown className="w-3.5 h-3.5 shrink-0" />
           ) : (
-            <ChevronUp className="w-3.5 h-3.5" />
+            <ChevronUp className="w-3.5 h-3.5 shrink-0" />
           )}
         </button>
       </div>
@@ -251,22 +251,22 @@ export function ModeSelector({
                       : `bg-zinc-900/20 border-zinc-800/80 ${m.hoverClass}`
                   }
                 >
-                  <div className="flex items-center justify-between w-full mb-2">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-start justify-between w-full mb-2 gap-2">
+                    <div className="flex items-start gap-2 min-w-0 flex-1">
                       <Icon
-                        className={`w-4 h-4 transition-colors ${
+                        className={`w-4 h-4 shrink-0 mt-0.5 transition-colors ${
                           isSelected
                             ? m.color
                             : "text-zinc-500 group-hover:text-zinc-300"
                         }`}
                       />
-                      <span className="font-semibold text-xs text-zinc-200">
+                      <span className="font-semibold text-xs text-zinc-200 leading-snug break-words">
                         {m.label}
                       </span>
                     </div>
                     {isSelected && (
                       <span
-                        className={`w-2 h-2 rounded-full ${m.dotClass} animate-pulse`}
+                        className={`w-2 h-2 shrink-0 rounded-full ${m.dotClass} animate-pulse mt-1`}
                       />
                     )}
                   </div>
