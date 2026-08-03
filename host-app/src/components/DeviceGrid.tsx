@@ -33,6 +33,7 @@ interface DeviceGridProps {
   hotBoxId?: number | null;
   isTestMode?: boolean;
   onEmulateClick?: (boxId: number) => void;
+  onResetPressed?: () => void;
 }
 
 export function DeviceGrid({
@@ -59,6 +60,7 @@ export function DeviceGrid({
   hotBoxId = null,
   isTestMode = false,
   onEmulateClick,
+  onResetPressed,
 }: DeviceGridProps) {
   const [isGameActive, setIsGameActive] = useState<boolean>(false);
 
@@ -95,6 +97,7 @@ export function DeviceGrid({
         language={language}
         onRoundActiveChange={setIsGameActive}
         onGameStateChange={onGameStateChange}
+        onResetPressed={onResetPressed}
       />
 
       {/* Devices Section Header */}

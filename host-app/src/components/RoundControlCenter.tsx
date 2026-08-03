@@ -20,6 +20,7 @@ interface RoundControlCenterProps {
   language: "en" | "ru";
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
+  onResetPressed?: () => void;
 }
 
 const MODE_ACCENT_STYLES: Record<OperatingMode, { border: string; glow: string }> = {
@@ -76,6 +77,7 @@ export function RoundControlCenter({
   language,
   onRoundActiveChange,
   onGameStateChange,
+  onResetPressed,
 }: RoundControlCenterProps) {
   const accent = MODE_ACCENT_STYLES[mode] || MODE_ACCENT_STYLES[OperatingMode.Simple];
 
@@ -94,7 +96,13 @@ export function RoundControlCenter({
         </div>
       )}
       {mode === OperatingMode.Simple && (
-        <SimpleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <SimpleControls
+          boxes={boxes}
+          t={t}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={onGameStateChange}
+          onResetPressed={onResetPressed}
+        />
       )}
       {mode === OperatingMode.FirstWin && (
         <FirstWinControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />

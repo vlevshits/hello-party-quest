@@ -170,6 +170,7 @@ function App() {
             hotBoxId={gameState.hotBoxId}
             isTestMode={isTestMode}
             onEmulateClick={handleEmulateClick}
+            onResetPressed={buttonBox.clearAllPressedStates}
           />
         </div>
       </div>

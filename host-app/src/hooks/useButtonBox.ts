@@ -277,6 +277,17 @@ export function useButtonBox(language: Language = "ru") {
     await selectPalette("off");
   }, [selectPalette]);
 
+  const clearAllPressedStates = useCallback(async () => {
+    setBoxes((prev) =>
+      prev.map((b) => ({
+        ...b,
+        isLocked: false,
+        lastEvent: BoxEventStatus.Idle
+      }))
+    );
+    await serialReceiver.unlockAll().catch(console.error);
+  }, []);
+
   const resetAllDevices = useCallback(async () => {
     await serialReceiver.resetAllDevices();
     setBoxes([]);
@@ -296,6 +307,7 @@ export function useButtonBox(language: Language = "ru") {
     saveHotkey,
     unregisterDevice,
     resetAllDevices,
+    clearAllPressedStates,
     mode,
     setMode,
     handleModeChange,
