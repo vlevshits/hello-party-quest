@@ -3,7 +3,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 use btleplug::api::{
-    Central, Manager as _, Peripheral as _, ScanFilter, WriteType, Characteristic
+    Central, Manager as _, Peripheral as _, ScanFilter, Characteristic
 };
 use btleplug::platform::{Manager, Peripheral};
 use uuid::Uuid;
@@ -36,43 +36,42 @@ pub struct BleState {
 #[tauri::command]
 pub async fn list_ble_devices() -> Result<Vec<BleDeviceInfo>, String> {
     let manager = Manager::new().await.map_err(|e| format!("Failed to init BLE manager: {}", e))?;
-    let adapters = manager.adapters().await.map_err(|e| format!("Failed to get BLE adapters: {}", e))?;
-    let adapter = match adapters.into_iter().next() {
-        Some(a) => a,
-        None => return Ok(vec![]),
-    };
-
-    let _ = adapter.start_scan(ScanFilter::default()).await;
-    tokio::time::sleep(Duration::from_millis(2000)).await;
-
-    let peripherals = adapter.peripherals().await.map_err(|e| format!("Failed to get peripherals: {}", e))?;
-    let mut devices = Vec::new();
-
-    for peripheral in peripherals {
-        let properties = match peripheral.properties().await {
-            Ok(Some(props)) => props,
-            _ => continue,
+        let adapters = manager.adapters().await.map_err(|e| format!("Failed to get BLE adapters: {}", e))?;
+        let adapter = match adapters.into_iter().next() {
+            Some(a) => a,
+            None => return Ok(vec![]),
         };
 
-        let name = properties.local_name.unwrap_or_default();
-        let id = peripheral.id().to_string();
-        let rssi = properties.rssi;
+        let _ = adapter.start_scan(ScanFilter::default()).await;
+        tokio::time::sleep(Duration::from_millis(2000)).await;
 
-        // Include devices matching QuestHub / PartyQuest / QuestHub-Receiver or advertising NUS
-        let is_quest_hub = name.contains("QuestHub") || name.contains("PartyQuest") || name.contains("Receiver");
-        let has_nus_service = properties.services.contains(&NUS_SERVICE_UUID);
+        let peripherals = adapter.peripherals().await.map_err(|e| format!("Failed to get peripherals: {}", e))?;
+        let mut devices = Vec::new();
 
-        if is_quest_hub || has_nus_service || (!name.is_empty() && (name.contains("ESP32") || name.contains("UART"))) {
-            devices.push(BleDeviceInfo {
-                id,
-                name: if name.is_empty() { "Unknown Device".to_string() } else { name },
-                rssi,
-            });
+        for peripheral in peripherals {
+            let properties = match peripheral.properties().await {
+                Ok(Some(props)) => props,
+                _ => continue,
+            };
+
+            let name = properties.local_name.unwrap_or_default();
+            let id = peripheral.id().to_string();
+            let rssi = properties.rssi;
+
+            let is_quest_hub = name.contains("QuestHub") || name.contains("PartyQuest") || name.contains("Receiver");
+            let has_nus_service = properties.services.contains(&NUS_SERVICE_UUID);
+
+            if is_quest_hub || has_nus_service || (!name.is_empty() && (name.contains("ESP32") || name.contains("UART"))) {
+                devices.push(BleDeviceInfo {
+                    id,
+                    name: if name.is_empty() { "Unknown Device".to_string() } else { name },
+                    rssi,
+                });
+            }
         }
-    }
 
-    let _ = adapter.stop_scan().await;
-    Ok(devices)
+        let _ = adapter.stop_scan().await;
+        Ok(devices)
 }
 
 #[tauri::command]
@@ -83,144 +82,155 @@ pub async fn connect_ble_device(
     device_id: String,
 ) -> Result<String, String> {
     // Disconnect existing BLE session if any
-    {
-        let mut session_guard = ble_state.session.lock().await;
-        if let Some(s) = session_guard.take() {
-            let _ = s.peripheral.disconnect().await;
+        {
+            let mut session_guard = ble_state.session.lock().await;
+            if let Some(s) = session_guard.take() {
+                let _ = s.peripheral.disconnect().await;
+            }
         }
-    }
 
-    // Also disconnect serial port if open
-    {
-        let mut port_guard = state.port.lock().unwrap();
-        if port_guard.is_some() {
-            *port_guard = None;
+        // Also disconnect serial port if open
+        {
+            let mut port_guard = state.port.lock().unwrap();
+            if port_guard.is_some() {
+                *port_guard = None;
+            }
         }
-    }
 
-    let manager = Manager::new().await.map_err(|e| format!("BLE Manager error: {}", e))?;
-    let adapters = manager.adapters().await.map_err(|e| format!("BLE Adapter error: {}", e))?;
-    let adapter = adapters.into_iter().next().ok_or("No Bluetooth adapters found")?;
+        let manager = Manager::new().await.map_err(|e| format!("BLE Manager error: {}", e))?;
+        let adapters = manager.adapters().await.map_err(|e| format!("BLE Adapter error: {}", e))?;
+        let adapter = adapters.into_iter().next().ok_or("No Bluetooth adapters found")?;
 
-    let mut peripherals = adapter.peripherals().await.map_err(|e| format!("BLE error: {}", e))?;
-    let mut peripheral = peripherals
-        .into_iter()
-        .find(|p| p.id().to_string().eq_ignore_ascii_case(&device_id));
-
-    if peripheral.is_none() {
-        let _ = adapter.start_scan(ScanFilter::default()).await;
-        tokio::time::sleep(Duration::from_millis(1500)).await;
-        peripherals = adapter.peripherals().await.map_err(|e| format!("BLE error: {}", e))?;
-        peripheral = peripherals
+        let mut peripherals = adapter.peripherals().await.map_err(|e| format!("BLE error: {}", e))?;
+        let mut peripheral = peripherals
             .into_iter()
             .find(|p| p.id().to_string().eq_ignore_ascii_case(&device_id));
-        let _ = adapter.stop_scan().await;
-    }
 
-    let peripheral = peripheral.ok_or_else(|| format!("Device {} not found", device_id))?;
+        if peripheral.is_none() {
+            let _ = adapter.start_scan(ScanFilter::default()).await;
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            peripherals = adapter.peripherals().await.map_err(|e| format!("BLE error: {}", e))?;
+            peripheral = peripherals
+                .into_iter()
+                .find(|p| p.id().to_string().eq_ignore_ascii_case(&device_id));
+            let _ = adapter.stop_scan().await;
+        }
 
-    peripheral.connect().await.map_err(|e| format!("Connection failed: {}", e))?;
-    peripheral.discover_services().await.map_err(|e| format!("Service discovery failed: {}", e))?;
+        let peripheral = peripheral.ok_or_else(|| format!("Device {} not found", device_id))?;
 
-    let characteristics = peripheral.characteristics();
-    
-    // Find NUS RX Characteristic (for sending commands to device)
-    let rx_char = characteristics
-        .iter()
-        .find(|c| c.uuid == NUS_RX_CHAR_UUID)
-        .or_else(|| characteristics.iter().find(|c| c.uuid == NUS_SERVICE_UUID))
-        .cloned()
-        .ok_or("Nordic UART RX characteristic not found on BLE device")?;
+        peripheral.connect().await.map_err(|e| format!("Connection failed: {}", e))?;
+        peripheral.discover_services().await.map_err(|e| format!("Service discovery failed: {}", e))?;
 
-    // Find NUS TX Characteristic (for receiving notifications from device)
-    let tx_char = characteristics
-        .iter()
-        .find(|c| c.uuid == NUS_TX_CHAR_UUID)
-        .cloned();
+        let characteristics = peripheral.characteristics();
+        
+        let rx_char = characteristics
+            .iter()
+            .find(|c| c.uuid == NUS_RX_CHAR_UUID)
+            .or_else(|| characteristics.iter().find(|c| c.uuid == NUS_SERVICE_UUID))
+            .cloned()
+            .ok_or("Nordic UART RX characteristic not found on BLE device")?;
 
-    if let Some(tx) = tx_char {
-        peripheral.subscribe(&tx).await.map_err(|e| format!("Failed to subscribe to notifications: {}", e))?;
+        let tx_char = characteristics
+            .iter()
+            .find(|c| c.uuid == NUS_TX_CHAR_UUID)
+            .cloned();
 
-        let peripheral_clone = peripheral.clone();
-        let app_handle_clone = app_handle.clone();
-        let ble_session_clone = ble_state.session.clone();
+        if let Some(tx) = tx_char {
+            peripheral.subscribe(&tx).await.map_err(|e| format!("Failed to subscribe to notifications: {}", e))?;
 
-        tokio::spawn(async move {
-            let mut notification_stream = match peripheral_clone.notifications().await {
-                Ok(stream) => stream,
-                Err(_) => return,
-            };
+            let peripheral_clone = peripheral.clone();
+            let app_handle_clone = app_handle.clone();
+            let ble_session_clone = ble_state.session.clone();
 
-            let mut buffer = String::new();
+            tokio::spawn(async move {
+                let mut notification_stream = match peripheral_clone.notifications().await {
+                    Ok(stream) => stream,
+                    Err(_) => return,
+                };
 
-            while let Some(data) = notification_stream.next().await {
-                // Check if session is still active
-                {
-                    let guard = ble_session_clone.lock().await;
-                    if guard.is_none() {
-                        break;
+                let mut buffer = String::new();
+
+                while let Some(data) = notification_stream.next().await {
+                    {
+                        let guard = ble_session_clone.lock().await;
+                        if guard.is_none() {
+                            break;
+                        }
                     }
-                }
 
-                if let Ok(text) = String::from_utf8(data.value) {
-                    buffer.push_str(&text);
+                    if let Ok(text) = String::from_utf8(data.value) {
+                        buffer.push_str(&text);
 
-                    while let Some(pos) = buffer.find('\n') {
-                        let line = buffer[..pos].trim().to_string();
-                        buffer = buffer[pos + 1..].to_string();
+                        while let Some(pos) = buffer.find('\n') {
+                            let line = buffer[..pos].trim().to_string();
+                            buffer = buffer[pos + 1..].to_string();
 
-                        if !line.is_empty() {
-                            let _ = app_handle_clone.emit("serial-rx", line.clone());
-                            handle_serial_line(&line, &app_handle_clone);
+                            if !line.is_empty() {
+                                let _ = app_handle_clone.emit("serial-rx", line.clone());
+                                handle_serial_line(&line, &app_handle_clone);
+                            }
                         }
                     }
                 }
-            }
 
-            // Connection lost / stream ended
-            let _ = app_handle_clone.emit("serial-disconnected", ());
-            let mut guard = ble_session_clone.lock().await;
-            *guard = None;
-        });
-    }
+                let _ = app_handle_clone.emit("serial-disconnected", ());
+                let mut guard = ble_session_clone.lock().await;
+                *guard = None;
+            });
+        }
 
-    // Save session
-    {
-        let mut session_guard = ble_state.session.lock().await;
-        *session_guard = Some(BleSession {
-            peripheral: peripheral.clone(),
-            rx_char,
-        });
-    }
+        {
+            let mut session_guard = ble_state.session.lock().await;
+            *session_guard = Some(BleSession {
+                peripheral: peripheral.clone(),
+                rx_char,
+            });
+        }
 
-    Ok(format!("Connected to BLE device {}", device_id))
+        Ok(format!("Connected to BLE device {}", device_id))
 }
 
 #[tauri::command]
 pub async fn disconnect_ble_device(ble_state: State<'_, BleState>) -> Result<String, String> {
-    let mut session_guard = ble_state.session.lock().await;
-    if let Some(s) = session_guard.take() {
-        let _ = s.peripheral.disconnect().await;
-        Ok("BLE Device Disconnected".to_string())
-    } else {
-        Err("No active BLE connection".to_string())
+    #[cfg(target_os = "ios")]
+    {
+        let _ = ble_state;
+        Err("BLE direct connection is not supported on iOS.".to_string())
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let mut session_guard = ble_state.session.lock().await;
+        if let Some(s) = session_guard.take() {
+            let _ = s.peripheral.disconnect().await;
+            Ok("BLE Device Disconnected".to_string())
+        } else {
+            Err("No active BLE connection".to_string())
+        }
     }
 }
 
 #[tauri::command]
 pub async fn send_ble_cmd(ble_state: State<'_, BleState>, cmd: String) -> Result<String, String> {
-    let session_guard = ble_state.session.lock().await;
-    if let Some(ref session) = *session_guard {
-        let formatted = if cmd.ends_with('\n') { cmd } else { format!("{}\n", cmd) };
-        
-        session
-            .peripheral
-            .write(&session.rx_char, formatted.as_bytes(), WriteType::WithoutResponse)
-            .await
-            .map_err(|e| format!("BLE write error: {}", e))?;
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (ble_state, cmd);
+        Err("BLE direct connection is not supported on iOS.".to_string())
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        use btleplug::api::{Peripheral as _, WriteType};
+        let session_guard = ble_state.session.lock().await;
+        if let Some(ref session) = *session_guard {
+            let formatted = if cmd.ends_with('\n') { cmd } else { format!("{}\n", cmd) };
+            session
+                .peripheral
+                .write(&session.rx_char, formatted.as_bytes(), WriteType::WithoutResponse)
+                .await
+                .map_err(|e| format!("BLE write error: {}", e))?;
 
-        Ok("BLE command sent".to_string())
-    } else {
-        Err("BLE device is not connected".to_string())
+            Ok("BLE command sent".to_string())
+        } else {
+            Err("BLE device is not connected".to_string())
+        }
     }
 }
