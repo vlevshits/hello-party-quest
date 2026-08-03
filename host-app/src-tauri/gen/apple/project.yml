@@ -11,6 +11,7 @@ settingGroups:
   app:
     base:
       PRODUCT_NAME: Hello Party Quest
+      INFOPLIST_KEY_CFBundleDisplayName: Hello Party Quest
       PRODUCT_BUNDLE_IDENTIFIER: com.levshitsvv.quest-hub
       DEVELOPMENT_TEAM: 655DSS539B
       CODE_SIGN_STYLE: Automatic
@@ -44,6 +45,8 @@ targets:
     info:
       path: quest-hub_iOS/Info.plist
       properties:
+        CFBundleDisplayName: "Hello Party Quest"
+        CFBundleName: "Hello Party Quest"
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]
@@ -58,7 +61,6 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
-        LSRequiresIPhoneOS: true
     entitlements:
       path: quest-hub_iOS/quest-hub_iOS.entitlements
     scheme:

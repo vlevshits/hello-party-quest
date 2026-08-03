@@ -285,6 +285,8 @@
 					"\".\"",
 				);
 				INFOPLIST_FILE = "quest-hub_iOS/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Hello Party Quest";
+				INFOPLIST_KEY_CFBundleName = "Hello Party Quest";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -374,6 +376,8 @@
 					"\".\"",
 				);
 				INFOPLIST_FILE = "quest-hub_iOS/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Hello Party Quest";
+				INFOPLIST_KEY_CFBundleName = "Hello Party Quest";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
