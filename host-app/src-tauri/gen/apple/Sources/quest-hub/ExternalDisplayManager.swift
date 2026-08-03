@@ -31,16 +31,30 @@ public class ExternalDisplayManager: NSObject {
         )
     }
 
+    @objc public func isExternalScreenConnected() -> Bool {
+        let screens = UIScreen.screens
+        return screens.contains(where: { $0 != UIScreen.main })
+    }
+
     @objc private func screenDidConnect(_ notification: Notification) {
         if let screen = notification.object as? UIScreen {
             print("[ExternalDisplayManager] External screen connected: \(screen.bounds)")
             findAndAttachExternalScene()
+            notifyMainWebViewDisplayChange(connected: true)
         }
     }
 
     @objc private func screenDidDisconnect(_ notification: Notification) {
         print("[ExternalDisplayManager] External screen disconnected")
         closeExternalWindow()
+        notifyMainWebViewDisplayChange(connected: false)
+    }
+
+    private func notifyMainWebViewDisplayChange(connected: Bool) {
+        DispatchQueue.main.async { [weak self] in
+            let js = "window.dispatchEvent(new CustomEvent('external_display_changed', { detail: { connected: \(connected) } }));"
+            self?.findMainWebView()?.evaluateJavaScript(js, completionHandler: nil)
+        }
     }
 
     @objc(openProjectorView:)

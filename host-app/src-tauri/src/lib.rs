@@ -21,6 +21,37 @@ use ble::{
 
 
 #[tauri::command]
+fn is_ios() -> bool {
+    cfg!(target_os = "ios")
+}
+
+#[tauri::command]
+fn has_external_display() -> bool {
+    #[cfg(target_os = "ios")]
+    {
+        use objc2::runtime::{AnyClass, AnyObject};
+        use objc2::msg_send;
+        use std::ffi::CStr;
+
+        let cls_name = CStr::from_bytes_with_nul(b"ExternalDisplayManager\0").unwrap();
+        if let Some(cls) = AnyClass::get(cls_name) {
+            unsafe {
+                let shared: *mut AnyObject = msg_send![cls, shared];
+                if !shared.is_null() {
+                    let connected: bool = msg_send![shared, isExternalScreenConnected];
+                    return connected;
+                }
+            }
+        }
+        false
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        true
+    }
+}
+
+#[tauri::command]
 async fn open_projector_window(app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(target_os = "ios")]
     {
@@ -120,6 +151,8 @@ pub fn run() {
             .manage(AppState::default())
             .manage(BleState::default())
             .invoke_handler(tauri::generate_handler![
+                is_ios,
+                has_external_display,
                 list_serial_ports,
                 connect_serial_port,
                 disconnect_serial_port,
@@ -147,6 +180,8 @@ pub fn run() {
             .manage(AppState::default())
             .manage(BleState::default())
             .invoke_handler(tauri::generate_handler![
+                is_ios,
+                has_external_display,
                 list_serial_ports,
                 connect_serial_port,
                 disconnect_serial_port,

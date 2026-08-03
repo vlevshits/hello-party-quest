@@ -24,6 +24,13 @@ interface SidebarPortSectionProps {
   t: (key: any) => string;
 }
 
+const isIosDevice = () => {
+  if (typeof window === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const isTouchMac = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  return /iPad|iPhone|iPod/.test(ua) || isTouchMac;
+};
+
 export function SidebarPortSection({
   connectionMode,
   setConnectionMode,
@@ -41,6 +48,49 @@ export function SidebarPortSection({
   t,
 }: SidebarPortSectionProps) {
   const [secondsSinceLastPing, setSecondsSinceLastPing] = useState<number | null>(null);
+  const [isIos, setIsIos] = useState<boolean>(isIosDevice());
+  const [hasExternalDisplay, setHasExternalDisplay] = useState<boolean>(true);
+
+  useEffect(() => {
+    invoke<boolean>("is_ios")
+      .then((res) => {
+        if (res) {
+          setIsIos(true);
+          setConnectionMode("ble");
+        }
+      })
+      .catch(() => {});
+  }, [setConnectionMode]);
+
+  useEffect(() => {
+    const checkDisplay = async () => {
+      try {
+        const connected = await invoke<boolean>("has_external_display");
+        setHasExternalDisplay(connected);
+      } catch {
+        setHasExternalDisplay(true);
+      }
+    };
+
+    checkDisplay();
+
+    const handleDisplayChange = (e: Event) => {
+      const customEvt = e as CustomEvent<{ connected?: boolean }>;
+      if (typeof customEvt.detail?.connected === "boolean") {
+        setHasExternalDisplay(customEvt.detail.connected);
+      } else {
+        checkDisplay();
+      }
+    };
+
+    window.addEventListener("external_display_changed", handleDisplayChange);
+    window.addEventListener("resize", checkDisplay);
+
+    return () => {
+      window.removeEventListener("external_display_changed", handleDisplayChange);
+      window.removeEventListener("resize", checkDisplay);
+    };
+  }, []);
 
   useEffect(() => {
     if (lastPingTime === null) {
@@ -92,35 +142,37 @@ export function SidebarPortSection({
 
   return (
     <div className="flex flex-col gap-2.5">
-      {/* Mode Selector Tabs (USB Serial vs Bluetooth LE) */}
-      <div className="flex bg-zinc-900/80 p-1 rounded-xl border border-zinc-800/80 gap-1">
-        <button
-          type="button"
-          disabled={isConnected}
-          onClick={() => setConnectionMode("serial")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
-            connectionMode === "serial"
-              ? "bg-zinc-800 text-sky-400 shadow-sm border border-sky-500/30"
-              : "text-zinc-400 hover:text-zinc-200"
-          } ${isConnected ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
-        >
-          <Cpu className="w-3.5 h-3.5" />
-          <span>{t("usbSerial")}</span>
-        </button>
-        <button
-          type="button"
-          disabled={isConnected}
-          onClick={() => setConnectionMode("ble")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
-            connectionMode === "ble"
-              ? "bg-zinc-800 text-blue-400 shadow-sm border border-blue-500/30"
-              : "text-zinc-400 hover:text-zinc-200"
-          } ${isConnected ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
-        >
-          <Bluetooth className="w-3.5 h-3.5" />
-          <span>{t("bluetoothLe")}</span>
-        </button>
-      </div>
+      {/* Mode Selector Tabs (USB Serial vs Bluetooth LE) - Hidden on iOS/iPadOS */}
+      {!isIos && (
+        <div className="flex bg-zinc-900/80 p-1 rounded-xl border border-zinc-800/80 gap-1">
+          <button
+            type="button"
+            disabled={isConnected}
+            onClick={() => setConnectionMode("serial")}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
+              connectionMode === "serial"
+                ? "bg-zinc-800 text-sky-400 shadow-sm border border-sky-500/30"
+                : "text-zinc-400 hover:text-zinc-200"
+            } ${isConnected ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            <span>{t("usbSerial")}</span>
+          </button>
+          <button
+            type="button"
+            disabled={isConnected}
+            onClick={() => setConnectionMode("ble")}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
+              connectionMode === "ble"
+                ? "bg-zinc-800 text-blue-400 shadow-sm border border-blue-500/30"
+                : "text-zinc-400 hover:text-zinc-200"
+            } ${isConnected ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+          >
+            <Bluetooth className="w-3.5 h-3.5" />
+            <span>{t("bluetoothLe")}</span>
+          </button>
+        </div>
+      )}
 
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
@@ -173,10 +225,23 @@ export function SidebarPortSection({
       </div>
 
       {/* Projector Window Button */}
-      <Button variant="secondary" onClick={handleOpenProjector} className="w-full mt-2">
-        <Tv className="w-3.5 h-3.5 text-sky-400" />
-        {t("openProjector")}
-      </Button>
+      <div className="flex flex-col gap-1 mt-2">
+        <Button
+          variant="secondary"
+          onClick={handleOpenProjector}
+          disabled={isIos && !hasExternalDisplay}
+          title={isIos && !hasExternalDisplay ? t("connectExternalDisplayTooltip") : undefined}
+          className="w-full"
+        >
+          <Tv className="w-3.5 h-3.5 text-sky-400" />
+          {t("openProjector")}
+        </Button>
+        {isIos && !hasExternalDisplay && (
+          <span className="text-[9.5px] text-zinc-500 text-center font-mono leading-tight px-1">
+            {t("externalDisplayRequired")}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

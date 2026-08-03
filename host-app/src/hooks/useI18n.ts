@@ -290,6 +290,8 @@ const translations = {
     progress: "Progress",
     // Projector View
     openProjector: "Open Projector Screen",
+    externalDisplayRequired: "External display required (USB-C / AirPlay)",
+    connectExternalDisplayTooltip: "Connect an external display via USB-C or AirPlay to open the projector screen",
     projectorTitle: "Projector Screen",
     projectorWaiting: "Awaiting round start...",
     projectorDisconnect: "Hub disconnected",
@@ -633,6 +635,8 @@ const translations = {
     progress: "Прогресс",
     // Projector View
     openProjector: "Открыть экран проектора",
+    externalDisplayRequired: "Требуется внешний экран (USB-C / AirPlay)",
+    connectExternalDisplayTooltip: "Подключите внешний экран через USB-C или AirPlay, чтобы открыть экран проектора",
     projectorTitle: "Экран проектора",
     projectorWaiting: "Ожидание начала раунда...",
     projectorDisconnect: "Приемник отключен",

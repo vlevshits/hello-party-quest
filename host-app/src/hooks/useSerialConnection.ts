@@ -1,11 +1,34 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { serialReceiver, ConnectionMode, BleDeviceInfo } from "../services/serialReceiver";
 
+const isIosDevice = () => {
+  if (typeof window === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const isTouchMac = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  return /iPad|iPhone|iPod/.test(ua) || isTouchMac;
+};
+
 export function useSerialConnection() {
+  const [isIos, setIsIos] = useState<boolean>(isIosDevice());
+
   const [connectionMode, setConnectionModeState] = useState<ConnectionMode>(() => {
+    if (isIosDevice()) return "ble";
     const saved = localStorage.getItem("quest_hub_connection_mode");
     return saved === "ble" ? "ble" : "serial";
   });
+
+  useEffect(() => {
+    invoke<boolean>("is_ios")
+      .then((ios) => {
+        if (ios) {
+          setIsIos(true);
+          setConnectionModeState("ble");
+          serialReceiver.setConnectionMode("ble");
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [ports, setPorts] = useState<string[]>([]);
   const [bleDevices, setBleDevices] = useState<BleDeviceInfo[]>([]);
@@ -33,11 +56,12 @@ export function useSerialConnection() {
   }, []);
 
   const setConnectionMode = useCallback((mode: ConnectionMode) => {
-    setConnectionModeState(mode);
-    serialReceiver.setConnectionMode(mode);
-    localStorage.setItem("quest_hub_connection_mode", mode);
+    const targetMode = isIos ? "ble" : mode;
+    setConnectionModeState(targetMode);
+    serialReceiver.setConnectionMode(targetMode);
+    localStorage.setItem("quest_hub_connection_mode", targetMode);
     setSelectedPort("");
-  }, []);
+  }, [isIos]);
 
   const scanPorts = useCallback(async () => {
     setIsScanning(true);
@@ -153,6 +177,7 @@ export function useSerialConnection() {
   }, [isConnected, connectionMode, selectedPort, bleDevices, addLog]);
 
   return {
+    isIos,
     connectionMode,
     setConnectionMode,
     ports,
