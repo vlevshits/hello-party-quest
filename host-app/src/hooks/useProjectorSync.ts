@@ -14,6 +14,23 @@ export interface ProjectorSyncState {
   setGameState?: (state: GameStateSync | ((prev: GameStateSync) => GameStateSync)) => void;
 }
 
+// WebKit interface augmentation for iOS native bridge
+declare global {
+  interface Window {
+    webkit?: {
+      messageHandlers?: {
+        projectorSync?: {
+          postMessage: (message: string) => void;
+        };
+        requestProjectorSync?: {
+          postMessage: (message: string) => void;
+        };
+      };
+    };
+    __PROJECTOR_LAST_STATE__?: unknown;
+  }
+}
+
 export function useProjectorSync(
   isProjector: boolean,
   hubState: ProjectorSyncState
@@ -50,6 +67,12 @@ export function useProjectorSync(
 
     channel.postMessage({ type: "REQUEST_SYNC" });
 
+    if (window.webkit?.messageHandlers?.requestProjectorSync) {
+      try {
+        window.webkit.messageHandlers.requestProjectorSync.postMessage("");
+      } catch {}
+    }
+
     return () => {
       channel.close();
     };
@@ -62,16 +85,25 @@ export function useProjectorSync(
     const channel = new BroadcastChannel("quest-hub-sync");
 
     const syncState = () => {
+      const payload = {
+        mode,
+        boxes,
+        isConnected,
+        isConnecting,
+        gameState
+      };
+      window.__PROJECTOR_LAST_STATE__ = payload;
+
       channel.postMessage({
         type: "STATE_SYNC",
-        state: {
-          mode,
-          boxes,
-          isConnected,
-          isConnecting,
-          gameState
-        }
+        state: payload
       });
+
+      if (window.webkit?.messageHandlers?.projectorSync) {
+        try {
+          window.webkit.messageHandlers.projectorSync.postMessage(JSON.stringify(payload));
+        } catch {}
+      }
     };
 
     channel.onmessage = (event) => {

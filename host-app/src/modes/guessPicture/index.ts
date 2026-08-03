@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   OperatingMode,
   GuessPictureStatus,
@@ -558,7 +558,7 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     ? (currentItemIndex % 2 === 0 ? PictureRevealMode.Zoom : PictureRevealMode.Blur)
     : revealMode;
 
-  const gameState: GuessPictureGameState = {
+  const gameState: GuessPictureGameState = useMemo(() => ({
     sets,
     primarySetId,
     secondarySetId,
@@ -575,7 +575,12 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     lastLockedOutTeamId,
     totalRounds: activeItems.length,
     randomizeOrder
-  };
+  }), [
+    sets, primarySetId, secondarySetId, activeSetId, activeItems,
+    currentItemIndex, currentStage, revealMode, effectiveRevealMode,
+    status, activeTeamId, teams, elapsedTimeMs, lastLockedOutTeamId,
+    randomizeOrder
+  ]);
 
   return {
     mode: OperatingMode.GuessPicture,
