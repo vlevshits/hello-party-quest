@@ -1,20 +1,27 @@
-# Quest Hub: Wireless Hotkey Box Ecosystem
+# Hello Party Quest: Interactive Game Show & Buzzer Ecosystem
 
-Quest Hub is an ultra-low-latency, zero-configuration hardware-software ecosystem that maps wireless button boxes to system-wide macOS macros. 
+[![Website](https://img.shields.io/badge/Website-hello--party--quest.levshitsvv.pro-gold?style=flat&logo=safari)](https://hello-party-quest.levshitsvv.pro/)
+[![Architecture](https://img.shields.io/badge/Docs-Architecture-blue?style=flat)](https://hello-party-quest.levshitsvv.pro/architecture.html)
+[![Privacy Policy](https://img.shields.io/badge/Privacy-Policy-green?style=flat)](https://hello-party-quest.levshitsvv.pro/privacy.html)
+[![Support](https://img.shields.io/badge/Support-Help%20Center-cyan?style=flat)](https://hello-party-quest.levshitsvv.pro/support.html)
 
-It leverages a dedicated wired **ESP32 Receiver** connected via USB to bypass local Wi-Fi router configurations, using **ESP-NOW** to communicate directly with battery-powered **ESP32 Button Boxes**.
+**Hello Party Quest** is an ultra-low-latency, zero-configuration hardware-software ecosystem that turns an **iPad** or **Mac** into an interactive game show host console.
+
+It uses a dedicated wireless **ESP32 Receiver Hub** connected via BLE / USB to bypass local Wi-Fi router latency, communicating over **ESP-NOW** directly with battery-powered **ESP32 Wireless Button Boxes**.
+
+🌐 **Official Website & Docs**: [https://hello-party-quest.levshitsvv.pro/](https://hello-party-quest.levshitsvv.pro/)
 
 ---
 
 ## Workspace Structure
 
-- [`/firmware-receiver`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/firmware-receiver/): Routing Hub firmware (ESP32-WROOM-32 / ESP32 Dev Module). Directs ESP-NOW radio signals to and from the serial port.
-- [`/firmware-button-box`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/firmware-button-box/): Button client firmware (ESP32-C3 SuperMini). Simple tactile button box with RGB LED.
-- [`/firmware-button-box-c6`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/firmware-button-box-c6/): Touch/Display button client firmware (Waveshare ESP32-C6-LCD-1.47). Features an ST7789 LCD screen and onboard RGB LED to show status.
-- [`/firmware-display-test`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/firmware-display-test/): Technical diagnostics and test firmware for Waveshare LCD display and touch controllers.
-- [`/host-app`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/): Tauri v2 macOS native utility app.
-  - **Rust Backend**: Manages serial connections, parses inputs, and simulates native keyboard macros using macOS Accessibility APIs.
-  - **React Frontend**: Elegant dashboard built with React 19, TypeScript, and Tailwind CSS. Features localization (EN/RU), a live serial console, dynamic device registration, device cards with individual macro actions, color pickers, and round control dashboards.
+- [`/host-app`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/): Tauri v2 iPadOS (iOS 17+) & macOS Host Application.
+  - **Host Console (iPad)**: Game master control center to select game formats, trigger rounds, configure team palettes, and inspect live device telemetry.
+  - **Projector Spectator View**: Native multi-display window casting real-time animated scoreboards, timers, and image reveals via HDMI or AirPlay.
+  - **Rust Backend**: Manages CoreBluetooth / Serial communication and macro emulation.
+- [`/firmware-receiver`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/firmware-receiver/): Routing Hub firmware (ESP32-WROOM-32). Bridges ESP-NOW peer-to-peer radio packets to BLE / USB Serial.
+- [`/firmware-button-box`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/firmware-button-box/): Wireless button client firmware (ESP32-C3 SuperMini) with addressable WS2812B RGB backlight rings and low-latency arcade buttons.
+- [`/pages`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/pages/): Cloudflare Pages website containing the App Store landing page, [System Architecture](https://hello-party-quest.levshitsvv.pro/architecture.html), [Privacy Policy](https://hello-party-quest.levshitsvv.pro/privacy.html), and [Support Portal](https://hello-party-quest.levshitsvv.pro/support.html).
 
 ---
 
@@ -22,162 +29,110 @@ It leverages a dedicated wired **ESP32 Receiver** connected via USB to bypass lo
 
 ```mermaid
 flowchart TD
-    subgraph macOS Host [macOS Desktop Host]
-        App[Tauri React UI Dashboard] <-->|Tauri IPC / Emitter| Core[Rust Serial Manager]
-        Core -->|Keystroke Simulation| OS[macOS OS Accessibility API]
+    subgraph Host [iPad / Mac Host App]
+        App[Host Console Dashboard] <-->|Tauri IPC / Multi-Window| Core[Rust CoreBluetooth / Serial Manager]
+        App -->|AirPlay / HDMI Secondary Screen| Projector[Live Spectator Projector View]
     end
 
     subgraph Receiver [Receiver Hub]
-        Dongle[ESP32 Receiver Hub\nDE:AD:BE:EF:32:01]
+        Dongle[ESP32 BLE / RF Receiver Hub]
     end
 
-    subgraph Clients [Wireless Clients]
-        Box1[Button Box #1\nESP32-C3 SuperMini]
-        Box2[Button Box #2\nESP32-C6 LCD Touch]
+    subgraph Clients [Wireless Controllers]
+        Box1[Button Box #1\nESP32-C3 + RGB Ring]
+        Box2[Button Box #2\nESP32-C3 + RGB Ring]
+        BoxN[Button Box #N\nESP32-C3 + RGB Ring]
     end
 
-    Core <-->|USB Serial\n115200 Baud| Dongle
-    Dongle <-->|ESP-NOW Radio\n2.4GHz Direct| Box1
-    Dongle <-->|ESP-NOW Radio\n2.4GHz Direct| Box2
+    Core <-->|Bluetooth Low Energy / USB Serial| Dongle
+    Dongle <-->|ESP-NOW Radio <5ms| Box1
+    Dongle <-->|ESP-NOW Radio <5ms| Box2
+    Dongle <-->|ESP-NOW Radio <5ms| BoxN
 ```
 
 ---
 
-## Game & Operational Modes
+## 11 Supported Game Formats
 
-Quest Hub supports four operational modes configured from the frontend dashboard:
-
-| Mode ID | Mode Name | Description |
+| Mode | Name | Description |
 | :--- | :--- | :--- |
-| **0** | **Direct Emulation** | Standalone macro triggers. Clicks from active boxes fire keyboard macros instantly without locking. |
-| **1** | **Buzzer Duel** | A Jeopardy-style lockout game. The first player to press locks out all other boxes. The operator evaluates the guess (Success / Skip) to proceed. |
-| **2** | **All-Press Challenge** | Speed trial. Every active player must press their button box once. Pressing locks the button box, and the round completes once all players are locked. |
-| **3** | **Color Match Game** | **[NEW]** Cognitive speed game. Active button boxes light up with randomized, unique colors from a 12-color palette. The host displays a target color. Pressing the correct color wins; pressing any incorrect color results in a failure. Button lights are completely turned off in standby state. |
+| **0** | **Direct Emulation** | Standalone macro triggers. Clicks from active boxes fire keyboard macros or actions instantly without locking. |
+| **1** | **Buzzer Duel** | Jeopardy-style lockout duel. First player to press locks out all other boxes with microsecond accuracy. |
+| **2** | **All-Press Challenge** | Speed trial. Every team must press once to lock in. Round completes and resets once all players finish. |
+| **3** | **Color Match Game** | Cognitive speed game. Match the chosen target color displayed on screen using illuminated wireless buttons. |
+| **4** | **Simon Says** | Multi-stage memory test. Memorize and repeat the light sequence shown on the boxes. |
+| **5** | **Hot Potato** | Avoid pressing the secretly "hot" box. Safe presses survive and score points; hot press loses! |
+| **6** | **Fastest Finger** | Wait for the random GO cue, then press first! False starts trigger permanent round disqualification. |
+| **7** | **Whack-a-Mole** | High-energy reaction battle. Tap the lit box across the room before the timer expires. |
+| **8** | **Elimination** | All players press each round — the slowest responder is eliminated until one winner remains. |
+| **9** | **Guess the Movie** | Multi-stage emoji trivia duel! Guess movies from emoji clues with temporary team lockouts. |
+| **10** | **Guess the Picture** | Image deduction with 3 progressive reveal stages (Zoom, Blur, Tiles) and lockout mechanics. |
 
 ---
 
 ## Hardware Pin Mappings
 
 ### 1. ESP32 Receiver Hub (ESP32-WROOM-32)
-- Connected to Mac via CP2102/CH340 USB-to-UART bridge.
-- Override MAC address set to: `DE:AD:BE:EF:32:01` (STA interface).
+- Connected to Host via Bluetooth Low Energy (BLE) or CP2102/CH340 USB Serial bridge (115200 Baud).
+- Default override MAC address: `DE:AD:BE:EF:32:01`.
 
-### 2. ESP32-C3 SuperMini Button Box
-- **Onboard WS2812 Smart LED**: **GPIO 8**
-- **Onboard BOOT Button**: **GPIO 9** (Configured as `INPUT_PULLUP`, active `LOW`)
-
-### 3. Waveshare ESP32-C6 1.47" LCD Button Box
-- **ST7789 LCD Display (SPI)**:
-  - **MOSI (SDA)**: **GPIO 6**
-  - **SCLK**: **GPIO 7**
-  - **CS**: **GPIO 14**
-  - **DC**: **GPIO 15**
-  - **RST**: **GPIO 21**
-  - **BL (Backlight)**: **GPIO 22**
-- **AXS5106L Touch Controller (I2C 0x63)**:
-  - **SDA**: **GPIO 18**
-  - **SCL**: **GPIO 19**
-  - **RST**: **GPIO 20**
-  - **INT**: **GPIO 21**
+### 2. ESP32-C3 SuperMini Wireless Button Box
+- **Onboard / Ring WS2812 Smart LEDs**: **GPIO 8**
+- **Arcade Pushbutton**: **GPIO 9** (Configured as `INPUT_PULLUP`, active `LOW`)
 
 ---
 
 ## Communication Protocols
 
-### 1. Host <-> Receiver Serial Protocol (115200 Baud)
-All serial commands and replies are terminated by a newline (`\n`).
+### 1. Host <-> Receiver Serial / BLE Protocol (115200 Baud)
+All commands and events are terminated by a newline (`\n`):
 
 #### Host to Receiver (Commands)
-- **List Devices**: `LIST_DEVICES\n` (Requests registry dump of active nodes)
-- **Change Mode**: `SET_MODE:[MODE_ID]\n` (e.g., `SET_MODE:3\n`)
-- **Set LED Color**: `SET_COLOR:[BOX_ID]:[R,G,B]\n` (e.g., `SET_COLOR:1:255,0,128\n`)
-- **Lock Device**: `LOCK:[BOX_ID]\n` (Locks button and turns screen/LED red)
-- **Unlock Device**: `UNLOCK:[BOX_ID]\n` (Unlocks button and returns to idle profile)
-- **Start/Reset Round**: `START_ROUND\n` / `RESET_ROUND\n`
-- **Buzzer Success**: `ROUND_SUCCESS\n` (Confirms win of the currently checked buzzer)
-- **Buzzer Skip**: `ROUND_SKIP\n` (Locks current guesser and unlocks other players to buzzer again)
-- **Unregister Box**: `UNREGISTER:[BOX_ID]\n` (Removes device MAC from receiver registry)
+- `LIST_DEVICES\n` — Requests registry dump of all active paired boxes.
+- `SET_MODE:[MODE_ID]\n` — Changes active game mode (0–10).
+- `SET_COLOR:[BOX_ID]:[R,G,B]\n` — Sets RGB backlight color for a specific box.
+- `LOCK:[BOX_ID]\n` / `UNLOCK:[BOX_ID]\n` — Locks/unlocks button input.
+- `START_ROUND\n` / `RESET_ROUND\n` — Triggers round start or state reset.
+- `ROUND_SUCCESS\n` / `ROUND_SKIP\n` — Confirms guess success or skip in quiz modes.
+- `UNREGISTER:[BOX_ID]\n` — Removes device from receiver memory.
 
 #### Receiver to Host (Events)
-- **Current Mode Broadcast**: `CURRENT_MODE:[MODE_ID]\n`
-- **Device Color Broadcast**: `BOX_ID:[ID]:COLOR:[R,G,B]\n`
-- **Device Status Update**: `BOX_ID:[ID]:STATUS:[IDLE/PRESSED/LOCKED/SUCCESS/FAILED/UNREGISTERED]\n`
-- **Round Status Update**:
-  - `ROUND_STATUS:IDLE\n`
-  - `ROUND_STATUS:ACTIVE\n`
-  - `ROUND_STATUS:CHECKING:WINNER:[BOX_ID]\n`
-  - `ROUND_STATUS:FINISHED\n`
-  - `ROUND_STATUS:ALL_PRESSED\n`
-  - `ROUND_STATUS:FINISHED:WINNER:[BOX_ID]\n`
-  - `ROUND_STATUS:FINISHED:FAILED\n`
-- **Target Box Indicator (Color Match Mode)**: `TARGET_BOX:[BOX_ID]\n`
-
----
-
-### 2. Wireless ESP-NOW Protocol
-Exchanges binary C-struct payloads over direct 2.4GHz radio channels.
-
-#### Upstream Packet (Button Box -> Receiver)
-```cpp
-typedef struct __attribute__((packed)) {
-    uint8_t box_id;     // 0 on first boot (dynamic assignment), otherwise 1-10
-    uint8_t status;     // 0 = ANNOUNCE/PING, 1 = PRESSED, 2 = LOCKED_ATTEMPT
-} button_box_packet_t;
-```
-
-#### Downstream Packet (Receiver -> Button Box)
-```cpp
-typedef struct __attribute__((packed)) {
-    uint8_t command;     // 1 = SET_COLOR, 2 = LOCK, 3 = UNLOCK, 4 = CONFIRM_SUCCESS
-    uint8_t r;           // Red LED/LCD channel (0-255)
-    uint8_t g;           // Green LED/LCD channel (0-255)
-    uint8_t b;           // Blue LED/LCD channel (0-255)
-    uint8_t assigned_id; // Unique ID assigned to box by receiver hub
-} receiver_packet_t;
-```
-
----
-
-## Predefined Color Palette (Color Match Mode)
-The Color Match mode uses 12 highly saturated color configurations:
-
-1. **Red** (`255, 0, 0`)
-2. **Green** (`0, 255, 0`)
-3. **Blue** (`0, 0, 255`)
-4. **Yellow** (`255, 255, 0`)
-5. **Magenta** (`255, 0, 255`)
-6. **Cyan** (`0, 255, 255`)
-7. **Orange** (`255, 128, 0`)
-8. **Purple** (`128, 0, 255`)
-9. **Pink** (`255, 0, 128`)
-10. **Lime** (`128, 255, 0`)
-11. **Mint** (`0, 255, 128`)
-12. **Sky Blue** (`0, 128, 255`)
-
-All color values are fully localized in the host application in both English and Russian.
+- `BOX_ID:[ID]:STATUS:[IDLE/PRESSED/LOCKED/SUCCESS/FAILED/UNREGISTERED]\n`
+- `ROUND_STATUS:[IDLE/ACTIVE/CHECKING:WINNER:[ID]/FINISHED/ALL_PRESSED]\n`
+- `TARGET_BOX:[BOX_ID]\n` — Target box indicator for reaction & color match modes.
 
 ---
 
 ## Installation & Running
 
 ### 1. Compile Receiver Firmware
-The receiver uses PlatformIO.
 ```bash
 cd firmware-receiver
 pio run -t upload
 ```
 
-### 2. Run Host Application (Development)
-Ensure Node.js and Rust are installed.
+### 2. Run Host App (iPad / iOS Simulator / macOS)
 ```bash
 cd host-app
 npm install
+
+# Run locally on macOS
 npm run tauri dev
+
+# Run on iPad Simulator
+npx tauri ios dev "iPad Pro 13-inch (M5)"
 ```
 
-### 3. Build Host Application (Production Release)
-Builds optimized native binaries (`.dmg`/`.app`) for macOS:
+### 3. Deploy Documentation Site (Cloudflare Pages)
 ```bash
-cd host-app
-npm run tauri build
+cd pages
+npx wrangler pages deploy . --project-name=hello-party-quest
 ```
+
+---
+
+## Documentation & Links
+- **Website**: [https://hello-party-quest.levshitsvv.pro/](https://hello-party-quest.levshitsvv.pro/)
+- **System Architecture**: [https://hello-party-quest.levshitsvv.pro/architecture.html](https://hello-party-quest.levshitsvv.pro/architecture.html)
+- **Privacy Policy**: [https://hello-party-quest.levshitsvv.pro/privacy.html](https://hello-party-quest.levshitsvv.pro/privacy.html)
+- **Support**: [https://hello-party-quest.levshitsvv.pro/support.html](https://hello-party-quest.levshitsvv.pro/support.html)
