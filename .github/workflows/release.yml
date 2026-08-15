@@ -1,4 +1,4 @@
-name: Release Quest Hub
+name: Release macOS App
 on:
   push:
     branches:
@@ -9,17 +9,10 @@ on:
   workflow_dispatch:
 
 jobs:
-  release:
+  release-mac:
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: 'macos-latest'
-          - platform: 'windows-latest'
-
-    runs-on: ${{ matrix.platform }}
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,26 +24,32 @@ jobs:
           cache: 'npm'
           cache-dependency-path: './host-app/package-lock.json'
 
-      - name: Install dependencies
+      - name: Install frontend dependencies
         run: |
           cd host-app
           npm ci
 
-      - name: Install Rust
+      - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Build Tauri App (dry run for commits)
+      - name: Build Tauri App (dry run for commits / PRs)
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: |
           cd host-app
           npx tauri build --no-bundle
 
-      - name: Build and Release Tauri App (for version tags)
+      - name: Build, Sign, Notarize & Release macOS App (for tags)
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           tagName: v__VERSION__
-          releaseName: 'Quest Hub v__VERSION__'
+          releaseName: 'Hello Party Quest v__VERSION__'
           projectPath: './host-app'
