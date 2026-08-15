@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Architecture & Hardware — Hello Party Quest</title>
+  <meta name="description" content="Technical architecture and custom wireless hardware requirements for Hello Party Quest interactive ecosystem.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand-wrapper">
+        <div class="brand-icon">HP</div>
+        <div class="brand-text">
+          <span class="brand-title">Hello Party Quest</span>
+          <span class="brand-subtitle">Interactive Ecosystem</span>
+        </div>
+      </a>
+      <div class="top-pills">
+        <a href="index.html" class="pill">Home</a>
+        <a href="architecture.html" class="pill active">Architecture</a>
+        <a href="privacy.html" class="pill">Privacy</a>
+        <a href="support.html" class="pill">Support</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="content-box">
+      <div class="eyebrow"><span>⚙</span> Hardware & Software Ecosystem</div>
+      <h1>System Architecture</h1>
+      <p class="updated-at">How Hello Party Quest pairs physical controllers with real-time iPad game engines</p>
+
+      <p>Hello Party Quest is designed as a hybrid hardware-software party game system. The iPad application acts as the central command console and requires custom-built wireless hardware modules to deliver low-latency, multi-room physical gameplay.</p>
+
+      <h2>1. Architecture Overview</h2>
+      <p>The system comprises three main layers operating entirely offline with peer-to-peer radio synchronization:</p>
+
+      <div class="contact-card" style="background: rgba(14, 18, 26, 0.9); border: 1px solid var(--border-active); font-family: monospace; line-height: 1.8; margin-bottom: 24px;">
+        <strong>[ Wireless Button Boxes ]</strong> <em>(ESP32-C6 / Arcade Switch / RGB Ring)</em><br>
+        &nbsp;&nbsp;&nbsp;&nbsp;│ &nbsp; ▲<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;▼ &nbsp; │ <em>Ultra-Low Latency 2.4 GHz ESP-NOW Protocol (&lt;5ms)</em><br>
+        <strong>[ Hardware Receiver Hub ]</strong> <em>(ESP32 BLE &amp; RF Bridge)</em><br>
+        &nbsp;&nbsp;&nbsp;&nbsp;│ &nbsp; ▲<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;▼ &nbsp; │ <em>Bluetooth Low Energy (CoreBluetooth)</em><br>
+        <strong>[ iPad Host Application ]</strong> <em>(Hello Party Quest Game Engine)</em><br>
+        &nbsp;&nbsp;&nbsp;&nbsp;│<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;▼ <em>AirPlay / USB-C / HDMI Secondary Display Output</em><br>
+        <strong>[ Spectator Projector Screen ]</strong> <em>(Live Big-Screen Audience View)</em>
+      </div>
+
+      <h2>2. Custom Hardware Modules Required</h2>
+      
+      <div style="display: grid; gap: 16px; margin: 18px 0;">
+        <div class="mode-card accent-amber">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">🎮</span>
+              <span class="mode-title">1. Wireless Button Boxes (Transmitters)</span>
+            </div>
+          </div>
+          <p class="mode-desc">
+            Custom battery-powered wireless enclosures equipped with an <strong>ESP32-C6 microcontroller</strong>, high-durability arcade buttons, and addressable WS2812B RGB backlight rings. Players press these physical buttons to buzz in, match colors, or tap targets during gameplay.
+          </p>
+        </div>
+
+        <div class="mode-card accent-cyan">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">📡</span>
+              <span class="mode-title">2. Hardware Receiver Hub (Bridge)</span>
+            </div>
+          </div>
+          <p class="mode-desc">
+            A dedicated <strong>ESP32 Receiver module</strong> that continuously listens for button press events from all active controllers via peer-to-peer 2.4 GHz ESP-NOW packets and relays them instantly to the iPad over standard Bluetooth Low Energy (BLE).
+          </p>
+        </div>
+      </div>
+
+      <h2>3. Why Custom Hardware?</h2>
+      <ul>
+        <li><strong>Microsecond Lockout Precision</strong>: Standard Wi-Fi and Bluetooth introduce variable network jitter (50–150ms). Using dedicated ESP-NOW radio protocols provides sub-5ms response times, ensuring true fairness in buzzer duels and Fastest Finger rounds.</li>
+        <li><strong>Zero Wi-Fi or Router Dependency</strong>: The system creates its own ad-hoc wireless mesh. It functions seamlessly in outdoor venues, classrooms, bars, or convention centers without connecting to local Wi-Fi.</li>
+        <li><strong>Full RGB Backlight Sync</strong>: The iPad host app sends real-time color commands back to individual button boxes (e.g. flashing red on disqualification, pulsating neon on Whack-a-Mole targets, or illuminating sequences in Simon Says).</li>
+      </ul>
+
+      <h2>4. Dual-Screen &amp; Projector Architecture</h2>
+      <p>The host app implements native multi-window screen management:</p>
+      <ul>
+        <li><strong>Host Console (iPad)</strong>: The game master views private controls, timer triggers, answer keys, player battery levels, and live diagnostic consoles.</li>
+        <li><strong>Projector Spectator View (External Display)</strong>: When connected to HDMI or AirPlay, a dedicated spectator window renders animated question cards, leaderboards, image reveal effects, and round timers for the audience.</li>
+      </ul>
+
+      <div class="contact-card">
+        <strong>Hardware Compatibility &amp; DIY Firmware:</strong><br>
+        Firmware for both the Receiver Hub and Button Box modules is open-source and flashed onto standard ESP32/ESP32-C6 development boards.<br>
+        For inquiries: <a href="mailto:hello-party-quest-support@levshitsvv.pro">hello-party-quest-support@levshitsvv.pro</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-nav">
+        <a href="index.html">Home</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="support.html">Support &amp; Help</a>
+      </div>
+      <p>&copy; 2026 Valentin Levshits. Hello Party Quest — Interactive Ecosystem. All rights reserved.</p>
+    </div>
+  </footer>
+</body>
+</html>

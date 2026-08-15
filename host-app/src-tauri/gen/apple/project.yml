@@ -2,7 +2,7 @@ name: quest-hub
 options:
   bundleIdPrefix: com.levshitsvv.quest-hub
   deploymentTarget:
-    iOS: 14.0
+    iOS: 17.0
 fileGroups: [../../src]
 configs:
   debug: debug
@@ -16,6 +16,7 @@ settingGroups:
       DEVELOPMENT_TEAM: 655DSS539B
       CODE_SIGN_STYLE: Automatic
       TARGETED_DEVICE_FAMILY: "2"
+      ENABLE_USER_SCRIPT_SANDBOXING: false
 targetTemplates:
   app:
     type: application
@@ -47,11 +48,13 @@ targets:
       properties:
         CFBundleDisplayName: "Hello Party Quest"
         CFBundleName: "Hello Party Quest"
+        ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
         UIRequiredDeviceCapabilities: [arm64, metal]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
@@ -59,8 +62,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "0.1.0"
+        CFBundleShortVersionString: 0.1.1
+        CFBundleVersion: "0.1.1"
     entitlements:
       path: quest-hub_iOS/quest-hub_iOS.entitlements
     scheme:
@@ -69,6 +72,8 @@ targets:
         RUST_LOG: info
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "2"
+        ENABLE_USER_SCRIPT_SANDBOXING: false
         ENABLE_BITCODE: false
         ARCHS: [arm64]
         VALID_ARCHS: arm64 

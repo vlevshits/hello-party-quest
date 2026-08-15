@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hello Party Quest — Interactive Party Games Ecosystem</title>
+  <meta name="description" content="iPad-exclusive party game ecosystem with wireless BLE buttons, 11 interactive game modes, and projector spectator support.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="container header-inner">
+      <a href="index.html" class="brand-wrapper">
+        <div class="brand-icon">HP</div>
+        <div class="brand-text">
+          <span class="brand-title">Hello Party Quest</span>
+          <span class="brand-subtitle">Interactive Ecosystem</span>
+        </div>
+      </a>
+      <div class="top-pills">
+        <a href="index.html" class="pill active">Home</a>
+        <a href="architecture.html" class="pill">Architecture</a>
+        <a href="privacy.html" class="pill">Privacy</a>
+        <a href="support.html" class="pill">Support</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-badge">⚡ iPad Exclusive • Wireless Button Hub • 11 Game Modes</div>
+      <h1>Interactive Party Games <br>Powered by <span style="color: var(--accent-gold);">Smart Wireless Hardware</span></h1>
+      <p>Transform your iPad into a professional game show console. Connect ESP32 wireless button controllers, customize team palettes, and cast live spectator views to projectors and big screens.</p>
+      
+      <div class="cta-group">
+        <a href="support.html" class="btn btn-primary">Join TestFlight Beta</a>
+        <a href="#modes" class="btn btn-secondary">Explore 11 Game Modes</a>
+      </div>
+    </section>
+
+    <!-- Game Formats / Modes Section -->
+    <section class="app-mockup-section" id="modes">
+      <div class="section-header">
+        <div class="eyebrow">
+          <span>❖</span> Game Format
+        </div>
+        <h2>Select Mode & Rules</h2>
+        <p>Interactive game rules and hardware button mechanics for every party style, quiz, and reaction challenge.</p>
+      </div>
+
+      <div class="modes-grid">
+        <!-- 1. Direct Emulation -->
+        <div class="mode-card accent-amber">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">⚡</span>
+              <span class="mode-title">Direct Emulation</span>
+            </div>
+          </div>
+          <p class="mode-desc">Macros trigger instantly with no automatic lockout. Assign individual keystrokes, actions, or gamepad triggers to each wireless box.</p>
+        </div>
+
+        <!-- 2. Buzzer Duel -->
+        <div class="mode-card accent-emerald">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">🏆</span>
+              <span class="mode-title">Buzzer Duel</span>
+            </div>
+          </div>
+          <p class="mode-desc">First press locks out all other buttons with microsecond hardware accuracy. Essential for classic Jeopardy and head-to-head quiz trivia.</p>
+        </div>
+
+        <!-- 3. All-Press Challenge -->
+        <div class="mode-card accent-sky">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">📋</span>
+              <span class="mode-title">All-Press Challenge</span>
+            </div>
+          </div>
+          <p class="mode-desc">Each player or team button must press once to lock. Automatically tracks completion order and resets once every team finishes.</p>
+        </div>
+
+        <!-- 4. Color Match Game -->
+        <div class="mode-card accent-pink">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">🎮</span>
+              <span class="mode-title">Color Match Game</span>
+            </div>
+          </div>
+          <p class="mode-desc">Match the chosen target color displayed on the screen! High-speed color perception and physical reaction challenge.</p>
+        </div>
+
+        <!-- 5. Simon Says -->
+        <div class="mode-card accent-violet">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">🧠</span>
+              <span class="mode-title">Simon Says</span>
+            </div>
+          </div>
+          <p class="mode-desc">Memorize and repeat the light sequence shown on the boxes! Progressive multi-stage memory test with illuminated visual sequences.</p>
+        </div>
+
+        <!-- 6. Hot Potato -->
+        <div class="mode-card accent-orange">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">🔥</span>
+              <span class="mode-title">Hot Potato</span>
+            </div>
+          </div>
+          <p class="mode-desc">Avoid pressing the secretly "hot" box. Safe presses survive and score points; the unlucky hot press loses the round immediately!</p>
+        </div>
+
+        <!-- 7. Fastest Finger -->
+        <div class="mode-card accent-yellow">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">⏱</span>
+              <span class="mode-title">Fastest Finger</span>
+            </div>
+          </div>
+          <p class="mode-desc">Wait for the random GO signal, then press first! False starts trigger instant permanent round disqualification.</p>
+        </div>
+
+        <!-- 8. Whack-a-Mole -->
+        <div class="mode-card accent-rose">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">🎯</span>
+              <span class="mode-title">Whack-a-Mole</span>
+            </div>
+          </div>
+          <p class="mode-desc">Hit the lit box as fast as possible across the room! Race against dynamic countdown timers to score maximum points.</p>
+        </div>
+
+        <!-- 9. Elimination -->
+        <div class="mode-card accent-red">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">⚔</span>
+              <span class="mode-title">Elimination</span>
+            </div>
+          </div>
+          <p class="mode-desc">All players press each round — the slowest responder is eliminated until only the last player standing claims victory!</p>
+        </div>
+
+        <!-- 10. Guess the Movie -->
+        <div class="mode-card accent-rose">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">🎬</span>
+              <span class="mode-title">Guess the Movie</span>
+            </div>
+          </div>
+          <p class="mode-desc">Multi-stage movie emoji duel! Identify movies from progressive emoji hints with temporary team lockouts on incorrect guesses.</p>
+        </div>
+
+        <!-- 11. Guess the Picture -->
+        <div class="mode-card accent-cyan">
+          <div class="mode-header">
+            <div class="mode-title-group">
+              <span class="mode-icon">🖼</span>
+              <span class="mode-title">Guess the Picture</span>
+            </div>
+          </div>
+          <p class="mode-desc">Identify what is shown in the picture! Features 3 progressive reveal stages (Zoom, Blur, Tiles) with temporary team lockout controls.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hardware & Multi-Screen Specs -->
+    <section class="specs-section">
+      <div class="spec-panel">
+        <div class="eyebrow">Hardware Architecture</div>
+        <h3>ESP32 & Wireless Buttons</h3>
+        <p>Custom-engineered for ultra-low latency wireless gameplay across physical rooms.</p>
+        <ul class="spec-list">
+          <li><strong>Over-The-Air Auto Pairing</strong>: Instant dynamic device discovery</li>
+          <li><strong>Addressable RGB Backlights</strong>: Neon, Sunset, and Aurora palettes</li>
+          <li><strong>Team & Solo Naming</strong>: Custom team badges with live battery telemetry</li>
+          <li><strong>Standalone BLE Bridge</strong>: Low energy wireless communication</li>
+        </ul>
+      </div>
+
+      <div class="spec-panel">
+        <div class="eyebrow">Spectator Experience</div>
+        <h3>Projector & External Display</h3>
+        <p>Native dual-screen architecture built for live stage presentations and audience engagement.</p>
+        <ul class="spec-list">
+          <li><strong>Seamless Multi-Display</strong>: Automatic USB-C, HDMI, or AirPlay detection</li>
+          <li><strong>Clean Spectator Feed</strong>: Animated timers, leaderboards, and image reveals</li>
+          <li><strong>Dedicated Host Console</strong>: Game master controls remain private on iPad</li>
+          <li><strong>Live Scoreboards & Timers</strong>: Synchronized countdown clocks, reveal effects, and leaderboards</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-nav">
+        <a href="index.html">Home</a>
+        <a href="architecture.html">Architecture</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="support.html">Support & Help</a>
+      </div>
+      <p>&copy; 2026 Valentin Levshits. Hello Party Quest — Interactive Ecosystem. All rights reserved.</p>
+    </div>
+  </footer>
+</body>
+</html>
