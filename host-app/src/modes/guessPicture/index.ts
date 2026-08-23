@@ -115,8 +115,10 @@ export interface GuessPictureModeState {
   setActiveSetId: (setId: string | 'all') => void;
   setTotalRounds: (rounds: number) => void;
   addPictureSet: (name: string) => PictureSet;
+  updatePictureSet: (setId: string, name: string) => void;
   deletePictureSet: (setId: string) => void;
   addPictureToSet: (setId: string, imageUrl: string, title?: string) => void;
+  updatePictureInSet: (setId: string, pictureId: string, updates: { title?: string; setId?: string; zoomPoint?: { x: number; y: number } }) => void;
   removePictureFromSet: (setId: string, pictureId: string) => void;
   exportSetsToJson: () => void;
   importSetsFromJson: (jsonString: string) => boolean;
@@ -496,6 +498,15 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     return newSet;
   }, []);
 
+  const updatePictureSet = useCallback((setId: string, name: string) => {
+    setSetsState(prev => prev.map(s => {
+      if (s.id === setId) {
+        return { ...s, name: name.trim() || s.name };
+      }
+      return s;
+    }));
+  }, []);
+
   const deletePictureSet = useCallback((setId: string) => {
     setSetsState(prev => prev.filter(s => s.id !== setId));
     if (activeSetId === setId) {
@@ -518,6 +529,43 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
       }
       return s;
     }));
+  }, []);
+
+  const updatePictureInSet = useCallback((
+    setId: string,
+    pictureId: string,
+    updates: { title?: string; setId?: string; zoomPoint?: { x: number; y: number } }
+  ) => {
+    setSetsState(prev => {
+      const sourceSet = prev.find(s => s.id === setId);
+      const pic = sourceSet?.items.find(p => p.id === pictureId);
+      if (!pic) return prev;
+
+      const newTargetSetId = updates.setId || setId;
+      const updatedPic: PictureItem = {
+        ...pic,
+        title: updates.title !== undefined ? (updates.title.trim() || undefined) : pic.title,
+        setId: newTargetSetId,
+        zoomPoint: updates.zoomPoint || pic.zoomPoint
+      };
+
+      if (newTargetSetId === setId) {
+        return prev.map(s => s.id === setId ? {
+          ...s,
+          items: s.items.map(p => p.id === pictureId ? updatedPic : p)
+        } : s);
+      } else {
+        return prev.map(s => {
+          if (s.id === setId) {
+            return { ...s, items: s.items.filter(p => p.id !== pictureId) };
+          }
+          if (s.id === newTargetSetId) {
+            return { ...s, items: [...s.items, updatedPic] };
+          }
+          return s;
+        });
+      }
+    });
   }, []);
 
   const removePictureFromSet = useCallback((setId: string, pictureId: string) => {
@@ -604,8 +652,10 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     setActiveSetId: setActiveSetIdState,
     setTotalRounds: setTotalRoundsState,
     addPictureSet,
+    updatePictureSet,
     deletePictureSet,
     addPictureToSet,
+    updatePictureInSet,
     removePictureFromSet,
     exportSetsToJson,
     importSetsFromJson,

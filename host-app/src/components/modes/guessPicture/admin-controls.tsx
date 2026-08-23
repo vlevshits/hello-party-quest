@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   Image as ImageIcon,
   Play,
@@ -9,10 +9,7 @@ import {
   Timer,
   Sparkles,
   FolderHeart,
-  Eye,
-  Plus,
-  Trash2,
-  Upload
+  Eye
 } from "lucide-react";
 import { useGuessPictureMode } from "../../../modes/guessPicture";
 import { Button } from "../../ui/button/button";
@@ -23,6 +20,7 @@ import {
   GameStateSync,
   ButtonBox
 } from "../../../modes/types";
+import { PictureManagerModal } from "../../PictureManager/picture-manager-modal";
 
 interface GuessPictureAdminControlsProps {
   boxes?: ButtonBox[];
@@ -35,7 +33,7 @@ interface GuessPictureAdminControlsProps {
 export function GuessPictureAdminControls({
   boxes = [],
   t,
-  language: _language,
+  language,
   onRoundActiveChange,
   onGameStateChange
 }: GuessPictureAdminControlsProps) {
@@ -55,16 +53,17 @@ export function GuessPictureAdminControls({
     setSecondarySetId,
     setTotalRounds,
     addPictureSet,
+    updatePictureSet,
     deletePictureSet,
     addPictureToSet,
+    updatePictureInSet,
     removePictureFromSet,
-    startPictureSession
+    startPictureSession,
+    exportSetsToJson,
+    importSetsFromJson
   } = useGuessPictureMode({ boxes });
 
   const [isManagerOpen, setIsManagerOpen] = useState(false);
-  const [newSetName, setNewSetName] = useState("");
-  const [selectedManagerSetId, setSelectedManagerSetId] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const {
     sets,
@@ -109,32 +108,6 @@ export function GuessPictureAdminControls({
 
   const activeTeam = activeTeamId ? teams[activeTeamId] : null;
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0 || !selectedManagerSetId) return;
-
-    Array.from(files).forEach((file) => {
-      const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result as string;
-        if (result) {
-          addPictureToSet(selectedManagerSetId, result, cleanTitle);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const handleCreateSet = () => {
-    if (!newSetName.trim()) return;
-    const created = addPictureSet(newSetName);
-    setNewSetName("");
-    setSelectedManagerSetId(created.id);
-  };
-
   return (
     <div className="flex flex-col gap-5">
       {/* Mode Header - Matched to GuessMovie */}
@@ -171,7 +144,7 @@ export function GuessPictureAdminControls({
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setIsManagerOpen(!isManagerOpen)}
+            onClick={() => setIsManagerOpen(true)}
             className="gap-2 font-semibold text-xs cursor-pointer"
           >
             <Settings className="w-4 h-4 text-cyan-400" />
@@ -179,121 +152,6 @@ export function GuessPictureAdminControls({
           </Button>
         </div>
       </div>
-
-      {/* Category & Image Set Manager Panel */}
-      {isManagerOpen && (
-        <div className="bg-zinc-900/40 border border-cyan-500/40 rounded-2xl p-4 flex flex-col gap-3 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
-            <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-              <FolderHeart className="w-3.5 h-3.5" />
-              {t("manageCategoriesTitle")}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              placeholder={t("newCategoryPlaceholder")}
-              value={newSetName}
-              onChange={(e) => setNewSetName(e.target.value)}
-              className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-cyan-500/60"
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCreateSet}
-              className="gap-1 font-bold text-xs"
-            >
-              <Plus className="w-3.5 h-3.5 text-cyan-400" />
-              <span>{t("addCategory")}</span>
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-              {sets.map(s => (
-                <div
-                  key={s.id}
-                  onClick={() => setSelectedManagerSetId(s.id)}
-                  className={`flex items-center justify-between p-2 rounded-xl border cursor-pointer text-xs transition-all ${
-                    selectedManagerSetId === s.id
-                      ? "bg-cyan-500/15 border-cyan-500/60 text-cyan-200"
-                      : "bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700"
-                  }`}
-                >
-                  <span className="font-bold truncate">{s.name}</span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[10px] font-mono text-zinc-500">{s.items.length} {t("picsCount")}</span>
-                    {sets.length > 1 && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deletePictureSet(s.id);
-                        }}
-                        className="text-zinc-600 hover:text-red-400 p-0.5"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="md:col-span-2 bg-zinc-950/80 border border-zinc-800 rounded-xl p-3 flex flex-col gap-2 min-h-[140px]">
-              {selectedManagerSetId ? (
-                <>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-zinc-300">
-                      {sets.find(s => s.id === selectedManagerSetId)?.name}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="text-xs py-1 h-7 gap-1"
-                    >
-                      <Upload className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>{t("uploadPictures")}</span>
-                    </Button>
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      onChange={handleFileUpload}
-                      multiple
-                      accept="image/*"
-                      className="hidden"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-36 overflow-y-auto p-1">
-                    {sets.find(s => s.id === selectedManagerSetId)?.items.map(item => (
-                      <div key={item.id} className="relative aspect-square rounded-lg overflow-hidden border border-zinc-800 group">
-                        <img src={item.imageUrl} alt="preview" className="w-full h-full object-cover" />
-                        <button
-                          onClick={() => removePictureFromSet(selectedManagerSetId, item.id)}
-                          className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-red-400 transition-opacity"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                    {sets.find(s => s.id === selectedManagerSetId)?.items.length === 0 && (
-                      <div className="col-span-full py-6 text-center text-xs text-zinc-500 font-mono">
-                        {t("emptySetUploadPrompt")}
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="flex-1 flex items-center justify-center text-xs text-zinc-500 font-mono">
-                  {t("selectSetToUploadPrompt")}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Session Setup Options (Before Game Starts or in Idle) - Matched to GuessMovie */}
       {status === GuessPictureStatus.Idle && (() => {
@@ -508,6 +366,23 @@ export function GuessPictureAdminControls({
           showReset={false}
         />
       )}
+
+      {/* Picture Manager Modal */}
+      <PictureManagerModal
+        isOpen={isManagerOpen}
+        onClose={() => setIsManagerOpen(false)}
+        sets={sets}
+        onAddSet={addPictureSet}
+        onUpdateSet={updatePictureSet}
+        onDeleteSet={deletePictureSet}
+        onAddPicture={addPictureToSet}
+        onUpdatePicture={updatePictureInSet}
+        onRemovePicture={removePictureFromSet}
+        onExportJson={exportSetsToJson}
+        onImportJson={importSetsFromJson}
+        t={t}
+        language={language}
+      />
     </div>
   );
 }
