@@ -62,7 +62,9 @@ function App() {
     isConnecting: connection.isConnecting,
     setIsConnecting: connection.setIsConnecting,
     gameState,
-    setGameState
+    setGameState,
+    language,
+    setLanguage
   });
 
   const handleGameStateChange = useCallback((newState: GameStateSync) => {

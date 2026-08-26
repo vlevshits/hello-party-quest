@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { OperatingMode, ButtonBox, GameStateSync } from "../modes/types";
+import { Language } from "./useI18n";
 
 export interface ProjectorSyncState {
   mode: OperatingMode;
@@ -12,6 +13,8 @@ export interface ProjectorSyncState {
   setIsConnecting?: (connecting: boolean) => void;
   gameState?: GameStateSync;
   setGameState?: (state: GameStateSync | ((prev: GameStateSync) => GameStateSync)) => void;
+  language?: Language;
+  setLanguage?: (language: Language) => void;
 }
 
 // WebKit interface augmentation for iOS native bridge
@@ -45,7 +48,9 @@ export function useProjectorSync(
     isConnecting,
     setIsConnecting,
     gameState,
-    setGameState
+    setGameState,
+    language,
+    setLanguage
   } = hubState;
 
   // Projector Receiver Mode: Listen for incoming STATE_SYNC and request initial state
@@ -61,6 +66,7 @@ export function useProjectorSync(
           if (s.isConnected !== undefined && setIsConnected) setIsConnected(s.isConnected);
           if (s.isConnecting !== undefined && setIsConnecting) setIsConnecting(s.isConnecting);
           if (s.gameState !== undefined && setGameState) setGameState(s.gameState);
+          if (s.language !== undefined && setLanguage) setLanguage(s.language);
         }
       }
     };
@@ -87,7 +93,7 @@ export function useProjectorSync(
       channel.close();
       window.removeEventListener("message", handleWindowMessage);
     };
-  }, [isProjector, setMode, setBoxes, setIsConnected, setIsConnecting, setGameState]);
+  }, [isProjector, setMode, setBoxes, setIsConnected, setIsConnecting, setGameState, setLanguage]);
 
   // Host Broadcaster Mode: Send STATE_SYNC to projector windows
   useEffect(() => {
@@ -101,7 +107,8 @@ export function useProjectorSync(
         boxes,
         isConnected,
         isConnecting,
-        gameState
+        gameState,
+        language
       };
       window.__PROJECTOR_LAST_STATE__ = payload;
 
@@ -128,5 +135,5 @@ export function useProjectorSync(
     return () => {
       channel.close();
     };
-  }, [isProjector, mode, boxes, isConnected, isConnecting, gameState]);
+  }, [isProjector, mode, boxes, isConnected, isConnecting, gameState, language]);
 }

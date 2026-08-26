@@ -53,8 +53,11 @@ public class ExternalDisplayManager: NSObject {
     @objc private func screenDidConnect(_ notification: Notification) {
         if let screen = notification.object as? UIScreen {
             print("[ExternalDisplayManager] External screen connected: \(screen.bounds)")
-            findAndAttachExternalScene()
-            notifyMainWebViewDisplayChange(connected: true)
+            DispatchQueue.main.async { [weak self] in
+                self?.attachBridgeToMainWebView()
+                self?.findAndAttachExternalScene()
+                self?.notifyMainWebViewDisplayChange(connected: true)
+            }
         }
     }
 
@@ -270,7 +273,7 @@ public class ExternalDisplayManager: NSObject {
         }
         #endif
         if #available(iOS 14.0, *) {
-            webView.pageZoom = 1.0
+            webView.pageZoom = 1.5
         }
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.isOpaque = true
