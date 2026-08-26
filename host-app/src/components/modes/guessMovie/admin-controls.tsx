@@ -10,7 +10,8 @@ import {
   Timer,
   Sparkles,
   FolderHeart,
-  Eye
+  Eye,
+  ChevronDown
 } from "lucide-react";
 import { useGuessMovieMode } from "../../../modes/guessMovie";
 import { Button } from "../../ui/button/button";
@@ -173,49 +174,58 @@ export function GuessMovieAdminControls({
                 <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
                 {t("selectList")}
               </label>
-              <select
-                value={selectedListId || "all"}
-                onChange={(e) => setSelectedListId(e.target.value === "all" ? null : e.target.value)}
-                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 cursor-pointer"
-              >
-                <option value="all">{t("allMoviesList")}</option>
-                {customLists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {getBilingualText(l.name, l.name_ru, language)} ({l.movieIds.length})
-                  </option>
-                ))}
-              </select>
+              <div className="relative w-full">
+                <select
+                  value={selectedListId || "all"}
+                  onChange={(e) => setSelectedListId(e.target.value === "all" ? null : e.target.value)}
+                  className="w-full h-9 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
+                >
+                  <option value="all">{t("allMoviesList")}</option>
+                  {customLists.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {getBilingualText(l.name, l.name_ru, language)} ({l.movieIds.length})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
 
             {/* Category Subset Selector */}
             <div className="flex flex-col gap-1">
               <label className="text-xs text-zinc-300 font-sans font-medium">{t("categoryFilter")}</label>
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value as MovieCategory)}
-                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 cursor-pointer"
-              >
-                <option value="all">{t("catAll")}</option>
-                <option value="movie">{t("catMovies")}</option>
-                <option value="series">{t("catSeries")}</option>
-                <option value="cartoon">{t("catCartoons")}</option>
-              </select>
+              <div className="relative w-full">
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value as MovieCategory)}
+                  className="w-full h-9 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
+                >
+                  <option value="all">{t("catAll")}</option>
+                  <option value="movie">{t("catMovies")}</option>
+                  <option value="series">{t("catSeries")}</option>
+                  <option value="cartoon">{t("catCartoons")}</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
 
             {/* Total Rounds Selector */}
             <div className="flex flex-col gap-1">
               <label className="text-xs text-zinc-300 font-sans font-medium">{t("totalRounds")}</label>
-              <select
-                value={totalRounds}
-                onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
-                className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono cursor-pointer"
-              >
-                <option value={5}>5 {t("rounds")}</option>
-                <option value={10}>10 {t("rounds")}</option>
-                <option value={15}>15 {t("rounds")}</option>
-                <option value={20}>20 {t("rounds")}</option>
-                <option value={allMovies.length}>{t("catAll")} ({allMovies.length})</option>
-              </select>
+              <div className="relative w-full">
+                <select
+                  value={totalRounds}
+                  onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
+                  className="w-full h-9 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 font-mono cursor-pointer transition-all"
+                >
+                  <option value={5}>5 {t("rounds")}</option>
+                  <option value={10}>10 {t("rounds")}</option>
+                  <option value={15}>15 {t("rounds")}</option>
+                  <option value={20}>20 {t("rounds")}</option>
+                  <option value={allMovies.length}>{t("catAll")} ({allMovies.length})</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
           </div>
 

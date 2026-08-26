@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "../../../lib/utils";
 
 export interface SelectOption {
@@ -21,22 +22,25 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             {label}
           </label>
         )}
-        <select
-          ref={ref}
-          className={cn(
-            "w-full bg-zinc-900 border border-zinc-800 rounded-xl p-2 text-xs text-zinc-300 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-transparent transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
-            className
-          )}
-          {...props}
-        >
-          {children
-            ? children
-            : options?.map((opt) => (
-                <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-                  {opt.label}
-                </option>
-              ))}
-        </select>
+        <div className="relative w-full">
+          <select
+            ref={ref}
+            className={cn(
+              "w-full h-9 bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-8 text-xs text-zinc-200 appearance-none focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-transparent transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+              className
+            )}
+            {...props}
+          >
+            {children
+              ? children
+              : options?.map((opt) => (
+                  <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                    {opt.label}
+                  </option>
+                ))}
+          </select>
+          <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        </div>
       </div>
     );
   }

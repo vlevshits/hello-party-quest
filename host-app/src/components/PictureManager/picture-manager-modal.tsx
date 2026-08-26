@@ -10,10 +10,10 @@ import {
   Upload,
   Edit3,
   Check,
-  FolderHeart
+  FolderHeart,
+  ChevronDown
 } from "lucide-react";
 import { PictureSet, PictureItem } from "../../modes/types";
-import { Button } from "../ui/button/button";
 import { optimizeImageFile, optimizeImageFiles } from "../../lib/imageOptimizer";
 
 export interface PictureManagerModalProps {
@@ -282,7 +282,7 @@ export function PictureManagerModal({
           <div className="flex items-center gap-2">
             <button
               onClick={onExportJson}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+              className="h-8 flex items-center gap-1.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-cyan-400" />
               <span>{t("exportPictures")}</span>
@@ -290,7 +290,7 @@ export function PictureManagerModal({
 
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+              className="h-8 flex items-center gap-1.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5 text-cyan-400" />
               <span>{t("importPictures")}</span>
@@ -305,7 +305,7 @@ export function PictureManagerModal({
 
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer ml-2"
+              className="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer ml-1"
             >
               <X className="w-4 h-4" />
             </button>
@@ -317,22 +317,25 @@ export function PictureManagerModal({
           <div className="flex-1 flex flex-col overflow-hidden">
             {/* Top Toolbar: Filter & Add Action */}
             <div className="flex items-center justify-between gap-3 mb-3">
-              <div className="flex items-center gap-2 flex-1 max-w-xs">
-                <span className="text-xs text-zinc-400 font-sans font-medium whitespace-nowrap">
+              <div className="flex items-center gap-2.5 flex-1 max-w-sm">
+                <span className="text-xs font-semibold text-zinc-400 font-sans whitespace-nowrap">
                   {t("selectCategoryForPicture")}:
                 </span>
-                <select
-                  value={selectedCategoryFilter}
-                  onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                  className="w-full px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-cyan-500/60 cursor-pointer"
-                >
-                  <option value="all">{t("allCategories")}</option>
-                  {sets.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.items.length})
-                    </option>
-                  ))}
-                </select>
+                <div className="relative flex-1">
+                  <select
+                    value={selectedCategoryFilter}
+                    onChange={(e) => setSelectedCategoryFilter(e.target.value)}
+                    className="w-full h-9 pl-3 pr-8 bg-zinc-900 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all cursor-pointer"
+                  >
+                    <option value="all">{t("allCategories")}</option>
+                    {sets.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.items.length})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               {!isAddPictureOpen && !editingPicture && (
@@ -344,7 +347,7 @@ export function PictureManagerModal({
                       setTargetSetId(selectedCategoryFilter);
                     }
                   }}
-                  className="py-1.5 px-4 bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 hover:border-cyan-500/40 rounded-xl flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-md"
+                  className="h-9 px-3.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-cyan-500/40 rounded-xl flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-md"
                 >
                   <Plus className="w-4 h-4 text-cyan-400" />
                   <span>{t("addPicture")}</span>
@@ -356,7 +359,7 @@ export function PictureManagerModal({
             {(isAddPictureOpen || editingPicture) && (
               <form
                 onSubmit={handlePictureSubmit}
-                className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150"
+                className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
@@ -365,49 +368,53 @@ export function PictureManagerModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-                  <div>
-                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">
-                      {t("pictureTitlePlaceholder")}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+                      {t("pictureTitleLabel")}
                     </label>
                     <input
                       type="text"
                       placeholder={t("pictureTitlePlaceholder")}
                       value={pictureTitle}
                       onChange={(e) => setPictureTitle(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-cyan-500/60"
+                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all"
                     />
                   </div>
 
-                  <div>
-                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
                       {t("selectCategoryForPicture")}
                     </label>
-                    <select
-                      value={targetSetId}
-                      onChange={(e) => setTargetSetId(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-cyan-500/60 cursor-pointer"
-                    >
-                      {sets.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative w-full">
+                      <select
+                        value={targetSetId}
+                        onChange={(e) => setTargetSetId(e.target.value)}
+                        className="w-full h-9 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all cursor-pointer"
+                      >
+                        {sets.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+                      {t("imageFileLabel")}
+                    </label>
+                    <button
                       type="button"
                       disabled={isOptimizing}
                       onClick={() => addImageFileInputRef.current?.click()}
-                      className="flex-1 text-xs py-1.5 h-8 gap-1.5 border-zinc-800 bg-zinc-950"
+                      className="w-full h-9 px-3 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-cyan-500/40 text-xs font-semibold text-zinc-200 hover:text-white flex items-center justify-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                     >
                       <Upload className="w-3.5 h-3.5 text-cyan-400" />
                       <span>{t("uploadPictures")}</span>
-                    </Button>
+                    </button>
                     <input
                       type="file"
                       ref={addImageFileInputRef}
@@ -441,24 +448,22 @@ export function PictureManagerModal({
                 )}
 
                 <div className="flex justify-end gap-2 mt-1">
-                  <Button
-                    variant="primary"
+                  <button
                     type="submit"
                     disabled={!uploadedPreviewUrl}
-                    className="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="h-9 px-5 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-cyan-950/40 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                   >
                     <Check className="w-4 h-4" />
                     {t("saveChanges")}
-                  </Button>
-                  <Button
-                    variant="secondary"
+                  </button>
+                  <button
                     type="button"
                     onClick={resetPictureForm}
-                    className="px-4 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                     {t("cancelEdit")}
-                  </Button>
+                  </button>
                 </div>
               </form>
             )}
@@ -527,7 +532,7 @@ export function PictureManagerModal({
               <button
                 type="button"
                 onClick={() => setIsAddCategoryOpen(true)}
-                className="w-full mb-3 py-2.5 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-cyan-500/40 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
+                className="w-full mb-3 h-9 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-cyan-500/40 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
               >
                 <Plus className="w-4 h-4 text-cyan-400" />
                 <span>{t("addCategory")}</span>
@@ -547,32 +552,30 @@ export function PictureManagerModal({
                   </span>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
                   <input
                     type="text"
                     required
                     placeholder={t("categoryNamePlaceholder")}
                     value={categoryName}
                     onChange={(e) => setCategoryName(e.target.value)}
-                    className="flex-1 px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-cyan-500/60"
+                    className="flex-1 h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all"
                   />
-                  <Button
-                    variant="primary"
+                  <button
                     type="submit"
-                    className="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-5 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-cyan-950/40 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     {t("saveChanges")}
-                  </Button>
-                  <Button
-                    variant="secondary"
+                  </button>
+                  <button
                     type="button"
                     onClick={resetCategoryForm}
-                    className="px-4 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                     {t("cancelEdit")}
-                  </Button>
+                  </button>
                 </div>
               </form>
             )}
@@ -624,9 +627,13 @@ export function PictureManagerModal({
 
         {/* Footer */}
         <div className="pt-4 mt-3 border-t border-zinc-800/80 flex justify-end">
-          <Button variant="secondary" onClick={onClose} className="px-5 py-2 text-xs">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 hover:text-white transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          >
             {t("close")}
-          </Button>
+          </button>
         </div>
       </div>
     </div>,

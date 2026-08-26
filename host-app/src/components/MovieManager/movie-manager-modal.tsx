@@ -1,8 +1,7 @@
 import React, { useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Film, Plus, Trash2, X, Sparkles, Download, Upload, Edit3, Check, FolderHeart } from "lucide-react";
+import { Film, Plus, Trash2, X, Sparkles, Download, Upload, Edit3, Check, FolderHeart, ChevronDown } from "lucide-react";
 import { MovieItem, MovieCategory, MovieList } from "../../modes/types";
-import { Button } from "../ui/button/button";
 
 interface MovieManagerModalProps {
   isOpen: boolean;
@@ -260,7 +259,7 @@ export function MovieManagerModal({
           <div className="flex items-center gap-2">
             <button
               onClick={onExportJson}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+              className="h-8 flex items-center gap-1.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-rose-400" />
               <span>{t("exportMovies")}</span>
@@ -268,7 +267,7 @@ export function MovieManagerModal({
 
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+              className="h-8 flex items-center gap-1.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5 text-rose-400" />
               <span>{t("importMovies")}</span>
@@ -283,7 +282,7 @@ export function MovieManagerModal({
 
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer ml-2"
+              className="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer ml-1"
             >
               <X className="w-4 h-4" />
             </button>
@@ -298,7 +297,7 @@ export function MovieManagerModal({
               <button
                 type="button"
                 onClick={() => setIsAddMovieOpen(true)}
-                className="w-full mb-3 py-2.5 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-rose-500/40 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
+                className="w-full mb-3 h-9 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-rose-500/40 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
               >
                 <Plus className="w-4 h-4 text-rose-400" />
                 <span>{t("addMovie")}</span>
@@ -307,7 +306,7 @@ export function MovieManagerModal({
 
             {/* Add / Edit Movie Form (Shown on demand or during edit) */}
             {(isAddMovieOpen || editingMovieId) && (
-              <form onSubmit={handleMovieSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150">
+              <form onSubmit={handleMovieSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-rose-400" />
@@ -315,106 +314,107 @@ export function MovieManagerModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("titleEn")}</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("titleEn")}</label>
                     <input
                       type="text"
                       required={!titleRu}
                       placeholder={t("titleEnPlaceholder")}
                       value={titleEn}
                       onChange={(e) => setTitleEn(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
 
-                  <div>
-                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("titleRu")}</label>
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("titleRu")}</label>
                     <input
                       type="text"
                       required={!titleEn}
                       placeholder={t("titleRuPlaceholder")}
                       value={titleRu}
                       onChange={(e) => setTitleRu(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
 
-                  <div>
-                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("mediaType")}</label>
-                    <select
-                      value={mediaType}
-                      onChange={(e) => setMediaType(e.target.value as MovieCategory)}
-                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 cursor-pointer"
-                    >
-                      <option value="movie">{t("catMovies")}</option>
-                      <option value="series">{t("catSeries")}</option>
-                      <option value="cartoon">{t("catCartoons")}</option>
-                    </select>
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("mediaType")}</label>
+                    <div className="relative w-full">
+                      <select
+                        value={mediaType}
+                        onChange={(e) => setMediaType(e.target.value as MovieCategory)}
+                        className="w-full h-9 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
+                      >
+                        <option value="movie">{t("catMovies")}</option>
+                        <option value="series">{t("catSeries")}</option>
+                        <option value="cartoon">{t("catCartoons")}</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("categoryEn")}</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("categoryEn")}</label>
                     <input
                       type="text"
                       placeholder="e.g. Sci-Fi / Action"
                       value={categoryEn}
                       onChange={(e) => setCategoryEn(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
 
-                  <div>
-                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("categoryRu")}</label>
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("categoryRu")}</label>
                     <input
                       type="text"
                       placeholder="напр. Фантастика"
                       value={categoryRu}
                       onChange={(e) => setCategoryRu(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
 
-                  <div>
-                    <label className="text-[10px] text-zinc-500 font-mono block mb-1">{t("releaseYear")}</label>
+                  <div className="flex flex-col">
+                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("releaseYear")}</label>
                     <input
                       type="number"
                       placeholder="e.g. 2010"
                       value={year}
                       onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                      className="w-full px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono"
+                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-mono focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
                 </div>
 
-                <div className="flex gap-2 mt-1">
+                <div className="flex gap-2 items-center mt-1">
                   <input
                     type="text"
                     required
                     placeholder={t("movieEmojisPlaceholder")}
                     value={emojisInput}
                     onChange={(e) => setEmojisInput(e.target.value)}
-                    className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-zinc-200 focus:outline-none focus:border-rose-500/60 font-mono"
+                    className="flex-1 h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 font-mono transition-all"
                   />
-                  <Button
-                    variant="primary"
+                  <button
                     type="submit"
-                    className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-5 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-rose-950/40 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     {t("saveChanges")}
-                  </Button>
-                  <Button
-                    variant="secondary"
+                  </button>
+                  <button
                     type="button"
                     onClick={resetMovieForm}
-                    className="px-4 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                     {t("cancelEdit")}
-                  </Button>
+                  </button>
                 </div>
               </form>
             )}
@@ -483,7 +483,7 @@ export function MovieManagerModal({
               <button
                 type="button"
                 onClick={() => setIsAddListOpen(true)}
-                className="w-full mb-3 py-2.5 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-rose-500/40 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
+                className="w-full mb-3 h-9 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-rose-500/40 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
               >
                 <Plus className="w-4 h-4 text-rose-400" />
                 <span>{t("createList")}</span>
@@ -492,7 +492,7 @@ export function MovieManagerModal({
 
             {/* Playlist Form (Shown on demand or during edit) */}
             {(isAddListOpen || editingListId) && (
-              <form onSubmit={handleListSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150">
+              <form onSubmit={handleListSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
                     <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
@@ -500,14 +500,14 @@ export function MovieManagerModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     type="text"
                     required={!listNameRu}
                     placeholder={t("listNamePlaceholder")}
                     value={listNameEn}
                     onChange={(e) => setListNameEn(e.target.value)}
-                    className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                    className="h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                   />
                   <input
                     type="text"
@@ -515,7 +515,7 @@ export function MovieManagerModal({
                     placeholder={t("listNameRuPlaceholder")}
                     value={listNameRu}
                     onChange={(e) => setListNameRu(e.target.value)}
-                    className="px-3 py-1.5 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60"
+                    className="h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                   />
                 </div>
 
@@ -556,23 +556,21 @@ export function MovieManagerModal({
                 </div>
 
                 <div className="flex justify-end gap-2 mt-1">
-                  <Button
-                    variant="primary"
+                  <button
                     type="submit"
-                    className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-5 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-rose-950/40 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     {t("saveChanges")}
-                  </Button>
-                  <Button
-                    variant="secondary"
+                  </button>
+                  <button
                     type="button"
                     onClick={resetListForm}
-                    className="px-4 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                     {t("cancelEdit")}
-                  </Button>
+                  </button>
                 </div>
               </form>
             )}
@@ -624,9 +622,13 @@ export function MovieManagerModal({
 
         {/* Footer */}
         <div className="pt-4 mt-3 border-t border-zinc-800/80 flex justify-end">
-          <Button variant="secondary" onClick={onClose} className="px-5 py-2 text-xs">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-9 px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 hover:text-white transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          >
             {t("close")}
-          </Button>
+          </button>
         </div>
 
       </div>
