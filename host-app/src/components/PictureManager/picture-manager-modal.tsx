@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { PictureSet, PictureItem } from "../../modes/types";
 import { Button } from "../ui/button/button";
+import { optimizeImageFile, optimizeImageFiles } from "../../lib/imageOptimizer";
 
 export interface PictureManagerModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export interface PictureManagerModalProps {
   onUpdateSet: (setId: string, name: string) => void;
   onDeleteSet: (setId: string) => void;
   onAddPicture: (setId: string, imageUrl: string, title?: string) => void;
+  onAddPictures?: (setId: string, items: Array<{ imageUrl: string; title?: string }>) => void;
   onUpdatePicture: (
     setId: string,
     pictureId: string,
@@ -43,6 +45,7 @@ export function PictureManagerModal({
   onUpdateSet,
   onDeleteSet,
   onAddPicture,
+  onAddPictures,
   onUpdatePicture,
   onRemovePicture,
   onExportJson,
@@ -61,6 +64,8 @@ export function PictureManagerModal({
   const [pictureTitle, setPictureTitle] = useState("");
   const [targetSetId, setTargetSetId] = useState<string>(sets[0]?.id || "");
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string>("");
+  const [isOptimizing, setIsOptimizing] = useState(false);
+  const [optimizingProgress, setOptimizingProgress] = useState<{ processed: number; total: number } | null>(null);
 
   // Category editing & adding state
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
@@ -108,47 +113,56 @@ export function PictureManagerModal({
     setIsAddCategoryOpen(true);
   };
 
-  const handleSingleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSingleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
     const file = files[0];
     if (!pictureTitle.trim()) {
-      const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+      const cleanTitle = file.name.replace(/\.[^/.]+$/, "").trim();
       setPictureTitle(cleanTitle);
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const result = event.target?.result as string;
-      if (result) {
-        setUploadedPreviewUrl(result);
-      }
-    };
-    reader.readAsDataURL(file);
-
-    if (addImageFileInputRef.current) addImageFileInputRef.current.value = "";
+    try {
+      setIsOptimizing(true);
+      const optimizedDataUrl = await optimizeImageFile(file);
+      setUploadedPreviewUrl(optimizedDataUrl);
+    } catch (err) {
+      console.error("Failed to optimize single image:", err);
+    } finally {
+      setIsOptimizing(false);
+      if (addImageFileInputRef.current) addImageFileInputRef.current.value = "";
+    }
   };
 
-  const handleBulkImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBulkImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     const destSetId = targetSetId || sets[0]?.id;
     if (!files || files.length === 0 || !destSetId) return;
 
-    Array.from(files).forEach((file) => {
-      const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result as string;
-        if (result) {
-          onAddPicture(destSetId, result, cleanTitle);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
+    try {
+      setIsOptimizing(true);
+      setOptimizingProgress({ processed: 0, total: files.length });
 
-    if (addImageFileInputRef.current) addImageFileInputRef.current.value = "";
-    resetPictureForm();
+      const optimizedResults = await optimizeImageFiles(files, (processed, total) => {
+        setOptimizingProgress({ processed, total });
+      });
+
+      if (onAddPictures) {
+        onAddPictures(destSetId, optimizedResults);
+      } else {
+        optimizedResults.forEach((item) => {
+          onAddPicture(destSetId, item.imageUrl, item.title);
+        });
+      }
+    } catch (err) {
+      console.error("Failed to optimize batch images:", err);
+    } finally {
+      setIsOptimizing(false);
+      setOptimizingProgress(null);
+      if (addImageFileInputRef.current) addImageFileInputRef.current.value = "";
+      resetPictureForm();
+    }
   };
 
   const handlePictureSubmit = (e: React.FormEvent) => {
@@ -203,6 +217,25 @@ export function PictureManagerModal({
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl animate-in fade-in duration-200">
       <div className="relative w-full max-w-3xl bg-zinc-950 border border-zinc-800/90 rounded-3xl p-6 shadow-2xl shadow-cyan-950/40 text-zinc-100 flex flex-col max-h-[90vh] overflow-hidden">
+        {/* Loading Overlay during Image Optimization */}
+        {isOptimizing && (
+          <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-md rounded-3xl flex flex-col items-center justify-center gap-3 p-6 animate-in fade-in duration-200">
+            <div className="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+              <Sparkles className="w-6 h-6 animate-spin" />
+            </div>
+            <div className="flex flex-col items-center gap-1 text-center">
+              <span className="text-sm font-bold text-zinc-100 font-sans">
+                {t("optimizingImages")}
+              </span>
+              {optimizingProgress && optimizingProgress.total > 0 && (
+                <span className="text-xs font-mono text-cyan-400">
+                  {optimizingProgress.processed} / {optimizingProgress.total}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 mb-3 border-b border-zinc-800/80">
           <div className="flex items-center gap-3">
@@ -368,6 +401,7 @@ export function PictureManagerModal({
                       variant="outline"
                       size="sm"
                       type="button"
+                      disabled={isOptimizing}
                       onClick={() => addImageFileInputRef.current?.click()}
                       className="flex-1 text-xs py-1.5 h-8 gap-1.5 border-zinc-800 bg-zinc-950"
                     >

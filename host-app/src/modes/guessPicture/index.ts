@@ -11,6 +11,7 @@ import {
   ButtonBox
 } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
+import { loadPictureSets, savePictureSets } from "../../services/pictureStorage";
 
 // Helper to construct SVG data URIs for high quality demo image placeholders
 function createSvgDataUri(bgGradient: string, iconEmoji: string) {
@@ -118,6 +119,7 @@ export interface GuessPictureModeState {
   updatePictureSet: (setId: string, name: string) => void;
   deletePictureSet: (setId: string) => void;
   addPictureToSet: (setId: string, imageUrl: string, title?: string) => void;
+  addPicturesToSet: (setId: string, items: Array<{ imageUrl: string; title?: string }>) => void;
   updatePictureInSet: (setId: string, pictureId: string, updates: { title?: string; setId?: string; zoomPoint?: { x: number; y: number } }) => void;
   removePictureFromSet: (setId: string, pictureId: string) => void;
   exportSetsToJson: () => void;
@@ -127,19 +129,32 @@ export interface GuessPictureModeState {
 }
 
 export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}): GuessPictureModeState {
-  // Picture Sets State with LocalStorage persistence
+  // Picture Sets State with IndexedDB & LocalStorage fallback
   const [sets, setSetsState] = useState<PictureSet[]>(() => {
-    const saved = localStorage.getItem("quest_hub_guess_picture_sets_v1");
-    if (saved) {
-      try {
+    try {
+      const saved = localStorage.getItem("quest_hub_guess_picture_sets_v1");
+      if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) {
-        console.error("Failed to parse saved picture sets:", e);
       }
+    } catch (e) {
+      console.error("Failed to parse saved picture sets from localStorage:", e);
     }
     return DEFAULT_PICTURE_SETS;
   });
+
+  // Load latest picture sets from IndexedDB on mount
+  useEffect(() => {
+    let isMounted = true;
+    loadPictureSets(DEFAULT_PICTURE_SETS).then((loaded) => {
+      if (isMounted && loaded && loaded.length > 0) {
+        setSetsState(loaded);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const [primarySetId, setPrimarySetIdState] = useState<string>(() => DEFAULT_PICTURE_SETS[1]?.id || DEFAULT_PICTURE_SETS[0]?.id || "set-bday");
   const [secondarySetId, setSecondarySetIdState] = useState<string>(() => DEFAULT_PICTURE_SETS[0]?.id || "set-movies");
@@ -206,9 +221,9 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     teamsRef.current = teams;
   }, [teams]);
 
-  // Persist sets to LocalStorage
+  // Persist sets to IndexedDB with localStorage fallback
   useEffect(() => {
-    localStorage.setItem("quest_hub_guess_picture_sets_v1", JSON.stringify(sets));
+    savePictureSets(sets);
   }, [sets]);
 
   // Update active items when sets or activeSetId changes
@@ -531,6 +546,24 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     }));
   }, []);
 
+  const addPicturesToSet = useCallback((setId: string, items: Array<{ imageUrl: string; title?: string }>) => {
+    if (items.length === 0) return;
+    const newPictures: PictureItem[] = items.map((item, idx) => ({
+      id: `pic-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+      setId,
+      imageUrl: item.imageUrl,
+      title: item.title?.trim() || undefined,
+      zoomPoint: { x: 50, y: 50 }
+    }));
+
+    setSetsState(prev => prev.map(s => {
+      if (s.id === setId) {
+        return { ...s, items: [...s.items, ...newPictures] };
+      }
+      return s;
+    }));
+  }, []);
+
   const updatePictureInSet = useCallback((
     setId: string,
     pictureId: string,
@@ -655,6 +688,7 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     updatePictureSet,
     deletePictureSet,
     addPictureToSet,
+    addPicturesToSet,
     updatePictureInSet,
     removePictureFromSet,
     exportSetsToJson,

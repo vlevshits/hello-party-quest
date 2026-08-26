@@ -56,6 +56,7 @@ export function GuessPictureAdminControls({
     updatePictureSet,
     deletePictureSet,
     addPictureToSet,
+    addPicturesToSet,
     updatePictureInSet,
     removePictureFromSet,
     startPictureSession,
@@ -376,6 +377,7 @@ export function GuessPictureAdminControls({
         onUpdateSet={updatePictureSet}
         onDeleteSet={deletePictureSet}
         onAddPicture={addPictureToSet}
+        onAddPictures={addPicturesToSet}
         onUpdatePicture={updatePictureInSet}
         onRemovePicture={removePictureFromSet}
         onExportJson={exportSetsToJson}
