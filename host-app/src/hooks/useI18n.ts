@@ -278,6 +278,11 @@ const translations = {
     ffWinnerLabel: "First Finger!",
     ffPhaseWaiting: "Get Ready!",
     ffPhaseActive: "GO!",
+    ffRoundLabel: "Round",
+    ffWins: "Wins",
+    ffBestReaction: "Best Reaction",
+    ffMatchWinner: "Match Winner!",
+    ffRoundWinner: "Round Winner",
     reactionTime: "Reaction Time",
     disqualifiedBoxes: "Disqualified Boxes",
     // Whack-a-Mole UI
@@ -658,6 +663,11 @@ const translations = {
     ffWinnerLabel: "Быстрый палец!",
     ffPhaseWaiting: "Приготовьтесь!",
     ffPhaseActive: "ГО!",
+    ffRoundLabel: "Раунд",
+    ffWins: "Побед",
+    ffBestReaction: "Лучшая реакция",
+    ffMatchWinner: "Победитель матча!",
+    ffRoundWinner: "Победитель раунда",
     reactionTime: "Время реакции",
     disqualifiedBoxes: "Дисквалифицированы",
     // Whack-a-Mole UI

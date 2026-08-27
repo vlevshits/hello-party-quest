@@ -50,6 +50,10 @@ interface ProjectorViewProps {
   colorMatchRoundsLimit?: number;
   colorMatchScore?: number;
   colorMatchMisses?: number;
+  ffCurrentRound?: number;
+  ffRoundsLimit?: number;
+  ffScores?: Record<number, number>;
+  ffBestReactions?: Record<number, number>;
   guessMovieState?: GameStateSync["guessMovieState"];
   guessPictureState?: GameStateSync["guessPictureState"];
 }
@@ -77,6 +81,10 @@ export function ProjectorView(props: ProjectorViewProps) {
     ffPhase = "idle",
     ffDisqualified = [],
     ffReactionMs = null,
+    ffCurrentRound = 0,
+    ffRoundsLimit = 5,
+    ffScores = {},
+    ffBestReactions = {},
     moleBoxId = null,
     moleScore = 0,
     moleMisses = 0,
@@ -203,6 +211,10 @@ export function ProjectorView(props: ProjectorViewProps) {
                 boxes={boxes}
                 timers={timers}
                 t={t}
+                currentRound={ffCurrentRound}
+                roundsLimit={ffRoundsLimit}
+                scores={ffScores}
+                bestReactions={ffBestReactions}
               />
             )}
             {mode === OperatingMode.WhackMole && (

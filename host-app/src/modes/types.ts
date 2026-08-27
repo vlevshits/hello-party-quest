@@ -134,6 +134,10 @@ export interface GameStateSync {
   ffPhase?: FastestFingerPhase;
   ffDisqualified?: number[];
   ffReactionMs?: number | null;
+  ffCurrentRound?: number;
+  ffRoundsLimit?: number;
+  ffScores?: Record<number, number>;
+  ffBestReactions?: Record<number, number>;
   moleBoxId?: number | null;
   moleScore?: number;
   moleMisses?: number;

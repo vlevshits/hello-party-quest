@@ -15,8 +15,15 @@ export interface FastestFingerModeState {
   ffDisqualified: number[];
   ffReactionMs: number | null;
   timers: Record<number, number>;
+  roundsLimit: number;
+  setRoundsLimit: (n: number) => void;
+  currentRound: number;
+  scores: Record<number, number>;
+  bestReactions: Record<number, number>;
   startFastestFinger: () => Promise<void>;
   startRound: () => Promise<void>;
+  nextRound: () => Promise<void>;
+  skipRound: () => Promise<void>;
   resetRound: () => Promise<void>;
 }
 
@@ -28,6 +35,10 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
   const [ffDisqualified, setFfDisqualified] = useState<number[]>([]);
   const [ffReactionMs, setFfReactionMs] = useState<number | null>(null);
   const [timers, setTimers] = useState<Record<number, number>>({});
+  const [roundsLimit, setRoundsLimit] = useState<number>(5);
+  const [currentRound, setCurrentRound] = useState<number>(0);
+  const [scores, setScores] = useState<Record<number, number>>({});
+  const [bestReactions, setBestReactions] = useState<Record<number, number>>({});
 
   const ffGoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -45,6 +56,16 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     ffDisqualifiedRef.current = ffDisqualified;
   }, [ffDisqualified]);
 
+  const roundsLimitRef = useRef(roundsLimit);
+  useEffect(() => {
+    roundsLimitRef.current = roundsLimit;
+  }, [roundsLimit]);
+
+  const currentRoundRef = useRef(currentRound);
+  useEffect(() => {
+    currentRoundRef.current = currentRound;
+  }, [currentRound]);
+
   const clearAllTimers = useCallback(() => {
     if (ffGoTimerRef.current) {
       clearTimeout(ffGoTimerRef.current);
@@ -56,26 +77,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     }
   }, []);
 
-  const resetRound = useCallback(async () => {
-    clearAllTimers();
-    stoppedTimersRef.current = {};
-    winnerIdRef.current = null;
-    setWinnerId(null);
-    setFfPhase(FastestFingerPhase.Idle);
-    setFfDisqualified([]);
-    setFfReactionMs(null);
-    setTimers({});
-    setRoundResult(null);
-    setRoundStatus(RoundStatus.Idle);
-    await serialReceiver.unlockAll().catch(console.error);
-    for (const b of boxesRef.current) {
-      if (b.color) {
-        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
-      }
-    }
-  }, [clearAllTimers]);
-
-  const startFastestFinger = useCallback(async () => {
+  const runRound = useCallback(async (roundNum: number) => {
     clearAllTimers();
     stoppedTimersRef.current = {};
     winnerIdRef.current = null;
@@ -85,6 +87,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     setFfReactionMs(null);
     setTimers({});
     setRoundResult(null);
+    setCurrentRound(roundNum);
     setRoundStatus(RoundStatus.Waiting);
 
     for (const b of boxesRef.current) {
@@ -130,6 +133,54 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     }, delay);
   }, [clearAllTimers]);
 
+  const startRound = useCallback(async () => {
+    setScores({});
+    setBestReactions({});
+    await runRound(1);
+  }, [runRound]);
+
+  const nextRound = useCallback(async () => {
+    const nextRoundIndex = currentRoundRef.current + 1;
+    if (nextRoundIndex > roundsLimitRef.current) {
+      setRoundStatus(RoundStatus.Finished);
+      setFfPhase(FastestFingerPhase.Finished);
+      return;
+    }
+    await runRound(nextRoundIndex);
+  }, [runRound]);
+
+  const skipRound = useCallback(async () => {
+    clearAllTimers();
+    if (currentRoundRef.current >= roundsLimitRef.current) {
+      setRoundStatus(RoundStatus.Finished);
+      setFfPhase(FastestFingerPhase.Finished);
+    } else {
+      await nextRound();
+    }
+  }, [clearAllTimers, nextRound]);
+
+  const resetRound = useCallback(async () => {
+    clearAllTimers();
+    stoppedTimersRef.current = {};
+    winnerIdRef.current = null;
+    setWinnerId(null);
+    setFfPhase(FastestFingerPhase.Idle);
+    setFfDisqualified([]);
+    setFfReactionMs(null);
+    setTimers({});
+    setScores({});
+    setBestReactions({});
+    setCurrentRound(0);
+    setRoundResult(null);
+    setRoundStatus(RoundStatus.Idle);
+    await serialReceiver.unlockAll().catch(console.error);
+    for (const b of boxesRef.current) {
+      if (b.color) {
+        await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
+      }
+    }
+  }, [clearAllTimers]);
+
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     serialReceiver.onButtonEvent((payload) => {
@@ -153,12 +204,24 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
 
             serialReceiver.lockBox(payload.box_id).catch(console.error);
 
+            // Update best reaction for this box
+            setBestReactions((prev) => ({
+              ...prev,
+              [payload.box_id]: prev[payload.box_id] !== undefined ? Math.min(prev[payload.box_id], elapsed) : elapsed,
+            }));
+
             if (winnerIdRef.current === null) {
               winnerIdRef.current = payload.box_id;
               setWinnerId(payload.box_id);
               setFfReactionMs(elapsed);
               setRoundResult(RoundResult.Success);
               setFfPhase(FastestFingerPhase.Finished);
+
+              // Award 1 win to this round's winner
+              setScores((prev) => ({
+                ...prev,
+                [payload.box_id]: (prev[payload.box_id] || 0) + 1,
+              }));
             }
 
             setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
@@ -202,8 +265,15 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     ffDisqualified,
     ffReactionMs,
     timers,
-    startFastestFinger,
-    startRound: startFastestFinger,
-    resetRound
+    roundsLimit,
+    setRoundsLimit,
+    currentRound,
+    scores,
+    bestReactions,
+    startFastestFinger: startRound,
+    startRound,
+    nextRound,
+    skipRound,
+    resetRound,
   };
 }

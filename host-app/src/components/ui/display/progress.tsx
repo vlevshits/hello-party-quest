@@ -5,7 +5,7 @@ export interface ProgressProps {
   max?: number;
   label?: string;
   subLabel?: string;
-  variant?: "sky" | "amber" | "emerald" | "violet" | "red" | "pink" | "rose";
+  variant?: "sky" | "amber" | "emerald" | "violet" | "red" | "pink" | "rose" | "yellow";
   className?: string;
 }
 
@@ -27,6 +27,7 @@ export function Progress({
     red: "bg-gradient-to-r from-red-500 to-rose-600",
     pink: "bg-gradient-to-r from-pink-500 to-rose-500",
     rose: "bg-gradient-to-r from-rose-500 to-pink-600",
+    yellow: "bg-gradient-to-r from-yellow-500 to-amber-500",
   };
 
   return (
