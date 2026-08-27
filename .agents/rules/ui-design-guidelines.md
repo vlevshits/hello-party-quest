@@ -50,3 +50,13 @@ Visual rules, palette definitions, corner radii, typography, tactile feedback, a
 
 * **Bento Grid Rhythms**: Bento grid configurations must prevent orphan cells (e.g. 9 items in 3x3 layout `grid-cols-3`).
 * **Viewport Stability**: Use `min-h-[100dvh]` to avoid iOS layout shifts, and wrap layouts in `overflow-hidden` for full-screen application shells.
+
+---
+
+## 6. shadcn/ui Component Standards
+
+* **Component First**: Always prioritize using official shadcn/ui components (`@/components/ui/*`) instead of building raw HTML or custom ad-hoc styled elements from scratch.
+* **Component Scaffolding**: When new primitive UI elements are needed, scaffold them via standard shadcn patterns composing with Radix UI primitives under the hood.
+* **Design Aesthetic**: Maintain a cohesive Linear/Raycast-inspired aesthetic with clean 1px borders (`border-border`), subtle muted backgrounds (`bg-muted/50`), consistent 8pt spacing grid, and polished hover/active states.
+* **Iconography**: Exclusively use `lucide-react` for all icons across components to ensure uniform stroke width, scale, and accessibility.
+

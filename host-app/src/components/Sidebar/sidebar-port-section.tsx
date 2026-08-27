@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu, Minus, Plus, Trash2, Upload } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { Button } from "../ui/button/button";
-import { Input } from "../ui/input/input";
-import { Select } from "../ui/input/select";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "../ui/display/status-badge";
 import { Language } from "../../hooks/useI18n";
 import { ConnectionMode, BleDeviceInfo } from "../../services/serialReceiver";
@@ -167,63 +167,69 @@ export function SidebarPortSection({
     <div className="flex flex-col gap-2.5">
       {/* Mode Selector Tabs (USB Serial vs Bluetooth LE) - Hidden on iOS/iPadOS */}
       {!isIos && (
-        <div className="flex bg-zinc-900/80 p-1 rounded-xl border border-zinc-800/80 gap-1">
-          <button
-            type="button"
-            disabled={isConnected}
-            onClick={() => setConnectionMode("serial")}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
-              connectionMode === "serial"
-                ? "bg-zinc-800 text-sky-400 shadow-sm border border-sky-500/30"
-                : "text-zinc-400 hover:text-zinc-200"
-            } ${isConnected ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
-          >
-            <Cpu className="w-3.5 h-3.5" />
-            <span>{t("usbSerial")}</span>
-          </button>
-          <button
-            type="button"
-            disabled={isConnected}
-            onClick={() => setConnectionMode("ble")}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
-              connectionMode === "ble"
-                ? "bg-zinc-800 text-blue-400 shadow-sm border border-blue-500/30"
-                : "text-zinc-400 hover:text-zinc-200"
-            } ${isConnected ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
-          >
-            <Bluetooth className="w-3.5 h-3.5" />
-            <span>{t("bluetoothLe")}</span>
-          </button>
-        </div>
+        <Tabs
+          value={connectionMode}
+          onValueChange={(val) => setConnectionMode(val as ConnectionMode)}
+          className="w-full"
+        >
+          <TabsList className="w-full grid grid-cols-2 p-1">
+            <TabsTrigger
+              value="serial"
+              disabled={isConnected}
+              className="gap-1.5 text-xs data-[state=active]:text-sky-400"
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              <span>{t("usbSerial")}</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="ble"
+              disabled={isConnected}
+              className="gap-1.5 text-xs data-[state=active]:text-blue-400"
+            >
+              <Bluetooth className="w-3.5 h-3.5" />
+              <span>{t("bluetoothLe")}</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       )}
 
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
+        <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
           {connectionMode === "ble" ? t("bleReceiverDevice") : t("usbReceiverPort")}
         </span>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           onClick={scanPorts}
           disabled={isConnecting || isConnected || isScanning}
-          className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+          className="h-6 w-6 text-muted-foreground hover:text-foreground"
           title={connectionMode === "ble" ? t("scanBleDevices") : t("rescanUsbPorts")}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />
-        </button>
+        </Button>
       </div>
 
-      <Select
-        value={selectedPort}
-        onChange={(e) => setSelectedPort(e.target.value)}
-        disabled={isConnected || isConnecting}
-        options={selectOptions}
-      />
+      <div className="relative">
+        <select
+          value={selectedPort}
+          onChange={(e) => setSelectedPort(e.target.value)}
+          disabled={isConnected || isConnecting}
+          className="w-full h-9 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-foreground appearance-none focus:outline-none focus:border-sky-500/60 focus:ring-1 focus:ring-sky-500/40 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {selectOptions.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <Button
-        variant={isConnected ? "danger" : "primary"}
+        variant={isConnected ? "destructive" : "default"}
         onClick={toggleConnection}
         disabled={isConnecting}
-        className="w-full"
+        className="w-full gap-2"
       >
         {isConnected ? (
           <>
@@ -248,59 +254,67 @@ export function SidebarPortSection({
       </div>
 
       {/* Projector Window & Settings Controls */}
-      <div className="flex flex-col gap-3 mt-2 pt-3 border-t border-zinc-900">
+      <div className="flex flex-col gap-3 mt-2 pt-3 border-t border-border/60">
         <Button
           variant="secondary"
           onClick={handleOpenProjector}
           disabled={isIos && !hasExternalDisplay}
           title={isIos && !hasExternalDisplay ? t("connectExternalDisplayTooltip") : undefined}
-          className="w-full whitespace-nowrap"
+          className="w-full whitespace-nowrap gap-2"
         >
           <Tv className="w-3.5 h-3.5 text-sky-400" />
           {t("openProjector")}
         </Button>
 
         {/* Stepper Zoom Controls */}
-        <div className="flex items-center justify-between bg-zinc-900/60 border border-zinc-800/80 rounded-xl px-3 py-1.5 shadow-sm">
-          <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
+        <div className="flex items-center justify-between bg-card/60 border border-border/80 rounded-xl px-3 py-1.5 shadow-sm backdrop-blur-sm">
+          <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
             {t("projectorZoom")}
           </span>
 
-          <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl p-0.5 shadow-inner">
-            <button
+          <div className="flex items-center bg-zinc-950 border border-border/80 rounded-xl p-0.5 shadow-inner">
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => onProjectorZoomChange(Math.max(1, Number((projectorZoom - 0.25).toFixed(2))))}
               disabled={projectorZoom <= 1}
-              className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
+              className="h-7 w-7 rounded-lg"
               title={t("zoomOut")}
               aria-label={t("zoomOut")}
             >
               <Minus className="w-3.5 h-3.5" />
-            </button>
+            </Button>
             <span className="font-mono text-xs font-bold text-sky-400 w-14 text-center select-none tabular-nums">
               {projectorZoom % 1 === 0 ? `${projectorZoom}.0x` : `${projectorZoom}x`}
             </span>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => onProjectorZoomChange(Math.min(3, Number((projectorZoom + 0.25).toFixed(2))))}
               disabled={projectorZoom >= 3}
-              className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
+              className="h-7 w-7 rounded-lg"
               title={t("zoomIn")}
               aria-label={t("zoomIn")}
             >
               <Plus className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Projector Title Input */}
-        <Input
-          label={t("projectorTitleSetting")}
-          value={projectorTitle}
-          onChange={(e) => onProjectorTitleChange(e.target.value)}
-          placeholder={t("projectorTitlePlaceholder")}
-          className="font-mono"
-        />
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
+            {t("projectorTitleSetting")}
+          </label>
+          <Input
+            value={projectorTitle}
+            onChange={(e) => onProjectorTitleChange(e.target.value)}
+            placeholder={t("projectorTitlePlaceholder")}
+            className="font-mono"
+          />
+        </div>
 
         {/* Projector Background Image Customization */}
         <div className="flex flex-col gap-1.5">
@@ -316,9 +330,9 @@ export function SidebarPortSection({
           />
 
           {projectorBgImage ? (
-            <div className="flex items-center gap-2 p-2 bg-zinc-950 border border-zinc-800 rounded-xl">
+            <div className="flex items-center gap-2 p-2 bg-card/60 border border-border/80 rounded-xl">
               <div
-                className="w-10 h-10 rounded-lg bg-cover bg-center border border-zinc-700 shrink-0"
+                className="w-10 h-10 rounded-lg bg-cover bg-center border border-border/80 shrink-0"
                 style={{ backgroundImage: `url(${projectorBgImage})` }}
               />
               <div className="flex-1 min-w-0">
@@ -329,14 +343,16 @@ export function SidebarPortSection({
                   {t("statusSuccess")}
                 </span>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => onProjectorBgImageChange(null)}
-                className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800/80 rounded-lg transition-colors cursor-pointer"
+                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-destructive"
                 title={t("removeBgImage")}
               >
                 <Trash2 className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           ) : (
             <Button
@@ -344,7 +360,7 @@ export function SidebarPortSection({
               size="sm"
               onClick={() => bgFileInputRef.current?.click()}
               disabled={isUploadingBg}
-              className="w-full text-xs"
+              className="w-full text-xs gap-1.5"
             >
               <Upload className="w-3.5 h-3.5" />
               {isUploadingBg ? t("waiting") : t("uploadBgImage")}
@@ -353,7 +369,7 @@ export function SidebarPortSection({
         </div>
 
         {isIos && !hasExternalDisplay && (
-          <span className="text-[9.5px] text-zinc-500 text-center font-mono leading-tight px-1">
+          <span className="text-[9.5px] text-muted-foreground text-center font-mono leading-tight px-1">
             {t("externalDisplayRequired")}
           </span>
         )}

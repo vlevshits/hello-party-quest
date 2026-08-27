@@ -1,6 +1,27 @@
 import React, { useState, useRef } from "react";
-import { createPortal } from "react-dom";
-import { Film, Plus, Trash2, X, Sparkles, Download, Upload, Edit3, Check, FolderHeart, ChevronDown } from "lucide-react";
+import {
+  Film,
+  Plus,
+  Trash2,
+  Sparkles,
+  Download,
+  Upload,
+  Edit3,
+  Check,
+  FolderHeart,
+  ChevronDown
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { MovieItem, MovieCategory, MovieList } from "../../modes/types";
 
 interface MovieManagerModalProps {
@@ -49,11 +70,11 @@ export function MovieManagerModal({
 }: MovieManagerModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [activeTab, setActiveTab] = useState<"movies" | "lists">("movies");
+  const [activeTab, setActiveTab] = useState<string>("movies");
   const [editingMovieId, setEditingMovieId] = useState<string | null>(null);
   const [editingListId, setEditingListId] = useState<string | null>(null);
 
-  // Form expansion visibility states (hidden by default)
+  // Form expansion visibility states
   const [isAddMovieOpen, setIsAddMovieOpen] = useState(false);
   const [isAddListOpen, setIsAddListOpen] = useState(false);
 
@@ -72,8 +93,6 @@ export function MovieManagerModal({
   const [listNameEn, setListNameEn] = useState("");
   const [listNameRu, setListNameRu] = useState("");
   const [selectedMovieIds, setSelectedMovieIds] = useState<string[]>([]);
-
-  if (!isOpen) return null;
 
   const resetMovieForm = () => {
     setEditingMovieId(null);
@@ -209,104 +228,105 @@ export function MovieManagerModal({
     reader.readAsText(file);
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl animate-in fade-in duration-200">
-      <div className="relative w-full max-w-3xl bg-zinc-950 border border-zinc-800/90 rounded-3xl p-6 shadow-2xl shadow-rose-950/40 text-zinc-100 flex flex-col max-h-[90vh] overflow-hidden">
-        
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[90vh] bg-zinc-950 border-border/80 p-6 flex flex-col overflow-hidden sm:rounded-3xl shadow-2xl">
         {/* Modal Header */}
-        <div className="flex items-center justify-between pb-4 mb-3 border-b border-zinc-800/80">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
-              <Film className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-zinc-100">{t("manageMovies")}</h3>
-              <div className="flex items-center gap-2 mt-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("movies");
-                    resetMovieForm();
-                    resetListForm();
-                  }}
-                  className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md transition-all cursor-pointer ${
-                    activeTab === "movies"
-                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                      : "text-zinc-500 hover:text-zinc-300"
-                  }`}
-                >
-                  {t("moviesTab")} ({movies.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("lists");
-                    resetMovieForm();
-                    resetListForm();
-                  }}
-                  className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md transition-all cursor-pointer ${
-                    activeTab === "lists"
-                      ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                      : "text-zinc-500 hover:text-zinc-300"
-                  }`}
-                >
-                  {t("listsTab")} ({customLists.length})
-                </button>
+        <DialogHeader className="pb-3 border-b border-border/60">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+                <Film className="w-5 h-5" />
+              </div>
+              <div className="text-left">
+                <DialogTitle className="text-base font-bold text-zinc-100 flex items-center gap-2">
+                  {t("manageMovies")}
+                  <Badge variant="outline" className="text-[10px] border-rose-500/30 text-rose-400">
+                    {movies.length} {t("moviesTab")}
+                  </Badge>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  {t("moviesDescription") || "Configure emoji movie lists and playlists for Guess Movie mode"}
+                </DialogDescription>
               </div>
             </div>
+
+            <div className="flex items-center gap-2 pr-6">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onExportJson}
+                className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+              >
+                <Download className="w-3.5 h-3.5 text-rose-400" />
+                <span>{t("exportMovies")}</span>
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+              >
+                <Upload className="w-3.5 h-3.5 text-rose-400" />
+                <span>{t("importMovies")}</span>
+              </Button>
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+                accept=".json"
+                className="hidden"
+              />
+            </div>
           </div>
+        </DialogHeader>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onExportJson}
-              className="h-8 flex items-center gap-1.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5 text-rose-400" />
-              <span>{t("exportMovies")}</span>
-            </button>
+        {/* Tabs */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => {
+            setActiveTab(val);
+            resetMovieForm();
+            resetListForm();
+          }}
+          className="flex-1 flex flex-col overflow-hidden pt-2"
+        >
+          <TabsList className="self-start mb-3">
+            <TabsTrigger value="movies" className="gap-1.5 text-xs">
+              <Film className="w-3.5 h-3.5" />
+              <span>{t("moviesTab")}</span>
+              <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
+                {movies.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="lists" className="gap-1.5 text-xs">
+              <FolderHeart className="w-3.5 h-3.5" />
+              <span>{t("listsTab")}</span>
+              <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
+                {customLists.length}
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
 
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="h-8 flex items-center gap-1.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5 text-rose-400" />
-              <span>{t("importMovies")}</span>
-            </button>
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileUpload}
-              accept=".json"
-              className="hidden"
-            />
-
-            <button
-              onClick={onClose}
-              className="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-200 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer ml-1"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* TAB 1: MOVIES LIBRARY */}
-        {activeTab === "movies" && (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Add Movie Trigger Button (Visible when form is closed) */}
+          {/* TAB 1: MOVIES LIBRARY */}
+          <TabsContent value="movies" className="flex-1 flex flex-col overflow-hidden m-0">
+            {/* Add Movie Trigger Button */}
             {!isAddMovieOpen && !editingMovieId && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={() => setIsAddMovieOpen(true)}
-                className="w-full mb-3 h-9 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-rose-500/40 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
+                className="w-full mb-3 gap-2 text-rose-400 hover:text-rose-300 border-border/80"
               >
                 <Plus className="w-4 h-4 text-rose-400" />
                 <span>{t("addMovie")}</span>
-              </button>
+              </Button>
             )}
 
-            {/* Add / Edit Movie Form (Shown on demand or during edit) */}
+            {/* Add / Edit Movie Form */}
             {(isAddMovieOpen || editingMovieId) && (
-              <form onSubmit={handleMovieSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150">
+              <form onSubmit={handleMovieSubmit} className="bg-card/70 border border-border/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150 backdrop-blur-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-rose-400" />
@@ -317,25 +337,21 @@ export function MovieManagerModal({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="flex flex-col">
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("titleEn")}</label>
-                    <input
-                      type="text"
+                    <Input
                       required={!titleRu}
                       placeholder={t("titleEnPlaceholder")}
                       value={titleEn}
                       onChange={(e) => setTitleEn(e.target.value)}
-                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
 
                   <div className="flex flex-col">
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("titleRu")}</label>
-                    <input
-                      type="text"
+                    <Input
                       required={!titleEn}
                       placeholder={t("titleRuPlaceholder")}
                       value={titleRu}
                       onChange={(e) => setTitleRu(e.target.value)}
-                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
 
@@ -345,7 +361,7 @@ export function MovieManagerModal({
                       <select
                         value={mediaType}
                         onChange={(e) => setMediaType(e.target.value as MovieCategory)}
-                        className="w-full h-9 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
+                        className="w-full h-9 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
                       >
                         <option value="movie">{t("catMovies")}</option>
                         <option value="series">{t("catSeries")}</option>
@@ -359,62 +375,56 @@ export function MovieManagerModal({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="flex flex-col">
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("categoryEn")}</label>
-                    <input
-                      type="text"
+                    <Input
                       placeholder="e.g. Sci-Fi / Action"
                       value={categoryEn}
                       onChange={(e) => setCategoryEn(e.target.value)}
-                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
 
                   <div className="flex flex-col">
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("categoryRu")}</label>
-                    <input
-                      type="text"
+                    <Input
                       placeholder="напр. Фантастика"
                       value={categoryRu}
                       onChange={(e) => setCategoryRu(e.target.value)}
-                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                     />
                   </div>
 
                   <div className="flex flex-col">
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("releaseYear")}</label>
-                    <input
+                    <Input
                       type="number"
                       placeholder="e.g. 2010"
                       value={year}
                       onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                      className="w-full h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-mono focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
+                      className="font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="flex gap-2 items-center mt-1">
-                  <input
-                    type="text"
+                  <Input
                     required
                     placeholder={t("movieEmojisPlaceholder")}
                     value={emojisInput}
                     onChange={(e) => setEmojisInput(e.target.value)}
-                    className="flex-1 h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 font-mono transition-all"
+                    className="flex-1 font-mono text-sm"
                   />
-                  <button
+                  <Button
                     type="submit"
-                    className="h-9 px-5 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-rose-950/40 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                    className="gap-1.5 bg-rose-600 hover:bg-rose-500 text-white"
                   >
                     <Check className="w-4 h-4" />
                     {t("saveChanges")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={resetMovieForm}
-                    className="h-9 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
                     {t("cancelEdit")}
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
@@ -424,23 +434,23 @@ export function MovieManagerModal({
               {movies.map((m, idx) => (
                 <div
                   key={m.id}
-                  className={`flex items-center justify-between p-3 bg-zinc-900/30 border rounded-2xl transition-all ${
+                  className={`flex items-center justify-between p-3 bg-card/40 border rounded-2xl transition-all backdrop-blur-sm ${
                     editingMovieId === m.id
                       ? "border-rose-500/60 bg-rose-500/5"
-                      : "border-zinc-800/80 hover:border-zinc-700/80"
+                      : "border-border/60 hover:border-border"
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-zinc-500 w-7">#{idx + 1}</span>
+                    <span className="text-xs font-mono text-muted-foreground w-7">#{idx + 1}</span>
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-xs text-zinc-100">
                           {getBilingualText(m.title_en || m.title, m.title_ru, language)}
                         </span>
-                        <span className="text-[10px] text-zinc-500 font-mono">({m.year})</span>
-                        <span className="px-2 py-0.5 rounded-full bg-zinc-800 text-[10px] text-zinc-300 uppercase font-bold">
+                        <span className="text-[10px] text-muted-foreground font-mono">({m.year})</span>
+                        <Badge variant="secondary" className="text-[10px] uppercase font-bold py-0 h-4">
                           {m.type || 'movie'}
-                        </span>
+                        </Badge>
                       </div>
 
                       <div className="flex items-center gap-2 mt-1 text-base">
@@ -454,45 +464,48 @@ export function MovieManagerModal({
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => handleEditMovieClick(m)}
-                      className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-rose-400 border border-zinc-800 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                      className="h-8 w-8 rounded-xl"
                       title={t("editMovie")}
                     >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
+                      <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => onRemoveMovie(m.id)}
-                      className="p-2 rounded-xl bg-zinc-900 hover:bg-red-950/40 text-zinc-500 hover:text-red-400 border border-zinc-800 hover:border-red-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                      className="h-8 w-8 rounded-xl hover:bg-destructive/10"
                       title={t("deleteMovie")}
                     >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+                    </Button>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          </TabsContent>
 
-        {/* TAB 2: CUSTOM PLAYLISTS */}
-        {activeTab === "lists" && (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Create Playlist Trigger Button (Visible when form is closed) */}
+          {/* TAB 2: CUSTOM PLAYLISTS */}
+          <TabsContent value="lists" className="flex-1 flex flex-col overflow-hidden m-0">
+            {/* Create Playlist Trigger Button */}
             {!isAddListOpen && !editingListId && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={() => setIsAddListOpen(true)}
-                className="w-full mb-3 h-9 px-4 bg-zinc-900/60 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-rose-500/40 rounded-xl flex items-center justify-center gap-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:scale-[1.005] active:scale-[0.995] transition-all cursor-pointer shadow-md"
+                className="w-full mb-3 gap-2 text-rose-400 hover:text-rose-300 border-border/80"
               >
                 <Plus className="w-4 h-4 text-rose-400" />
                 <span>{t("createList")}</span>
-              </button>
+              </Button>
             )}
 
-            {/* Playlist Form (Shown on demand or during edit) */}
+            {/* Playlist Form */}
             {(isAddListOpen || editingListId) && (
-              <form onSubmit={handleListSubmit} className="bg-zinc-900/50 border border-zinc-800/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150">
+              <form onSubmit={handleListSubmit} className="bg-card/70 border border-border/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150 backdrop-blur-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
                     <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
@@ -501,30 +514,26 @@ export function MovieManagerModal({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
+                  <Input
                     required={!listNameRu}
                     placeholder={t("listNamePlaceholder")}
                     value={listNameEn}
                     onChange={(e) => setListNameEn(e.target.value)}
-                    className="h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                   />
-                  <input
-                    type="text"
+                  <Input
                     required={!listNameEn}
                     placeholder={t("listNameRuPlaceholder")}
                     value={listNameRu}
                     onChange={(e) => setListNameRu(e.target.value)}
-                    className="h-9 px-3 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 placeholder:text-zinc-500 font-sans focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 transition-all"
                   />
                 </div>
 
                 {/* Checkbox selector for movies */}
                 <div className="flex flex-col gap-1.5 mt-1">
-                  <span className="text-[10px] text-zinc-400 font-sans font-semibold">
+                  <span className="text-[10px] text-muted-foreground font-sans font-semibold">
                     {t("selectMoviesForList")} ({selectedMovieIds.length} selected):
                   </span>
-                  <div className="max-h-36 overflow-y-auto bg-zinc-950 border border-zinc-800 rounded-xl p-2 space-y-1.5 custom-scrollbar">
+                  <div className="max-h-36 overflow-y-auto bg-zinc-950 border border-border/80 rounded-xl p-2 space-y-1.5 custom-scrollbar">
                     {movies.map((m) => {
                       const isChecked = selectedMovieIds.includes(m.id);
                       return (
@@ -534,7 +543,7 @@ export function MovieManagerModal({
                           className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-all ${
                             isChecked
                               ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
-                              : "bg-zinc-900/40 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                              : "bg-muted/20 border-border/40 text-muted-foreground hover:text-foreground"
                           }`}
                         >
                           <div className="flex items-center gap-2">
@@ -542,7 +551,7 @@ export function MovieManagerModal({
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => {}}
-                              className="rounded border-zinc-700 text-rose-500 focus:ring-rose-500"
+                              className="rounded border-border text-rose-500 focus:ring-rose-500"
                             />
                             <span className="text-xs font-semibold text-zinc-200">
                               {getBilingualText(m.title_en || m.title, m.title_ru, language)}
@@ -556,21 +565,20 @@ export function MovieManagerModal({
                 </div>
 
                 <div className="flex justify-end gap-2 mt-1">
-                  <button
+                  <Button
                     type="submit"
-                    className="h-9 px-5 bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-md shadow-rose-950/40 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                    className="gap-1.5 bg-rose-600 hover:bg-rose-500 text-white"
                   >
                     <Check className="w-4 h-4" />
                     {t("saveChanges")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={resetListForm}
-                    className="h-9 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
                     {t("cancelEdit")}
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
@@ -580,10 +588,10 @@ export function MovieManagerModal({
               {customLists.map((list) => (
                 <div
                   key={list.id}
-                  className={`p-3.5 bg-zinc-900/30 border rounded-2xl flex items-center justify-between transition-all ${
+                  className={`p-3.5 bg-card/40 border rounded-2xl flex items-center justify-between transition-all backdrop-blur-sm ${
                     editingListId === list.id
                       ? "border-rose-500/60 bg-rose-500/5"
-                      : "border-zinc-800/80 hover:border-zinc-700/80"
+                      : "border-border/60 hover:border-border"
                   }`}
                 >
                   <div className="flex flex-col gap-1">
@@ -593,46 +601,48 @@ export function MovieManagerModal({
                         {getBilingualText(list.name, list.name_ru, language)}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-zinc-500">
+                    <span className="text-[10px] font-mono text-muted-foreground">
                       {list.movieIds.length} {t("moviesInPlaylist")}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => handleEditListClick(list)}
-                      className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-rose-400 border border-zinc-800 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                      className="h-8 w-8 rounded-xl"
                       title={t("editList")}
                     >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
+                      <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => onDeleteCustomList(list.id)}
-                      className="p-2 rounded-xl bg-zinc-900 hover:bg-red-950/40 text-zinc-500 hover:text-red-400 border border-zinc-800 hover:border-red-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                      className="h-8 w-8 rounded-xl hover:bg-destructive/10"
                       title={t("deleteList")}
                     >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+                    </Button>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          </TabsContent>
+        </Tabs>
 
         {/* Footer */}
-        <div className="pt-4 mt-3 border-t border-zinc-800/80 flex justify-end">
-          <button
+        <div className="pt-3 mt-2 border-t border-border/60 flex justify-end">
+          <Button
             type="button"
+            variant="secondary"
             onClick={onClose}
-            className="h-9 px-5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 hover:text-white transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             {t("close")}
-          </button>
+          </Button>
         </div>
-
-      </div>
-    </div>,
-    document.body
+      </DialogContent>
+    </Dialog>
   );
 }

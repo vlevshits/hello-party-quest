@@ -2,6 +2,9 @@ import { useState, FormEvent } from "react";
 import { Trash2, Check, X, Pencil } from "lucide-react";
 import { GlassCardHeader } from "../ui/card/glass-card";
 import { StatusBadge } from "../ui/display/status-badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 
 interface DeviceCardHeaderProps {
   displayName: string;
@@ -52,16 +55,17 @@ export function DeviceCardHeader({
         {/* Title row with Ordinal Number & Edit button */}
         <div className="flex items-center gap-2 min-w-0">
           {/* Ordinal Badge */}
-          <span
-            className="px-2 py-0.5 rounded-lg bg-zinc-800/90 border border-zinc-700/80 font-mono font-bold text-xs text-sky-400 shrink-0 shadow-sm"
+          <Badge
+            variant="outline"
+            className="px-2 py-0.5 rounded-lg border-border/80 font-mono font-bold text-xs text-sky-400 shrink-0 shadow-sm"
             title={`${t("ordinalPrefix")}${ordinal}`}
           >
             {t("ordinalPrefix")}{ordinal}
-          </span>
+          </Badge>
 
           {isEditing ? (
             <form onSubmit={handleSaveName} className="flex items-center gap-1 min-w-0 flex-1">
-              <input
+              <Input
                 type="text"
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
@@ -69,23 +73,27 @@ export function DeviceCardHeader({
                   if (e.key === "Escape") handleCancelName();
                 }}
                 autoFocus
-                className="w-full bg-zinc-950 border border-sky-500/60 rounded-lg px-2 py-1 text-xs text-zinc-100 focus:outline-none focus:ring-1 focus:ring-sky-500 font-semibold"
+                className="h-7 px-2 py-1 text-xs font-semibold"
               />
-              <button
+              <Button
                 type="submit"
-                className="w-7 h-7 shrink-0 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/40 flex items-center justify-center transition-all hover:scale-[1.05] active:scale-[0.95] cursor-pointer"
+                variant="secondary"
+                size="icon"
+                className="h-7 w-7 shrink-0 text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20"
                 title={t("saveName")}
               >
                 <Check className="w-3.5 h-3.5" />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={handleCancelName}
-                className="w-7 h-7 shrink-0 rounded-lg bg-zinc-800 hover:bg-zinc-700/80 text-zinc-400 hover:text-zinc-200 border border-zinc-700 flex items-center justify-center transition-all hover:scale-[1.05] active:scale-[0.95] cursor-pointer"
+                className="h-7 w-7 shrink-0"
                 title={t("cancelEdit")}
               >
                 <X className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             </form>
           ) : (
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -93,17 +101,19 @@ export function DeviceCardHeader({
                 {displayName}
               </h3>
               {onRenameBox && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => {
                     setEditValue(displayName);
                     setIsEditing(true);
                   }}
-                  className="p-1 text-zinc-500 hover:text-sky-400 hover:bg-zinc-800/60 rounded transition-all cursor-pointer opacity-70 hover:opacity-100 shrink-0"
+                  className="h-6 w-6 text-muted-foreground hover:text-sky-400"
                   title={t("editName")}
                 >
                   <Pencil className="w-3 h-3" />
-                </button>
+                </Button>
               )}
               {assignedColor && (
                 <div
@@ -117,7 +127,7 @@ export function DeviceCardHeader({
         </div>
 
         {/* Subtitle row with Receiver Hardware ID */}
-        <span className="font-mono text-[10px] text-zinc-500 flex items-center gap-1">
+        <span className="font-mono text-[10px] text-muted-foreground flex items-center gap-1">
           <span>{t("receiverId")}</span>
           <span className="text-zinc-400 font-bold">{boxId}</span>
         </span>
@@ -130,35 +140,41 @@ export function DeviceCardHeader({
 
         {showConfirm ? (
           <div className="flex items-center gap-1 animate-in fade-in duration-200">
-            <button
+            <Button
               type="button"
+              variant="destructive"
+              size="icon"
               onClick={() => {
                 onUnregister(boxId);
                 setShowConfirm(false);
               }}
-              className="w-7 h-7 shrink-0 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/40 flex items-center justify-center transition-all hover:scale-[1.05] active:scale-[0.95] cursor-pointer"
+              className="h-7 w-7 shrink-0"
               title="Confirm Delete"
             >
               <Check className="w-3.5 h-3.5" />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => setShowConfirm(false)}
-              className="w-7 h-7 shrink-0 rounded-lg bg-zinc-800 hover:bg-zinc-700/80 text-zinc-400 hover:text-zinc-200 border border-zinc-700 flex items-center justify-center transition-all hover:scale-[1.05] active:scale-[0.95] cursor-pointer"
+              className="h-7 w-7 shrink-0"
               title="Cancel"
             >
               <X className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => setShowConfirm(true)}
-            className="p-1 rounded hover:bg-red-950/40 hover:text-red-400 text-zinc-500 hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
+            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
             title={t("deleteDevice")}
           >
             <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         )}
       </div>
     </GlassCardHeader>

@@ -1,6 +1,7 @@
 import { AlertCircle } from "lucide-react";
 import { ButtonBox, OperatingMode, GameStateSync } from "../modes/types";
-import { cn } from "../lib/utils";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AdminControls as SimpleControls } from "./modes/simple/admin-controls";
 import { AdminControls as FirstWinControls } from "./modes/firstWin/admin-controls";
 import { AdminControls as PressAllControls } from "./modes/pressAll/admin-controls";
@@ -82,18 +83,18 @@ export function RoundControlCenter({
   const accent = MODE_ACCENT_STYLES[mode] || MODE_ACCENT_STYLES[OperatingMode.Simple];
 
   return (
-    <section className={cn("mb-6 bg-zinc-900/30 border backdrop-blur-md rounded-3xl p-5 shadow-xl transition-all duration-300", accent.border, accent.glow)}>
+    <section className={cn("mb-6 bg-card/40 border backdrop-blur-md rounded-3xl p-5 shadow-xl transition-all duration-300", accent.border, accent.glow)}>
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
+        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans">
           {t("roundControl")}
         </span>
       </div>
 
       {boxes.length === 0 && mode !== OperatingMode.Simple && (
-        <div className="mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center gap-2.5 text-xs text-amber-300 font-medium">
-          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>{t("connectDevicesToStart")}</span>
-        </div>
+        <Alert variant="warning" className="mb-4">
+          <AlertCircle className="w-4 h-4" />
+          <AlertDescription>{t("connectDevicesToStart")}</AlertDescription>
+        </Alert>
       )}
       {mode === OperatingMode.Simple && (
         <SimpleControls

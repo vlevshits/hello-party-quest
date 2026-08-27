@@ -18,6 +18,7 @@ import {
 import { OperatingMode } from "../modes/types";
 import { BentoGrid, BentoItem } from "./ui/layout/bento-grid";
 import { Modal } from "./ui/display/modal";
+import { Button } from "@/components/ui/button";
 
 interface ModeSelectorProps {
   mode: OperatingMode;
@@ -197,20 +198,20 @@ export function ModeSelector({
   };
 
   return (
-    <section className="mb-6 bg-zinc-900/30 border border-zinc-800/80 backdrop-blur-md rounded-3xl p-5 shadow-xl shadow-black/40 transition-all">
+    <section className="mb-6 bg-card/40 border border-border/80 backdrop-blur-md rounded-3xl p-5 shadow-xl shadow-black/40 transition-all">
       {/* Collapsible Header Bar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Layers className="w-4 h-4 text-zinc-400" />
-          <h3 className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
+          <Layers className="w-4 h-4 text-muted-foreground" />
+          <h3 className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans">
             {t("availableModes")}
           </h3>
 
           {/* Active Mode pill when collapsed */}
           {isCollapsed && (
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950/80 border border-zinc-800 animate-in fade-in max-w-xs overflow-hidden">
+            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-background/80 border border-border/80 animate-in fade-in max-w-xs overflow-hidden">
               <CurrentIcon className={`w-3.5 h-3.5 shrink-0 ${currentModeInfo.color}`} />
-              <span className="text-xs font-semibold text-zinc-200 truncate">
+              <span className="text-xs font-semibold text-foreground truncate">
                 {currentModeInfo.label}
               </span>
               {isGameActive && (
@@ -220,10 +221,12 @@ export function ModeSelector({
           )}
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={() => setIsCollapsed((prev) => !prev)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-zinc-950/60 hover:bg-zinc-800/80 border border-zinc-800 text-zinc-400 hover:text-zinc-200 text-xs font-mono transition-all cursor-pointer shrink-0"
+          className="gap-1.5 h-7 text-xs font-mono"
         >
           <span>{isCollapsed ? t("expandModes") : t("collapseModes")}</span>
           {isCollapsed ? (
@@ -231,7 +234,7 @@ export function ModeSelector({
           ) : (
             <ChevronUp className="w-3.5 h-3.5 shrink-0" />
           )}
-        </button>
+        </Button>
       </div>
 
       {/* Expanded Bento Grid */}
@@ -248,7 +251,7 @@ export function ModeSelector({
                   className={
                     isSelected
                       ? m.selectedClass
-                      : `bg-zinc-900/20 border-zinc-800/80 ${m.hoverClass}`
+                      : `bg-card/20 border-border/60 ${m.hoverClass}`
                   }
                 >
                   <div className="flex items-start justify-between w-full mb-2 gap-2">
@@ -257,10 +260,10 @@ export function ModeSelector({
                         className={`w-4 h-4 shrink-0 mt-0.5 transition-colors ${
                           isSelected
                             ? m.color
-                            : "text-zinc-500 group-hover:text-zinc-300"
+                            : "text-muted-foreground group-hover:text-foreground"
                         }`}
                       />
-                      <span className="font-semibold text-xs text-zinc-200 leading-snug break-words">
+                      <span className="font-semibold text-xs text-foreground leading-snug break-words">
                         {m.label}
                       </span>
                     </div>
@@ -270,7 +273,7 @@ export function ModeSelector({
                       />
                     )}
                   </div>
-                  <p className="text-[10px] text-zinc-400 leading-normal font-sans">
+                  <p className="text-[10px] text-muted-foreground leading-normal font-sans">
                     {m.desc}
                   </p>
                 </BentoItem>
