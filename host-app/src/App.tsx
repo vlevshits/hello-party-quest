@@ -32,6 +32,12 @@ function App() {
   );
 
   const buttonBox = useButtonBox(language, handlePhysicalPress);
+
+  // Sync connected button boxes with team assignment manager
+  useEffect(() => {
+    teamManager.setConnectedBoxes(buttonBox.boxes);
+  }, [buttonBox.boxes, teamManager]);
+
   const accessibility = useAccessibilityPermission();
   const [gameState, setGameState] = useState<GameStateSync>({});
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);

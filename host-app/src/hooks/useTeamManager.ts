@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import { Team, TeamRosterTemplate, TeamStats, StageLeaderboardEntry } from "../types/team";
 import { GameFormat } from "../types/enums";
 import { DEFAULT_ROSTER_TEMPLATES, PRESET_TEAM_COLORS } from "../data/defaultRosters";
@@ -37,6 +37,7 @@ export interface TeamManagerHook {
   boxAssignments: Record<number, string>; // boxId -> teamId
   buzzToAssignTeamId: string | null;
   setBuzzToAssignTeamId: (teamId: string | null) => void;
+  setConnectedBoxes: (boxes: ButtonBox[]) => void;
   assignBoxToTeam: (boxId: number, teamId: string | null) => void;
   autoAssignBoxes: (boxes: ButtonBox[]) => Promise<void>;
   clearBoxAssignments: () => void;
@@ -424,16 +425,27 @@ export function useTeamManager(): TeamManagerHook {
     []
   );
 
+  const connectedBoxesRef = useRef<ButtonBox[]>([]);
+  const setConnectedBoxes = useCallback((boxes: ButtonBox[]) => {
+    connectedBoxesRef.current = boxes;
+  }, []);
+
   // Box Assignment Handlers
   const assignBoxToTeam = useCallback(
     (boxId: number, teamId: string | null) => {
       const next = { ...boxAssignments };
+
       if (!teamId) {
         delete next[boxId];
       } else {
+        // 1. UNIQUE TEAM CONSTRAINT: Remove this team from any previous box assignment
+        Object.entries(next).forEach(([bIdStr, tId]) => {
+          if (tId === teamId && Number(bIdStr) !== boxId) {
+            delete next[Number(bIdStr)];
+          }
+        });
         next[boxId] = teamId;
       }
-      saveBoxAssignments(next);
 
       // If assigned to a team, update physical box LED color
       if (teamId) {
@@ -442,6 +454,27 @@ export function useTeamManager(): TeamManagerHook {
           serialReceiver.setHexColor(boxId, team.color).catch(console.error);
         }
       }
+
+      // 2. SMART AUTO-ASSIGNMENT: If exactly 1 unassigned team and 1 unassigned box remain, auto-bind them
+      const currentBoxes = connectedBoxesRef.current;
+      if (currentBoxes.length > 1 && sessionTeams.length > 1) {
+        const assignedTeamIds = new Set(Object.values(next));
+        const unassignedTeams = sessionTeams.filter((t) => !assignedTeamIds.has(t.id));
+
+        const assignedBoxIds = new Set(Object.keys(next).map(Number));
+        const unassignedBoxes = currentBoxes.filter((b: ButtonBox) => !assignedBoxIds.has(b.id));
+
+        if (unassignedTeams.length === 1 && unassignedBoxes.length === 1) {
+          const lastTeam = unassignedTeams[0];
+          const lastBox = unassignedBoxes[0];
+          next[lastBox.id] = lastTeam.id;
+          if (lastTeam.color) {
+            serialReceiver.setHexColor(lastBox.id, lastTeam.color).catch(console.error);
+          }
+        }
+      }
+
+      saveBoxAssignments(next);
     },
     [boxAssignments, sessionTeams, saveBoxAssignments]
   );
@@ -568,6 +601,7 @@ export function useTeamManager(): TeamManagerHook {
     boxAssignments,
     buzzToAssignTeamId,
     setBuzzToAssignTeamId,
+    setConnectedBoxes,
     assignBoxToTeam,
     autoAssignBoxes,
     clearBoxAssignments,
