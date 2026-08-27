@@ -54,7 +54,6 @@ export function ModeSelector({
         "border-amber-500/85 bg-amber-500/10 shadow-[0_0_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/40",
       hoverClass:
         "hover:border-amber-500/40 hover:bg-amber-500/5 hover:shadow-md hover:shadow-amber-500/5",
-      dotClass: "bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.8)]",
     },
     {
       id: OperatingMode.FirstWin,
@@ -66,7 +65,6 @@ export function ModeSelector({
         "border-green-500/85 bg-green-500/10 shadow-[0_0_20px_rgba(34,197,94,0.2)] ring-1 ring-green-500/40",
       hoverClass:
         "hover:border-green-500/40 hover:bg-green-500/5 hover:shadow-md hover:shadow-green-500/5",
-      dotClass: "bg-green-400 shadow-[0_0_8px_rgba(34,197,94,0.8)]",
     },
     {
       id: OperatingMode.PressAll,
@@ -78,7 +76,6 @@ export function ModeSelector({
         "border-sky-500/85 bg-sky-500/10 shadow-[0_0_20px_rgba(14,165,233,0.2)] ring-1 ring-sky-500/40",
       hoverClass:
         "hover:border-sky-500/40 hover:bg-sky-500/5 hover:shadow-md hover:shadow-sky-500/5",
-      dotClass: "bg-sky-400 shadow-[0_0_8px_rgba(14,165,233,0.8)]",
     },
     {
       id: OperatingMode.ColorMatch,
@@ -90,7 +87,6 @@ export function ModeSelector({
         "border-pink-500/85 bg-pink-500/10 shadow-[0_0_20px_rgba(236,72,153,0.2)] ring-1 ring-pink-500/40",
       hoverClass:
         "hover:border-pink-500/40 hover:bg-pink-500/5 hover:shadow-md hover:shadow-pink-500/5",
-      dotClass: "bg-pink-400 shadow-[0_0_8px_rgba(236,72,153,0.8)]",
     },
     {
       id: OperatingMode.Simon,
@@ -102,7 +98,6 @@ export function ModeSelector({
         "border-violet-500/85 bg-violet-500/10 shadow-[0_0_20px_rgba(139,92,246,0.2)] ring-1 ring-violet-500/40",
       hoverClass:
         "hover:border-violet-500/40 hover:bg-violet-500/5 hover:shadow-md hover:shadow-violet-500/5",
-      dotClass: "bg-violet-400 shadow-[0_0_8px_rgba(139,92,246,0.8)]",
     },
     {
       id: OperatingMode.HotPotato,
@@ -114,7 +109,6 @@ export function ModeSelector({
         "border-orange-500/85 bg-orange-500/10 shadow-[0_0_20px_rgba(249,115,22,0.2)] ring-1 ring-orange-500/40",
       hoverClass:
         "hover:border-orange-500/40 hover:bg-orange-500/5 hover:shadow-md hover:shadow-orange-500/5",
-      dotClass: "bg-orange-400 shadow-[0_0_8px_rgba(249,115,22,0.8)]",
     },
     {
       id: OperatingMode.FastestFinger,
@@ -126,7 +120,6 @@ export function ModeSelector({
         "border-yellow-500/85 bg-yellow-500/10 shadow-[0_0_20px_rgba(234,179,8,0.2)] ring-1 ring-yellow-500/40",
       hoverClass:
         "hover:border-yellow-500/40 hover:bg-yellow-500/5 hover:shadow-md hover:shadow-yellow-500/5",
-      dotClass: "bg-yellow-400 shadow-[0_0_8px_rgba(234,179,8,0.8)]",
     },
     {
       id: OperatingMode.WhackMole,
@@ -138,7 +131,6 @@ export function ModeSelector({
         "border-emerald-500/85 bg-emerald-500/10 shadow-[0_0_20px_rgba(16,185,129,0.2)] ring-1 ring-emerald-500/40",
       hoverClass:
         "hover:border-emerald-500/40 hover:bg-emerald-500/5 hover:shadow-md hover:shadow-emerald-500/5",
-      dotClass: "bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]",
     },
     {
       id: OperatingMode.Elimination,
@@ -150,7 +142,6 @@ export function ModeSelector({
         "border-red-500/85 bg-red-500/10 shadow-[0_0_20px_rgba(239,68,68,0.2)] ring-1 ring-red-500/40",
       hoverClass:
         "hover:border-red-500/40 hover:bg-red-500/5 hover:shadow-md hover:shadow-red-500/5",
-      dotClass: "bg-red-400 shadow-[0_0_8px_rgba(239,68,68,0.8)]",
     },
     {
       id: OperatingMode.GuessMovie,
@@ -162,7 +153,6 @@ export function ModeSelector({
         "border-rose-500/85 bg-rose-500/10 shadow-[0_0_20px_rgba(244,63,94,0.2)] ring-1 ring-rose-500/40",
       hoverClass:
         "hover:border-rose-500/40 hover:bg-rose-500/5 hover:shadow-md hover:shadow-rose-500/5",
-      dotClass: "bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.8)]",
     },
     {
       id: OperatingMode.GuessPicture,
@@ -174,7 +164,6 @@ export function ModeSelector({
         "border-cyan-500/85 bg-cyan-500/10 shadow-[0_0_20px_rgba(6,182,212,0.2)] ring-1 ring-cyan-500/40",
       hoverClass:
         "hover:border-cyan-500/40 hover:bg-cyan-500/5 hover:shadow-md hover:shadow-cyan-500/5",
-      dotClass: "bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)]",
     },
   ];
 
@@ -254,24 +243,17 @@ export function ModeSelector({
                       : `bg-card/20 border-border/60 ${m.hoverClass}`
                   }
                 >
-                  <div className="flex items-start justify-between w-full mb-2 gap-2">
-                    <div className="flex items-start gap-2 min-w-0 flex-1">
-                      <Icon
-                        className={`w-4 h-4 shrink-0 mt-0.5 transition-colors ${
-                          isSelected
-                            ? m.color
-                            : "text-muted-foreground group-hover:text-foreground"
-                        }`}
-                      />
-                      <span className="font-semibold text-xs text-foreground leading-snug break-words">
-                        {m.label}
-                      </span>
-                    </div>
-                    {isSelected && (
-                      <span
-                        className={`w-2 h-2 shrink-0 rounded-full ${m.dotClass} animate-pulse mt-1`}
-                      />
-                    )}
+                  <div className="flex items-start gap-2 w-full mb-2">
+                    <Icon
+                      className={`w-4 h-4 shrink-0 mt-0.5 transition-colors ${
+                        isSelected
+                          ? m.color
+                          : "text-muted-foreground group-hover:text-foreground"
+                      }`}
+                    />
+                    <span className="font-semibold text-xs text-foreground leading-snug break-words flex-1">
+                      {m.label}
+                    </span>
                   </div>
                   <p className="text-[10px] text-muted-foreground leading-normal font-sans">
                     {m.desc}
