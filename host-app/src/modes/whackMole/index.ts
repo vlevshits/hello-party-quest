@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus, RoundResultType } from "../types";
+import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus, RoundResult, RoundResultType } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
 
 export interface WhackMoleModeOptions {
@@ -45,6 +45,11 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
   useEffect(() => {
     moleIntervalRef.current = moleInterval;
   }, [moleInterval]);
+
+  const moleScoreLimitRef = useRef(moleScoreLimit);
+  useEffect(() => {
+    moleScoreLimitRef.current = moleScoreLimit;
+  }, [moleScoreLimit]);
 
   const moleBoxIdRef = useRef(moleBoxId);
   useEffect(() => {
@@ -169,7 +174,14 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
       if (payload.status === BoxEventStatus.Pressed && roundStatusRef.current === RoundStatus.Active) {
         if (moleBoxIdRef.current === payload.box_id) {
           const hitBoxId = payload.box_id;
-          setMoleScore((prev) => prev + 1);
+          let reachedLimit = false;
+          setMoleScore((prev) => {
+            const nextScore = prev + 1;
+            if (nextScore >= moleScoreLimitRef.current) {
+              reachedLimit = true;
+            }
+            return nextScore;
+          });
           setMoleBoxId(null);
           serialReceiver.setColor(hitBoxId, 0, 255, 0).catch(console.error);
           if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
@@ -178,7 +190,13 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
             serialReceiver.setColor(hitBoxId, 0, 0, 0).catch(console.error);
           }, 300);
 
-          scheduleNextMole();
+          if (reachedLimit) {
+            clearAllTimers();
+            setRoundResult(RoundResult.Success);
+            setRoundStatus(RoundStatus.Finished);
+          } else {
+            scheduleNextMole();
+          }
         }
       }
     }).then((unsub) => {
