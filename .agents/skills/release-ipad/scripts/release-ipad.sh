@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 HOST_APP_DIR="$WORKSPACE_ROOT/host-app"
 APPLE_GEN_DIR="$HOST_APP_DIR/src-tauri/gen/apple"
 
