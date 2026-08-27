@@ -3,10 +3,15 @@ import { Cpu, RotateCcw } from "lucide-react";
 import { DeviceCard } from "./DeviceCard";
 import { ModeSelector } from "./ModeSelector";
 import { RoundControlCenter } from "./RoundControlCenter";
-import { GameStateSync, ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
+import { GameStateSync, ButtonBox, OperatingMode, RoundStatus, ButtonAssignmentMode } from "../modes/types";
 import { Grid } from "./ui/layout/grid";
 import { EmptyState } from "./ui/layout/empty-state";
 import { Button } from "./ui/button/button";
+import { TeamManagerHook } from "../hooks/useTeamManager";
+import { getAssignmentMode } from "../modes/config";
+import { QuickAssignmentToolbar } from "./BoxAssignment/QuickAssignmentToolbar";
+import { TeamTurnBanner } from "./RoundControlCenter/TeamTurnBanner";
+import { StageLeaderboardModal } from "./RoundControlCenter/StageLeaderboardModal";
 
 interface DeviceGridProps {
   boxes: ButtonBox[];
@@ -34,6 +39,7 @@ interface DeviceGridProps {
   isTestMode?: boolean;
   onEmulateClick?: (boxId: number) => void;
   onResetPressed?: () => void;
+  teamManager?: TeamManagerHook;
 }
 
 export function DeviceGrid({
@@ -61,13 +67,22 @@ export function DeviceGrid({
   isTestMode = false,
   onEmulateClick,
   onResetPressed,
+  teamManager,
 }: DeviceGridProps) {
   const [isGameActive, setIsGameActive] = useState<boolean>(false);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
 
   const onModeChange = (newMode: OperatingMode) => {
     setIsGameActive(false);
     handleModeChange(newMode);
   };
+
+  const assignmentMode = teamManager
+    ? getAssignmentMode(mode, teamManager.gameFormat)
+    : ButtonAssignmentMode.DirectEmulation;
+
+  const isDedicatedMode = assignmentMode === ButtonAssignmentMode.DedicatedPerTeam;
+  const isSharedRotationMode = assignmentMode === ButtonAssignmentMode.SharedTeamRotation;
 
   return (
     <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto p-6 md:p-8 custom-scrollbar">
@@ -89,6 +104,24 @@ export function DeviceGrid({
         t={t}
       />
 
+      {/* Shared Rotation Team Turn Banner */}
+      {isSharedRotationMode && teamManager && (
+        <TeamTurnBanner
+          teamManager={teamManager}
+          onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
+          t={t}
+        />
+      )}
+
+      {/* Dedicated Per-Team Quick Assignment Toolbar */}
+      {isDedicatedMode && teamManager && (
+        <QuickAssignmentToolbar
+          teamManager={teamManager}
+          boxes={boxes}
+          t={t}
+        />
+      )}
+
       {/* Round Control Center */}
       <RoundControlCenter
         mode={mode}
@@ -98,6 +131,8 @@ export function DeviceGrid({
         onRoundActiveChange={setIsGameActive}
         onGameStateChange={onGameStateChange}
         onResetPressed={onResetPressed}
+        teamManager={teamManager}
+        assignmentMode={assignmentMode}
       />
 
       {/* Devices Section Header */}
@@ -133,33 +168,54 @@ export function DeviceGrid({
         />
       ) : (
         <Grid cols={3}>
-          {boxes.map((box, index) => (
-            <DeviceCard
-              key={box.id}
-              box={box}
-              ordinal={index + 1}
-              hotkey={hotkeys[box.id] || ""}
-              onColorChange={onColorChange}
-              onToggleLock={onToggleLock}
-              onSaveHotkey={onSaveHotkey}
-              onRenameBox={onRenameBox}
-              t={t}
-              language={language}
-              mode={mode}
-              roundStatus={roundStatus}
-              winnerId={winnerId}
-              roundResult={roundResult}
-              timerValue={timers[box.id] || 0}
-              onUnregister={unregisterDevice}
-              isTestMode={isTestMode}
-              onEmulateClick={onEmulateClick}
-              assignedColor={boxColors[box.id]}
-              moleBoxId={moleBoxId}
-              targetBoxId={targetBoxId}
-              hotBoxId={hotBoxId}
-            />
-          ))}
+          {boxes.map((box, index) => {
+            const assignedTeam = teamManager ? teamManager.getTeamForBox(box.id) : null;
+            const isBuzzTarget = teamManager?.buzzToAssignTeamId !== null;
+
+            return (
+              <DeviceCard
+                key={box.id}
+                box={box}
+                ordinal={index + 1}
+                hotkey={hotkeys[box.id] || ""}
+                onColorChange={onColorChange}
+                onToggleLock={onToggleLock}
+                onSaveHotkey={onSaveHotkey}
+                onRenameBox={onRenameBox}
+                t={t}
+                language={language}
+                mode={mode}
+                gameFormat={teamManager?.gameFormat}
+                roundStatus={roundStatus}
+                winnerId={winnerId}
+                roundResult={roundResult}
+                timerValue={timers[box.id] || 0}
+                onUnregister={unregisterDevice}
+                isTestMode={isTestMode}
+                onEmulateClick={onEmulateClick}
+                assignedColor={boxColors[box.id]}
+                moleBoxId={moleBoxId}
+                targetBoxId={targetBoxId}
+                hotBoxId={hotBoxId}
+                assignmentMode={assignmentMode}
+                assignedTeam={assignedTeam}
+                sessionTeams={teamManager?.sessionTeams || []}
+                onAssignTeam={teamManager?.assignBoxToTeam}
+                isBuzzToAssignTarget={isBuzzTarget}
+              />
+            );
+          })}
         </Grid>
+      )}
+
+      {/* Stage Leaderboard Modal */}
+      {teamManager && (
+        <StageLeaderboardModal
+          isOpen={isLeaderboardOpen}
+          onClose={() => setIsLeaderboardOpen(false)}
+          teamManager={teamManager}
+          t={t}
+        />
       )}
     </main>
   );

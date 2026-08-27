@@ -83,8 +83,21 @@ export enum FastestFingerPhase {
   Finished = "finished"
 }
 
-export enum NamingMode {
-  Team   = "team",
-  Single = "single"
+export enum ButtonAssignmentMode {
+  DirectEmulation    = "DIRECT_EMULATION",
+  DedicatedPerTeam   = "DEDICATED_PER_TEAM",
+  SharedTeamRotation = "SHARED_TEAM_ROTATION",
+  SoloIndividual     = "SOLO_INDIVIDUAL"
+}
+
+export enum GameFormat {
+  Solo = "solo",
+  Team = "team"
+}
+
+export enum AssignmentStrategy {
+  KeepExisting   = "KEEP_EXISTING",
+  AutoSequential = "AUTO_SEQUENTIAL",
+  Clear          = "CLEAR"
 }
 

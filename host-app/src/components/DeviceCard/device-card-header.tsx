@@ -5,6 +5,8 @@ import { StatusBadge } from "../ui/display/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { ButtonAssignmentMode } from "../../types/enums";
+import { Team } from "../../types/team";
 
 interface DeviceCardHeaderProps {
   displayName: string;
@@ -16,6 +18,11 @@ interface DeviceCardHeaderProps {
   onUnregister: (boxId: number) => void;
   onRenameBox?: (boxId: number, newName: string) => void;
   t: (key: any) => string;
+  assignmentMode?: ButtonAssignmentMode;
+  assignedTeam?: Team | null;
+  sessionTeams?: Team[];
+  onAssignTeam?: (boxId: number, teamId: string | null) => void;
+  isBuzzToAssignTarget?: boolean;
 }
 
 export function DeviceCardHeader({
@@ -28,6 +35,11 @@ export function DeviceCardHeader({
   onUnregister,
   onRenameBox,
   t,
+  assignmentMode = ButtonAssignmentMode.DirectEmulation,
+  assignedTeam = null,
+  sessionTeams = [],
+  onAssignTeam,
+  isBuzzToAssignTarget = false,
 }: DeviceCardHeaderProps) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -49,8 +61,10 @@ export function DeviceCardHeader({
     setIsEditing(false);
   };
 
+  const isDedicated = assignmentMode === ButtonAssignmentMode.DedicatedPerTeam;
+
   return (
-    <GlassCardHeader>
+    <GlassCardHeader className={isBuzzToAssignTarget ? "border-amber-500/50 bg-amber-500/5" : undefined}>
       <div className="flex flex-col gap-1.5 flex-1 min-w-0 pr-2">
         {/* Title row with Ordinal Number & Edit button */}
         <div className="flex items-center gap-2 min-w-0">
@@ -63,7 +77,46 @@ export function DeviceCardHeader({
             {t("ordinalPrefix")}{ordinal}
           </Badge>
 
-          {isEditing ? (
+          {isDedicated ? (
+            /* DEDICATED PER TEAM: Team Selector Dropdown */
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <select
+                value={assignedTeam?.id || ""}
+                onChange={(e) => {
+                  if (onAssignTeam) {
+                    onAssignTeam(boxId, e.target.value || null);
+                  }
+                }}
+                className={`h-7 text-xs font-bold rounded-lg px-2 border focus:ring-1 focus:ring-sky-500 cursor-pointer flex-1 min-w-0 truncate ${
+                  assignedTeam
+                    ? "bg-zinc-900/90 text-zinc-100 border-zinc-700 shadow-sm"
+                    : "bg-zinc-950/70 text-zinc-500 border-dashed border-zinc-800"
+                }`}
+                style={{
+                  borderColor: assignedTeam ? `${assignedTeam.color}80` : undefined,
+                }}
+              >
+                <option value="">-- {t("unassignedBox")} --</option>
+                {sessionTeams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name} ({team.score} {t("points")})
+                  </option>
+                ))}
+              </select>
+
+              {assignedTeam && (
+                <div
+                  className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm"
+                  style={{
+                    backgroundColor: assignedTeam.color,
+                    boxShadow: `0 0 8px ${assignedTeam.color}80`,
+                  }}
+                  title={assignedTeam.name}
+                />
+              )}
+            </div>
+          ) : isEditing ? (
+            /* Editing Custom Box Name */
             <form onSubmit={handleSaveName} className="flex items-center gap-1 min-w-0 flex-1">
               <Input
                 type="text"
@@ -96,11 +149,12 @@ export function DeviceCardHeader({
               </Button>
             </form>
           ) : (
+            /* Neutral Hardware Button Name (SHARED / SOLO) */
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
               <h3 className="font-semibold text-zinc-200 text-sm truncate" title={displayName}>
                 {displayName}
               </h3>
-              {onRenameBox && (
+              {onRenameBox && assignmentMode === ButtonAssignmentMode.DirectEmulation && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -126,11 +180,19 @@ export function DeviceCardHeader({
           )}
         </div>
 
-        {/* Subtitle row with Receiver Hardware ID */}
-        <span className="font-mono text-[10px] text-muted-foreground flex items-center gap-1">
-          <span>{t("receiverId")}</span>
-          <span className="text-zinc-400 font-bold">{boxId}</span>
-        </span>
+        {/* Subtitle row with Receiver Hardware ID & Mode Indicator */}
+        <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+          <span className="flex items-center gap-1">
+            <span>{t("receiverId")}</span>
+            <span className="text-zinc-400 font-bold">{boxId}</span>
+          </span>
+
+          {isDedicated && assignedTeam && (
+            <span className="text-sky-400 font-bold font-sans truncate max-w-[120px]">
+              {assignedTeam.name}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Badges & Action Buttons */}

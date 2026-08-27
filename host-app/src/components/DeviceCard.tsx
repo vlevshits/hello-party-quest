@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Lock, Unlock, MousePointerClick } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus, BoxEventStatus, RoundResult, RoundResultType } from "../modes/types";
+import { ButtonBox, OperatingMode, RoundStatus, BoxEventStatus, RoundResult, RoundResultType, ButtonAssignmentMode, Team, GameFormat } from "../modes/types";
+import { getButtonDisplayLabel } from "../modes/config";
 import { GlassCard, GlassCardBody } from "./ui/card/glass-card";
 import { Button } from "./ui/button/button";
 import { DeviceCardHeader } from "./DeviceCard/device-card-header";
@@ -18,6 +19,7 @@ interface DeviceCardProps {
   t: (key: any) => string;
   language?: "en" | "ru";
   mode: OperatingMode;
+  gameFormat?: GameFormat;
   roundStatus?: RoundStatus;
   winnerId?: number | null;
   roundResult?: RoundResultType;
@@ -29,6 +31,11 @@ interface DeviceCardProps {
   moleBoxId?: number | null;
   targetBoxId?: number | null;
   hotBoxId?: number | null;
+  assignmentMode?: ButtonAssignmentMode;
+  assignedTeam?: Team | null;
+  sessionTeams?: Team[];
+  onAssignTeam?: (boxId: number, teamId: string | null) => void;
+  isBuzzToAssignTarget?: boolean;
 }
 
 export function DeviceCard({
@@ -42,6 +49,7 @@ export function DeviceCard({
   t,
   language,
   mode,
+  gameFormat = GameFormat.Team,
   roundStatus,
   winnerId,
   roundResult,
@@ -51,6 +59,11 @@ export function DeviceCard({
   onEmulateClick,
   assignedColor,
   moleBoxId = null,
+  assignmentMode = ButtonAssignmentMode.DirectEmulation,
+  assignedTeam = null,
+  sessionTeams = [],
+  onAssignTeam,
+  isBuzzToAssignTarget = false,
 }: DeviceCardProps) {
   const [flashType, setFlashType] = useState<"pressed" | "danger" | null>(null);
 
@@ -67,7 +80,15 @@ export function DeviceCard({
     }
   }, [box.lastEventTime, box.lastEvent]);
 
-  const displayName = box.name || `${t("buttonBoxPrefix")} ${box.id}`;
+  const displayName = getButtonDisplayLabel({
+    box,
+    ordinal,
+    mode,
+    gameFormat,
+    assignedTeam,
+    hotkey,
+    t,
+  });
 
   const isMole = mode === OperatingMode.WhackMole && roundStatus === RoundStatus.Active && moleBoxId === box.id;
 
@@ -111,6 +132,11 @@ export function DeviceCard({
         onUnregister={onUnregister}
         onRenameBox={onRenameBox}
         t={t}
+        assignmentMode={assignmentMode}
+        assignedTeam={assignedTeam}
+        sessionTeams={sessionTeams}
+        onAssignTeam={onAssignTeam}
+        isBuzzToAssignTarget={isBuzzToAssignTarget}
       />
 
       <GlassCardBody>

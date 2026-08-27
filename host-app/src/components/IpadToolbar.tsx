@@ -1,4 +1,4 @@
-import { PanelLeft, PanelLeftClose, Cpu, Languages, FlaskConical, Radio, Wifi } from "lucide-react";
+import { PanelLeft, PanelLeftClose, Cpu, Languages, FlaskConical, Radio, Wifi, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -11,6 +11,8 @@ interface IpadToolbarProps {
   isConnected: boolean;
   isConnecting: boolean;
   activeDevicesCount: number;
+  activeTeamsCount?: number;
+  onOpenTeamManager?: () => void;
   isTestMode: boolean;
   onToggleTestMode: (val: boolean) => void;
   language: Language;
@@ -24,6 +26,8 @@ export function IpadToolbar({
   isConnected,
   isConnecting,
   activeDevicesCount,
+  activeTeamsCount = 0,
+  onOpenTeamManager,
   isTestMode,
   onToggleTestMode,
   language,
@@ -111,6 +115,28 @@ export function IpadToolbar({
                 {activeDevicesCount}
               </Badge>
             </div>
+
+            {/* Teams Management Button */}
+            {onOpenTeamManager && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={onOpenTeamManager}
+                    className="h-8 font-mono gap-1.5 bg-card/60 border-border/80 text-foreground hover:text-sky-300"
+                  >
+                    <Users className="w-3.5 h-3.5 text-sky-400" />
+                    <Badge variant="secondary" className="px-1.5 py-0 h-4 text-[10px] font-mono bg-sky-500/15 text-sky-300 border-none">
+                      {activeTeamsCount}
+                    </Badge>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {t("manageTeams")}
+                </TooltipContent>
+              </Tooltip>
+            )}
 
             {/* Test Mode toggle button */}
             <Tooltip>

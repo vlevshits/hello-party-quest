@@ -1,9 +1,10 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { useSerialConnection } from "./hooks/useSerialConnection";
 import { useButtonBox } from "./hooks/useButtonBox";
 import { useProjectorSync } from "./hooks/useProjectorSync";
 import { useAccessibilityPermission } from "./hooks/useAccessibilityPermission";
 import { useI18n } from "./hooks/useI18n";
+import { useTeamManager } from "./hooks/useTeamManager";
 import { serialReceiver } from "./services/serialReceiver";
 import { Sidebar } from "./components/Sidebar";
 import { DeviceGrid } from "./components/DeviceGrid";
@@ -11,7 +12,9 @@ import { ProjectorView } from "./components/ProjectorView";
 import { AccessibilityPermissionBanner } from "./components/AccessibilityPermissionBanner";
 import { Console } from "./components/Console";
 import { IpadToolbar } from "./components/IpadToolbar";
-import { GameStateSync, OperatingMode } from "./modes/types";
+import { TeamManagerModal } from "./components/TeamManager/TeamManagerModal";
+import { GameStateSync, OperatingMode, ButtonAssignmentMode } from "./modes/types";
+import { getAssignmentMode } from "./modes/config";
 
 function App() {
   const params = new URLSearchParams(window.location.search);
@@ -19,10 +22,20 @@ function App() {
 
   const { language, setLanguage, t } = useI18n();
   const connection = useSerialConnection();
-  const buttonBox = useButtonBox(language);
+  const teamManager = useTeamManager();
+
+  const handlePhysicalPress = useCallback(
+    (boxId: number) => {
+      return teamManager.handleBoxPressedForAssignment(boxId);
+    },
+    [teamManager]
+  );
+
+  const buttonBox = useButtonBox(language, handlePhysicalPress);
   const accessibility = useAccessibilityPermission();
   const [gameState, setGameState] = useState<GameStateSync>({});
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  const [isTeamManagerOpen, setIsTeamManagerOpen] = useState<boolean>(false);
   const [isTestMode, setIsTestModeState] = useState<boolean>(() => {
     return localStorage.getItem("quest_hub_test_mode") === "true";
   });
@@ -98,6 +111,31 @@ function App() {
     await serialReceiver.emulateButtonPress(boxId);
   }, []);
 
+  const assignmentMode = useMemo(() => {
+    return getAssignmentMode(buttonBox.mode, teamManager.gameFormat);
+  }, [buttonBox.mode, teamManager.gameFormat]);
+
+  // Combined game state payload synced to Projector
+  const fullSyncedState = useMemo(() => {
+    return {
+      ...gameState,
+      sessionTeams: teamManager.sessionTeams,
+      boxAssignments: teamManager.boxAssignments,
+      activeTeamTurnId: teamManager.activeTeamTurnId,
+      gameFormat: teamManager.gameFormat,
+      assignmentMode,
+      stageLeaderboard: teamManager.stageLeaderboard,
+    };
+  }, [
+    gameState,
+    teamManager.sessionTeams,
+    teamManager.boxAssignments,
+    teamManager.activeTeamTurnId,
+    teamManager.gameFormat,
+    teamManager.stageLeaderboard,
+    assignmentMode,
+  ]);
+
   useProjectorSync(isProjector, {
     mode: buttonBox.mode,
     setMode: buttonBox.setMode,
@@ -107,7 +145,7 @@ function App() {
     setIsConnected: connection.setIsConnected,
     isConnecting: connection.isConnecting,
     setIsConnecting: connection.setIsConnecting,
-    gameState,
+    gameState: fullSyncedState,
     setGameState,
     language,
     setLanguage,
@@ -116,17 +154,34 @@ function App() {
     projectorTitle,
     setProjectorTitle,
     projectorBgImage,
-    setProjectorBgImage
+    setProjectorBgImage,
   });
 
   const handleGameStateChange = useCallback((newState: GameStateSync) => {
     setGameState((prev) => ({ ...prev, ...newState }));
   }, []);
 
-  const handleModeChange = useCallback(async (newMode: OperatingMode) => {
-    setGameState({});
-    await buttonBox.handleModeChange(newMode);
-  }, [buttonBox]);
+  const handleModeChange = useCallback(
+    async (newMode: OperatingMode) => {
+      setGameState({});
+      await buttonBox.handleModeChange(newMode);
+
+      // If switching to a dedicated mode with existing assignments, restore LED colors
+      const nextAssignmentMode = getAssignmentMode(newMode, teamManager.gameFormat);
+      if (nextAssignmentMode === ButtonAssignmentMode.DedicatedPerTeam) {
+        for (const box of buttonBox.boxes) {
+          const teamId = teamManager.boxAssignments[box.id];
+          if (teamId) {
+            const team = teamManager.sessionTeams.find((t) => t.id === teamId);
+            if (team?.color) {
+              await serialReceiver.setHexColor(box.id, team.color).catch(console.error);
+            }
+          }
+        }
+      }
+    },
+    [buttonBox, teamManager.gameFormat, teamManager.boxAssignments, teamManager.sessionTeams]
+  );
 
   if (isProjector) {
     return (
@@ -138,7 +193,7 @@ function App() {
         isConnected={connection.isConnected}
         projectorTitle={projectorTitle}
         projectorBgImage={projectorBgImage}
-        {...gameState}
+        {...fullSyncedState}
       />
     );
   }
@@ -158,6 +213,8 @@ function App() {
         isConnected={connection.isConnected}
         isConnecting={connection.isConnecting}
         activeDevicesCount={buttonBox.boxes.length}
+        activeTeamsCount={teamManager.sessionTeams.length}
+        onOpenTeamManager={() => setIsTeamManagerOpen(true)}
         isTestMode={isTestMode}
         onToggleTestMode={setIsTestMode}
         language={language}
@@ -194,15 +251,14 @@ function App() {
             selectedPaletteId={buttonBox.selectedPaletteId}
             onSelectPalette={buttonBox.selectPalette}
             onApplyPalette={buttonBox.selectPalette}
-            namingMode={buttonBox.namingMode}
-            onNamingModeChange={buttonBox.setNamingMode}
-            onRegenerateNames={() => buttonBox.regenerateButtonNames()}
             projectorZoom={projectorZoom}
             onProjectorZoomChange={setProjectorZoom}
             projectorTitle={projectorTitle}
             onProjectorTitleChange={setProjectorTitle}
             projectorBgImage={projectorBgImage}
             onProjectorBgImageChange={setProjectorBgImage}
+            teamManager={teamManager}
+            onOpenTeamManager={() => setIsTeamManagerOpen(true)}
           />
         </div>
 
@@ -239,9 +295,19 @@ function App() {
             isTestMode={isTestMode}
             onEmulateClick={handleEmulateClick}
             onResetPressed={buttonBox.clearAllPressedStates}
+            teamManager={teamManager}
           />
         </div>
       </div>
+
+      {/* Team Manager Modal */}
+      <TeamManagerModal
+        isOpen={isTeamManagerOpen}
+        onClose={() => setIsTeamManagerOpen(false)}
+        teamManager={teamManager}
+        language={language}
+        t={t}
+      />
 
       {/* Bottom Live Serial Console */}
       <Console

@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   OperatingMode,
   GuessPictureStatus,
-  GuessPictureStage,
   PictureRevealMode,
   PictureItem,
   PictureSet,
@@ -11,7 +10,8 @@ import {
   ButtonBox
 } from "../types";
 import { serialReceiver } from "../../services/serialReceiver";
-import { loadPictureSets, savePictureSets } from "../../services/pictureStorage";
+import { loadPictureSets } from "../../services/pictureStorage";
+import { TeamManagerHook } from "../../hooks/useTeamManager";
 
 // Helper to construct SVG data URIs for high quality demo image placeholders
 function createSvgDataUri(bgGradient: string, iconEmoji: string) {
@@ -92,6 +92,7 @@ export const DEFAULT_PICTURE_SETS: PictureSet[] = [
 
 export interface GuessPictureModeOptions {
   boxes?: ButtonBox[];
+  teamManager?: TeamManagerHook;
 }
 
 export interface GuessPictureModeState {
@@ -128,7 +129,7 @@ export interface GuessPictureModeState {
   startPictureSession: () => void;
 }
 
-export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}): GuessPictureModeState {
+export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureModeOptions = {}): GuessPictureModeState {
   // Picture Sets State with IndexedDB & LocalStorage fallback
   const [sets, setSetsState] = useState<PictureSet[]>(() => {
     try {
@@ -162,6 +163,26 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
   const [revealMode, setRevealModeState] = useState<PictureRevealMode>(PictureRevealMode.Zoom);
   const [randomizeOrder, setRandomizeOrderState] = useState<boolean>(true);
   const [totalRounds, setTotalRoundsState] = useState<number>(10);
+
+  const [currentItemIndex, setCurrentItemIndex] = useState<number>(0);
+  const [currentStage, setCurrentStage] = useState<1 | 2 | 3>(1);
+  const [status, setStatus] = useState<GuessPictureStatus>(GuessPictureStatus.Idle);
+  const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
+  const [lastLockedOutTeamId, setLastLockedOutTeamId] = useState<string | null>(null);
+  const [elapsedTimeMs, setElapsedTimeMs] = useState<number>(0);
+  const [teams, setTeams] = useState<Record<string, Team>>({});
+
+  const startTimeRef = useRef<number | null>(null);
+  const statusRef = useRef(status);
+  const teamsRef = useRef(teams);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
+  useEffect(() => {
+    teamsRef.current = teams;
+  }, [teams]);
 
   // Active items derived from selected primary and secondary sets
   const [activeItems, setActiveItems] = useState<PictureItem[]>([]);
@@ -199,33 +220,6 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     rebuildActiveItems(primarySetId, secondarySetId, randomizeOrder, totalRounds, sets);
   }, [primarySetId, secondarySetId, randomizeOrder, totalRounds, sets, rebuildActiveItems]);
 
-  const [currentItemIndex, setCurrentItemIndex] = useState<number>(0);
-  const [currentStage, setCurrentStage] = useState<1 | 2 | 3>(GuessPictureStage.Stage1 as 1);
-  const [status, setStatus] = useState<GuessPictureStatus>(GuessPictureStatus.Idle);
-  const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
-  const [lastLockedOutTeamId, setLastLockedOutTeamId] = useState<string | null>(null);
-  const [elapsedTimeMs, setElapsedTimeMs] = useState<number>(0);
-
-  // Teams mapping state
-  const [teams, setTeams] = useState<Record<string, Team>>({});
-
-  const startTimeRef = useRef<number | null>(null);
-  const statusRef = useRef(status);
-  const teamsRef = useRef(teams);
-
-  useEffect(() => {
-    statusRef.current = status;
-  }, [status]);
-
-  useEffect(() => {
-    teamsRef.current = teams;
-  }, [teams]);
-
-  // Persist sets to IndexedDB with localStorage fallback
-  useEffect(() => {
-    savePictureSets(sets);
-  }, [sets]);
-
   // Update active items when sets or activeSetId changes
   useEffect(() => {
     let items: PictureItem[] = [];
@@ -239,28 +233,45 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     setCurrentItemIndex(0);
   }, [sets, activeSetId]);
 
-  // Sync teams strictly with connected button boxes: 1 box = 1 team
+  // Sync teams strictly with teamManager or connected button boxes
   useEffect(() => {
-    setTeams((prevTeams) => {
-      const nextTeams: Record<string, Team> = {};
-
-      if (boxes.length > 0) {
-        boxes.forEach((box) => {
-          const teamId = `box-${box.id}`;
-          const existing = prevTeams[teamId];
-          nextTeams[teamId] = {
-            id: teamId,
-            name: box.name || `Team ${box.id}`,
-            buttonKey: `Key${box.id}`,
-            score: existing ? existing.score : 0,
-            isLockedOut: existing ? existing.isLockedOut : false
+    if (teamManager && teamManager.sessionTeams.length > 0) {
+      setTeams((prevTeams) => {
+        const nextTeams: Record<string, Team> = {};
+        teamManager.sessionTeams.forEach((t: Team) => {
+          const existing = prevTeams[t.id];
+          nextTeams[t.id] = {
+            id: t.id,
+            name: t.name,
+            color: t.color || "#38bdf8",
+            buttonKey: t.buttonKey || `Key${t.name.charAt(0)}`,
+            score: t.score,
+            isLockedOut: existing ? existing.isLockedOut : false,
           };
         });
-      }
-
-      return nextTeams;
-    });
-  }, [boxes]);
+        return nextTeams;
+      });
+    } else {
+      setTeams((prevTeams) => {
+        const nextTeams: Record<string, Team> = {};
+        if (boxes.length > 0) {
+          boxes.forEach((box) => {
+            const teamId = `box-${box.id}`;
+            const existing = prevTeams[teamId];
+            nextTeams[teamId] = {
+              id: teamId,
+              name: box.name || `Team ${box.id}`,
+              color: box.color || "#38bdf8",
+              buttonKey: `Key${box.id}`,
+              score: existing ? existing.score : 0,
+              isLockedOut: existing ? existing.isLockedOut : false
+            };
+          });
+        }
+        return nextTeams;
+      });
+    }
+  }, [boxes, teamManager, teamManager?.sessionTeams]);
 
   // Stopwatch timer during active guessing
   useEffect(() => {
@@ -282,7 +293,7 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     };
   }, [status, elapsedTimeMs]);
 
-  // Trigger team buzz (Exact guessMovie logic 1:1)
+  // Trigger team buzz
   const handleTeamBuzz = useCallback((teamId: string) => {
     const currentTeams = teamsRef.current;
     const team = currentTeams[teamId];
@@ -294,15 +305,27 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     setStatus(GuessPictureStatus.Buzzed);
   }, []);
 
-  // Listen to physical button events (Exact guessMovie logic 1:1)
+  // Listen to physical button events
   useEffect(() => {
     let unlisten: (() => void) | undefined;
 
     serialReceiver
       .onButtonEvent((payload) => {
         if (payload.status === "PRESSED" || payload.status === "PRESSED_DOWN") {
-          const teamId = `box-${payload.box_id}`;
-          handleTeamBuzz(teamId);
+          let teamId: string | null = null;
+          if (teamManager) {
+            teamId = teamManager.boxAssignments[payload.box_id] || null;
+            if (!teamId) {
+              const matched = teamManager.sessionTeams.find((t: Team) => t.id === `box-${payload.box_id}`);
+              teamId = matched ? matched.id : `box-${payload.box_id}`;
+            }
+          } else {
+            teamId = `box-${payload.box_id}`;
+          }
+
+          if (teamId) {
+            handleTeamBuzz(teamId);
+          }
         }
       })
       .then((unsub) => {
@@ -312,9 +335,9 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
     return () => {
       if (unlisten) unlisten();
     };
-  }, [handleTeamBuzz]);
+  }, [handleTeamBuzz, teamManager]);
 
-  // Keyboard shortcut listener (Exact guessMovie logic 1:1)
+  // Keyboard shortcut listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -326,7 +349,7 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
 
       const currentTeams = teamsRef.current;
       const matchingTeam = Object.values(currentTeams).find(
-        (t) => t.buttonKey.toLowerCase() === e.code.toLowerCase() || t.buttonKey.toLowerCase() === e.key.toLowerCase()
+        (t) => t.buttonKey?.toLowerCase() === e.code.toLowerCase() || t.buttonKey?.toLowerCase() === e.key.toLowerCase()
       );
 
       if (matchingTeam) {
@@ -346,20 +369,11 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
   const startPictureSession = useCallback(() => {
     rebuildActiveItems(primarySetId, secondarySetId, true, totalRounds, sets);
     setStatus(GuessPictureStatus.Guessing);
-    setCurrentStage(GuessPictureStage.Stage1 as 1);
+    setCurrentStage(1);
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
     setElapsedTimeMs(0);
     startTimeRef.current = Date.now();
-
-    // Reset lockouts
-    setTeams(prev => {
-      const reset = { ...prev };
-      Object.keys(reset).forEach(k => {
-        reset[k] = { ...reset[k], isLockedOut: false };
-      });
-      return reset;
-    });
   }, [primarySetId, secondarySetId, totalRounds, sets, rebuildActiveItems]);
 
   const startRound = useCallback(() => {
@@ -368,14 +382,9 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
   }, []);
 
   const nextStage = useCallback(() => {
-    if (currentStage === 1) {
-      setCurrentStage(2);
-    } else if (currentStage === 2) {
-      setCurrentStage(3);
-    } else {
-      // Stage 3 failed -> round end
-      setStatus(GuessPictureStatus.PictureFailed);
-    }
+    if (currentStage === 1) setCurrentStage(2);
+    else if (currentStage === 2) setCurrentStage(3);
+    else setStatus(GuessPictureStatus.PictureFailed);
   }, [currentStage]);
 
   const handleCorrect = useCallback(() => {
@@ -393,8 +402,12 @@ export function useGuessPictureMode({ boxes = [] }: GuessPictureModeOptions = {}
       };
     });
 
+    if (teamManager) {
+      teamManager.updateTeamScore(activeTeamId, stagePoints);
+    }
+
     setStatus(GuessPictureStatus.PictureSuccess);
-  }, [activeTeamId, stagePoints]);
+  }, [activeTeamId, stagePoints, teamManager]);
 
   const handleIncorrect = useCallback(() => {
     if (!activeTeamId) return;

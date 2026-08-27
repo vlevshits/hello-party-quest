@@ -1,10 +1,10 @@
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
 import { SidebarStandbySection } from "./Sidebar/sidebar-standby-section";
-import { SidebarNamingSection } from "./Sidebar/sidebar-naming-section";
+import { SidebarTeamsSection } from "./Sidebar/sidebar-teams-section";
 import { Language } from "../hooks/useI18n";
 import { ButtonBox } from "../modes/types";
-import { NamingMode } from "../types/enums";
 import { ConnectionMode, BleDeviceInfo } from "../services/serialReceiver";
+import { TeamManagerHook } from "../hooks/useTeamManager";
 
 interface SidebarProps {
   connectionMode: ConnectionMode;
@@ -26,15 +26,14 @@ interface SidebarProps {
   onApplyPalette?: (paletteId: string) => void;
   selectedPaletteId?: string | null;
   onSelectPalette?: (paletteId: string) => void;
-  namingMode?: NamingMode;
-  onNamingModeChange?: (mode: NamingMode) => void;
-  onRegenerateNames?: () => void;
   projectorZoom?: number;
   onProjectorZoomChange?: (zoom: number) => void;
   projectorTitle?: string;
   onProjectorTitleChange?: (title: string) => void;
   projectorBgImage?: string | null;
   onProjectorBgImageChange?: (bg: string | null) => void;
+  teamManager?: TeamManagerHook;
+  onOpenTeamManager?: () => void;
 }
 
 export function Sidebar({
@@ -57,15 +56,14 @@ export function Sidebar({
   onApplyPalette = () => {},
   selectedPaletteId = "neon",
   onSelectPalette,
-  namingMode = NamingMode.Team,
-  onNamingModeChange = () => {},
-  onRegenerateNames = () => {},
   projectorZoom = 2,
   onProjectorZoomChange = () => {},
   projectorTitle = "QUEST SPECTATOR",
   onProjectorTitleChange = () => {},
   projectorBgImage = null,
   onProjectorBgImageChange = () => {},
+  teamManager,
+  onOpenTeamManager = () => {},
 }: SidebarProps) {
   return (
     <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar transition-all duration-300">
@@ -94,15 +92,17 @@ export function Sidebar({
 
       <hr className="border-zinc-800" />
 
-      <SidebarNamingSection
-        namingMode={namingMode}
-        onNamingModeChange={onNamingModeChange}
-        onRegenerateNames={onRegenerateNames}
-        hasBoxes={boxes.length > 0}
-        t={t}
-      />
-
-      <hr className="border-zinc-800" />
+      {teamManager && (
+        <>
+          <SidebarTeamsSection
+            teamManager={teamManager}
+            onOpenTeamManager={onOpenTeamManager}
+            language={language}
+            t={t}
+          />
+          <hr className="border-zinc-800" />
+        </>
+      )}
 
       <SidebarStandbySection
         boxes={boxes}

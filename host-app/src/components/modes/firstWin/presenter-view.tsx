@@ -1,5 +1,6 @@
 import { Trophy, Timer, Target } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { ButtonBox, RoundStatus, ButtonAssignmentMode, Team, GameFormat, OperatingMode } from "../../../modes/types";
+import { getButtonDisplayLabel } from "../../../modes/config";
 
 interface FirstWinPresenterViewProps {
   roundStatus: RoundStatus;
@@ -7,6 +8,10 @@ interface FirstWinPresenterViewProps {
   boxes: ButtonBox[];
   timers: Record<number, number>;
   t: (key: any) => string;
+  assignmentMode?: ButtonAssignmentMode;
+  boxAssignments?: Record<number, string>;
+  sessionTeams?: Team[];
+  gameFormat?: GameFormat;
 }
 
 export function FirstWinPresenterView({
@@ -15,14 +20,28 @@ export function FirstWinPresenterView({
   boxes,
   timers,
   t,
+  gameFormat = GameFormat.Team,
+  boxAssignments = {},
+  sessionTeams = [],
 }: FirstWinPresenterViewProps) {
-  const winnerBox = winnerId !== null ? boxes.find((b) => b.id === winnerId) : undefined;
+  const winnerIndex = winnerId !== null ? boxes.findIndex((b) => b.id === winnerId) : -1;
+  const winnerBox = winnerIndex !== -1 ? boxes[winnerIndex] : undefined;
+  const assignedTeamId = winnerId !== null ? boxAssignments[winnerId] : undefined;
+  const assignedTeam = assignedTeamId ? sessionTeams.find((t) => t.id === assignedTeamId) : null;
+
   const winnerName = winnerBox
-    ? (winnerBox.id === 1 && winnerBox.name === "Default Box 1" ? t("defaultBoxName") : winnerBox.name)
+    ? getButtonDisplayLabel({
+        box: winnerBox,
+        ordinal: winnerIndex + 1,
+        mode: OperatingMode.FirstWin,
+        gameFormat,
+        assignedTeam,
+        t,
+      })
     : winnerId !== null
     ? `${t("buttonBoxPrefix")} ${winnerId}`
     : "";
-  const winnerColor = winnerBox?.color || "#10b981";
+  const winnerColor = assignedTeam?.color || winnerBox?.color || "#10b981";
   const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
 
   if ((roundStatus === RoundStatus.Checking || roundStatus === RoundStatus.Finished) && winnerId !== null) {
@@ -72,14 +91,26 @@ export function FirstWinPresenterView({
         {roundStatus === RoundStatus.Active ? t("statusActive") : t("projectorWaiting")}
       </h2>
       <div className="flex flex-wrap justify-center gap-4 mt-8 opacity-60">
-        {boxes.map((box) => (
-          <div
-            key={box.id}
-            className="px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-850 text-xs font-bold text-zinc-400"
-          >
-            {box.name}
-          </div>
-        ))}
+        {boxes.map((box, idx) => {
+          const assignedTeamId = boxAssignments[box.id];
+          const assignedTeam = assignedTeamId ? sessionTeams.find((t) => t.id === assignedTeamId) : null;
+          const label = getButtonDisplayLabel({
+            box,
+            ordinal: idx + 1,
+            mode: OperatingMode.FirstWin,
+            gameFormat,
+            assignedTeam,
+            t,
+          });
+          return (
+            <div
+              key={box.id}
+              className="px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-850 text-xs font-bold text-zinc-400"
+            >
+              {label}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

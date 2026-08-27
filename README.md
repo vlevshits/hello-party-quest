@@ -54,6 +54,8 @@ flowchart TD
 
 ## 11 Supported Game Formats
 
+> 📖 **Полная спецификация всех режимов**: Подробное описание правил, фаз, командных механик и логики начисления очков доступно в файле [`docs/GAME_MODES.md`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/GAME_MODES.md).
+
 | Mode | Name | Description |
 | :--- | :--- | :--- |
 | **0** | **Direct Emulation** | Standalone macro triggers. Clicks from active boxes fire keyboard macros or actions instantly without locking. |

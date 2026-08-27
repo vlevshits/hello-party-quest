@@ -22,6 +22,7 @@ import {
   ButtonBox
 } from "../../../modes/types";
 import { PictureManagerModal } from "../../PictureManager/picture-manager-modal";
+import { TeamManagerHook } from "../../../hooks/useTeamManager";
 
 interface GuessPictureAdminControlsProps {
   boxes?: ButtonBox[];
@@ -29,6 +30,7 @@ interface GuessPictureAdminControlsProps {
   language: "en" | "ru";
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
+  teamManager?: TeamManagerHook;
 }
 
 export function GuessPictureAdminControls({
@@ -36,7 +38,8 @@ export function GuessPictureAdminControls({
   t,
   language,
   onRoundActiveChange,
-  onGameStateChange
+  onGameStateChange,
+  teamManager
 }: GuessPictureAdminControlsProps) {
   const {
     gameState,
@@ -63,7 +66,7 @@ export function GuessPictureAdminControls({
     startPictureSession,
     exportSetsToJson,
     importSetsFromJson
-  } = useGuessPictureMode({ boxes });
+  } = useGuessPictureMode({ boxes, teamManager });
 
   const [isManagerOpen, setIsManagerOpen] = useState(false);
 

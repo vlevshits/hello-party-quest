@@ -9,8 +9,19 @@ import {
   GuessMovieStage,
   GuessPictureStatus,
   GuessPictureStage,
-  PictureRevealMode
+  PictureRevealMode,
+  ButtonAssignmentMode,
+  GameFormat,
+  AssignmentStrategy
 } from "../types/enums";
+import {
+  Team,
+  TeamStats,
+  TeamRosterTemplate,
+  ActiveGameSession,
+  BoxAssignmentState,
+  StageLeaderboardEntry
+} from "../types/team";
 
 export {
   OperatingMode,
@@ -23,7 +34,18 @@ export {
   GuessMovieStage,
   GuessPictureStatus,
   GuessPictureStage,
-  PictureRevealMode
+  PictureRevealMode,
+  ButtonAssignmentMode,
+  GameFormat,
+  AssignmentStrategy
+};
+export type {
+  Team,
+  TeamStats,
+  TeamRosterTemplate,
+  ActiveGameSession,
+  BoxAssignmentState,
+  StageLeaderboardEntry
 };
 
 export interface PictureItem {
@@ -83,14 +105,6 @@ export interface MovieList {
   name_ru?: string;
   description?: string;
   movieIds: string[]; // List of movie IDs in this playlist
-}
-
-export interface Team {
-  id: string;
-  name: string;
-  buttonKey: string; // e.g., 'KeyA', 'KeyL' or boxId
-  score: number;
-  isLockedOut: boolean;
 }
 
 export interface GameState {
@@ -157,4 +171,11 @@ export interface GameStateSync {
   colorMatchAutoDelay?: number;
   projectorTitle?: string;
   projectorBgImage?: string | null;
+  // Team Rosters & Session State Sync
+  sessionTeams?: Team[];
+  activeTeamTurnId?: string | null;
+  boxAssignments?: Record<number, string>;
+  gameFormat?: GameFormat;
+  assignmentMode?: ButtonAssignmentMode;
+  stageLeaderboard?: StageLeaderboardEntry[];
 }

@@ -24,12 +24,15 @@ import {
 } from "../../../modes/types";
 import { MovieManagerModal, getBilingualText } from "../../MovieManager/movie-manager-modal";
 
+import { TeamManagerHook } from "../../../hooks/useTeamManager";
+
 interface GuessMovieAdminControlsProps {
   boxes?: ButtonBox[];
   t: (key: any) => string;
   language: "en" | "ru";
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
+  teamManager?: TeamManagerHook;
 }
 
 export function GuessMovieAdminControls({
@@ -37,7 +40,8 @@ export function GuessMovieAdminControls({
   t,
   language,
   onRoundActiveChange,
-  onGameStateChange
+  onGameStateChange,
+  teamManager,
 }: GuessMovieAdminControlsProps) {
   const {
     gameState,
@@ -61,7 +65,7 @@ export function GuessMovieAdminControls({
     startMovieSession,
     exportMoviesToJson,
     importMoviesFromJson
-  } = useGuessMovieMode({ boxes });
+  } = useGuessMovieMode({ boxes, teamManager });
 
   const [isManagerOpen, setIsManagerOpen] = useState(false);
 

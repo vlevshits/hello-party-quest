@@ -1,13 +1,22 @@
 import { Radio } from "lucide-react";
-import { OperatingMode } from "../../modes/types";
+import { OperatingMode, ButtonAssignmentMode } from "../../modes/types";
+import { Team } from "../../types/team";
 
 interface ProjectorHeaderProps {
   mode: OperatingMode;
   t: (key: any) => string;
   projectorTitle?: string;
+  activeTeam?: Team | null;
+  assignmentMode?: ButtonAssignmentMode;
 }
 
-export function ProjectorHeader({ mode, t, projectorTitle = "QUEST SPECTATOR" }: ProjectorHeaderProps) {
+export function ProjectorHeader({
+  mode,
+  t,
+  projectorTitle = "QUEST SPECTATOR",
+  activeTeam = null,
+  assignmentMode = ButtonAssignmentMode.DirectEmulation,
+}: ProjectorHeaderProps) {
   const modeInfo = {
     [OperatingMode.Simple]: { label: t("modeSimple"), color: "from-amber-500 to-yellow-600" },
     [OperatingMode.FirstWin]: { label: t("modeFirstWin"), color: "from-green-500 to-emerald-600" },
@@ -23,6 +32,7 @@ export function ProjectorHeader({ mode, t, projectorTitle = "QUEST SPECTATOR" }:
   };
 
   const currentModeInfo = modeInfo[mode] || { label: "Unknown", color: "from-zinc-500 to-zinc-600" };
+  const isSharedRotation = assignmentMode === ButtonAssignmentMode.SharedTeamRotation;
 
   return (
     <header className="relative z-10 flex justify-between items-center border-b border-zinc-900 pb-5 select-none">
@@ -40,6 +50,34 @@ export function ProjectorHeader({ mode, t, projectorTitle = "QUEST SPECTATOR" }:
           </p>
         </div>
       </div>
+
+      {/* Active Team Spotlight Banner (Shared Rotation Modes) */}
+      {isSharedRotation && activeTeam && (
+        <div
+          className="px-6 py-2 rounded-2xl border flex items-center gap-3 shadow-xl animate-in zoom-in duration-300"
+          style={{
+            backgroundColor: `${activeTeam.color}15`,
+            borderColor: `${activeTeam.color}60`,
+            boxShadow: `0 0 24px ${activeTeam.color}30`,
+          }}
+        >
+          <div
+            className="w-3.5 h-3.5 rounded-full border border-white/40 shadow-sm"
+            style={{ backgroundColor: activeTeam.color }}
+          />
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-zinc-400 uppercase font-mono">
+              {t("nowPlaying")}:
+            </span>
+            <span className="text-base font-black text-white tracking-wide">
+              {activeTeam.name}
+            </span>
+            <span className="text-xs font-mono font-bold text-sky-400">
+              ({activeTeam.score} {t("points")})
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className={`px-5 py-2 rounded-full bg-gradient-to-r ${currentModeInfo.color} text-white font-bold text-xs uppercase tracking-widest shadow-lg shadow-black/30 flex items-center gap-2 border border-white/10 font-mono`}>
         <span>{currentModeInfo.label}</span>

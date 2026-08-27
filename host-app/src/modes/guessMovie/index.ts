@@ -12,9 +12,11 @@ import {
 } from "../types";
 import { DEFAULT_MOVIES, DEFAULT_MOVIE_LISTS } from "../../data/defaultMovies";
 import { serialReceiver } from "../../services/serialReceiver";
+import { TeamManagerHook } from "../../hooks/useTeamManager";
 
 export interface GuessMovieModeOptions {
   boxes?: ButtonBox[];
+  teamManager?: TeamManagerHook;
 }
 
 export interface GuessMovieModeState {
@@ -48,7 +50,7 @@ export interface GuessMovieModeState {
   importMoviesFromJson: (jsonString: string) => boolean;
 }
 
-export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): GuessMovieModeState {
+export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOptions = {}): GuessMovieModeState {
   // Full raw movie collection
   const [allMovies, setAllMoviesState] = useState<MovieItem[]>(() => {
     const saved = localStorage.getItem("quest_hub_guess_movies_v2");
@@ -325,28 +327,45 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
     return false;
   }, [saveAllMovies, saveCustomLists, totalRounds]);
 
-  // Sync teams strictly with connected button boxes: 1 box = 1 team
+  // Sync teams strictly with teamManager or connected button boxes
   useEffect(() => {
-    setTeams((prevTeams) => {
-      const nextTeams: Record<string, Team> = {};
-
-      if (boxes.length > 0) {
-        boxes.forEach((box) => {
-          const teamId = `box-${box.id}`;
-          const existing = prevTeams[teamId];
-          nextTeams[teamId] = {
-            id: teamId,
-            name: box.name || `Team ${box.id}`,
-            buttonKey: `Key${box.id}`,
-            score: existing ? existing.score : 0,
-            isLockedOut: existing ? existing.isLockedOut : false
+    if (teamManager && teamManager.sessionTeams.length > 0) {
+      setTeams((prevTeams) => {
+        const nextTeams: Record<string, Team> = {};
+        teamManager.sessionTeams.forEach((t: Team) => {
+          const existing = prevTeams[t.id];
+          nextTeams[t.id] = {
+            id: t.id,
+            name: t.name,
+            color: t.color || "#38bdf8",
+            buttonKey: t.buttonKey || `Key${t.name.charAt(0)}`,
+            score: t.score,
+            isLockedOut: existing ? existing.isLockedOut : false,
           };
         });
-      }
-
-      return nextTeams;
-    });
-  }, [boxes]);
+        return nextTeams;
+      });
+    } else {
+      setTeams((prevTeams) => {
+        const nextTeams: Record<string, Team> = {};
+        if (boxes.length > 0) {
+          boxes.forEach((box) => {
+            const teamId = `box-${box.id}`;
+            const existing = prevTeams[teamId];
+            nextTeams[teamId] = {
+              id: teamId,
+              name: box.name || `Team ${box.id}`,
+              color: box.color || "#38bdf8",
+              buttonKey: `Key${box.id}`,
+              score: existing ? existing.score : 0,
+              isLockedOut: existing ? existing.isLockedOut : false
+            };
+          });
+        }
+        return nextTeams;
+      });
+    }
+  }, [boxes, teamManager, teamManager?.sessionTeams]);
 
   // Stopwatch effect for active GUESSING state
   useEffect(() => {
@@ -388,8 +407,21 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
     serialReceiver
       .onButtonEvent((payload) => {
         if (payload.status === "PRESSED" || payload.status === "PRESSED_DOWN") {
-          const teamId = `box-${payload.box_id}`;
-          handleTeamBuzz(teamId);
+          let teamId: string | null = null;
+          if (teamManager) {
+            teamId = teamManager.boxAssignments[payload.box_id] || null;
+            if (!teamId) {
+              // fallback if not explicitly assigned
+              const matched = teamManager.sessionTeams.find((t: Team) => t.id === `box-${payload.box_id}`);
+              teamId = matched ? matched.id : `box-${payload.box_id}`;
+            }
+          } else {
+            teamId = `box-${payload.box_id}`;
+          }
+
+          if (teamId) {
+            handleTeamBuzz(teamId);
+          }
         }
       })
       .then((unsub) => {
@@ -399,7 +431,7 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
     return () => {
       if (unlisten) unlisten();
     };
-  }, [handleTeamBuzz]);
+  }, [handleTeamBuzz, teamManager]);
 
   // Listen to keyboard shortcuts (keyboard emulation)
   useEffect(() => {
@@ -413,7 +445,7 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
 
       const currentTeams = teamsRef.current;
       const matchingTeam = Object.values(currentTeams).find(
-        (t) => t.buttonKey.toLowerCase() === e.code.toLowerCase() || t.buttonKey.toLowerCase() === e.key.toLowerCase()
+        (t) => t.buttonKey?.toLowerCase() === e.code.toLowerCase() || t.buttonKey?.toLowerCase() === e.key.toLowerCase()
       );
 
       if (matchingTeam) {
@@ -455,8 +487,12 @@ export function useGuessMovieMode({ boxes = [] }: GuessMovieModeOptions = {}): G
       }
     }));
 
+    if (teamManager) {
+      teamManager.updateTeamScore(activeTeamId, points);
+    }
+
     setStatus(GuessMovieStatus.MovieSuccess);
-  }, [status, activeTeamId, currentStage]);
+  }, [status, activeTeamId, currentStage, teamManager]);
 
   // Admin clicks Incorrect -> Auto advance stage & toggle lockout
   const handleIncorrect = useCallback(() => {

@@ -1,5 +1,5 @@
 import { Radio } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus } from "../modes/types";
+import { ButtonBox, OperatingMode, RoundStatus, ButtonAssignmentMode, GameFormat, Team, StageLeaderboardEntry } from "../modes/types";
 import { ProjectorHeader } from "./ProjectorView/projector-header";
 import { PresenterView as ProjectorSimpleView } from "./modes/simple/presenter-view";
 import { PresenterView as ProjectorFirstWinView } from "./modes/firstWin/presenter-view";
@@ -56,6 +56,12 @@ interface ProjectorViewProps {
   ffBestReactions?: Record<number, number>;
   guessMovieState?: GameStateSync["guessMovieState"];
   guessPictureState?: GameStateSync["guessPictureState"];
+  sessionTeams?: Team[];
+  boxAssignments?: Record<number, string>;
+  activeTeamTurnId?: string | null;
+  gameFormat?: GameFormat;
+  assignmentMode?: ButtonAssignmentMode;
+  stageLeaderboard?: StageLeaderboardEntry[];
 }
 
 export function ProjectorView(props: ProjectorViewProps) {
@@ -100,8 +106,15 @@ export function ProjectorView(props: ProjectorViewProps) {
     colorMatchScore = 0,
     colorMatchMisses = 0,
     guessMovieState,
-    guessPictureState
+    guessPictureState,
+    sessionTeams = [],
+    boxAssignments = {},
+    activeTeamTurnId = null,
+    gameFormat = GameFormat.Team,
+    assignmentMode = ButtonAssignmentMode.DirectEmulation,
   } = props;
+
+  const activeTeam = sessionTeams.find((t) => t.id === activeTeamTurnId) || null;
 
   return (
     <div
@@ -126,7 +139,13 @@ export function ProjectorView(props: ProjectorViewProps) {
         </div>
       )}
 
-      <ProjectorHeader mode={mode} t={t} projectorTitle={projectorTitle} />
+      <ProjectorHeader
+        mode={mode}
+        t={t}
+        projectorTitle={projectorTitle}
+        activeTeam={activeTeam}
+        assignmentMode={assignmentMode}
+      />
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col justify-center items-center relative z-10 py-6">
@@ -154,6 +173,10 @@ export function ProjectorView(props: ProjectorViewProps) {
                 boxes={boxes}
                 timers={timers}
                 t={t}
+                assignmentMode={assignmentMode}
+                boxAssignments={boxAssignments}
+                sessionTeams={sessionTeams}
+                gameFormat={gameFormat}
               />
             )}
             {mode === OperatingMode.PressAll && (

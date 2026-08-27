@@ -14,6 +14,9 @@ import { AdminControls as EliminationControls } from "./modes/elimination/admin-
 import { AdminControls as GuessMovieControls } from "./modes/guessMovie/admin-controls";
 import { AdminControls as GuessPictureControls } from "./modes/guessPicture/admin-controls";
 
+import { TeamManagerHook } from "../hooks/useTeamManager";
+import { ButtonAssignmentMode } from "../types/enums";
+
 interface RoundControlCenterProps {
   mode: OperatingMode;
   boxes: ButtonBox[];
@@ -22,6 +25,8 @@ interface RoundControlCenterProps {
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
   onResetPressed?: () => void;
+  teamManager?: TeamManagerHook;
+  assignmentMode?: ButtonAssignmentMode;
 }
 
 const MODE_ACCENT_STYLES: Record<OperatingMode, { border: string; glow: string }> = {
@@ -79,6 +84,7 @@ export function RoundControlCenter({
   onRoundActiveChange,
   onGameStateChange,
   onResetPressed,
+  teamManager,
 }: RoundControlCenterProps) {
   const accent = MODE_ACCENT_STYLES[mode] || MODE_ACCENT_STYLES[OperatingMode.Simple];
 
@@ -142,6 +148,7 @@ export function RoundControlCenter({
           language={language}
           onRoundActiveChange={onRoundActiveChange}
           onGameStateChange={onGameStateChange}
+          teamManager={teamManager}
         />
       )}
       {mode === OperatingMode.GuessPicture && (
@@ -151,6 +158,7 @@ export function RoundControlCenter({
           language={language}
           onRoundActiveChange={onRoundActiveChange}
           onGameStateChange={onGameStateChange}
+          teamManager={teamManager}
         />
       )}
     </section>

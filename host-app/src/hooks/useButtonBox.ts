@@ -2,8 +2,6 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { serialReceiver } from "../services/serialReceiver";
 import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
-import { NamingMode } from "../types/enums";
-import { generateRandomButtonName, regenerateAllButtonNames } from "../lib/nameGenerator";
 import { Language } from "./useI18n";
 import { COLOR_PALETTES } from "../data/palettes";
 
@@ -13,14 +11,13 @@ const getColorForBoxIndex = (index: number, paletteId: string | null): string =>
   return palette.colors[index % palette.colors.length];
 };
 
-export function useButtonBox(language: Language = "ru") {
+export function useButtonBox(
+  language: Language = "ru",
+  onPhysicalPress?: (boxId: number) => boolean
+) {
   const [boxes, setBoxes] = useState<ButtonBox[]>([]);
   const [hotkeys, setHotkeys] = useState<Record<number, string>>({});
   const [mode, setMode] = useState<OperatingMode>(OperatingMode.Simple);
-  const [namingMode, setNamingModeState] = useState<NamingMode>(() => {
-    const saved = localStorage.getItem("quest_hub_naming_mode");
-    return saved === NamingMode.Single ? NamingMode.Single : NamingMode.Team;
-  });
 
   const [selectedPaletteId, setSelectedPaletteIdState] = useState<string | null>(() => {
     const saved = localStorage.getItem("quest_hub_selected_palette");
@@ -32,15 +29,15 @@ export function useButtonBox(language: Language = "ru") {
     selectedPaletteIdRef.current = selectedPaletteId;
   }, [selectedPaletteId]);
 
+  const onPhysicalPressRef = useRef(onPhysicalPress);
+  useEffect(() => {
+    onPhysicalPressRef.current = onPhysicalPress;
+  }, [onPhysicalPress]);
+
   const langRef = useRef(language);
   useEffect(() => {
     langRef.current = language;
   }, [language]);
-
-  const namingModeRef = useRef(namingMode);
-  useEffect(() => {
-    namingModeRef.current = namingMode;
-  }, [namingMode]);
 
   const modeRef = useRef(mode);
   useEffect(() => {
@@ -48,11 +45,6 @@ export function useButtonBox(language: Language = "ru") {
   }, [mode]);
 
   const resetTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
-
-  const setNamingMode = useCallback((newMode: NamingMode) => {
-    setNamingModeState(newMode);
-    localStorage.setItem("quest_hub_naming_mode", newMode);
-  }, []);
 
   const loadHotkeys = useCallback(async () => {
     try {
@@ -73,11 +65,6 @@ export function useButtonBox(language: Language = "ru") {
     );
   }, []);
 
-  const regenerateButtonNames = useCallback((overrideMode?: NamingMode) => {
-    const targetMode = overrideMode || namingModeRef.current;
-    setBoxes((prev) => regenerateAllButtonNames(prev, targetMode, langRef.current));
-  }, []);
-
   useEffect(() => {
     loadHotkeys();
 
@@ -85,6 +72,12 @@ export function useButtonBox(language: Language = "ru") {
       const unlistenButton = await serialReceiver.onButtonEvent((payload) => {
         const { box_id, status } = payload;
         const time = new Date().toLocaleTimeString();
+
+        // Check if Buzz-to-Assign intercepts this press
+        if (status === BoxEventStatus.Pressed && onPhysicalPressRef.current) {
+          const handled = onPhysicalPressRef.current(box_id);
+          if (handled) return;
+        }
 
         if (status === BoxEventStatus.Unregistered) {
           setBoxes((prev) => prev.filter((b) => b.id !== box_id));
@@ -108,53 +101,43 @@ export function useButtonBox(language: Language = "ru") {
         }
 
         setBoxes((prev) => {
-          const exists = prev.some((b) => b.id === box_id);
+          const exists = prev.some((box) => box.id === box_id);
           if (!exists) {
-            const usedNames = new Set(prev.map((b) => b.name));
-            const randomName = generateRandomButtonName(
-              namingModeRef.current,
-              langRef.current,
-              usedNames
-            );
-            const assignedColor = getColorForBoxIndex(prev.length, selectedPaletteIdRef.current);
-            serialReceiver.setHexColor(box_id, assignedColor).catch(console.error);
-            return [
-              ...prev,
-              {
-                id: box_id,
-                name: randomName,
-                color: assignedColor,
-                isLocked: status === BoxEventStatus.Locked || status === BoxEventStatus.Success,
-                lastEvent: status,
-                lastEventTime: time
-              }
-            ];
-          } else {
-            return prev.map((b) =>
-              b.id === box_id
-                ? {
-                    ...b,
-                    lastEvent: status,
-                    lastEventTime: time,
-                    isLocked:
-                      status === BoxEventStatus.Locked || status === BoxEventStatus.Success
-                        ? true
-                        : status === BoxEventStatus.Idle
-                        ? false
-                        : b.isLocked
-                  }
-                : b
-            );
+            const nextOrdinal = prev.length + 1;
+            const newBox: ButtonBox = {
+              id: box_id,
+              name: `Button #${nextOrdinal}`,
+              color: getColorForBoxIndex(prev.length, selectedPaletteIdRef.current),
+              isLocked: status === BoxEventStatus.Locked,
+              lastEvent: status,
+              lastEventTime: time
+            };
+            return [...prev, newBox];
           }
+          return prev.map((box) =>
+            box.id === box_id
+              ? {
+                  ...box,
+                  isLocked:
+                    status === BoxEventStatus.Locked
+                      ? true
+                      : status === BoxEventStatus.Idle
+                      ? false
+                      : box.isLocked,
+                  lastEvent: status,
+                  lastEventTime: time
+                }
+              : box
+          );
         });
       });
 
-      const unlistenRx = await serialReceiver.onSerialRx((rawLine) => {
-        if (rawLine.startsWith("BOX_ID:")) {
-          const colorParts = rawLine.split(":");
-          if (colorParts.length === 4 && colorParts[0] === "BOX_ID" && colorParts[2] === "COLOR") {
-            const boxId = parseInt(colorParts[1], 10);
-            const rgb = colorParts[3].split(",");
+      const unlistenInfo = await serialReceiver.onSerialRx((rawLine: string) => {
+        if (rawLine.startsWith("STANDBY_COLOR_SAVED")) {
+          const parts = rawLine.split(":");
+          if (parts.length === 3) {
+            const boxId = parseInt(parts[1], 10);
+            const rgb = parts[2].split(",");
             if (rgb.length === 3) {
               const r = parseInt(rgb[0], 10);
               const g = parseInt(rgb[1], 10);
@@ -170,17 +153,12 @@ export function useButtonBox(language: Language = "ru") {
               setBoxes((prev) => {
                 const exists = prev.some((box) => box.id === boxId);
                 if (!exists) {
-                  const usedNames = new Set(prev.map((b) => b.name));
-                  const randomName = generateRandomButtonName(
-                    namingModeRef.current,
-                    langRef.current,
-                    usedNames
-                  );
+                  const nextOrdinal = prev.length + 1;
                   return [
                     ...prev,
                     {
                       id: boxId,
-                      name: randomName,
+                      name: `Button #${nextOrdinal}`,
                       color: hexColor,
                       isLocked: false,
                       lastEvent: BoxEventStatus.Idle,
@@ -201,122 +179,126 @@ export function useButtonBox(language: Language = "ru") {
 
       return () => {
         unlistenButton();
-        unlistenRx();
+        unlistenInfo();
         unlistenDisconnect();
       };
     };
 
-    const unsubscribe = setupListeners();
+    const cleanupPromise = setupListeners();
+
     return () => {
-      unsubscribe.then((unsub) => unsub());
+      cleanupPromise.then((cleanup) => cleanup && cleanup());
+      Object.values(resetTimersRef.current).forEach((timer) => clearTimeout(timer));
     };
   }, [loadHotkeys]);
 
   const handleColorChange = useCallback(async (boxId: number, hexColor: string) => {
-    setBoxes((prev) =>
-      prev.map((b) => (b.id === boxId ? { ...b, color: hexColor } : b))
-    );
-    await serialReceiver.setHexColor(boxId, hexColor);
-  }, []);
-
-  const reapplyStandbyColors = useCallback(async () => {
-    for (const box of boxes) {
-      if (box.color) {
-        await serialReceiver.setHexColor(box.id, box.color).catch(console.error);
-      }
-    }
-  }, [boxes]);
-
-  const toggleLock = useCallback(async (boxId: number) => {
-    let targetLocked = false;
-    setBoxes((prev) =>
-      prev.map((b) => {
-        if (b.id === boxId) {
-          targetLocked = !b.isLocked;
-          return { ...b, isLocked: targetLocked };
-        }
-        return b;
-      })
-    );
-
-    if (targetLocked) {
-      await serialReceiver.lockBox(boxId);
-    } else {
-      await serialReceiver.unlockBox(boxId);
-    }
-  }, []);
-
-  const saveHotkey = useCallback(async (boxId: number, hotkey: string) => {
     try {
-      await invoke("update_hotkey_map", { boxId, hotkey });
-      setHotkeys((prev) => ({ ...prev, [boxId]: hotkey }));
+      await serialReceiver.setHexColor(boxId, hexColor);
+      setBoxes((prev) =>
+        prev.map((box) => (box.id === boxId ? { ...box, color: hexColor } : box))
+      );
     } catch (e: any) {
-      console.error("Hotkey save failed:", e);
+      console.error(`Failed to set color for box ${boxId}:`, e);
     }
-  }, []);
-
-  const handleModeChange = useCallback(async (newMode: OperatingMode) => {
-    setMode(newMode);
-
-    Object.values(resetTimersRef.current).forEach((timer) => clearTimeout(timer));
-    resetTimersRef.current = {};
-
-    setBoxes((prev) => {
-      prev.forEach((box) => {
-        if (box.color) {
-          serialReceiver.setHexColor(box.id, box.color).catch(console.error);
-        }
-      });
-
-      return prev.map((box) => ({
-        ...box,
-        isLocked: false,
-        lastEvent: BoxEventStatus.Idle
-      }));
-    });
-
-    await serialReceiver.unlockAll().catch(console.error);
-  }, []);
-
-  const unregisterDevice = useCallback(async (boxId: number) => {
-    await serialReceiver.unregisterBox(boxId);
-    setBoxes((prev) => prev.filter((b) => b.id !== boxId));
   }, []);
 
   const selectPalette = useCallback(async (paletteId: string) => {
     setSelectedPaletteIdState(paletteId);
     localStorage.setItem("quest_hub_selected_palette", paletteId);
 
-    const palette = COLOR_PALETTES.find((p) => p.id === paletteId) || COLOR_PALETTES[0];
-    const paletteColors = palette.colors;
+    const palette = COLOR_PALETTES.find((p) => p.id === paletteId);
+    if (!palette) return;
 
-    setBoxes((prev) =>
-      prev.map((box, index) => {
-        const color = paletteId === "off" ? "#000000" : paletteColors[index % paletteColors.length];
+    setBoxes((prev) => {
+      const updated = prev.map((box, index) => {
+        const color = palette.colors[index % palette.colors.length];
+        serialReceiver.setHexColor(box.id, color).catch(console.error);
         return { ...box, color };
-      })
-    );
-
-    for (let i = 0; i < boxes.length; i++) {
-      const box = boxes[i];
-      const color = paletteId === "off" ? "#000000" : paletteColors[i % paletteColors.length];
-      await serialReceiver.setHexColor(box.id, color).catch(console.error);
-    }
-  }, [boxes]);
+      });
+      return updated;
+    });
+  }, []);
 
   const turnOffAllStandbyColors = useCallback(async () => {
-    await selectPalette("off");
-  }, [selectPalette]);
+    setSelectedPaletteIdState("off");
+    localStorage.setItem("quest_hub_selected_palette", "off");
+
+    setBoxes((prev) => {
+      const updated = prev.map((box) => {
+        serialReceiver.setHexColor(box.id, "#000000").catch(console.error);
+        return { ...box, color: "#000000" };
+      });
+      return updated;
+    });
+  }, []);
+
+  const reapplyStandbyColors = useCallback(async () => {
+    const savedPalette = localStorage.getItem("quest_hub_selected_palette");
+    if (savedPalette === "off") {
+      await turnOffAllStandbyColors();
+      return;
+    }
+    const paletteId = savedPalette || "neon";
+    await selectPalette(paletteId);
+  }, [selectPalette, turnOffAllStandbyColors]);
+
+  const toggleLock = useCallback(
+    async (boxId: number) => {
+      const box = boxes.find((b) => b.id === boxId);
+      if (!box) return;
+
+      const newLock = !box.isLocked;
+      try {
+        if (newLock) {
+          await serialReceiver.lockBox(boxId);
+        } else {
+          await serialReceiver.unlockBox(boxId);
+        }
+        setBoxes((prev) =>
+          prev.map((b) => (b.id === boxId ? { ...b, isLocked: newLock } : b))
+        );
+      } catch (e: any) {
+        console.error(`Failed to toggle lock for box ${boxId}:`, e);
+      }
+    },
+    [boxes]
+  );
+
+  const saveHotkey = useCallback(async (boxId: number, hotkey: string) => {
+    try {
+      await invoke("set_hotkey", { boxId, hotkey });
+      setHotkeys((prev) => ({ ...prev, [boxId]: hotkey }));
+    } catch (e: any) {
+      console.error("Failed to save hotkey:", e);
+    }
+  }, []);
+
+  const unregisterDevice = useCallback(async (boxId: number) => {
+    try {
+      await serialReceiver.unregisterBox(boxId);
+      setBoxes((prev) => prev.filter((b) => b.id !== boxId));
+    } catch (e: any) {
+      console.error(`Failed to unregister device ${boxId}:`, e);
+    }
+  }, []);
+
+  const handleModeChange = useCallback(
+    async (newMode: OperatingMode) => {
+      setMode(newMode);
+      if (newMode === OperatingMode.Simple) {
+        await reapplyStandbyColors();
+      }
+    },
+    [reapplyStandbyColors]
+  );
 
   const clearAllPressedStates = useCallback(async () => {
-    Object.values(resetTimersRef.current).forEach((timer) => clearTimeout(timer));
-    resetTimersRef.current = {};
-
     setBoxes((prev) =>
-      prev.map((b) => ({
-        ...b,
-        isLocked: false,
-        lastEvent: BoxEventStatus.Idle
+      prev.map((box) => ({
+        ...box,
+        lastEvent: BoxEventStatus.Idle,
+        isLocked: false
       }))
     );
     await serialReceiver.unlockAll().catch(console.error);
@@ -345,9 +327,6 @@ export function useButtonBox(language: Language = "ru") {
     mode,
     setMode,
     handleModeChange,
-    namingMode,
-    setNamingMode,
     renameBox,
-    regenerateButtonNames
   };
 }
