@@ -11,11 +11,29 @@ const getColorForBoxIndex = (index: number, paletteId: string | null): string =>
   return palette.colors[index % palette.colors.length];
 };
 
+const createMockBoxes = (count = 4, paletteId: string | null = "neon"): ButtonBox[] => {
+  return Array.from({ length: count }, (_, i) => ({
+    id: i + 1,
+    name: `Button #${i + 1}`,
+    color: getColorForBoxIndex(i, paletteId),
+    isLocked: false,
+    lastEvent: BoxEventStatus.Idle,
+    lastEventTime: new Date().toLocaleTimeString(),
+  }));
+};
+
 export function useButtonBox(
   language: Language = "ru",
-  onPhysicalPress?: (boxId: number) => boolean
+  onPhysicalPress?: (boxId: number) => boolean,
+  isTestMode?: boolean
 ) {
-  const [boxes, setBoxes] = useState<ButtonBox[]>([]);
+  const [boxes, setBoxes] = useState<ButtonBox[]>(() => {
+    if (isTestMode) {
+      const savedPalette = localStorage.getItem("quest_hub_selected_palette") || "neon";
+      return createMockBoxes(4, savedPalette === "off" ? null : savedPalette);
+    }
+    return [];
+  });
   const [hotkeys, setHotkeys] = useState<Record<number, string>>({});
   const [mode, setMode] = useState<OperatingMode>(OperatingMode.Simple);
 
@@ -23,6 +41,18 @@ export function useButtonBox(
     const saved = localStorage.getItem("quest_hub_selected_palette");
     return saved !== null ? (saved === "off" ? null : saved) : "neon";
   });
+
+  // Sync mock boxes when test mode is toggled
+  useEffect(() => {
+    if (isTestMode) {
+      setBoxes((prev) => {
+        if (prev.length === 0) {
+          return createMockBoxes(4, selectedPaletteId);
+        }
+        return prev;
+      });
+    }
+  }, [isTestMode, selectedPaletteId]);
 
   const selectedPaletteIdRef = useRef(selectedPaletteId);
   useEffect(() => {

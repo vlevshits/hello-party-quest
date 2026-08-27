@@ -51,9 +51,8 @@ export function ModeSelector({
       icon: Zap,
       color: "text-amber-400",
       selectedClass:
-        "border-amber-500/85 bg-amber-500/10 shadow-[0_0_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/40",
-      hoverClass:
-        "hover:border-amber-500/40 hover:bg-amber-500/5 hover:shadow-md hover:shadow-amber-500/5",
+        "border-amber-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(245,158,11,0.15)] ring-1 ring-amber-500/30",
+      iconBg: "bg-amber-500/10 border-amber-500/30",
     },
     {
       id: OperatingMode.FirstWin,
@@ -62,9 +61,8 @@ export function ModeSelector({
       icon: Trophy,
       color: "text-green-400",
       selectedClass:
-        "border-green-500/85 bg-green-500/10 shadow-[0_0_20px_rgba(34,197,94,0.2)] ring-1 ring-green-500/40",
-      hoverClass:
-        "hover:border-green-500/40 hover:bg-green-500/5 hover:shadow-md hover:shadow-green-500/5",
+        "border-green-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(34,197,94,0.15)] ring-1 ring-green-500/30",
+      iconBg: "bg-green-500/10 border-green-500/30",
     },
     {
       id: OperatingMode.PressAll,
@@ -73,9 +71,8 @@ export function ModeSelector({
       icon: ListTodo,
       color: "text-sky-400",
       selectedClass:
-        "border-sky-500/85 bg-sky-500/10 shadow-[0_0_20px_rgba(14,165,233,0.2)] ring-1 ring-sky-500/40",
-      hoverClass:
-        "hover:border-sky-500/40 hover:bg-sky-500/5 hover:shadow-md hover:shadow-sky-500/5",
+        "border-sky-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(14,165,233,0.15)] ring-1 ring-sky-500/30",
+      iconBg: "bg-sky-500/10 border-sky-500/30",
     },
     {
       id: OperatingMode.ColorMatch,
@@ -84,9 +81,8 @@ export function ModeSelector({
       icon: Palette,
       color: "text-pink-400",
       selectedClass:
-        "border-pink-500/85 bg-pink-500/10 shadow-[0_0_20px_rgba(236,72,153,0.2)] ring-1 ring-pink-500/40",
-      hoverClass:
-        "hover:border-pink-500/40 hover:bg-pink-500/5 hover:shadow-md hover:shadow-pink-500/5",
+        "border-pink-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(236,72,153,0.15)] ring-1 ring-pink-500/30",
+      iconBg: "bg-pink-500/10 border-pink-500/30",
     },
     {
       id: OperatingMode.Simon,
@@ -95,9 +91,8 @@ export function ModeSelector({
       icon: BrainCircuit,
       color: "text-violet-400",
       selectedClass:
-        "border-violet-500/85 bg-violet-500/10 shadow-[0_0_20px_rgba(139,92,246,0.2)] ring-1 ring-violet-500/40",
-      hoverClass:
-        "hover:border-violet-500/40 hover:bg-violet-500/5 hover:shadow-md hover:shadow-violet-500/5",
+        "border-violet-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(139,92,246,0.15)] ring-1 ring-violet-500/30",
+      iconBg: "bg-violet-500/10 border-violet-500/30",
     },
     {
       id: OperatingMode.HotPotato,
@@ -106,9 +101,8 @@ export function ModeSelector({
       icon: Flame,
       color: "text-orange-400",
       selectedClass:
-        "border-orange-500/85 bg-orange-500/10 shadow-[0_0_20px_rgba(249,115,22,0.2)] ring-1 ring-orange-500/40",
-      hoverClass:
-        "hover:border-orange-500/40 hover:bg-orange-500/5 hover:shadow-md hover:shadow-orange-500/5",
+        "border-orange-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(249,115,22,0.15)] ring-1 ring-orange-500/30",
+      iconBg: "bg-orange-500/10 border-orange-500/30",
     },
     {
       id: OperatingMode.FastestFinger,
@@ -117,9 +111,8 @@ export function ModeSelector({
       icon: Timer,
       color: "text-yellow-400",
       selectedClass:
-        "border-yellow-500/85 bg-yellow-500/10 shadow-[0_0_20px_rgba(234,179,8,0.2)] ring-1 ring-yellow-500/40",
-      hoverClass:
-        "hover:border-yellow-500/40 hover:bg-yellow-500/5 hover:shadow-md hover:shadow-yellow-500/5",
+        "border-yellow-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(234,179,8,0.15)] ring-1 ring-yellow-500/30",
+      iconBg: "bg-yellow-500/10 border-yellow-500/30",
     },
     {
       id: OperatingMode.WhackMole,
@@ -128,9 +121,8 @@ export function ModeSelector({
       icon: Target,
       color: "text-emerald-400",
       selectedClass:
-        "border-emerald-500/85 bg-emerald-500/10 shadow-[0_0_20px_rgba(16,185,129,0.2)] ring-1 ring-emerald-500/40",
-      hoverClass:
-        "hover:border-emerald-500/40 hover:bg-emerald-500/5 hover:shadow-md hover:shadow-emerald-500/5",
+        "border-emerald-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/30",
+      iconBg: "bg-emerald-500/10 border-emerald-500/30",
     },
     {
       id: OperatingMode.Elimination,
@@ -139,9 +131,8 @@ export function ModeSelector({
       icon: Swords,
       color: "text-red-400",
       selectedClass:
-        "border-red-500/85 bg-red-500/10 shadow-[0_0_20px_rgba(239,68,68,0.2)] ring-1 ring-red-500/40",
-      hoverClass:
-        "hover:border-red-500/40 hover:bg-red-500/5 hover:shadow-md hover:shadow-red-500/5",
+        "border-red-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(239,68,68,0.15)] ring-1 ring-red-500/30",
+      iconBg: "bg-red-500/10 border-red-500/30",
     },
     {
       id: OperatingMode.GuessMovie,
@@ -150,9 +141,8 @@ export function ModeSelector({
       icon: Film,
       color: "text-rose-400",
       selectedClass:
-        "border-rose-500/85 bg-rose-500/10 shadow-[0_0_20px_rgba(244,63,94,0.2)] ring-1 ring-rose-500/40",
-      hoverClass:
-        "hover:border-rose-500/40 hover:bg-rose-500/5 hover:shadow-md hover:shadow-rose-500/5",
+        "border-rose-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(244,63,94,0.15)] ring-1 ring-rose-500/30",
+      iconBg: "bg-rose-500/10 border-rose-500/30",
     },
     {
       id: OperatingMode.GuessPicture,
@@ -161,9 +151,8 @@ export function ModeSelector({
       icon: ImageIcon,
       color: "text-cyan-400",
       selectedClass:
-        "border-cyan-500/85 bg-cyan-500/10 shadow-[0_0_20px_rgba(6,182,212,0.2)] ring-1 ring-cyan-500/40",
-      hoverClass:
-        "hover:border-cyan-500/40 hover:bg-cyan-500/5 hover:shadow-md hover:shadow-cyan-500/5",
+        "border-cyan-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(6,182,212,0.15)] ring-1 ring-cyan-500/30",
+      iconBg: "bg-cyan-500/10 border-cyan-500/30",
     },
   ];
 
@@ -240,24 +229,28 @@ export function ModeSelector({
                   className={
                     isSelected
                       ? m.selectedClass
-                      : `bg-card/20 border-border/60 ${m.hoverClass}`
+                      : "bg-zinc-900/30 border-zinc-800/80 hover:border-zinc-700/80 hover:bg-zinc-800/40"
                   }
                 >
-                  <div className="flex items-start gap-2 w-full mb-2">
-                    <Icon
-                      className={`w-4 h-4 shrink-0 mt-0.5 transition-colors ${
-                        isSelected
-                          ? m.color
-                          : "text-muted-foreground group-hover:text-foreground"
-                      }`}
-                    />
-                    <span className="font-semibold text-xs text-foreground leading-snug break-words flex-1">
-                      {m.label}
-                    </span>
+                  <div className="flex flex-col w-full">
+                    <div className="flex items-center gap-2.5 w-full mb-1.5">
+                      <div
+                        className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
+                          isSelected
+                            ? m.iconBg
+                            : "bg-zinc-950/60 border-zinc-800 text-zinc-400"
+                        }`}
+                      >
+                        <Icon className={`w-3.5 h-3.5 ${isSelected ? m.color : "text-zinc-400"}`} />
+                      </div>
+                      <span className="font-bold text-xs text-zinc-100 leading-snug truncate flex-1">
+                        {m.label}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed font-sans line-clamp-2">
+                      {m.desc}
+                    </p>
                   </div>
-                  <p className="text-[10px] text-muted-foreground leading-normal font-sans">
-                    {m.desc}
-                  </p>
                 </BentoItem>
               );
             })}

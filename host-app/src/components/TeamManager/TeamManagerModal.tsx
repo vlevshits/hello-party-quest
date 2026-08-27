@@ -200,15 +200,15 @@ export function TeamManagerModal({
               </div>
 
               {/* Color Swatches */}
-              <div className="flex items-center gap-1 overflow-x-auto p-1 max-w-[260px]">
+              <div className="flex items-center gap-1.5 overflow-x-auto p-1 max-w-[240px] scrollbar-none">
                 {PRESET_TEAM_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setNewTeamColor(c)}
                     style={{ backgroundColor: c }}
-                    className={`w-6 h-6 rounded-full shrink-0 transition-transform cursor-pointer border ${
-                      newTeamColor === c ? "scale-125 border-white ring-2 ring-white/30" : "border-black/40 opacity-70 hover:opacity-100"
+                    className={`w-5 h-5 rounded-full shrink-0 transition-transform cursor-pointer border ${
+                      newTeamColor === c ? "scale-110 border-white ring-2 ring-white/40" : "border-black/40 opacity-70 hover:opacity-100"
                     }`}
                   />
                 ))}

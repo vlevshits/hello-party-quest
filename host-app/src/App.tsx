@@ -13,7 +13,7 @@ import { AccessibilityPermissionBanner } from "./components/AccessibilityPermiss
 import { Console } from "./components/Console";
 import { IpadToolbar } from "./components/IpadToolbar";
 import { TeamManagerModal } from "./components/TeamManager/TeamManagerModal";
-import { GameStateSync, OperatingMode, ButtonAssignmentMode } from "./modes/types";
+import { GameStateSync, OperatingMode, ButtonAssignmentMode, BoxEventStatus } from "./modes/types";
 import { getAssignmentMode } from "./modes/config";
 
 function App() {
@@ -21,6 +21,15 @@ function App() {
   const isProjector = params.get("view") === "projector";
 
   const { language, setLanguage, t } = useI18n();
+  const [isTestMode, setIsTestModeState] = useState<boolean>(() => {
+    return localStorage.getItem("quest_hub_test_mode") === "true";
+  });
+
+  const setIsTestMode = useCallback((val: boolean) => {
+    setIsTestModeState(val);
+    localStorage.setItem("quest_hub_test_mode", val ? "true" : "false");
+  }, []);
+
   const connection = useSerialConnection();
   const teamManager = useTeamManager();
 
@@ -31,7 +40,7 @@ function App() {
     [teamManager]
   );
 
-  const buttonBox = useButtonBox(language, handlePhysicalPress);
+  const buttonBox = useButtonBox(language, handlePhysicalPress, isTestMode);
 
   // Sync connected button boxes with team assignment manager
   useEffect(() => {
@@ -42,14 +51,6 @@ function App() {
   const [gameState, setGameState] = useState<GameStateSync>({});
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isTeamManagerOpen, setIsTeamManagerOpen] = useState<boolean>(false);
-  const [isTestMode, setIsTestModeState] = useState<boolean>(() => {
-    return localStorage.getItem("quest_hub_test_mode") === "true";
-  });
-
-  const setIsTestMode = useCallback((val: boolean) => {
-    setIsTestModeState(val);
-    localStorage.setItem("quest_hub_test_mode", val ? "true" : "false");
-  }, []);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen((prev) => !prev);
@@ -114,8 +115,32 @@ function App() {
   }, [isProjector, projectorZoom]);
 
   const handleEmulateClick = useCallback(async (boxId: number) => {
-    await serialReceiver.emulateButtonPress(boxId);
-  }, []);
+    try {
+      await serialReceiver.emulateButtonPress(boxId);
+    } catch (_) {
+      const handled = teamManager.handleBoxPressedForAssignment(boxId);
+      if (!handled) {
+        buttonBox.setBoxes((prev) =>
+          prev.map((b) =>
+            b.id === boxId
+              ? { ...b, lastEvent: BoxEventStatus.Pressed, lastEventTime: new Date().toLocaleTimeString() }
+              : b
+          )
+        );
+        if (buttonBox.mode === OperatingMode.Simple) {
+          setTimeout(() => {
+            buttonBox.setBoxes((prev) =>
+              prev.map((b) =>
+                b.id === boxId && b.lastEvent === BoxEventStatus.Pressed
+                  ? { ...b, lastEvent: BoxEventStatus.Idle }
+                  : b
+              )
+            );
+          }, 1000);
+        }
+      }
+    }
+  }, [teamManager, buttonBox]);
 
   const assignmentMode = useMemo(() => {
     return getAssignmentMode(buttonBox.mode, teamManager.gameFormat);

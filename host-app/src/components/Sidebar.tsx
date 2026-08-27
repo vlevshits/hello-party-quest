@@ -66,7 +66,7 @@ export function Sidebar({
   onOpenTeamManager = () => {},
 }: SidebarProps) {
   return (
-    <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar transition-all duration-300">
+    <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 pb-24 gap-5 custom-scrollbar transition-all duration-300">
       <SidebarPortSection
         connectionMode={connectionMode}
         setConnectionMode={setConnectionMode}

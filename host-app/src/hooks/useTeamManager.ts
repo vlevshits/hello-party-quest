@@ -173,20 +173,14 @@ export function useTeamManager(): TeamManagerHook {
 
   // Turn navigation
   const nextTeamTurn = useCallback(() => {
-    setSessionTeamsState((teams) => {
-      if (teams.length === 0) return teams;
-      setActiveTeamTurnIndex((prev) => (prev + 1) % teams.length);
-      return teams;
-    });
-  }, []);
+    if (sessionTeams.length === 0) return;
+    setActiveTeamTurnIndex((prev) => (prev + 1) % sessionTeams.length);
+  }, [sessionTeams.length]);
 
   const prevTeamTurn = useCallback(() => {
-    setSessionTeamsState((teams) => {
-      if (teams.length === 0) return teams;
-      setActiveTeamTurnIndex((prev) => (prev - 1 + teams.length) % teams.length);
-      return teams;
-    });
-  }, []);
+    if (sessionTeams.length === 0) return;
+    setActiveTeamTurnIndex((prev) => (prev - 1 + sessionTeams.length) % sessionTeams.length);
+  }, [sessionTeams.length]);
 
   const setTeamTurnById = useCallback(
     (teamId: string) => {

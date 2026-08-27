@@ -46,20 +46,20 @@ export function QuickAssignmentToolbar({
   };
 
   return (
-    <div className="mb-4 bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-md rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-lg transition-all duration-300">
+    <div className="mb-4 bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-md rounded-2xl p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 shadow-lg transition-all duration-300">
       {/* Left: Title & Assignment Summary */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-8 h-8 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
           <Radio className="w-4 h-4 animate-pulse" />
         </div>
         <div className="flex flex-col min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-zinc-200">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-bold text-zinc-200 shrink-0">
               {t("quickAssignment")}
             </span>
             <Badge
               variant="outline"
-              className={`text-[10px] py-0 px-2 font-mono ${
+              className={`text-[10px] py-0 px-2 font-mono shrink-0 ${
                 isAllAssigned
                   ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                   : assignedCount > 0
@@ -71,14 +71,14 @@ export function QuickAssignmentToolbar({
               {assignedCount} / {boxes.length}
             </Badge>
           </div>
-          <span className="text-[11px] text-zinc-500 truncate font-sans">
+          <span className="text-[11px] text-zinc-400 truncate font-sans">
             {t("autoAssignDesc")}
           </span>
         </div>
       </div>
 
       {/* Right: Actions */}
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2">
         {/* Buzz-to-Assign Active Mode Banner */}
         {buzzToAssignTeamId && activeBuzzTeam ? (
           <div className="flex items-center gap-2 bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-1.5 animate-pulse">
@@ -110,7 +110,7 @@ export function QuickAssignmentToolbar({
                 <select
                   value={selectedBuzzTeamId}
                   onChange={(e) => setSelectedBuzzTeamId(e.target.value)}
-                  className="h-7 text-[11px] font-semibold bg-zinc-900 border-none text-zinc-200 rounded-lg px-2 focus:ring-1 focus:ring-sky-500 cursor-pointer max-w-[130px] truncate"
+                  className="h-7 text-[11px] font-semibold bg-zinc-900 border-none text-zinc-200 rounded-lg px-2 focus:ring-1 focus:ring-sky-500 cursor-pointer min-w-[130px] max-w-[200px] truncate"
                 >
                   {sessionTeams.map((team) => (
                     <option key={team.id} value={team.id}>

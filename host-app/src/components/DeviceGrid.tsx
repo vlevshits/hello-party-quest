@@ -85,7 +85,7 @@ export function DeviceGrid({
   const isSharedRotationMode = assignmentMode === ButtonAssignmentMode.SharedTeamRotation;
 
   return (
-    <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto p-6 md:p-8 custom-scrollbar">
+    <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto p-5 md:p-8 pb-28 md:pb-32 custom-scrollbar">
       {/* Operating Modes Section Header */}
       <div className="mb-4">
         <h2 className="text-xl font-bold text-zinc-100 tracking-tight">
@@ -102,6 +102,19 @@ export function DeviceGrid({
         handleModeChange={onModeChange}
         isGameActive={isGameActive}
         t={t}
+      />
+
+      {/* Round Control Center */}
+      <RoundControlCenter
+        mode={mode}
+        boxes={boxes}
+        t={t}
+        language={language}
+        onRoundActiveChange={setIsGameActive}
+        onGameStateChange={onGameStateChange}
+        onResetPressed={onResetPressed}
+        teamManager={teamManager}
+        assignmentMode={assignmentMode}
       />
 
       {/* Shared Rotation Team Turn Banner */}
@@ -121,19 +134,6 @@ export function DeviceGrid({
           t={t}
         />
       )}
-
-      {/* Round Control Center */}
-      <RoundControlCenter
-        mode={mode}
-        boxes={boxes}
-        t={t}
-        language={language}
-        onRoundActiveChange={setIsGameActive}
-        onGameStateChange={onGameStateChange}
-        onResetPressed={onResetPressed}
-        teamManager={teamManager}
-        assignmentMode={assignmentMode}
-      />
 
       {/* Devices Section Header */}
       <div className="flex justify-between items-center mb-4 mt-2">
