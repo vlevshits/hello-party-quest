@@ -146,4 +146,11 @@ export interface GameStateSync {
   elimWinnerId?: number | null;
   guessMovieState?: GameState;
   guessPictureState?: GuessPictureGameState;
+  colorMatchCurrentRound?: number;
+  colorMatchRoundsLimit?: number;
+  colorMatchScore?: number;
+  colorMatchMisses?: number;
+  colorMatchAutoDelay?: number;
+  projectorTitle?: string;
+  projectorBgImage?: string | null;
 }

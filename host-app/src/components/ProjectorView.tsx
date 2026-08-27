@@ -20,6 +20,8 @@ interface ProjectorViewProps {
   language: "en" | "ru";
   t: (key: any) => string;
   isConnected: boolean;
+  projectorTitle?: string;
+  projectorBgImage?: string | null;
   roundStatus?: RoundStatus;
   winnerId?: number | null;
   timers?: Record<number, number>;
@@ -44,6 +46,10 @@ interface ProjectorViewProps {
   elimEliminatedIds?: number[];
   elimRound?: number;
   elimWinnerId?: number | null;
+  colorMatchCurrentRound?: number;
+  colorMatchRoundsLimit?: number;
+  colorMatchScore?: number;
+  colorMatchMisses?: number;
   guessMovieState?: GameStateSync["guessMovieState"];
   guessPictureState?: GameStateSync["guessPictureState"];
 }
@@ -55,6 +61,8 @@ export function ProjectorView(props: ProjectorViewProps) {
     language,
     t,
     isConnected,
+    projectorTitle = "QUEST SPECTATOR",
+    projectorBgImage = null,
     roundStatus = RoundStatus.Idle,
     winnerId = null,
     timers = {},
@@ -79,6 +87,10 @@ export function ProjectorView(props: ProjectorViewProps) {
     elimEliminatedIds = [],
     elimRound = 0,
     elimWinnerId = null,
+    colorMatchCurrentRound = 0,
+    colorMatchRoundsLimit = 5,
+    colorMatchScore = 0,
+    colorMatchMisses = 0,
     guessMovieState,
     guessPictureState
   } = props;
@@ -90,16 +102,23 @@ export function ProjectorView(props: ProjectorViewProps) {
         paddingBottom: "max(2rem, env(safe-area-inset-bottom, 0px))",
         paddingLeft: "max(2rem, env(safe-area-inset-left, 0px))",
         paddingRight: "max(2rem, env(safe-area-inset-right, 0px))",
+        backgroundImage: projectorBgImage ? `url(${projectorBgImage})` : undefined,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
       }}
       className="min-h-screen w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between relative overflow-hidden select-none"
     >
-      {/* Background ambient glow effect */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -top-[40%] -left-[20%] w-[80%] h-[80%] rounded-full bg-indigo-500/5 blur-[120px]" />
-        <div className="absolute -bottom-[30%] -right-[10%] w-[60%] h-[70%] rounded-full bg-sky-500/5 blur-[120px]" />
-      </div>
+      {/* Background overlay if custom background image is set, or ambient glows if default */}
+      {projectorBgImage ? (
+        <div className="absolute inset-0 bg-zinc-950/80 backdrop-blur-sm pointer-events-none" />
+      ) : (
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          <div className="absolute -top-[40%] -left-[20%] w-[80%] h-[80%] rounded-full bg-indigo-500/5 blur-[120px]" />
+          <div className="absolute -bottom-[30%] -right-[10%] w-[60%] h-[70%] rounded-full bg-sky-500/5 blur-[120px]" />
+        </div>
+      )}
 
-      <ProjectorHeader mode={mode} t={t} />
+      <ProjectorHeader mode={mode} t={t} projectorTitle={projectorTitle} />
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col justify-center items-center relative z-10 py-6">
@@ -146,6 +165,10 @@ export function ProjectorView(props: ProjectorViewProps) {
                 boxes={boxes}
                 language={language}
                 t={t}
+                currentRound={colorMatchCurrentRound}
+                roundsLimit={colorMatchRoundsLimit}
+                score={colorMatchScore}
+                misses={colorMatchMisses}
               />
             )}
             {mode === OperatingMode.Simon && (

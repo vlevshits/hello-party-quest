@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle, Target } from "lucide-react";
+import { CheckCircle2, XCircle, Target, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
 
 interface ColorMatchPresenterViewProps {
@@ -9,6 +9,10 @@ interface ColorMatchPresenterViewProps {
   boxes: ButtonBox[];
   language: "en" | "ru";
   t: (key: any) => string;
+  currentRound?: number;
+  roundsLimit?: number;
+  score?: number;
+  misses?: number;
 }
 
 function getColorName(hex: string, lang: "en" | "ru"): string {
@@ -35,14 +39,54 @@ export function ColorMatchPresenterView({
   boxes,
   language,
   t,
+  currentRound = 0,
+  roundsLimit = 5,
+  score = 0,
+  misses = 0,
 }: ColorMatchPresenterViewProps) {
   const targetBox = boxes.find((b) => b.id === targetBoxId);
   const targetColorHex = targetBoxId !== null ? (boxColors[targetBoxId] || targetBox?.color || "#FF0000") : null;
+
+  const isGameCompleted = roundStatus === RoundStatus.Finished && currentRound >= roundsLimit;
+
+  if (isGameCompleted) {
+    return (
+      <div className="flex flex-col items-center animate-in zoom-in duration-300">
+        <div className="w-28 h-28 rounded-full flex items-center justify-center border-4 border-pink-500/40 shadow-2xl mb-6 bg-pink-500/20 shadow-pink-500/30">
+          <Trophy className="w-14 h-14 text-pink-400 animate-bounce" />
+        </div>
+        <h1 className="text-4xl md:text-6xl font-black tracking-wide uppercase text-pink-400">
+          {t("gameCompleted")}
+        </h1>
+        <div className="mt-6 flex items-center gap-6 bg-zinc-900/80 border border-zinc-800 px-6 py-4 rounded-2xl">
+          <div className="flex flex-col items-center">
+            <span className="text-[10px] uppercase font-mono text-zinc-500">{t("rounds")}</span>
+            <span className="text-2xl font-black font-mono text-zinc-100">{currentRound} / {roundsLimit}</span>
+          </div>
+          <div className="w-px h-8 bg-zinc-800" />
+          <div className="flex flex-col items-center">
+            <span className="text-[10px] uppercase font-mono text-zinc-500">{t("score")}</span>
+            <span className="text-2xl font-black font-mono text-emerald-400">{score}</span>
+          </div>
+          <div className="w-px h-8 bg-zinc-800" />
+          <div className="flex flex-col items-center">
+            <span className="text-[10px] uppercase font-mono text-zinc-500">{t("misses")}</span>
+            <span className="text-2xl font-black font-mono text-red-400">{misses}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (roundStatus === RoundStatus.Finished) {
     const success = roundResult === "SUCCESS";
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">
+        {currentRound > 0 && (
+          <span className="text-xs font-mono font-bold text-pink-400 bg-pink-500/10 px-3 py-1 rounded-full border border-pink-500/20 mb-4 uppercase tracking-widest">
+            {t("rounds")} {currentRound} / {roundsLimit}
+          </span>
+        )}
         <div
           className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${
             success ? "bg-emerald-500 shadow-emerald-500/20" : "bg-red-500 shadow-red-500/20"
@@ -67,6 +111,11 @@ export function ColorMatchPresenterView({
   if (roundStatus === RoundStatus.Active && targetColorHex) {
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">
+        {currentRound > 0 && (
+          <span className="text-xs font-mono font-bold text-pink-400 bg-pink-500/10 px-3 py-1 rounded-full border border-pink-500/20 mb-6 uppercase tracking-widest">
+            {t("rounds")} {currentRound} / {roundsLimit}
+          </span>
+        )}
         <div
           style={{
             backgroundColor: targetColorHex,
@@ -87,8 +136,8 @@ export function ColorMatchPresenterView({
 
   return (
     <div className="flex flex-col items-center">
-      <div className="w-24 h-24 rounded-full bg-amber-500/10 border-2 border-amber-500/30 flex items-center justify-center mb-6 animate-pulse">
-        <Target className="w-10 h-10 text-amber-500" />
+      <div className="w-24 h-24 rounded-full bg-pink-500/10 border-2 border-pink-500/30 flex items-center justify-center mb-6 animate-pulse">
+        <Target className="w-10 h-10 text-pink-400" />
       </div>
       <h2 className="text-2xl font-black text-zinc-300 uppercase tracking-widest text-center">
         {t("projectorWaiting")}

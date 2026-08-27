@@ -17,6 +17,10 @@ export interface ProjectorSyncState {
   setLanguage?: (language: Language) => void;
   projectorZoom?: number;
   setProjectorZoom?: (zoom: number) => void;
+  projectorTitle?: string;
+  setProjectorTitle?: (title: string) => void;
+  projectorBgImage?: string | null;
+  setProjectorBgImage?: (bg: string | null) => void;
 }
 
 // WebKit interface augmentation for iOS native bridge
@@ -54,7 +58,11 @@ export function useProjectorSync(
     language,
     setLanguage,
     projectorZoom,
-    setProjectorZoom
+    setProjectorZoom,
+    projectorTitle,
+    setProjectorTitle,
+    projectorBgImage,
+    setProjectorBgImage
   } = hubState;
 
   // Projector Receiver Mode: Listen for incoming STATE_SYNC and request initial state
@@ -72,6 +80,8 @@ export function useProjectorSync(
           if (s.gameState !== undefined && setGameState) setGameState(s.gameState);
           if (s.language !== undefined && setLanguage) setLanguage(s.language);
           if (s.projectorZoom !== undefined && setProjectorZoom) setProjectorZoom(s.projectorZoom);
+          if (s.projectorTitle !== undefined && setProjectorTitle) setProjectorTitle(s.projectorTitle);
+          if (s.projectorBgImage !== undefined && setProjectorBgImage) setProjectorBgImage(s.projectorBgImage);
         }
       }
     };
@@ -98,7 +108,7 @@ export function useProjectorSync(
       channel.close();
       window.removeEventListener("message", handleWindowMessage);
     };
-  }, [isProjector, setMode, setBoxes, setIsConnected, setIsConnecting, setGameState, setLanguage, setProjectorZoom]);
+  }, [isProjector, setMode, setBoxes, setIsConnected, setIsConnecting, setGameState, setLanguage, setProjectorZoom, setProjectorTitle, setProjectorBgImage]);
 
   // Host Broadcaster Mode: Send STATE_SYNC to projector windows
   useEffect(() => {
@@ -114,7 +124,9 @@ export function useProjectorSync(
         isConnecting,
         gameState,
         language,
-        projectorZoom
+        projectorZoom,
+        projectorTitle,
+        projectorBgImage
       };
       window.__PROJECTOR_LAST_STATE__ = payload;
 
@@ -141,5 +153,5 @@ export function useProjectorSync(
     return () => {
       channel.close();
     };
-  }, [isProjector, mode, boxes, isConnected, isConnecting, gameState, language, projectorZoom]);
+  }, [isProjector, mode, boxes, isConnected, isConnecting, gameState, language, projectorZoom, projectorTitle, projectorBgImage]);
 }

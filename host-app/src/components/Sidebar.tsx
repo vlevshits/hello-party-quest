@@ -31,6 +31,10 @@ interface SidebarProps {
   onRegenerateNames?: () => void;
   projectorZoom?: number;
   onProjectorZoomChange?: (zoom: number) => void;
+  projectorTitle?: string;
+  onProjectorTitleChange?: (title: string) => void;
+  projectorBgImage?: string | null;
+  onProjectorBgImageChange?: (bg: string | null) => void;
 }
 
 export function Sidebar({
@@ -58,6 +62,10 @@ export function Sidebar({
   onRegenerateNames = () => {},
   projectorZoom = 2,
   onProjectorZoomChange = () => {},
+  projectorTitle = "QUEST SPECTATOR",
+  onProjectorTitleChange = () => {},
+  projectorBgImage = null,
+  onProjectorBgImageChange = () => {},
 }: SidebarProps) {
   return (
     <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar transition-all duration-300">
@@ -78,6 +86,10 @@ export function Sidebar({
         t={t}
         projectorZoom={projectorZoom}
         onProjectorZoomChange={onProjectorZoomChange}
+        projectorTitle={projectorTitle}
+        onProjectorTitleChange={onProjectorTitleChange}
+        projectorBgImage={projectorBgImage}
+        onProjectorBgImageChange={onProjectorBgImageChange}
       />
 
       <hr className="border-zinc-800" />

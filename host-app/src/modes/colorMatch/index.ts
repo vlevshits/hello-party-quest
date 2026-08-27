@@ -27,6 +27,13 @@ export interface ColorMatchModeState {
   boxColors: Record<number, string>;
   roundResult: RoundResultType;
   setRoundResult: (result: RoundResultType) => void;
+  roundsLimit: number;
+  setRoundsLimit: (n: number) => void;
+  autoNextDelay: number;
+  setAutoNextDelay: (n: number) => void;
+  currentRound: number;
+  score: number;
+  misses: number;
   startRound: () => Promise<void>;
   nextRound: () => Promise<void>;
   successRound: () => Promise<void>;
@@ -40,6 +47,13 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   const [targetBoxId, setTargetBoxId] = useState<number | null>(null);
   const [boxColors, setBoxColors] = useState<Record<number, string>>({});
   const [roundResult, setRoundResult] = useState<RoundResultType>(null);
+  const [roundsLimit, setRoundsLimit] = useState<number>(5);
+  const [autoNextDelay, setAutoNextDelay] = useState<number>(1.5);
+  const [currentRound, setCurrentRound] = useState<number>(0);
+  const [score, setScore] = useState<number>(0);
+  const [misses, setMisses] = useState<number>(0);
+
+  const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const boxesRef = useRef(boxes);
   useEffect(() => {
@@ -50,6 +64,33 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   useEffect(() => {
     targetBoxIdRef.current = targetBoxId;
   }, [targetBoxId]);
+
+  const roundsLimitRef = useRef(roundsLimit);
+  useEffect(() => {
+    roundsLimitRef.current = roundsLimit;
+  }, [roundsLimit]);
+
+  const autoNextDelayRef = useRef(autoNextDelay);
+  useEffect(() => {
+    autoNextDelayRef.current = autoNextDelay;
+  }, [autoNextDelay]);
+
+  const currentRoundRef = useRef(currentRound);
+  useEffect(() => {
+    currentRoundRef.current = currentRound;
+  }, [currentRound]);
+
+  const roundStatusRef = useRef(roundStatus);
+  useEffect(() => {
+    roundStatusRef.current = roundStatus;
+  }, [roundStatus]);
+
+  const clearAutoTimer = useCallback(() => {
+    if (autoNextTimerRef.current) {
+      clearTimeout(autoNextTimerRef.current);
+      autoNextTimerRef.current = null;
+    }
+  }, []);
 
   const assignPaletteAndPickTarget = useCallback(async () => {
     const list = boxesRef.current;
@@ -77,16 +118,36 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   }, []);
 
   const startRound = useCallback(async () => {
+    clearAutoTimer();
+    setScore(0);
+    setMisses(0);
+    setCurrentRound(1);
     await assignPaletteAndPickTarget();
     setWinnerId(null);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Active);
     await serialReceiver.unlockAll().catch(console.error);
-  }, [assignPaletteAndPickTarget]);
+  }, [assignPaletteAndPickTarget, clearAutoTimer]);
+
+  const proceedToNextRound = useCallback(async () => {
+    clearAutoTimer();
+    const nextRoundIndex = currentRoundRef.current + 1;
+    if (nextRoundIndex > roundsLimitRef.current) {
+      setRoundStatus(RoundStatus.Finished);
+      return;
+    }
+
+    setCurrentRound(nextRoundIndex);
+    setWinnerId(null);
+    setRoundResult(null);
+    await assignPaletteAndPickTarget();
+    setRoundStatus(RoundStatus.Active);
+    await serialReceiver.unlockAll().catch(console.error);
+  }, [assignPaletteAndPickTarget, clearAutoTimer]);
 
   const nextRound = useCallback(async () => {
-    await startRound();
-  }, [startRound]);
+    await proceedToNextRound();
+  }, [proceedToNextRound]);
 
   const successRound = useCallback(async () => {
     setRoundStatus(RoundStatus.Finished);
@@ -95,17 +156,23 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   }, []);
 
   const skipRound = useCallback(async () => {
-    await assignPaletteAndPickTarget();
-    setWinnerId(null);
-    setRoundResult(null);
-    await serialReceiver.unlockAll().catch(console.error);
-  }, [assignPaletteAndPickTarget]);
+    clearAutoTimer();
+    if (currentRoundRef.current >= roundsLimitRef.current) {
+      setRoundStatus(RoundStatus.Finished);
+    } else {
+      await proceedToNextRound();
+    }
+  }, [clearAutoTimer, proceedToNextRound]);
 
   const resetRound = useCallback(async () => {
+    clearAutoTimer();
     setTargetBoxId(null);
     setRoundResult(null);
     setWinnerId(null);
     setBoxColors({});
+    setCurrentRound(0);
+    setScore(0);
+    setMisses(0);
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
     for (const b of boxesRef.current) {
@@ -113,32 +180,46 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
         await serialReceiver.setHexColor(b.id, b.color).catch(console.error);
       }
     }
-  }, []);
+  }, [clearAutoTimer]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     serialReceiver.onButtonEvent((payload) => {
       if (payload.status === BoxEventStatus.Pressed) {
-        setRoundStatus((prevStatus) => {
-          if (prevStatus === RoundStatus.Active) {
-            const target = targetBoxIdRef.current;
-            const isCorrect = target !== null && payload.box_id === target;
-            setWinnerId(payload.box_id);
-            setRoundResult(isCorrect ? RoundResult.Success : RoundResult.Failed);
-            serialReceiver.lockAll().catch(console.error);
-            return RoundStatus.Finished;
+        if (roundStatusRef.current === RoundStatus.Active) {
+          const target = targetBoxIdRef.current;
+          const isCorrect = target !== null && payload.box_id === target;
+          setWinnerId(payload.box_id);
+          setRoundResult(isCorrect ? RoundResult.Success : RoundResult.Failed);
+
+          if (isCorrect) {
+            setScore((prev) => prev + 1);
+          } else {
+            setMisses((prev) => prev + 1);
           }
-          return prevStatus;
-        });
+
+          serialReceiver.lockAll().catch(console.error);
+
+          const isFinalRound = currentRoundRef.current >= roundsLimitRef.current;
+          setRoundStatus(RoundStatus.Finished);
+
+          if (!isFinalRound) {
+            clearAutoTimer();
+            autoNextTimerRef.current = setTimeout(() => {
+              proceedToNextRound();
+            }, autoNextDelayRef.current * 1000);
+          }
+        }
       }
     }).then((unsub) => {
       unlisten = unsub;
     });
 
     return () => {
+      clearAutoTimer();
       if (unlisten) unlisten();
     };
-  }, []);
+  }, [clearAutoTimer, proceedToNextRound]);
 
   return {
     mode: OperatingMode.ColorMatch,
@@ -150,6 +231,13 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
     boxColors,
     roundResult,
     setRoundResult,
+    roundsLimit,
+    setRoundsLimit,
+    autoNextDelay,
+    setAutoNextDelay,
+    currentRound,
+    score,
+    misses,
     startRound,
     nextRound,
     successRound,

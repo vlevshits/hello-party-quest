@@ -59,6 +59,28 @@ function App() {
     localStorage.setItem("quest_hub_projector_zoom", val.toString());
   }, []);
 
+  const [projectorTitle, setProjectorTitleState] = useState<string>(() => {
+    return localStorage.getItem("quest_hub_projector_title") || "QUEST SPECTATOR";
+  });
+
+  const setProjectorTitle = useCallback((val: string) => {
+    setProjectorTitleState(val);
+    localStorage.setItem("quest_hub_projector_title", val);
+  }, []);
+
+  const [projectorBgImage, setProjectorBgImageState] = useState<string | null>(() => {
+    return localStorage.getItem("quest_hub_projector_bg") || null;
+  });
+
+  const setProjectorBgImage = useCallback((val: string | null) => {
+    setProjectorBgImageState(val);
+    if (val) {
+      localStorage.setItem("quest_hub_projector_bg", val);
+    } else {
+      localStorage.removeItem("quest_hub_projector_bg");
+    }
+  }, []);
+
   // Apply zoom scaling on root documentElement when in projector mode
   useEffect(() => {
     if (isProjector) {
@@ -90,7 +112,11 @@ function App() {
     language,
     setLanguage,
     projectorZoom,
-    setProjectorZoom
+    setProjectorZoom,
+    projectorTitle,
+    setProjectorTitle,
+    projectorBgImage,
+    setProjectorBgImage
   });
 
   const handleGameStateChange = useCallback((newState: GameStateSync) => {
@@ -110,6 +136,8 @@ function App() {
         language={language}
         t={t}
         isConnected={connection.isConnected}
+        projectorTitle={projectorTitle}
+        projectorBgImage={projectorBgImage}
         {...gameState}
       />
     );
@@ -171,6 +199,10 @@ function App() {
             onRegenerateNames={() => buttonBox.regenerateButtonNames()}
             projectorZoom={projectorZoom}
             onProjectorZoomChange={setProjectorZoom}
+            projectorTitle={projectorTitle}
+            onProjectorTitleChange={setProjectorTitle}
+            projectorBgImage={projectorBgImage}
+            onProjectorBgImageChange={setProjectorBgImage}
           />
         </div>
 

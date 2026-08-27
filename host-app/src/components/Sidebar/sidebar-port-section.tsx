@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
-import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu, Minus, Plus } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu, Minus, Plus, Trash2, Upload } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "../ui/button/button";
+import { Input } from "../ui/input/input";
 import { Select } from "../ui/input/select";
 import { StatusBadge } from "../ui/display/status-badge";
 import { Language } from "../../hooks/useI18n";
 import { ConnectionMode, BleDeviceInfo } from "../../services/serialReceiver";
+import { optimizeImageFile } from "../../lib/imageOptimizer";
 
 interface SidebarPortSectionProps {
   connectionMode: ConnectionMode;
@@ -24,6 +26,10 @@ interface SidebarPortSectionProps {
   t: (key: any) => string;
   projectorZoom?: number;
   onProjectorZoomChange?: (zoom: number) => void;
+  projectorTitle?: string;
+  onProjectorTitleChange?: (title: string) => void;
+  projectorBgImage?: string | null;
+  onProjectorBgImageChange?: (bg: string | null) => void;
 }
 
 const isIosDevice = () => {
@@ -50,10 +56,16 @@ export function SidebarPortSection({
   t,
   projectorZoom = 2,
   onProjectorZoomChange = () => {},
+  projectorTitle = "QUEST SPECTATOR",
+  onProjectorTitleChange = () => {},
+  projectorBgImage = null,
+  onProjectorBgImageChange = () => {},
 }: SidebarPortSectionProps) {
   const [secondsSinceLastPing, setSecondsSinceLastPing] = useState<number | null>(null);
   const [hasExternalDisplay, setHasExternalDisplay] = useState<boolean>(false);
   const [isIos, setIsIos] = useState<boolean>(false);
+  const [isUploadingBg, setIsUploadingBg] = useState<boolean>(false);
+  const bgFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setIsIos(isIosDevice());
@@ -103,6 +115,23 @@ export function SidebarPortSection({
       await invoke("open_projector_window");
     } catch (e) {
       console.error("Failed to open projector window:", e);
+    }
+  };
+
+  const handleBgFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingBg(true);
+    try {
+      const optimizedUrl = await optimizeImageFile(file, 1920, 0.85);
+      onProjectorBgImageChange(optimizedUrl);
+    } catch (err) {
+      console.error("Failed to optimize background image:", err);
+    } finally {
+      setIsUploadingBg(false);
+      if (bgFileInputRef.current) {
+        bgFileInputRef.current.value = "";
+      }
     }
   };
 
@@ -218,8 +247,8 @@ export function SidebarPortSection({
         />
       </div>
 
-      {/* Projector Window & Zoom Controls */}
-      <div className="flex flex-col gap-2 mt-2 pt-2.5 border-t border-zinc-900">
+      {/* Projector Window & Settings Controls */}
+      <div className="flex flex-col gap-3 mt-2 pt-3 border-t border-zinc-900">
         <Button
           variant="secondary"
           onClick={handleOpenProjector}
@@ -231,7 +260,7 @@ export function SidebarPortSection({
           {t("openProjector")}
         </Button>
 
-        {/* Stepper Zoom Controls on next line */}
+        {/* Stepper Zoom Controls */}
         <div className="flex items-center justify-between bg-zinc-900/60 border border-zinc-800/80 rounded-xl px-3 py-1.5 shadow-sm">
           <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
             {t("projectorZoom")}
@@ -262,6 +291,65 @@ export function SidebarPortSection({
               <Plus className="w-3.5 h-3.5" />
             </button>
           </div>
+        </div>
+
+        {/* Projector Title Input */}
+        <Input
+          label={t("projectorTitleSetting")}
+          value={projectorTitle}
+          onChange={(e) => onProjectorTitleChange(e.target.value)}
+          placeholder={t("projectorTitlePlaceholder")}
+          className="font-mono"
+        />
+
+        {/* Projector Background Image Customization */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans">
+            {t("projectorBgImage")}
+          </label>
+          <input
+            type="file"
+            ref={bgFileInputRef}
+            accept="image/*"
+            className="hidden"
+            onChange={handleBgFileSelect}
+          />
+
+          {projectorBgImage ? (
+            <div className="flex items-center gap-2 p-2 bg-zinc-950 border border-zinc-800 rounded-xl">
+              <div
+                className="w-10 h-10 rounded-lg bg-cover bg-center border border-zinc-700 shrink-0"
+                style={{ backgroundImage: `url(${projectorBgImage})` }}
+              />
+              <div className="flex-1 min-w-0">
+                <span className="text-[11px] text-zinc-300 truncate block font-mono">
+                  {t("projectorBgImage")}
+                </span>
+                <span className="text-[9px] text-emerald-400 font-mono">
+                  {t("statusSuccess")}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onProjectorBgImageChange(null)}
+                className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800/80 rounded-lg transition-colors cursor-pointer"
+                title={t("removeBgImage")}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => bgFileInputRef.current?.click()}
+              disabled={isUploadingBg}
+              className="w-full text-xs"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {isUploadingBg ? t("waiting") : t("uploadBgImage")}
+            </Button>
+          )}
         </div>
 
         {isIos && !hasExternalDisplay && (
