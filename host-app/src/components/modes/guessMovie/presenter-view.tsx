@@ -146,7 +146,7 @@ export function GuessMoviePresenterView({
         <div className="w-full bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-xl rounded-3xl p-6 md:p-8 flex flex-col items-center text-center gap-5 shadow-2xl shadow-rose-950/20 max-w-4xl mx-auto">
           <div className="flex flex-col items-center max-w-2xl w-full">
             {movieCategory && (
-              <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest font-sans mb-1.5 flex items-center gap-1.5 shrink-0">
+              <span className="text-xs font-bold text-rose-400 uppercase tracking-widest font-sans mb-1.5 flex items-center gap-1.5 shrink-0">
                 <Sparkles className="w-3.5 h-3.5" />
                 {movieCategory}
               </span>
@@ -197,7 +197,7 @@ export function GuessMoviePresenterView({
                 <span className="text-2xl font-black font-mono text-rose-400">
                   {team.score}
                 </span>
-                <span className="text-[10px] text-zinc-500 font-sans">{t("points")}</span>
+                <span className="text-xs text-zinc-500 font-sans">{t("points")}</span>
               </div>
             ))}
           </div>

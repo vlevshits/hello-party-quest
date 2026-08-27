@@ -35,7 +35,7 @@ export function FastestFingerPresenterView({
 
         {ffDisqualified.length > 0 && (
           <div className="mt-8 flex flex-col items-center bg-red-950/15 border border-red-900/30 px-6 py-3 rounded-2xl">
-            <span className="text-[9px] font-black text-red-500 uppercase tracking-widest flex items-center gap-1.5 font-mono">
+            <span className="text-xs font-black text-red-500 uppercase tracking-widest flex items-center gap-1.5 font-mono">
               <AlertTriangle className="w-3.5 h-3.5" /> {t("earlyDisqualifications")}
             </span>
             <div className="flex flex-wrap gap-2 mt-1.5">
@@ -135,7 +135,7 @@ export function FastestFingerPresenterView({
                     {reactionTime !== undefined && (
                       <span className="font-bold text-zinc-200">{reactionTime} ms</span>
                     )}
-                    <span className="uppercase font-black tracking-wider text-[11px]">
+                    <span className="uppercase font-black tracking-wider text-xs">
                       {isWinner
                         ? t("projectorWinner")
                         : isDisq

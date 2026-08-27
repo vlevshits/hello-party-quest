@@ -48,6 +48,30 @@ function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const [projectorZoom, setProjectorZoomState] = useState<number>(() => {
+    const saved = localStorage.getItem("quest_hub_projector_zoom");
+    const parsed = saved ? parseFloat(saved) : 2;
+    return isNaN(parsed) || parsed < 1 || parsed > 3 ? 2 : parsed;
+  });
+
+  const setProjectorZoom = useCallback((val: number) => {
+    setProjectorZoomState(val);
+    localStorage.setItem("quest_hub_projector_zoom", val.toString());
+  }, []);
+
+  // Apply zoom scaling on root documentElement when in projector mode
+  useEffect(() => {
+    if (isProjector) {
+      document.documentElement.classList.add("projector-view");
+      document.documentElement.setAttribute("data-view", "projector");
+      document.documentElement.style.fontSize = `${(projectorZoom || 2) * 100}%`;
+    } else {
+      document.documentElement.classList.remove("projector-view");
+      document.documentElement.removeAttribute("data-view");
+      document.documentElement.style.fontSize = "";
+    }
+  }, [isProjector, projectorZoom]);
+
   const handleEmulateClick = useCallback(async (boxId: number) => {
     await serialReceiver.emulateButtonPress(boxId);
   }, []);
@@ -64,7 +88,9 @@ function App() {
     gameState,
     setGameState,
     language,
-    setLanguage
+    setLanguage,
+    projectorZoom,
+    setProjectorZoom
   });
 
   const handleGameStateChange = useCallback((newState: GameStateSync) => {
@@ -143,6 +169,8 @@ function App() {
             namingMode={buttonBox.namingMode}
             onNamingModeChange={buttonBox.setNamingMode}
             onRegenerateNames={() => buttonBox.regenerateButtonNames()}
+            projectorZoom={projectorZoom}
+            onProjectorZoomChange={setProjectorZoom}
           />
         </div>
 

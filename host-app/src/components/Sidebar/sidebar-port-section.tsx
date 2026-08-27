@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu } from "lucide-react";
+import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu, Minus, Plus } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "../ui/button/button";
 import { Select } from "../ui/input/select";
@@ -22,6 +22,8 @@ interface SidebarPortSectionProps {
   lastPingTime: number | null;
   language: Language;
   t: (key: any) => string;
+  projectorZoom?: number;
+  onProjectorZoomChange?: (zoom: number) => void;
 }
 
 const isIosDevice = () => {
@@ -46,37 +48,29 @@ export function SidebarPortSection({
   lastPingTime,
   language,
   t,
+  projectorZoom = 2,
+  onProjectorZoomChange = () => {},
 }: SidebarPortSectionProps) {
   const [secondsSinceLastPing, setSecondsSinceLastPing] = useState<number | null>(null);
-  const [isIos, setIsIos] = useState<boolean>(isIosDevice());
-  const [hasExternalDisplay, setHasExternalDisplay] = useState<boolean>(true);
+  const [hasExternalDisplay, setHasExternalDisplay] = useState<boolean>(false);
+  const [isIos, setIsIos] = useState<boolean>(false);
 
   useEffect(() => {
-    invoke<boolean>("is_ios")
-      .then((res) => {
-        if (res) {
-          setIsIos(true);
-          setConnectionMode("ble");
-        }
-      })
-      .catch(() => {});
-  }, [setConnectionMode]);
-
-  useEffect(() => {
+    setIsIos(isIosDevice());
     const checkDisplay = async () => {
       try {
         const connected = await invoke<boolean>("has_external_display");
         setHasExternalDisplay(connected);
-      } catch {
-        setHasExternalDisplay(true);
+      } catch (e) {
+        console.error("Failed to check external display status:", e);
       }
     };
 
     checkDisplay();
 
     const handleDisplayChange = (e: Event) => {
-      const customEvt = e as CustomEvent<{ connected?: boolean }>;
-      if (typeof customEvt.detail?.connected === "boolean") {
+      const customEvt = e as CustomEvent<{ connected: boolean }>;
+      if (customEvt.detail && typeof customEvt.detail.connected === "boolean") {
         setHasExternalDisplay(customEvt.detail.connected);
       } else {
         checkDisplay();
@@ -224,18 +218,52 @@ export function SidebarPortSection({
         />
       </div>
 
-      {/* Projector Window Button */}
-      <div className="flex flex-col gap-1 mt-2">
+      {/* Projector Window & Zoom Controls */}
+      <div className="flex flex-col gap-2 mt-2 pt-2.5 border-t border-zinc-900">
         <Button
           variant="secondary"
           onClick={handleOpenProjector}
           disabled={isIos && !hasExternalDisplay}
           title={isIos && !hasExternalDisplay ? t("connectExternalDisplayTooltip") : undefined}
-          className="w-full"
+          className="w-full whitespace-nowrap"
         >
           <Tv className="w-3.5 h-3.5 text-sky-400" />
           {t("openProjector")}
         </Button>
+
+        {/* Stepper Zoom Controls on next line */}
+        <div className="flex items-center justify-between bg-zinc-900/60 border border-zinc-800/80 rounded-xl px-3 py-1.5 shadow-sm">
+          <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
+            {t("projectorZoom")}
+          </span>
+
+          <div className="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl p-0.5 shadow-inner">
+            <button
+              type="button"
+              onClick={() => onProjectorZoomChange(Math.max(1, Number((projectorZoom - 0.25).toFixed(2))))}
+              disabled={projectorZoom <= 1}
+              className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
+              title={t("zoomOut")}
+              aria-label={t("zoomOut")}
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <span className="font-mono text-xs font-bold text-sky-400 w-14 text-center select-none tabular-nums">
+              {projectorZoom % 1 === 0 ? `${projectorZoom}.0x` : `${projectorZoom}x`}
+            </span>
+            <button
+              type="button"
+              onClick={() => onProjectorZoomChange(Math.min(3, Number((projectorZoom + 0.25).toFixed(2))))}
+              disabled={projectorZoom >= 3}
+              className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-30 disabled:cursor-not-allowed hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
+              title={t("zoomIn")}
+              aria-label={t("zoomIn")}
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
         {isIos && !hasExternalDisplay && (
           <span className="text-[9.5px] text-zinc-500 text-center font-mono leading-tight px-1">
             {t("externalDisplayRequired")}

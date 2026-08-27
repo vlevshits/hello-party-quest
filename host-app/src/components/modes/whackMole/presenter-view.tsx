@@ -36,13 +36,13 @@ export function WhackMolePresenterView({
 
         <div className="mt-8 flex gap-8 font-mono">
           <div className="bg-zinc-900 border border-zinc-850 px-8 py-5 rounded-3xl flex flex-col items-center">
-            <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">{t("moleScoreLabel")}</span>
+            <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">{t("moleScoreLabel")}</span>
             <span className="text-3xl font-black text-zinc-100 mt-1">
               {moleScore} / {moleScoreLimit}
             </span>
           </div>
           <div className="bg-zinc-900 border border-zinc-850 px-8 py-5 rounded-3xl flex flex-col items-center">
-            <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">{t("moleMissLabel")}</span>
+            <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">{t("moleMissLabel")}</span>
             <span className="text-3xl font-black text-zinc-100 mt-1">{moleMisses}</span>
           </div>
         </div>
@@ -59,20 +59,20 @@ export function WhackMolePresenterView({
       <div className="w-full max-w-4xl flex flex-col items-center animate-in zoom-in duration-300">
         <div className="flex gap-6 w-full max-w-2xl justify-center mb-8">
           <div className="flex-1 bg-zinc-900 border border-zinc-850 p-6 rounded-3xl flex flex-col items-center font-mono">
-            <span className="text-[9px] font-black text-zinc-500 uppercase tracking-widest">{t("moleScoreLabel")}</span>
+            <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">{t("moleScoreLabel")}</span>
             <span className="text-4xl font-black text-pink-500 mt-1">{moleScore}</span>
-            <span className="text-[9px] text-zinc-650 mt-1">{t("targetScore").toUpperCase()}: {moleScoreLimit}</span>
+            <span className="text-xs text-zinc-650 mt-1">{t("targetScore").toUpperCase()}: {moleScoreLimit}</span>
           </div>
 
           <div className="flex-1 bg-zinc-900 border border-zinc-850 p-6 rounded-3xl flex flex-col items-center font-mono">
-            <span className="text-[9px] font-black text-zinc-500 uppercase tracking-widest">{t("moleMissLabel")}</span>
+            <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">{t("moleMissLabel")}</span>
             <span className="text-4xl font-black text-red-500 mt-1">{moleMisses}</span>
           </div>
 
           <div className="flex-1 bg-zinc-900 border border-zinc-850 p-6 rounded-3xl flex flex-col items-center font-mono">
-            <span className="text-[9px] font-black text-zinc-500 uppercase tracking-widest">{t("moleTimeLabel")}</span>
+            <span className="text-xs font-black text-zinc-500 uppercase tracking-widest">{t("moleTimeLabel")}</span>
             <span className="text-4xl font-black text-zinc-200 mt-1">{moleTimeRemaining}s</span>
-            <span className="text-[9px] text-zinc-650 mt-1">{t("timeLimit").toUpperCase()}: {moleTimeLimit}s</span>
+            <span className="text-xs text-zinc-650 mt-1">{t("timeLimit").toUpperCase()}: {moleTimeLimit}s</span>
           </div>
         </div>
 

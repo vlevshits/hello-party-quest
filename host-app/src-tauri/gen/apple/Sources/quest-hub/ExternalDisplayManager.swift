@@ -53,11 +53,8 @@ public class ExternalDisplayManager: NSObject {
     @objc private func screenDidConnect(_ notification: Notification) {
         if let screen = notification.object as? UIScreen {
             print("[ExternalDisplayManager] External screen connected: \(screen.bounds)")
-            DispatchQueue.main.async { [weak self] in
-                self?.attachBridgeToMainWebView()
-                self?.findAndAttachExternalScene()
-                self?.notifyMainWebViewDisplayChange(connected: true)
-            }
+            findAndAttachExternalScene()
+            notifyMainWebViewDisplayChange(connected: true)
         }
     }
 
@@ -159,6 +156,14 @@ public class ExternalDisplayManager: NSObject {
         let weakHandler = WeakScriptMessageHandler(delegate: self)
         ucc.add(weakHandler, name: "projectorSync")
         ucc.add(weakHandler, name: "requestProjectorSync")
+        
+        // Inject projector-view styling class at document start for 2x scaling
+        let zoomScript = WKUserScript(
+            source: "document.documentElement.classList.add('projector-view'); document.documentElement.setAttribute('data-view', 'projector');",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        ucc.addUserScript(zoomScript)
         config.userContentController = ucc
 
         return config
@@ -272,9 +277,6 @@ public class ExternalDisplayManager: NSObject {
             webView.isInspectable = true
         }
         #endif
-        if #available(iOS 14.0, *) {
-            webView.pageZoom = 1.5
-        }
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.isOpaque = true
         webView.backgroundColor = .black
@@ -387,6 +389,7 @@ extension ExternalDisplayManager: WKScriptMessageHandler {
 extension ExternalDisplayManager: WKNavigationDelegate {
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         print("[ExternalDisplayManager] WKWebView finished loading: \(webView.url?.absoluteString ?? "")")
+        webView.evaluateJavaScript("document.documentElement.classList.add('projector-view'); document.documentElement.setAttribute('data-view', 'projector');", completionHandler: nil)
         if let lastState = self.lastStateJson {
             syncToExternalWebView(jsonString: lastState)
         }

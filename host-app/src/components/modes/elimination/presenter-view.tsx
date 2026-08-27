@@ -150,7 +150,7 @@ export function EliminationPresenterView({
                     </div>
                     <span className="font-bold">{box.name}</span>
                   </div>
-                  <span className="uppercase font-black text-[10px]">
+                  <span className="uppercase font-black text-xs">
                     {isElim
                       ? t("projectorEliminated")
                       : hasPressed

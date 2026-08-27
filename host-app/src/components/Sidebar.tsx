@@ -29,6 +29,8 @@ interface SidebarProps {
   namingMode?: NamingMode;
   onNamingModeChange?: (mode: NamingMode) => void;
   onRegenerateNames?: () => void;
+  projectorZoom?: number;
+  onProjectorZoomChange?: (zoom: number) => void;
 }
 
 export function Sidebar({
@@ -54,6 +56,8 @@ export function Sidebar({
   namingMode = NamingMode.Team,
   onNamingModeChange = () => {},
   onRegenerateNames = () => {},
+  projectorZoom = 2,
+  onProjectorZoomChange = () => {},
 }: SidebarProps) {
   return (
     <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 gap-5 custom-scrollbar transition-all duration-300">
@@ -72,6 +76,8 @@ export function Sidebar({
         lastPingTime={lastPingTime}
         language={language}
         t={t}
+        projectorZoom={projectorZoom}
+        onProjectorZoomChange={onProjectorZoomChange}
       />
 
       <hr className="border-zinc-800" />

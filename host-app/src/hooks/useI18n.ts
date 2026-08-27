@@ -310,6 +310,10 @@ const translations = {
     progress: "Progress",
     // Projector View
     openProjector: "Open Projector Screen",
+    projectorDisplay: "Projector Display",
+    projectorZoom: "Zoom Level",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
     externalDisplayRequired: "External display required (USB-C / AirPlay)",
     connectExternalDisplayTooltip: "Connect an external display via USB-C or AirPlay to open the projector screen",
     projectorTitle: "Projector Screen",
@@ -675,6 +679,10 @@ const translations = {
     progress: "Прогресс",
     // Projector View
     openProjector: "Открыть экран проектора",
+    projectorDisplay: "Экран проектора",
+    projectorZoom: "Масштаб",
+    zoomIn: "Увеличить",
+    zoomOut: "Уменьшить",
     externalDisplayRequired: "Требуется внешний экран (USB-C / AirPlay)",
     connectExternalDisplayTooltip: "Подключите внешний экран через USB-C или AirPlay, чтобы открыть экран проектора",
     projectorTitle: "Экран проектора",

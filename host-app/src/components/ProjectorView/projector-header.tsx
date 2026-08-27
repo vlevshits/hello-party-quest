@@ -31,7 +31,7 @@ export function ProjectorHeader({ mode, t }: ProjectorHeaderProps) {
         </div>
         <div>
           <h1 className="text-xl font-bold tracking-wider text-zinc-200 font-mono">QUEST SPECTATOR</h1>
-          <p className="text-[10px] text-emerald-400 font-mono flex items-center gap-1.5 mt-0.5">
+          <p className="text-xs text-emerald-400 font-mono flex items-center gap-1.5 mt-0.5">
             <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
             {t("projectorTitle")}
           </p>

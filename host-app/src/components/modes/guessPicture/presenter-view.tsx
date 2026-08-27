@@ -106,7 +106,7 @@ export function PresenterView({
           {primarySet && secondarySet && primarySet.id !== secondarySet.id && (
             <div className="mt-2 flex items-center gap-2.5 px-5 py-2 rounded-2xl bg-zinc-900/80 border border-cyan-500/40 text-xs font-bold text-zinc-200 shadow-xl">
               <span className="text-cyan-400">{primarySet.name}</span>
-              <span className="text-zinc-500 font-mono text-[10px] uppercase font-black">{t("versusLabel")}</span>
+              <span className="text-zinc-500 font-mono text-xs uppercase font-black">{t("versusLabel")}</span>
               <span className="text-rose-400">{secondarySet.name}</span>
             </div>
           )}
@@ -197,7 +197,7 @@ export function PresenterView({
                 <span className="text-2xl font-black font-mono text-cyan-400">
                   {team.score}
                 </span>
-                <span className="text-[10px] text-zinc-500 font-sans">{t("points")}</span>
+                <span className="text-xs text-zinc-500 font-sans">{t("points")}</span>
               </div>
             ))}
           </div>
@@ -252,7 +252,7 @@ export function PresenterView({
           <span className="text-xs font-bold text-zinc-300 uppercase tracking-widest font-sans flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-cyan-400" />
             <span className="text-cyan-400">{primarySet.name}</span>
-            <span className="text-zinc-500 font-mono text-[10px] uppercase font-black">{t("versusLabel")}</span>
+            <span className="text-zinc-500 font-mono text-xs uppercase font-black">{t("versusLabel")}</span>
             <span className="text-rose-400">{secondarySet.name}</span>
           </span>
         ) : currentSet && (
