@@ -20,3 +20,12 @@ This directory defines the structured visual rules, coding standards, localizati
    - DerivedData build target path verification (`debug-iphoneos` vs `release-iphoneos`).
    - Target device UDID and `devicectl` installation and process launch commands.
    - CoreBluetooth notification task abort patterns and multi-WKWebView `postMessage` synchronization.
+
+---
+
+## Workspace Skills
+
+1. [iPad Release Pipeline (`/release-ipad`)](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/.agents/skills/release-ipad/SKILL.md)
+   - Automated version bumping across 6 config files.
+   - `xcodegen` project regeneration, frontend TypeScript compilation, signed iOS release IPA build, and physical iPad Mini deployment via `devicectl`.
+
