@@ -22,6 +22,8 @@ interface ProjectorViewProps {
   isConnected: boolean;
   projectorTitle?: string;
   projectorBgImage?: string | null;
+  projectorShowHeader?: boolean;
+  projectorShowFooter?: boolean;
   isMasterPaused?: boolean;
   scoringMode?: ScoringMode;
   roundStatus?: RoundStatus;
@@ -76,6 +78,8 @@ export function ProjectorView(props: ProjectorViewProps) {
     isConnected,
     projectorTitle = "QUEST SPECTATOR",
     projectorBgImage = null,
+    projectorShowHeader = true,
+    projectorShowFooter = true,
     roundStatus = RoundStatus.Idle,
     winnerId = null,
     timers = {},
@@ -164,13 +168,15 @@ export function ProjectorView(props: ProjectorViewProps) {
       )}
 
 
-      <ProjectorHeader
-        mode={mode}
-        t={t}
-        projectorTitle={projectorTitle}
-        activeTeam={activeTeam}
-        assignmentMode={assignmentMode}
-      />
+      {projectorShowHeader && (
+        <ProjectorHeader
+          mode={mode}
+          t={t}
+          projectorTitle={projectorTitle}
+          activeTeam={activeTeam}
+          assignmentMode={assignmentMode}
+        />
+      )}
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col justify-center items-center relative z-10 py-6">
@@ -294,23 +300,25 @@ export function ProjectorView(props: ProjectorViewProps) {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-zinc-900 pt-5 flex justify-between items-center text-xs text-zinc-500 font-mono">
-        <span>© HELLO PARTY QUEST - {t("projectorCompanionScreen").toUpperCase()}</span>
-        <div className="flex items-center gap-3">
-          <span>{t("projectorStatus")}</span>
-          {!isConnected ? (
-            <span className="text-red-500 uppercase tracking-wider font-bold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 bg-red-500 rounded-full" />
-              {t("projectorDisconnect")}
-            </span>
-          ) : (
-            <span className="text-emerald-400 uppercase tracking-wider font-bold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
-              {t("receiverConnected")}
-            </span>
-          )}
-        </div>
-      </footer>
+      {projectorShowFooter && (
+        <footer className="relative z-10 border-t border-zinc-900 pt-5 flex justify-between items-center text-xs text-zinc-500 font-mono">
+          <span>© HELLO PARTY QUEST - {t("projectorCompanionScreen").toUpperCase()}</span>
+          <div className="flex items-center gap-3">
+            <span>{t("projectorStatus")}</span>
+            {!isConnected ? (
+              <span className="text-red-500 uppercase tracking-wider font-bold flex items-center gap-1">
+                <span className="w-1.5 h-1.5 bg-red-500 rounded-full" />
+                {t("projectorDisconnect")}
+              </span>
+            ) : (
+              <span className="text-emerald-400 uppercase tracking-wider font-bold flex items-center gap-1">
+                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
+                {t("receiverConnected")}
+              </span>
+            )}
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

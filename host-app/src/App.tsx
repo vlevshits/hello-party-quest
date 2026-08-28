@@ -139,6 +139,26 @@ function App() {
     }
   }, []);
 
+  const [projectorShowHeader, setProjectorShowHeaderState] = useState<boolean>(() => {
+    const saved = localStorage.getItem("quest_hub_projector_show_header");
+    return saved !== "false";
+  });
+
+  const setProjectorShowHeader = useCallback((val: boolean) => {
+    setProjectorShowHeaderState(val);
+    localStorage.setItem("quest_hub_projector_show_header", val ? "true" : "false");
+  }, []);
+
+  const [projectorShowFooter, setProjectorShowFooterState] = useState<boolean>(() => {
+    const saved = localStorage.getItem("quest_hub_projector_show_footer");
+    return saved !== "false";
+  });
+
+  const setProjectorShowFooter = useCallback((val: boolean) => {
+    setProjectorShowFooterState(val);
+    localStorage.setItem("quest_hub_projector_show_footer", val ? "true" : "false");
+  }, []);
+
   // Apply zoom scaling on root documentElement when in projector mode
   useEffect(() => {
     if (isProjector) {
@@ -229,6 +249,10 @@ function App() {
     setProjectorTitle,
     projectorBgImage,
     setProjectorBgImage,
+    projectorShowHeader,
+    setProjectorShowHeader,
+    projectorShowFooter,
+    setProjectorShowFooter,
   });
 
   const handleGameStateChange = useCallback((newState: GameStateSync) => {
@@ -267,6 +291,8 @@ function App() {
         isConnected={connection.isConnected}
         projectorTitle={projectorTitle}
         projectorBgImage={projectorBgImage}
+        projectorShowHeader={projectorShowHeader}
+        projectorShowFooter={projectorShowFooter}
         {...fullSyncedState}
       />
     );
@@ -383,6 +409,10 @@ function App() {
         onProjectorTitleChange={setProjectorTitle}
         projectorBgImage={projectorBgImage}
         onProjectorBgImageChange={setProjectorBgImage}
+        projectorShowHeader={projectorShowHeader}
+        onProjectorShowHeaderChange={setProjectorShowHeader}
+        projectorShowFooter={projectorShowFooter}
+        onProjectorShowFooterChange={setProjectorShowFooter}
         selectedPaletteId={buttonBox.selectedPaletteId}
         onSelectPalette={buttonBox.selectPalette}
         onTurnOffAll={buttonBox.turnOffAllStandbyColors}
