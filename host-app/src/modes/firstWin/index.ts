@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { OperatingMode, RoundStatus, BoxEventStatus, ButtonBox } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
+import { soundEngine } from "../../services/soundEngine";
 
 export interface FirstWinModeOptions {
   boxes?: ButtonBox[];
@@ -68,6 +70,7 @@ export function useFirstWinMode({ boxes = [] }: FirstWinModeOptions = {}): First
         setRoundStatus((prevStatus) => {
           if (prevStatus === RoundStatus.Active) {
             const pressTime = startTimeRef.current ? Date.now() - startTimeRef.current : 0;
+            soundEngine.playSfx(SoundEffectType.Buzzer);
             setWinnerId(payload.box_id);
             setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
             serialReceiver.lockOthers(payload.box_id).catch(console.error);

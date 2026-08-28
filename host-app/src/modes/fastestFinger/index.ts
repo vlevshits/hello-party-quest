@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { OperatingMode, RoundStatus, ButtonBox, RoundResult, FastestFingerPhase, BoxEventStatus, RoundResultType } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
+import { soundEngine } from "../../services/soundEngine";
 
 export interface FastestFingerModeOptions {
   boxes: ButtonBox[];
@@ -142,6 +144,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
   const nextRound = useCallback(async () => {
     const nextRoundIndex = currentRoundRef.current + 1;
     if (nextRoundIndex > roundsLimitRef.current) {
+      soundEngine.playSfx(SoundEffectType.RoundWin);
       setRoundStatus(RoundStatus.Finished);
       setFfPhase(FastestFingerPhase.Finished);
       return;
@@ -152,6 +155,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
   const skipRound = useCallback(async () => {
     clearAllTimers();
     if (currentRoundRef.current >= roundsLimitRef.current) {
+      soundEngine.playSfx(SoundEffectType.RoundWin);
       setRoundStatus(RoundStatus.Finished);
       setFfPhase(FastestFingerPhase.Finished);
     } else {
@@ -188,6 +192,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
         setRoundStatus((prevStatus) => {
           if (prevStatus === RoundStatus.Waiting) {
             // False start! Disqualify box
+            soundEngine.playSfx(SoundEffectType.FalseStart);
             setFfDisqualified((prev) => (prev.includes(payload.box_id) ? prev : [...prev, payload.box_id]));
             serialReceiver.lockBox(payload.box_id).catch(console.error);
             return prevStatus;
@@ -211,6 +216,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
             }));
 
             if (winnerIdRef.current === null) {
+              soundEngine.playSfx(SoundEffectType.Buzzer);
               winnerIdRef.current = payload.box_id;
               setWinnerId(payload.box_id);
               setFfReactionMs(elapsed);
@@ -238,6 +244,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
                 clearInterval(tickerIntervalRef.current);
                 tickerIntervalRef.current = null;
               }
+              soundEngine.playSfx(SoundEffectType.RoundWin);
               serialReceiver.lockAll().catch(console.error);
             }
 

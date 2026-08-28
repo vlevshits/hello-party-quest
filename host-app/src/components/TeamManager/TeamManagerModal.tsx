@@ -26,17 +26,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
-import { PRESET_TEAM_COLORS } from "../../data/defaultRosters";
+import { getActivePaletteColors } from "../../data/palettes";
 import { generateRandomTeamName } from "../../lib/nameGenerator";
 import { Language } from "../../hooks/useI18n";
 import { ScoringMode, GameFormat } from "../../types/enums";
-
-
-
-
-
-
-
 
 interface TeamManagerModalProps {
   isOpen: boolean;
@@ -53,9 +46,12 @@ export function TeamManagerModal({
   language,
   t,
 }: TeamManagerModalProps) {
+  const activePaletteColors = getActivePaletteColors(
+    typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+  );
   const [activeTab, setActiveTab] = useState<"session" | "templates">("session");
   const [newTeamName, setNewTeamName] = useState("");
-  const [newTeamColor, setNewTeamColor] = useState(PRESET_TEAM_COLORS[0]);
+  const [newTeamColor, setNewTeamColor] = useState(activePaletteColors[0] || "#38bdf8");
   const [saveTemplateName, setSaveTemplateName] = useState("");
   const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);
   const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
@@ -75,9 +71,9 @@ export function TeamManagerModal({
     const name = newTeamName.trim() || generateRandomTeamName(language);
     teamManager.addSessionTeam(name, newTeamColor);
     setNewTeamName("");
-    // Pick next color in palette
-    const nextIdx = (PRESET_TEAM_COLORS.indexOf(newTeamColor) + 1) % PRESET_TEAM_COLORS.length;
-    setNewTeamColor(PRESET_TEAM_COLORS[nextIdx]);
+    // Pick next color sequentially in active palette
+    const nextIdx = (activePaletteColors.indexOf(newTeamColor) + 1) % activePaletteColors.length;
+    setNewTeamColor(activePaletteColors[nextIdx]);
   };
 
   const handleGenerateRandomName = () => {
@@ -99,7 +95,7 @@ export function TeamManagerModal({
       `${count} ${t("teamsCount")}`,
       generated.map((name, idx) => ({
         name,
-        color: PRESET_TEAM_COLORS[idx % PRESET_TEAM_COLORS.length],
+        color: activePaletteColors[idx % activePaletteColors.length],
       }))
     );
     showNotification(t("templateSavedSuccess"));
@@ -332,7 +328,7 @@ export function TeamManagerModal({
 
               {/* Color Swatches */}
               <div className="flex items-center gap-1.5 overflow-x-auto p-1 max-w-[240px] scrollbar-none">
-                {PRESET_TEAM_COLORS.map((c) => (
+                {activePaletteColors.map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -378,7 +374,7 @@ export function TeamManagerModal({
                             autoFocus
                           />
                           <div className="flex items-center gap-1">
-                            {PRESET_TEAM_COLORS.slice(0, 6).map((c) => (
+                            {activePaletteColors.slice(0, 8).map((c) => (
                               <button
                                 key={c}
                                 type="button"

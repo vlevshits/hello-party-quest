@@ -15,6 +15,8 @@ import { IpadToolbar } from "./components/IpadToolbar";
 import { TeamManagerModal } from "./components/TeamManager/TeamManagerModal";
 import { GeneralSettingsModal } from "./components/Settings/GeneralSettingsModal";
 import { GameStateSync, OperatingMode, ButtonAssignmentMode, BoxEventStatus } from "./modes/types";
+import { SoundEffectType } from "./types/enums";
+import { soundEngine } from "./services/soundEngine";
 
 import { getAssignmentMode } from "./modes/config";
 
@@ -156,6 +158,7 @@ function App() {
     } catch (_) {
       const handled = teamManager.handleBoxPressedForAssignment(boxId);
       if (!handled) {
+        soundEngine.playSfx(SoundEffectType.Buzzer);
         buttonBox.setBoxes((prev) =>
           prev.map((b) =>
             b.id === boxId

@@ -106,4 +106,20 @@ export enum ScoringMode {
   GrandPrixTiers = "GRAND_PRIX_TIERS"
 }
 
+export enum SoundEffectType {
+  Correct    = "CORRECT",
+  Incorrect  = "INCORRECT",
+  Buzzer     = "BUZZER",
+  FalseStart = "FALSE_START",
+  RoundWin   = "ROUND_WIN",
+  TimerTick  = "TIMER_TICK",
+  Explosion  = "EXPLOSION"
+}
 
+export enum SoundPackId {
+  TvQuiz         = "TV_QUIZ",
+  ClassicArcade  = "CLASSIC_ARCADE",
+  MinimalDigital = "MINIMAL_DIGITAL",
+  CartoonFun     = "CARTOON_FUN",
+  Custom         = "CUSTOM"
+}

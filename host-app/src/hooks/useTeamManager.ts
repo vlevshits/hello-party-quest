@@ -2,7 +2,8 @@ import { useState, useCallback, useMemo, useRef } from "react";
 import { Team, TeamRosterTemplate, TeamStats, StageLeaderboardEntry } from "../types/team";
 import { GameFormat, ScoringMode } from "../types/enums";
 
-import { DEFAULT_ROSTER_TEMPLATES, PRESET_TEAM_COLORS } from "../data/defaultRosters";
+import { DEFAULT_ROSTER_TEMPLATES } from "../data/defaultRosters";
+import { getActivePaletteColors } from "../data/palettes";
 import { ButtonBox } from "../modes/types";
 import { serialReceiver } from "../services/serialReceiver";
 
@@ -295,6 +296,7 @@ export function useTeamManager(): TeamManagerHook {
       const trimmed = name.trim();
       if (!trimmed || members.length === 0) return;
 
+      const paletteColors = getActivePaletteColors(localStorage.getItem("quest_hub_selected_palette"));
       const newTemplate: TeamRosterTemplate = {
         id: `template-${Date.now()}`,
         name: trimmed,
@@ -302,7 +304,7 @@ export function useTeamManager(): TeamManagerHook {
         teams: members.map((m, idx) => ({
           id: `team-${Date.now()}-${idx}`,
           name: m.name.trim() || `Team ${idx + 1}`,
-          color: m.color || PRESET_TEAM_COLORS[idx % PRESET_TEAM_COLORS.length],
+          color: m.color || paletteColors[idx % paletteColors.length],
           icon: m.icon,
         })),
       };
@@ -362,7 +364,8 @@ export function useTeamManager(): TeamManagerHook {
     (name: string, color?: string, icon?: string) => {
       const trimmed = name.trim();
       const count = sessionTeams.length;
-      const assignedColor = color || PRESET_TEAM_COLORS[count % PRESET_TEAM_COLORS.length];
+      const paletteColors = getActivePaletteColors(localStorage.getItem("quest_hub_selected_palette"));
+      const assignedColor = color || paletteColors[count % paletteColors.length];
       const newTeam: Team = {
         id: `team-${Date.now()}`,
         name: trimmed || `Team ${count + 1}`,

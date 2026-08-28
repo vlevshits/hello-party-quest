@@ -167,6 +167,7 @@ export interface GameStateSync {
   elimEliminatedIds?: number[];
   elimRound?: number;
   elimWinnerId?: number | null;
+  excludedBoxIds?: number[];
   guessMovieState?: GameState;
   guessPictureState?: GuessPictureGameState;
   colorMatchCurrentRound?: number;

@@ -1,17 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { OperatingMode, RoundStatus, ButtonBox, RoundResult, SimonPhase, RoundResultType, BoxEventStatus } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
-
-const SIMON_PALETTE = [
-  "#FF0000", // Red
-  "#00FF00", // Green
-  "#0000FF", // Blue
-  "#FFFF00", // Yellow
-  "#FF00FF", // Magenta
-  "#00FFFF", // Cyan
-  "#FF8000", // Orange
-  "#8000FF", // Purple
-];
+import { soundEngine } from "../../services/soundEngine";
+import { getActivePaletteColors } from "../../data/palettes";
 
 export interface SimonModeOptions {
   boxes: ButtonBox[];
@@ -51,9 +43,12 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   const [simonGrowSteps, setSimonGrowSteps] = useState<boolean>(true);
   const [simonRound, setSimonRound] = useState<number>(0);
   const [boxColors, setBoxColors] = useState<Record<number, string>>(() => {
+    const paletteColors = getActivePaletteColors(
+      typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+    );
     const initialColors: Record<number, string> = {};
     boxes.forEach((box, i) => {
-      initialColors[box.id] = SIMON_PALETTE[i % SIMON_PALETTE.length];
+      initialColors[box.id] = paletteColors[i % paletteColors.length];
     });
     return initialColors;
   });
@@ -92,9 +87,12 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   useEffect(() => {
     const list = boxes;
     if (list.length === 0) return;
+    const paletteColors = getActivePaletteColors(
+      typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+    );
     const newBoxColors: Record<number, string> = {};
     list.forEach((b, i) => {
-      const assignedColor = SIMON_PALETTE[i % SIMON_PALETTE.length];
+      const assignedColor = paletteColors[i % paletteColors.length];
       newBoxColors[b.id] = assignedColor;
       serialReceiver.setHexColor(b.id, assignedColor).catch(console.error);
     });
@@ -117,11 +115,14 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
 
     const list = boxesRef.current;
     const activeBoxIds = list.length > 0 ? list.map((b) => b.id) : [1, 2, 3, 4];
+    const paletteColors = getActivePaletteColors(
+      typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+    );
     
-    // Ensure all boxes have their Simon palette color
+    // Ensure all boxes have their active palette color
     const newBoxColors: Record<number, string> = {};
     activeBoxIds.forEach((bId, i) => {
-      newBoxColors[bId] = SIMON_PALETTE[i % SIMON_PALETTE.length];
+      newBoxColors[bId] = paletteColors[i % paletteColors.length];
     });
     setBoxColors(newBoxColors);
     await applyColorsToHardware(newBoxColors);
@@ -153,8 +154,9 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
     // Lock all devices during playback phase to reject hardware clicks
     await serialReceiver.lockAll().catch(console.error);
     if (seq.length > 0) {
-      const stepColor = newBoxColors[seq[0]] || SIMON_PALETTE[0];
+      const stepColor = newBoxColors[seq[0]] || paletteColors[0];
       await serialReceiver.setHexColor(seq[0], stepColor).catch(console.error);
+      soundEngine.playSimonTone(seq[0]);
     }
   }, [simonRound, roundResult, simonGrowSteps, simonStartSteps, applyColorsToHardware]);
 
@@ -175,8 +177,9 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
         setSimonCurrentStep(nextStep);
         simonCurrentStepRef.current = nextStep;
         const boxId = simonSequence[nextStep];
-        const stepColor = boxColorsRef.current[boxId] || SIMON_PALETTE[0];
+        const stepColor = boxColorsRef.current[boxId] || "#8b5cf6";
         await serialReceiver.setHexColor(boxId, stepColor).catch(console.error);
+        soundEngine.playSimonTone(boxId);
       } else {
         await startPlayerPhase();
       }
@@ -184,6 +187,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
       if (simonCurrentStep < simonSequence.length - 1) {
         setSimonCurrentStep((prev) => prev + 1);
       } else {
+        soundEngine.playSfx(SoundEffectType.RoundWin);
         setRoundResult(RoundResult.Success);
         setRoundStatus(RoundStatus.Finished);
         setSimonPhase(SimonPhase.Idle);
@@ -193,6 +197,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   }, [simonPhase, simonCurrentStep, simonSequence, startPlayerPhase, applyColorsToHardware]);
 
   const successSimonRound = useCallback(async () => {
+    soundEngine.playSfx(SoundEffectType.RoundWin);
     setRoundResult(RoundResult.Success);
     setRoundStatus(RoundStatus.Finished);
     setSimonPhase(SimonPhase.Idle);
@@ -200,6 +205,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   }, [applyColorsToHardware]);
 
   const failSimonRound = useCallback(async () => {
+    soundEngine.playSfx(SoundEffectType.Incorrect);
     setRoundResult(RoundResult.Failed);
     setRoundStatus(RoundStatus.Finished);
     setSimonPhase(SimonPhase.Idle);
@@ -251,8 +257,10 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
 
         const expectedBox = simonSequenceRef.current[simonCurrentStepRef.current];
         if (payload.box_id === expectedBox) {
+          soundEngine.playSimonTone(payload.box_id);
           const nextStep = simonCurrentStepRef.current + 1;
           if (nextStep >= simonSequenceRef.current.length) {
+            soundEngine.playSfx(SoundEffectType.RoundWin);
             setRoundResult(RoundResult.Success);
             setRoundStatus(RoundStatus.Finished);
             setSimonPhase(SimonPhase.Idle);
@@ -264,6 +272,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
           }
         } else {
           // Wrong button pressed
+          soundEngine.playSfx(SoundEffectType.Incorrect);
           setRoundResult(RoundResult.Failed);
           setRoundStatus(RoundStatus.Finished);
           setSimonPhase(SimonPhase.Idle);

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { CheckSquare, Play, RotateCcw } from "lucide-react";
+import { CheckSquare, Play, RotateCcw, UserX } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { usePressAllMode } from "../../../modes/pressAll";
 import { Button } from "../../ui/button/button";
@@ -12,8 +12,9 @@ interface PressAllAdminControlsProps {
 }
 
 export function PressAllAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: PressAllAdminControlsProps) {
-  const { roundStatus, timers, startRound, resetRound } = usePressAllMode({ boxes });
-  const pressedCount = boxes.filter((b) => b.isLocked || b.lastEvent === "PRESSED").length;
+  const { roundStatus, timers, excludedBoxIds, excludeBoxFromRound, startRound, resetRound } = usePressAllMode({ boxes });
+  const activeBoxes = boxes.filter((b) => !excludedBoxIds.includes(b.id));
+  const pressedCount = activeBoxes.filter((b) => b.isLocked || b.lastEvent === "PRESSED" || (timers[b.id] !== undefined && timers[b.id] > 0)).length;
   const isActive = roundStatus === RoundStatus.Active;
 
   useEffect(() => {
@@ -21,8 +22,8 @@ export function PressAllAdminControls({ boxes, t, onRoundActiveChange, onGameSta
   }, [isActive, onRoundActiveChange]);
 
   useEffect(() => {
-    onGameStateChange?.({ roundStatus, timers });
-  }, [roundStatus, timers, onGameStateChange]);
+    onGameStateChange?.({ roundStatus, timers, excludedBoxIds });
+  }, [roundStatus, timers, excludedBoxIds, onGameStateChange]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -41,7 +42,7 @@ export function PressAllAdminControls({ boxes, t, onRoundActiveChange, onGameSta
         )}
         {roundStatus === RoundStatus.Active && (
           <div className="flex-1 p-3 bg-sky-950/20 border border-sky-500/30 rounded-xl text-xs text-sky-400 font-mono text-center animate-pulse">
-            {t("waitingAllPresses")} ({pressedCount}/{boxes.length})
+            {t("waitingAllPresses")} ({pressedCount}/{activeBoxes.length})
           </div>
         )}
         {roundStatus === RoundStatus.AllPressed && (
@@ -50,6 +51,47 @@ export function PressAllAdminControls({ boxes, t, onRoundActiveChange, onGameSta
           </Button>
         )}
       </div>
+
+      {isActive && boxes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 p-2.5 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
+          <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider mr-1">
+            {t("buttons")}:
+          </span>
+          {boxes.map((box) => {
+            const isExcluded = excludedBoxIds.includes(box.id);
+            const isPressed = box.isLocked || box.lastEvent === "PRESSED" || (timers[box.id] !== undefined && timers[box.id] > 0);
+
+            return (
+              <div
+                key={box.id}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono transition-all ${
+                  isExcluded
+                    ? "border-zinc-800 bg-zinc-900/40 text-zinc-500 line-through"
+                    : isPressed
+                    ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
+                    : "border-sky-500/40 bg-sky-950/20 text-sky-300 animate-pulse"
+                }`}
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: box.color || "#38bdf8" }}
+                />
+                <span>#{box.id}</span>
+                {!isPressed && !isExcluded && (
+                  <button
+                    type="button"
+                    onClick={() => excludeBoxFromRound(box.id)}
+                    title={t("excludeFromRound")}
+                    className="ml-1 p-0.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                  >
+                    <UserX className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

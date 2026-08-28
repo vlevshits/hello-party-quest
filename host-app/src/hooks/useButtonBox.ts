@@ -3,15 +3,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { serialReceiver } from "../services/serialReceiver";
 import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
 import { Language } from "./useI18n";
-import { COLOR_PALETTES } from "../data/palettes";
+import {
+  normalizePaletteId,
+  getActivePalette,
+  getColorForBoxIndex,
+} from "../data/palettes";
 
-const getColorForBoxIndex = (index: number, paletteId: string | null): string => {
-  if (!paletteId || paletteId === "off") return "#000000";
-  const palette = COLOR_PALETTES.find((p) => p.id === paletteId) || COLOR_PALETTES[0];
-  return palette.colors[index % palette.colors.length];
-};
-
-const createMockBoxes = (count = 4, paletteId: string | null = "neon"): ButtonBox[] => {
+const createMockBoxes = (count = 4, paletteId: string | null = "VIBRANT_NEON"): ButtonBox[] => {
   return Array.from({ length: count }, (_, i) => ({
     id: i + 1,
     name: `Button #${i + 1}`,
@@ -19,6 +17,7 @@ const createMockBoxes = (count = 4, paletteId: string | null = "neon"): ButtonBo
     isLocked: false,
     lastEvent: BoxEventStatus.Idle,
     lastEventTime: new Date().toLocaleTimeString(),
+    isOffline: false,
   }));
 };
 
@@ -27,20 +26,21 @@ export function useButtonBox(
   onPhysicalPress?: (boxId: number) => boolean,
   isTestMode?: boolean
 ) {
+  const [selectedPaletteId, setSelectedPaletteIdState] = useState<string>(() => {
+    const saved = localStorage.getItem("quest_hub_selected_palette");
+    if (saved === "off") return "off";
+    return normalizePaletteId(saved);
+  });
+
   const [boxes, setBoxes] = useState<ButtonBox[]>(() => {
     if (isTestMode) {
-      const savedPalette = localStorage.getItem("quest_hub_selected_palette") || "neon";
-      return createMockBoxes(4, savedPalette === "off" ? null : savedPalette);
+      const savedPalette = localStorage.getItem("quest_hub_selected_palette");
+      return createMockBoxes(4, savedPalette === "off" ? "off" : normalizePaletteId(savedPalette));
     }
     return [];
   });
   const [hotkeys, setHotkeys] = useState<Record<number, string>>({});
   const [mode, setMode] = useState<OperatingMode>(OperatingMode.Simple);
-
-  const [selectedPaletteId, setSelectedPaletteIdState] = useState<string | null>(() => {
-    const saved = localStorage.getItem("quest_hub_selected_palette");
-    return saved !== null ? (saved === "off" ? null : saved) : "neon";
-  });
 
   // Sync mock boxes when test mode is toggled
   useEffect(() => {
@@ -98,24 +98,9 @@ export function useButtonBox(
   useEffect(() => {
     loadHotkeys();
 
-    // Heartbeat availability check (heartbeatTimeoutMs: 3000)
-    const heartbeatInterval = setInterval(() => {
-      const now = Date.now();
-      setBoxes((prev) => {
-        let changed = false;
-        const next = prev.map((box) => {
-          // If box hasn't checked in for > 3000ms and is not marked offline yet
-          const lastSeenTime = box.lastSeen || 0;
-          const isStale = lastSeenTime > 0 && now - lastSeenTime > 3000;
-          if (isStale && !box.isOffline) {
-            changed = true;
-            return { ...box, isOffline: true };
-          }
-          return box;
-        });
-        return changed ? next : prev;
-      });
-    }, 1000);
+    // NOTE: Fake offline-check timeout interval has been completely removed.
+    // Button state remains valid and ready (IDLE / REGISTERED) from discovery
+    // and changes only upon explicit hardware disconnection, manual removal, or hardware transmission errors.
 
     const setupListeners = async () => {
       const unlistenButton = await serialReceiver.onButtonEvent((payload) => {
@@ -220,10 +205,12 @@ export function useButtonBox(
                       lastEventTime: new Date().toLocaleTimeString(),
                       lastSeen: now,
                       isOffline: false,
-                    }
+                    },
                   ];
                 }
-                return prev.map((b) => (b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b));
+                return prev.map((b) =>
+                  b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b
+                );
               });
             }
           }
@@ -253,12 +240,10 @@ export function useButtonBox(
     const cleanupPromise = setupListeners();
 
     return () => {
-      clearInterval(heartbeatInterval);
       cleanupPromise.then((cleanup) => cleanup && cleanup());
       Object.values(resetTimersRef.current).forEach((timer) => clearTimeout(timer));
     };
   }, [loadHotkeys]);
-
 
   const handleColorChange = useCallback(async (boxId: number, hexColor: string) => {
     try {
@@ -272,12 +257,22 @@ export function useButtonBox(
   }, []);
 
   const selectPalette = useCallback(async (paletteId: string) => {
-    setSelectedPaletteIdState(paletteId);
-    localStorage.setItem("quest_hub_selected_palette", paletteId);
+    const canonicalId = normalizePaletteId(paletteId);
+    setSelectedPaletteIdState(canonicalId);
+    localStorage.setItem("quest_hub_selected_palette", canonicalId);
 
-    const palette = COLOR_PALETTES.find((p) => p.id === paletteId);
-    if (!palette) return;
+    if (canonicalId === "off") {
+      setBoxes((prev) => {
+        const updated = prev.map((box) => {
+          serialReceiver.setHexColor(box.id, "#000000").catch(console.error);
+          return { ...box, color: "#000000" };
+        });
+        return updated;
+      });
+      return;
+    }
 
+    const palette = getActivePalette(canonicalId);
     setBoxes((prev) => {
       const updated = prev.map((box, index) => {
         const color = palette.colors[index % palette.colors.length];
@@ -307,7 +302,7 @@ export function useButtonBox(
       await turnOffAllStandbyColors();
       return;
     }
-    const paletteId = savedPalette || "neon";
+    const paletteId = savedPalette ? normalizePaletteId(savedPalette) : "VIBRANT_NEON";
     await selectPalette(paletteId);
   }, [selectPalette, turnOffAllStandbyColors]);
 
@@ -366,7 +361,7 @@ export function useButtonBox(
       prev.map((box) => ({
         ...box,
         lastEvent: BoxEventStatus.Idle,
-        isLocked: false
+        isLocked: false,
       }))
     );
     await serialReceiver.unlockAll().catch(console.error);
@@ -413,4 +408,3 @@ export function useButtonBox(
     toggleSimulatedDisconnect,
   };
 }
-

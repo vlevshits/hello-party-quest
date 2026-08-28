@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { OperatingMode, RoundStatus, RoundResult, ButtonBox, RoundResultType, BoxEventStatus } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
+import { soundEngine } from "../../services/soundEngine";
 
 export interface HotPotatoModeOptions {
   boxes: ButtonBox[];
@@ -70,6 +72,7 @@ export function useHotPotatoMode({ boxes }: HotPotatoModeOptions): HotPotatoMode
           if (prevStatus === RoundStatus.Active) {
             const hotId = hotBoxIdRef.current;
             if (hotId !== null && payload.box_id === hotId) {
+              soundEngine.playSfx(SoundEffectType.Explosion);
               setWinnerId(null);
               setRoundResult(RoundResult.Failed);
               serialReceiver.lockAll().catch(console.error);
@@ -82,10 +85,13 @@ export function useHotPotatoMode({ boxes }: HotPotatoModeOptions): HotPotatoMode
               setPressedSafeBoxIds(updatedPressed);
 
               if (allSafeIds.length > 0 && allSafeIds.every((id) => updatedPressed.includes(id))) {
+                soundEngine.playSfx(SoundEffectType.RoundWin);
                 setWinnerId(null);
                 setRoundResult(RoundResult.Success);
                 serialReceiver.lockAll().catch(console.error);
                 return RoundStatus.Finished;
+              } else {
+                soundEngine.playSfx(SoundEffectType.Buzzer);
               }
             }
           }

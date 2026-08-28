@@ -1,28 +1,134 @@
-export interface ColorPalette {
-  id: string;
-  nameKey: string;
-  colors: string[];
+export interface ColorPalettePreset {
+  id: string; // "VIBRANT_NEON", "HIGH_CONTRAST", "RETRO_ARCADE", "off"
+  name: string; // Default localized name
+  nameKey: string; // i18n translation key
+  colors: string[]; // Maximum contrast HEX color tokens optimized for WS2812B through diffuser plastic
 }
 
-export const COLOR_PALETTES: ColorPalette[] = [
+export interface AppearanceSettings {
+  activePaletteId: string; // Selected global color palette
+  customPaletteColors?: string[]; // Custom colors if CUSTOM selected
+}
+
+export const COLOR_PALETTE_PRESETS: ColorPalettePreset[] = [
   {
-    id: "neon",
+    id: "VIBRANT_NEON",
+    name: "RGB Неон",
     nameKey: "paletteNeon",
-    colors: ["#ef4444", "#10b981", "#ec4899", "#eab308", "#3b82f6", "#a855f7"]
+    // Alternating warm/cold opposite wavelengths for maximum distinction through diffuser plastic
+    colors: [
+      "#ff0000", // 1. Pure Red
+      "#00f5ff", // 2. Electric Cyan (high contrast against Red)
+      "#ffe600", // 3. Pure Yellow (high contrast against Cyan)
+      "#0044ff", // 4. Royal Blue (high contrast against Yellow)
+      "#00ff22", // 5. Pure Green (high contrast against Blue)
+      "#ff0099", // 6. Hot Magenta (high contrast against Green)
+      "#ff6a00", // 7. Blaze Orange (high contrast against Magenta)
+      "#9d00ff", // 8. Ultraviolet (high contrast against Orange)
+    ],
   },
   {
-    id: "sunset",
-    nameKey: "paletteSunset",
-    colors: ["#ff4500", "#06b6d4", "#eab308", "#8b5cf6", "#f43f5e", "#10b981"]
+    id: "HIGH_CONTRAST",
+    name: "Высокий контраст",
+    nameKey: "paletteHighContrast",
+    // Bold, primary-dominant stadium tokens with maximal optical separation
+    colors: [
+      "#e60000", // 1. Crimson Red
+      "#0070ff", // 2. Electric Cobalt
+      "#39ff14", // 3. Neon Lime Green
+      "#8000ff", // 4. Deep Violet
+      "#ffaa00", // 5. Warm Amber Gold
+      "#00e5cc", // 6. Aqua Turquoise
+      "#ff1493", // 7. Deep Rose Pink
+      "#ffffff", // 8. Pure White / Ice Glow
+    ],
   },
   {
-    id: "aurora",
-    nameKey: "paletteAurora",
-    colors: ["#3b82f6", "#f97316", "#10b981", "#d946ef", "#eab308", "#6366f1"]
+    id: "RETRO_ARCADE",
+    name: "Ретро Аркада",
+    nameKey: "paletteRetroArcade",
+    // Saturated 80s arcade neon spectrum alternating across the color wheel
+    colors: [
+      "#ff0055", // 1. Laser Pink
+      "#00ff66", // 2. Pixel Green
+      "#ffff00", // 3. Solar Yellow
+      "#1020ff", // 4. Deep Synthwave Blue
+      "#ff5500", // 5. Arcade Orange
+      "#00e5ff", // 6. Cyber Cyan
+      "#aa00ff", // 7. Hyper Violet
+      "#80ff00", // 8. Acid Lime
+    ],
   },
   {
     id: "off",
+    name: "Выключить подсветку",
     nameKey: "turnOffLeds",
-    colors: ["#18181b", "#18181b", "#18181b", "#18181b", "#18181b", "#18181b"]
-  }
+    colors: [
+      "#18181b", "#18181b", "#18181b", "#18181b",
+      "#18181b", "#18181b", "#18181b", "#18181b",
+    ],
+  },
 ];
+
+// Backwards compatibility alias
+export type ColorPalette = ColorPalettePreset;
+export const COLOR_PALETTES = COLOR_PALETTE_PRESETS;
+
+/**
+ * Normalizes legacy palette IDs to the 3 distinct canonical preset IDs or 'off'.
+ */
+export function normalizePaletteId(id: string | null | undefined): string {
+  if (!id || id === "off") return "off";
+  const lower = id.toLowerCase();
+  if (lower === "neon" || lower === "vibrant_neon" || lower === "aurora" || lower === "aurora_night") {
+    return "VIBRANT_NEON";
+  }
+  if (lower === "contrast" || lower === "high_contrast") {
+    return "HIGH_CONTRAST";
+  }
+  if (lower === "retro" || lower === "retro_arcade" || lower === "pastel" || lower === "pastel_party" || lower === "sunset" || lower === "sunset_glow") {
+    return "RETRO_ARCADE";
+  }
+  
+  const found = COLOR_PALETTE_PRESETS.find((p) => p.id === id);
+  return found ? found.id : "VIBRANT_NEON";
+}
+
+/**
+ * Resolves the preset object for a given palette ID.
+ */
+export function getActivePalette(id: string | null | undefined): ColorPalettePreset {
+  const normId = normalizePaletteId(id);
+  if (normId === "off") {
+    return COLOR_PALETTE_PRESETS.find((p) => p.id === "off")!;
+  }
+  return (
+    COLOR_PALETTE_PRESETS.find((p) => p.id === normId) ||
+    COLOR_PALETTE_PRESETS[0]
+  );
+}
+
+/**
+ * Returns array of active palette colors. If custom colors provided, uses them.
+ */
+export function getActivePaletteColors(
+  id: string | null | undefined,
+  customColors?: string[]
+): string[] {
+  if (customColors && customColors.length > 0) return customColors;
+  const palette = getActivePalette(id);
+  return palette.colors;
+}
+
+/**
+ * Returns color at a given index from the active palette.
+ */
+export function getColorForBoxIndex(
+  index: number,
+  paletteId: string | null | undefined,
+  customColors?: string[]
+): string {
+  if (paletteId === "off") return "#000000";
+  const colors = getActivePaletteColors(paletteId, customColors);
+  return colors[index % colors.length];
+}

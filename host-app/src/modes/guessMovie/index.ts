@@ -10,8 +10,10 @@ import {
   GameState,
   ButtonBox
 } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { DEFAULT_MOVIES, DEFAULT_MOVIE_LISTS } from "../../data/defaultMovies";
 import { serialReceiver } from "../../services/serialReceiver";
+import { soundEngine } from "../../services/soundEngine";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 
 export interface GuessMovieModeOptions {
@@ -396,6 +398,7 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     if (!team || team.isLockedOut) return;
     if (statusRef.current !== GuessMovieStatus.Guessing) return;
 
+    soundEngine.playSfx(SoundEffectType.Buzzer);
     setActiveTeamId(teamId);
     setStatus(GuessMovieStatus.Buzzed);
   }, []);
@@ -478,6 +481,7 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
   const handleCorrect = useCallback(() => {
     if (status !== GuessMovieStatus.Buzzed || !activeTeamId) return;
 
+    soundEngine.playSfx(SoundEffectType.Correct);
     const points = getStagePoints(currentStage);
     setTeams((prev) => ({
       ...prev,
@@ -498,6 +502,7 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
   const handleIncorrect = useCallback(() => {
     if (status !== GuessMovieStatus.Buzzed || !activeTeamId) return;
 
+    soundEngine.playSfx(SoundEffectType.Incorrect);
     const failedTeamId = activeTeamId;
 
     if (currentStage < 3) {

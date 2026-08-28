@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
+import { soundEngine } from "../../services/soundEngine";
 
 export interface PressAllModeOptions {
   boxes: ButtonBox[];
@@ -34,6 +36,7 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
         (b) => !b.isOffline && !excludedBoxIdsRef.current.has(b.id) && !pressedBoxesRef.current.has(b.id)
       );
       if (activeUnpressed.length === 0) {
+        soundEngine.playSfx(SoundEffectType.RoundWin);
         setRoundStatus(RoundStatus.AllPressed);
       }
     }
@@ -52,6 +55,7 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
         (b) => b.id !== boxId && !b.isOffline && !excludedBoxIdsRef.current.has(b.id) && !pressedBoxesRef.current.has(b.id)
       );
       if (activeUnpressed.length === 0 && pressedBoxesRef.current.size > 0) {
+        soundEngine.playSfx(SoundEffectType.RoundWin);
         setRoundStatus(RoundStatus.AllPressed);
       }
     }
@@ -117,7 +121,10 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
                 !pressedBoxesRef.current.has(b.id)
             );
             if (remainingUnpressed.length === 0) {
+              soundEngine.playSfx(SoundEffectType.RoundWin);
               return RoundStatus.AllPressed;
+            } else {
+              soundEngine.playSfx(SoundEffectType.Buzzer);
             }
           }
           return prevStatus;

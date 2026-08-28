@@ -9,7 +9,9 @@ import {
   Team,
   ButtonBox
 } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
+import { soundEngine } from "../../services/soundEngine";
 import { loadPictureSets } from "../../services/pictureStorage";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 
@@ -301,6 +303,7 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
     if (!team || team.isLockedOut) return;
     if (statusRef.current !== GuessPictureStatus.Guessing) return;
 
+    soundEngine.playSfx(SoundEffectType.Buzzer);
     setActiveTeamId(teamId);
     setStatus(GuessPictureStatus.Buzzed);
   }, []);
@@ -390,6 +393,7 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
   const handleCorrect = useCallback(() => {
     if (!activeTeamId) return;
 
+    soundEngine.playSfx(SoundEffectType.Correct);
     setTeams(prev => {
       const current = prev[activeTeamId];
       if (!current) return prev;
@@ -412,6 +416,7 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
   const handleIncorrect = useCallback(() => {
     if (!activeTeamId) return;
 
+    soundEngine.playSfx(SoundEffectType.Incorrect);
     // Lockout the active team for this item
     setTeams(prev => {
       const current = prev[activeTeamId];

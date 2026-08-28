@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus, RoundResult, RoundResultType } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
+import { soundEngine } from "../../services/soundEngine";
 
 export interface WhackMoleModeOptions {
   boxes: ButtonBox[];
@@ -183,6 +185,7 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
             return nextScore;
           });
           setMoleBoxId(null);
+          soundEngine.playSfx(SoundEffectType.Correct);
           serialReceiver.setColor(hitBoxId, 0, 255, 0).catch(console.error);
           if (molePerMoleTimerRef.current) clearTimeout(molePerMoleTimerRef.current);
 
@@ -192,6 +195,7 @@ export function useWhackMoleMode({ boxes }: WhackMoleModeOptions): WhackMoleMode
 
           if (reachedLimit) {
             clearAllTimers();
+            soundEngine.playSfx(SoundEffectType.RoundWin);
             setRoundResult(RoundResult.Success);
             setRoundStatus(RoundStatus.Finished);
           } else {

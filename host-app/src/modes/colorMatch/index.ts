@@ -1,17 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { OperatingMode, RoundStatus, RoundResult, ButtonBox, RoundResultType, BoxEventStatus } from "../types";
+import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
-
-const COLOR_PALETTE = [
-  "#FF0000", // Red
-  "#00FF00", // Green
-  "#0000FF", // Blue
-  "#FFFF00", // Yellow
-  "#FF00FF", // Magenta
-  "#00FFFF", // Cyan
-  "#FF8000", // Orange
-  "#8000FF", // Purple
-];
+import { soundEngine } from "../../services/soundEngine";
+import { getActivePaletteColors } from "../../data/palettes";
 
 export interface ColorMatchModeOptions {
   boxes: ButtonBox[];
@@ -94,12 +86,15 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
 
   const assignPaletteAndPickTarget = useCallback(async () => {
     const list = boxesRef.current;
-    const shuffled = [...COLOR_PALETTE].sort(() => 0.5 - Math.random());
+    const activePaletteColors = getActivePaletteColors(
+      typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+    );
+    const shuffled = [...activePaletteColors].sort(() => 0.5 - Math.random());
     const newBoxColors: Record<number, string> = {};
 
     if (list.length === 0) {
       // Fallback for test mode or before device pairing
-      newBoxColors[1] = shuffled[0];
+      newBoxColors[1] = shuffled[0] || "#ef4444";
       setBoxColors(newBoxColors);
       setTargetBoxId(1);
       return;
@@ -150,6 +145,7 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
   }, [proceedToNextRound]);
 
   const successRound = useCallback(async () => {
+    soundEngine.playSfx(SoundEffectType.RoundWin);
     setRoundStatus(RoundStatus.Finished);
     setRoundResult(RoundResult.Success);
     await serialReceiver.lockAll().catch(console.error);
@@ -193,8 +189,10 @@ export function useColorMatchMode({ boxes }: ColorMatchModeOptions): ColorMatchM
           setRoundResult(isCorrect ? RoundResult.Success : RoundResult.Failed);
 
           if (isCorrect) {
+            soundEngine.playSfx(SoundEffectType.Correct);
             setScore((prev) => prev + 1);
           } else {
+            soundEngine.playSfx(SoundEffectType.Incorrect);
             setMisses((prev) => prev + 1);
           }
 

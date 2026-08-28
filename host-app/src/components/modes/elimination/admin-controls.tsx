@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Swords, RotateCcw, Play } from "lucide-react";
+import { Swords, RotateCcw, Play, UserX } from "lucide-react";
 import { ButtonBox, GameStateSync } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
 import { Button } from "../../ui/button/button";
@@ -19,6 +19,8 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
     elimEliminatedIds,
     elimRound,
     elimWinnerId,
+    excludedBoxIds,
+    excludeBoxFromRound,
     startRound,
     resetRound,
     timers,
@@ -40,13 +42,14 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
       elimEliminatedIds,
       elimRound,
       elimWinnerId,
+      excludedBoxIds,
       timers,
       ffPhase
     });
-  }, [roundStatus, elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId, timers, ffPhase, onGameStateChange]);
+  }, [roundStatus, elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId, excludedBoxIds, timers, ffPhase, onGameStateChange]);
 
   const pressedCount = Object.keys(elimPressTimestamps).length;
-  const activeCount = boxes.filter((b) => !elimEliminatedIds.includes(b.id)).length;
+  const activeCount = boxes.filter((b) => !elimEliminatedIds.includes(b.id) && !excludedBoxIds.includes(b.id)).length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -70,6 +73,50 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
       {elimEliminatedIds.length > 0 && (
         <div className="text-[11px] font-mono text-red-400 bg-red-950/20 p-2 rounded-lg border border-red-900/40">
           {t("elimEliminatedLabel")}: {elimEliminatedIds.map((id) => `#${id}`).join(", ")}
+        </div>
+      )}
+
+      {isActive && boxes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 p-2.5 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
+          <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider mr-1">
+            {t("buttons")}:
+          </span>
+          {boxes.map((box) => {
+            const isEliminated = elimEliminatedIds.includes(box.id);
+            const isExcluded = excludedBoxIds.includes(box.id);
+            const isPressed = elimPressTimestamps[box.id] !== undefined;
+
+            return (
+              <div
+                key={box.id}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono transition-all ${
+                  isEliminated
+                    ? "border-red-900/50 bg-red-950/40 text-red-500 line-through opacity-60"
+                    : isExcluded
+                    ? "border-zinc-800 bg-zinc-900/40 text-zinc-500 line-through"
+                    : isPressed
+                    ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
+                    : "border-red-500/40 bg-red-950/20 text-red-300 animate-pulse"
+                }`}
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                  style={{ backgroundColor: box.color || "#ef4444" }}
+                />
+                <span>#{box.id}</span>
+                {!isPressed && !isEliminated && !isExcluded && (
+                  <button
+                    type="button"
+                    onClick={() => excludeBoxFromRound(box.id)}
+                    title={t("excludeFromRound")}
+                    className="ml-1 p-0.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                  >
+                    <UserX className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -100,4 +147,3 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
 }
 
 export { EliminationAdminControls as AdminControls };
-
