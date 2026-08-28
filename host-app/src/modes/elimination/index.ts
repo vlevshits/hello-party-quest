@@ -78,7 +78,7 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
 
   const evaluateSlowestAndEliminate = useCallback(
     async (currentTimers: Record<number, number>, currentEliminated: number[]) => {
-      const activeBoxes = boxesRef.current.filter((b) => !currentEliminated.includes(b.id));
+      const activeBoxes = boxesRef.current.filter((b) => !b.isOffline && !currentEliminated.includes(b.id));
       if (activeBoxes.length <= 1) {
         if (activeBoxes.length === 1) {
           setElimWinnerId(activeBoxes[0].id);
@@ -100,7 +100,7 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
       await serialReceiver.lockBox(slowestId).catch(console.error);
       await serialReceiver.setColor(slowestId, 255, 0, 0).catch(console.error);
 
-      const remainingActive = boxesRef.current.filter((b) => !newEliminated.includes(b.id));
+      const remainingActive = boxesRef.current.filter((b) => !b.isOffline && !newEliminated.includes(b.id));
       if (remainingActive.length === 1) {
         const winnerId = remainingActive[0].id;
         setElimWinnerId(winnerId);
@@ -119,13 +119,14 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
     clearAllTimers();
     stoppedTimersRef.current = {};
 
-    const activeBoxes = boxesRef.current.filter((b) => !elimEliminatedIdsRef.current.includes(b.id));
+    const activeBoxes = boxesRef.current.filter((b) => !b.isOffline && !elimEliminatedIdsRef.current.includes(b.id));
     if (activeBoxes.length <= 1) {
       if (activeBoxes.length === 1) {
         setElimWinnerId(activeBoxes[0].id);
       }
       return;
     }
+
 
     setElimPressTimestamps({});
     setTimers({});
@@ -196,7 +197,7 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
             setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: penaltyMs }));
             serialReceiver.lockBox(payload.box_id).catch(console.error);
 
-            const activeBoxes = boxesRef.current.filter((b) => !currentEliminated.includes(b.id));
+            const activeBoxes = boxesRef.current.filter((b) => !b.isOffline && !currentEliminated.includes(b.id));
             const allFinished = activeBoxes.every((b) => stoppedTimersRef.current[b.id] !== undefined);
             if (allFinished && activeBoxes.length > 0) {
               if (tickerIntervalRef.current) {
@@ -222,7 +223,7 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
             setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
             setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: elapsed }));
 
-            const activeBoxes = boxesRef.current.filter((b) => !currentEliminated.includes(b.id));
+            const activeBoxes = boxesRef.current.filter((b) => !b.isOffline && !currentEliminated.includes(b.id));
             const allFinished = activeBoxes.every((b) => stoppedTimersRef.current[b.id] !== undefined);
 
             if (allFinished && activeBoxes.length > 0) {
@@ -237,6 +238,7 @@ export function useEliminationMode({ boxes }: EliminationModeOptions): Eliminati
           }
           return prevStatus;
         });
+
       }
     }).then((unsub) => {
       unlisten = unsub;

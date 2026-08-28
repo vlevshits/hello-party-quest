@@ -101,3 +101,9 @@ export enum AssignmentStrategy {
   Clear          = "CLEAR"
 }
 
+export enum ScoringMode {
+  Raw            = "RAW",
+  GrandPrixTiers = "GRAND_PRIX_TIERS"
+}
+
+

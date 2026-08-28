@@ -98,10 +98,30 @@ export function useButtonBox(
   useEffect(() => {
     loadHotkeys();
 
+    // Heartbeat availability check (heartbeatTimeoutMs: 3000)
+    const heartbeatInterval = setInterval(() => {
+      const now = Date.now();
+      setBoxes((prev) => {
+        let changed = false;
+        const next = prev.map((box) => {
+          // If box hasn't checked in for > 3000ms and is not marked offline yet
+          const lastSeenTime = box.lastSeen || 0;
+          const isStale = lastSeenTime > 0 && now - lastSeenTime > 3000;
+          if (isStale && !box.isOffline) {
+            changed = true;
+            return { ...box, isOffline: true };
+          }
+          return box;
+        });
+        return changed ? next : prev;
+      });
+    }, 1000);
+
     const setupListeners = async () => {
       const unlistenButton = await serialReceiver.onButtonEvent((payload) => {
         const { box_id, status } = payload;
         const time = new Date().toLocaleTimeString();
+        const now = Date.now();
 
         // Check if Buzz-to-Assign intercepts this press
         if (status === BoxEventStatus.Pressed && onPhysicalPressRef.current) {
@@ -140,7 +160,9 @@ export function useButtonBox(
               color: getColorForBoxIndex(prev.length, selectedPaletteIdRef.current),
               isLocked: status === BoxEventStatus.Locked,
               lastEvent: status,
-              lastEventTime: time
+              lastEventTime: time,
+              lastSeen: now,
+              isOffline: false,
             };
             return [...prev, newBox];
           }
@@ -155,7 +177,9 @@ export function useButtonBox(
                       ? false
                       : box.isLocked,
                   lastEvent: status,
-                  lastEventTime: time
+                  lastEventTime: time,
+                  lastSeen: now,
+                  isOffline: false,
                 }
               : box
           );
@@ -163,6 +187,7 @@ export function useButtonBox(
       });
 
       const unlistenInfo = await serialReceiver.onSerialRx((rawLine: string) => {
+        const now = Date.now();
         if (rawLine.startsWith("STANDBY_COLOR_SAVED")) {
           const parts = rawLine.split(":");
           if (parts.length === 3) {
@@ -192,13 +217,24 @@ export function useButtonBox(
                       color: hexColor,
                       isLocked: false,
                       lastEvent: BoxEventStatus.Idle,
-                      lastEventTime: new Date().toLocaleTimeString()
+                      lastEventTime: new Date().toLocaleTimeString(),
+                      lastSeen: now,
+                      isOffline: false,
                     }
                   ];
                 }
-                return prev;
+                return prev.map((b) => (b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b));
               });
             }
+          }
+        } else if (rawLine.startsWith("BOX_ID:")) {
+          // Parse box heartbeat or status response
+          const parts = rawLine.split(":");
+          const boxId = parseInt(parts[1], 10);
+          if (!isNaN(boxId)) {
+            setBoxes((prev) =>
+              prev.map((b) => (b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b))
+            );
           }
         }
       });
@@ -217,10 +253,12 @@ export function useButtonBox(
     const cleanupPromise = setupListeners();
 
     return () => {
+      clearInterval(heartbeatInterval);
       cleanupPromise.then((cleanup) => cleanup && cleanup());
       Object.values(resetTimersRef.current).forEach((timer) => clearTimeout(timer));
     };
   }, [loadHotkeys]);
+
 
   const handleColorChange = useCallback(async (boxId: number, hexColor: string) => {
     try {
@@ -339,6 +377,20 @@ export function useButtonBox(
     setBoxes([]);
   }, []);
 
+  const toggleSimulatedDisconnect = useCallback((boxId: number) => {
+    setBoxes((prev) =>
+      prev.map((b) => {
+        if (b.id !== boxId) return b;
+        const nextOffline = !b.isOffline;
+        return {
+          ...b,
+          isOffline: nextOffline,
+          lastSeen: nextOffline ? 0 : Date.now(),
+        };
+      })
+    );
+  }, []);
+
   return {
     boxes,
     setBoxes,
@@ -358,5 +410,7 @@ export function useButtonBox(
     setMode,
     handleModeChange,
     renameBox,
+    toggleSimulatedDisconnect,
   };
 }
+

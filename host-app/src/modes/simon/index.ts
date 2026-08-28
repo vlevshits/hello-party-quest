@@ -108,6 +108,8 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
     }
   }, []);
 
+  const playerPhaseStartTimestampRef = useRef<number>(0);
+
   const startSimonRound = useCallback(async () => {
     const isSuccess = roundResult === RoundResult.Success;
     const newRound = isSuccess ? simonRound + 1 : 1;
@@ -143,11 +145,13 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
     setSimonSequence(seq);
     setSimonCurrentStep(0);
     setSimonPhase(SimonPhase.Playback);
+    simonPhaseRef.current = SimonPhase.Playback;
     setRoundResult(null);
     setRoundStatus(RoundStatus.Active);
+    roundStatusRef.current = RoundStatus.Active;
 
-    // Keep devices unlocked so firmware doesn't trigger RED lockout LED
-    await serialReceiver.unlockAll().catch(console.error);
+    // Lock all devices during playback phase to reject hardware clicks
+    await serialReceiver.lockAll().catch(console.error);
     if (seq.length > 0) {
       const stepColor = newBoxColors[seq[0]] || SIMON_PALETTE[0];
       await serialReceiver.setHexColor(seq[0], stepColor).catch(console.error);
@@ -155,8 +159,11 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   }, [simonRound, roundResult, simonGrowSteps, simonStartSteps, applyColorsToHardware]);
 
   const startPlayerPhase = useCallback(async () => {
+    playerPhaseStartTimestampRef.current = Date.now() + 50;
     setSimonPhase(SimonPhase.Player);
+    simonPhaseRef.current = SimonPhase.Player;
     setSimonCurrentStep(0);
+    simonCurrentStepRef.current = 0;
     await applyColorsToHardware(boxColorsRef.current);
     await serialReceiver.unlockAll().catch(console.error);
   }, [applyColorsToHardware]);
@@ -166,6 +173,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
       if (simonCurrentStep < simonSequence.length - 1) {
         const nextStep = simonCurrentStep + 1;
         setSimonCurrentStep(nextStep);
+        simonCurrentStepRef.current = nextStep;
         const boxId = simonSequence[nextStep];
         const stepColor = boxColorsRef.current[boxId] || SIMON_PALETTE[0];
         await serialReceiver.setHexColor(boxId, stepColor).catch(console.error);
@@ -201,20 +209,25 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
   const resetSimonRound = useCallback(async () => {
     if (simonSequence.length === 0) return;
     setSimonCurrentStep(0);
+    simonCurrentStepRef.current = 0;
     setSimonPhase(SimonPhase.Playback);
+    simonPhaseRef.current = SimonPhase.Playback;
     setRoundResult(null);
     setRoundStatus(RoundStatus.Active);
+    roundStatusRef.current = RoundStatus.Active;
     await applyColorsToHardware(boxColorsRef.current);
-    await serialReceiver.unlockAll().catch(console.error);
+    await serialReceiver.lockAll().catch(console.error);
   }, [simonSequence.length, applyColorsToHardware]);
 
   const resetRound = useCallback(async () => {
     setSimonSequence([]);
     setSimonCurrentStep(0);
     setSimonPhase(SimonPhase.Idle);
+    simonPhaseRef.current = SimonPhase.Idle;
     setSimonRound(0);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Idle);
+    roundStatusRef.current = RoundStatus.Idle;
     await serialReceiver.unlockAll().catch(console.error);
     for (const b of boxesRef.current) {
       if (b.color) {
@@ -227,8 +240,12 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
     let unlisten: (() => void) | undefined;
     serialReceiver.onButtonEvent((payload) => {
       if (payload.status === BoxEventStatus.Pressed) {
-        // Enforce phase validation in software: ignore presses outside player phase
-        if (simonPhaseRef.current !== SimonPhase.Player || roundStatusRef.current !== RoundStatus.Active) {
+        // Enforce phase validation in software: drop any packet outside player phase or during transition
+        if (
+          simonPhaseRef.current !== SimonPhase.Player ||
+          roundStatusRef.current !== RoundStatus.Active ||
+          Date.now() < playerPhaseStartTimestampRef.current
+        ) {
           return;
         }
 
@@ -239,15 +256,18 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
             setRoundResult(RoundResult.Success);
             setRoundStatus(RoundStatus.Finished);
             setSimonPhase(SimonPhase.Idle);
+            simonPhaseRef.current = SimonPhase.Idle;
             applyColorsToHardware(boxColorsRef.current);
           } else {
             setSimonCurrentStep(nextStep);
+            simonCurrentStepRef.current = nextStep;
           }
         } else {
           // Wrong button pressed
           setRoundResult(RoundResult.Failed);
           setRoundStatus(RoundStatus.Finished);
           setSimonPhase(SimonPhase.Idle);
+          simonPhaseRef.current = SimonPhase.Idle;
           // Flash red briefly on the wrong button, then restore Simon palette
           serialReceiver.setColor(payload.box_id, 255, 0, 0).catch(console.error);
           setTimeout(() => {
@@ -263,6 +283,7 @@ export function useSimonMode({ boxes }: SimonModeOptions): SimonModeState {
       if (unlisten) unlisten();
     };
   }, [applyColorsToHardware]);
+
 
   return {
     mode: OperatingMode.Simon,

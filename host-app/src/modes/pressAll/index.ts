@@ -10,6 +10,8 @@ export interface PressAllModeState {
   mode: OperatingMode.PressAll;
   roundStatus: RoundStatus;
   timers: Record<number, number>;
+  excludedBoxIds: number[];
+  excludeBoxFromRound: (boxId: number) => void;
   startRound: () => Promise<void>;
   resetRound: () => Promise<void>;
 }
@@ -17,17 +19,49 @@ export interface PressAllModeState {
 export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
   const [timers, setTimers] = useState<Record<number, number>>({});
+  const [excludedBoxIds, setExcludedBoxIds] = useState<number[]>([]);
   const startTimeRef = useRef<number | null>(null);
   const pressedBoxesRef = useRef<Set<number>>(new Set());
+  const excludedBoxIdsRef = useRef<Set<number>>(new Set());
 
   const boxesRef = useRef(boxes);
   useEffect(() => {
     boxesRef.current = boxes;
-  }, [boxes]);
+
+    // Check if offline/excluded change allows active round to finish
+    if (roundStatus === RoundStatus.Active && pressedBoxesRef.current.size > 0) {
+      const activeUnpressed = boxes.filter(
+        (b) => !b.isOffline && !excludedBoxIdsRef.current.has(b.id) && !pressedBoxesRef.current.has(b.id)
+      );
+      if (activeUnpressed.length === 0) {
+        setRoundStatus(RoundStatus.AllPressed);
+      }
+    }
+  }, [boxes, roundStatus]);
+
+  const excludeBoxFromRound = useCallback((boxId: number) => {
+    setExcludedBoxIds((prev) => {
+      if (prev.includes(boxId)) return prev;
+      const next = [...prev, boxId];
+      excludedBoxIdsRef.current.add(boxId);
+      return next;
+    });
+
+    if (roundStatus === RoundStatus.Active) {
+      const activeUnpressed = boxesRef.current.filter(
+        (b) => b.id !== boxId && !b.isOffline && !excludedBoxIdsRef.current.has(b.id) && !pressedBoxesRef.current.has(b.id)
+      );
+      if (activeUnpressed.length === 0 && pressedBoxesRef.current.size > 0) {
+        setRoundStatus(RoundStatus.AllPressed);
+      }
+    }
+  }, [roundStatus]);
 
   const startRound = useCallback(async () => {
     setTimers({});
     pressedBoxesRef.current.clear();
+    setExcludedBoxIds([]);
+    excludedBoxIdsRef.current.clear();
     startTimeRef.current = Date.now();
     setRoundStatus(RoundStatus.Active);
     await serialReceiver.unlockAll().catch(console.error);
@@ -36,6 +70,8 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
   const resetRound = useCallback(async () => {
     setTimers({});
     pressedBoxesRef.current.clear();
+    setExcludedBoxIds([]);
+    excludedBoxIdsRef.current.clear();
     startTimeRef.current = null;
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
@@ -70,8 +106,15 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
             pressedBoxesRef.current.add(payload.box_id);
             setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
             serialReceiver.lockBox(payload.box_id).catch(console.error);
+
+            // Filter out offline and excluded boxes
             const remainingUnpressed = boxesRef.current.filter(
-              (b) => b.id !== payload.box_id && !b.isLocked && !pressedBoxesRef.current.has(b.id)
+              (b) =>
+                b.id !== payload.box_id &&
+                !b.isOffline &&
+                !excludedBoxIdsRef.current.has(b.id) &&
+                !b.isLocked &&
+                !pressedBoxesRef.current.has(b.id)
             );
             if (remainingUnpressed.length === 0) {
               return RoundStatus.AllPressed;
@@ -93,7 +136,10 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
     mode: OperatingMode.PressAll,
     roundStatus,
     timers,
+    excludedBoxIds,
+    excludeBoxFromRound,
     startRound,
     resetRound
   };
 }
+

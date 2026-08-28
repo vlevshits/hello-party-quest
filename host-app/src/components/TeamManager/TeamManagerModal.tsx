@@ -1,6 +1,7 @@
 import { useState, FormEvent, useRef } from "react";
 import {
   Users,
+  User,
   Plus,
   Trash2,
   Download,
@@ -28,6 +29,14 @@ import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { PRESET_TEAM_COLORS } from "../../data/defaultRosters";
 import { generateRandomTeamName } from "../../lib/nameGenerator";
 import { Language } from "../../hooks/useI18n";
+import { ScoringMode, GameFormat } from "../../types/enums";
+
+
+
+
+
+
+
 
 interface TeamManagerModalProps {
   isOpen: boolean;
@@ -176,9 +185,131 @@ export function TeamManagerModal({
           </TabsList>
 
           {/* TAB 1: ACTIVE MATCH SESSION */}
-          <TabsContent value="session" className="flex-1 flex flex-col min-h-0 gap-4 mt-3 overflow-hidden">
+          <TabsContent value="session" className="flex-1 flex flex-col min-h-0 gap-3 mt-3 overflow-hidden">
+            {/* Session Settings: Format, Scoring Mode & Template Loader */}
+            <div className="flex flex-col gap-2.5 p-3.5 bg-zinc-900/60 rounded-2xl border border-zinc-800/80 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* 1. Format Selector: Team vs Solo */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-zinc-300 whitespace-nowrap">
+                    {t("gameFormat")}:
+                  </span>
+                  <div className="flex items-center gap-1 bg-zinc-950 p-0.5 rounded-xl border border-zinc-800">
+                    <Button
+                      type="button"
+                      variant={teamManager.gameFormat === GameFormat.Team ? "secondary" : "ghost"}
+                      size="sm"
+                      onClick={() => teamManager.setGameFormat(GameFormat.Team)}
+                      className={`h-7 px-2.5 text-xs rounded-lg gap-1.5 ${
+                        teamManager.gameFormat === GameFormat.Team
+                          ? "bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5 text-sky-400" />
+                      {t("teamFormat")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={teamManager.gameFormat === GameFormat.Solo ? "secondary" : "ghost"}
+                      size="sm"
+                      onClick={() => teamManager.setGameFormat(GameFormat.Solo)}
+                      className={`h-7 px-2.5 text-xs rounded-lg gap-1.5 ${
+                        teamManager.gameFormat === GameFormat.Solo
+                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      <User className="w-3.5 h-3.5 text-amber-400" />
+                      {t("soloFormat")}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* 2. Scoring Mode: Raw vs Grand Prix Tiers */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-zinc-300 whitespace-nowrap">
+                    {t("scoringMode")}:
+                  </span>
+                  <div className="flex items-center gap-1 bg-zinc-950 p-0.5 rounded-xl border border-zinc-800">
+                    <Button
+                      type="button"
+                      variant={teamManager.scoringMode === ScoringMode.Raw ? "secondary" : "ghost"}
+                      size="sm"
+                      onClick={() => teamManager.setScoringMode(ScoringMode.Raw)}
+                      className={`h-7 px-2.5 text-xs rounded-lg ${
+                        teamManager.scoringMode === ScoringMode.Raw
+                          ? "bg-zinc-800 text-zinc-100 font-bold"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {t("scoringModeRaw")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={teamManager.scoringMode === ScoringMode.GrandPrixTiers ? "secondary" : "ghost"}
+                      size="sm"
+                      onClick={() => teamManager.setScoringMode(ScoringMode.GrandPrixTiers)}
+                      className={`h-7 px-2.5 text-xs rounded-lg ${
+                        teamManager.scoringMode === ScoringMode.GrandPrixTiers
+                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {t("scoringModeGrandPrix")}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Quick Template Loader bar if templates available */}
+              {teamManager.rosterTemplates.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/60">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-mono text-zinc-400 flex items-center gap-1.5">
+                      <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+                      {t("loadPreset")}:
+                    </span>
+                    <select
+                      value={teamManager.activeTemplateId || ""}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          teamManager.loadRosterTemplate(e.target.value);
+                          showNotification(t("templateLoadedSuccess"));
+                        }
+                      }}
+                      className="h-7 text-xs font-semibold bg-zinc-950 border border-zinc-800 text-zinc-200 rounded-lg px-2 focus:ring-1 focus:ring-sky-500 cursor-pointer min-w-[180px]"
+                    >
+                      <option value="" disabled>
+                        {t("selectTemplate")}...
+                      </option>
+                      {teamManager.rosterTemplates.map((template) => {
+                        const hasCountInName = template.name.includes("(") && template.name.includes(")");
+                        const label = hasCountInName
+                          ? template.name
+                          : `${template.name} (${template.teams.length})`;
+                        return (
+                          <option key={template.id} value={template.id}>
+                            {label}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div className="text-[11px] font-mono text-zinc-500">
+                    {teamManager.scoringMode === ScoringMode.GrandPrixTiers
+                      ? t("grandPrixTiersInfo")
+                      : t("scoringModeDesc")}
+                  </div>
+                </div>
+              )}
+            </div>
+
+
             {/* Add Team Toolbar */}
             <form onSubmit={handleAddTeam} className="flex flex-wrap items-center gap-2 p-3 bg-zinc-900/40 rounded-2xl border border-zinc-800/60 shrink-0">
+
               <div className="flex items-center gap-2 flex-1 min-w-[200px]">
                 <Input
                   type="text"

@@ -1,9 +1,11 @@
-import { Lock, Unlock, Timer, Palette } from "lucide-react";
+import { Lock, Unlock, Timer, Palette, WifiOff } from "lucide-react";
+
 import { MonospaceReadout } from "../ui/display/monospace-readout";
 import { OperatingMode, BoxEventStatus } from "../../modes/types";
 
 interface DeviceCardStatusProps {
   isLocked: boolean;
+  isOffline?: boolean;
   lastEvent: string;
   lastEventTime?: string;
   timerValue: number;
@@ -15,6 +17,7 @@ interface DeviceCardStatusProps {
   language?: "en" | "ru";
   t: (key: any) => string;
 }
+
 
 function getColorName(hex: string, lang?: "en" | "ru"): string {
   const h = hex.toLowerCase();
@@ -34,6 +37,7 @@ function getColorName(hex: string, lang?: "en" | "ru"): string {
 
 export function DeviceCardStatus({
   isLocked,
+  isOffline,
   lastEvent,
   lastEventTime,
   timerValue,
@@ -72,7 +76,6 @@ export function DeviceCardStatus({
 
   return (
     <div className="flex flex-col gap-2.5">
-
       {/* Active Round Color Badge in Color Match Mode */}
       {assignedColor && (
         <div className="bg-zinc-950/80 rounded-xl p-3 border border-pink-500/30 flex items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
@@ -92,25 +95,33 @@ export function DeviceCardStatus({
         </div>
       )}
 
-      {/* Lock status & broadcast */}
+      {/* Lock status, connection & broadcast */}
       <div className="bg-zinc-950/80 rounded-xl p-3 border border-zinc-900 flex flex-col gap-2 text-xs">
         <div className="flex justify-between items-center gap-2">
           <span className="text-zinc-500 whitespace-nowrap">{t("lockStatus")}</span>
-          <span
-            className={`font-semibold flex items-center gap-1 ${
-              isLocked ? "text-red-400" : "text-emerald-400"
-            }`}
-          >
-            {isLocked ? (
-              <>
-                <Lock className="w-3 h-3" /> {t("locked")}
-              </>
+          <div className="flex items-center gap-2">
+            {isOffline ? (
+              <span className="font-semibold flex items-center gap-1 text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded-md border border-red-500/20 text-[10px] font-mono animate-pulse">
+                <WifiOff className="w-3 h-3" /> {t("boxOffline")}
+              </span>
             ) : (
-              <>
-                <Unlock className="w-3 h-3" /> {t("enabled")}
-              </>
+              <span
+                className={`font-semibold flex items-center gap-1 ${
+                  isLocked ? "text-red-400" : "text-emerald-400"
+                }`}
+              >
+                {isLocked ? (
+                  <>
+                    <Lock className="w-3 h-3" /> {t("locked")}
+                  </>
+                ) : (
+                  <>
+                    <Unlock className="w-3 h-3" /> {t("enabled")}
+                  </>
+                )}
+              </span>
             )}
-          </span>
+          </div>
         </div>
 
         <div className="flex justify-between items-center gap-2">
@@ -120,6 +131,7 @@ export function DeviceCardStatus({
           </span>
         </div>
       </div>
+
 
       {/* Timer readout if not in Simple mode */}
       {mode !== OperatingMode.Simple && (

@@ -1,6 +1,5 @@
-import { PanelLeft, PanelLeftClose, Cpu, Languages, FlaskConical, Radio, Wifi, Users } from "lucide-react";
+import { PanelLeft, PanelLeftClose, Languages, FlaskConical, Radio, Wifi, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { Language } from "../hooks/useI18n";
@@ -10,11 +9,10 @@ interface IpadToolbarProps {
   onToggleSidebar: () => void;
   isConnected: boolean;
   isConnecting: boolean;
-  activeDevicesCount: number;
-  activeTeamsCount?: number;
-  onOpenTeamManager?: () => void;
   isTestMode: boolean;
   onToggleTestMode: (val: boolean) => void;
+  isMasterPaused?: boolean;
+  onToggleMasterPause?: () => void;
   language: Language;
   onLanguageChange: (lang: Language) => void;
   t: (key: any) => string;
@@ -25,11 +23,10 @@ export function IpadToolbar({
   onToggleSidebar,
   isConnected,
   isConnecting,
-  activeDevicesCount,
-  activeTeamsCount = 0,
-  onOpenTeamManager,
   isTestMode,
   onToggleTestMode,
+  isMasterPaused = false,
+  onToggleMasterPause,
   language,
   onLanguageChange,
   t,
@@ -108,32 +105,39 @@ export function IpadToolbar({
               )}
             </div>
 
-            {/* Active nodes count */}
-            <div className="h-8 px-2.5 rounded-xl border border-border/80 bg-card/60 flex items-center gap-1.5 text-xs font-mono text-foreground backdrop-blur-sm">
-              <Cpu className="w-3.5 h-3.5 text-emerald-400" />
-              <Badge variant="secondary" className="px-1.5 py-0 h-4 text-[10px] font-mono">
-                {activeDevicesCount}
-              </Badge>
-            </div>
-
-            {/* Teams Management Button */}
-            {onOpenTeamManager && (
+            {/* Master Pause Button */}
+            {onToggleMasterPause && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={onOpenTeamManager}
-                    className="h-8 font-mono gap-1.5 bg-card/60 border-border/80 text-foreground hover:text-sky-300"
+                    onClick={onToggleMasterPause}
+                    className={`h-8 font-mono gap-1.5 transition-all ${
+                      isMasterPaused
+                        ? "bg-amber-500/20 border-amber-500/70 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.4)] hover:bg-amber-500/30 hover:text-amber-200"
+                        : "bg-card/60 border-border/80 text-foreground hover:text-amber-400"
+                    }`}
                   >
-                    <Users className="w-3.5 h-3.5 text-sky-400" />
-                    <Badge variant="secondary" className="px-1.5 py-0 h-4 text-[10px] font-mono bg-sky-500/15 text-sky-300 border-none">
-                      {activeTeamsCount}
-                    </Badge>
+                    {isMasterPaused ? (
+                      <>
+                        <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400 animate-pulse" />
+                        <span className="hidden md:inline text-[11px] font-sans font-bold text-amber-300">
+                          {t("resumeGame")}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="hidden md:inline text-[11px] font-sans font-medium">
+                          {t("pauseGame")}
+                        </span>
+                      </>
+                    )}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  {t("manageTeams")}
+                  {isMasterPaused ? `${t("resumeGame")} (Space)` : `${t("pauseGame")} (Space)`}
                 </TooltipContent>
               </Tooltip>
             )}
@@ -185,3 +189,4 @@ export function IpadToolbar({
     </TooltipProvider>
   );
 }
+

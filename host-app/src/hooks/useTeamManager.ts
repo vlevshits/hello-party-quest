@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useRef } from "react";
 import { Team, TeamRosterTemplate, TeamStats, StageLeaderboardEntry } from "../types/team";
-import { GameFormat } from "../types/enums";
+import { GameFormat, ScoringMode } from "../types/enums";
+
 import { DEFAULT_ROSTER_TEMPLATES, PRESET_TEAM_COLORS } from "../data/defaultRosters";
 import { ButtonBox } from "../modes/types";
 import { serialReceiver } from "../services/serialReceiver";
@@ -38,6 +39,7 @@ export interface TeamManagerHook {
   buzzToAssignTeamId: string | null;
   setBuzzToAssignTeamId: (teamId: string | null) => void;
   setConnectedBoxes: (boxes: ButtonBox[]) => void;
+  setOnBoxColorChange?: (cb: (boxId: number, color: string) => void) => void;
   assignBoxToTeam: (boxId: number, teamId: string | null) => void;
   autoAssignBoxes: (boxes: ButtonBox[]) => Promise<void>;
   clearBoxAssignments: () => void;
@@ -56,11 +58,18 @@ export interface TeamManagerHook {
   gameFormat: GameFormat;
   setGameFormat: (format: GameFormat) => void;
 
-  // Helpers
+  // Helpers & Scoring
+  scoringMode: ScoringMode;
+  setScoringMode: (mode: ScoringMode) => void;
+  calculateGrandPrixPoints: (rank: number) => number;
+  applyStageRankingPoints: (
+    entries: Array<{ teamId: string; rank?: number; rawScore?: number; primaryMetric?: string }>
+  ) => void;
   getTeamForBox: (boxId: number) => Team | null;
   stageLeaderboard: StageLeaderboardEntry[];
   setStageLeaderboard: React.Dispatch<React.SetStateAction<StageLeaderboardEntry[]>>;
 }
+
 
 export function useTeamManager(): TeamManagerHook {
   // 1. Persistent Roster Templates
@@ -158,9 +167,73 @@ export function useTeamManager(): TeamManagerHook {
     localStorage.setItem("quest_hub_game_format_v2", format);
   }, []);
 
+  // 4.1 Scoring Mode: Raw vs Grand Prix Tiers
+  const [scoringMode, setScoringModeState] = useState<ScoringMode>(() => {
+    const saved = localStorage.getItem("quest_hub_scoring_mode_v2");
+    return saved === ScoringMode.GrandPrixTiers ? ScoringMode.GrandPrixTiers : ScoringMode.Raw;
+  });
+
+  const setScoringMode = useCallback((mode: ScoringMode) => {
+    setScoringModeState(mode);
+    localStorage.setItem("quest_hub_scoring_mode_v2", mode);
+  }, []);
+
+  const calculateGrandPrixPoints = useCallback((rank: number): number => {
+    if (rank === 1) return 100;
+    if (rank === 2) return 60;
+    if (rank === 3) return 30;
+    return 10; // 4th place and below
+  }, []);
+
   // 5. Shared Turn Queue
   const [activeTeamTurnIndex, setActiveTeamTurnIndex] = useState<number>(0);
   const [stageLeaderboard, setStageLeaderboard] = useState<StageLeaderboardEntry[]>([]);
+
+  const applyStageRankingPoints = useCallback(
+    (entries: Array<{ teamId: string; rank?: number; rawScore?: number; primaryMetric?: string }>) => {
+      // Sort entries if rank not explicitly provided
+      const sorted = [...entries].sort((a, b) => {
+        if (a.rank !== undefined && b.rank !== undefined) return a.rank - b.rank;
+        return (b.rawScore || 0) - (a.rawScore || 0);
+      });
+
+      const updatedLeaderboard: StageLeaderboardEntry[] = sorted.map((entry, idx) => {
+        const rank = entry.rank !== undefined ? entry.rank : idx + 1;
+        const gpPoints = calculateGrandPrixPoints(rank);
+        const team = sessionTeams.find((t) => t.id === entry.teamId);
+        const addedScore = scoringMode === ScoringMode.GrandPrixTiers ? gpPoints : (entry.rawScore || 0);
+
+        return {
+          rank,
+          teamId: entry.teamId,
+          teamName: team?.name || `Team ${rank}`,
+          teamColor: team?.color || "#38bdf8",
+          stageScore: addedScore,
+          grandPrixPoints: gpPoints,
+          totalScore: (team?.score || 0) + addedScore,
+          primaryMetric: entry.primaryMetric || (entry.rawScore !== undefined ? `${entry.rawScore} pts` : undefined),
+        };
+      });
+
+      setStageLeaderboard(updatedLeaderboard);
+
+      // Apply scores to session teams
+      setSessionTeamsState((prev) => {
+        const next = prev.map((t) => {
+          const lb = updatedLeaderboard.find((e) => e.teamId === t.id);
+          if (!lb) return t;
+          return {
+            ...t,
+            score: Math.max(0, t.score + lb.stageScore),
+          };
+        });
+        localStorage.setItem("quest_hub_session_teams_v2", JSON.stringify(next));
+        return next;
+      });
+    },
+    [sessionTeams, scoringMode, calculateGrandPrixPoints]
+  );
+
 
   // Active Team computed
   const activeTeam = useMemo(() => {
@@ -424,6 +497,11 @@ export function useTeamManager(): TeamManagerHook {
     connectedBoxesRef.current = boxes;
   }, []);
 
+  const onBoxColorChangeRef = useRef<((boxId: number, color: string) => void) | undefined>(undefined);
+  const setOnBoxColorChange = useCallback((cb: (boxId: number, color: string) => void) => {
+    onBoxColorChangeRef.current = cb;
+  }, []);
+
   // Box Assignment Handlers
   const assignBoxToTeam = useCallback(
     (boxId: number, teamId: string | null) => {
@@ -441,11 +519,12 @@ export function useTeamManager(): TeamManagerHook {
         next[boxId] = teamId;
       }
 
-      // If assigned to a team, update physical box LED color
+      // If assigned to a team, update physical box LED color and idle color state
       if (teamId) {
         const team = sessionTeams.find((t) => t.id === teamId);
         if (team?.color) {
           serialReceiver.setHexColor(boxId, team.color).catch(console.error);
+          onBoxColorChangeRef.current?.(boxId, team.color);
         }
       }
 
@@ -464,6 +543,7 @@ export function useTeamManager(): TeamManagerHook {
           next[lastBox.id] = lastTeam.id;
           if (lastTeam.color) {
             serialReceiver.setHexColor(lastBox.id, lastTeam.color).catch(console.error);
+            onBoxColorChangeRef.current?.(lastBox.id, lastTeam.color);
           }
         }
       }
@@ -485,6 +565,7 @@ export function useTeamManager(): TeamManagerHook {
           next[box.id] = team.id;
           if (team.color) {
             await serialReceiver.setHexColor(box.id, team.color).catch(console.error);
+            onBoxColorChangeRef.current?.(box.id, team.color);
           }
         }
       }
@@ -596,6 +677,7 @@ export function useTeamManager(): TeamManagerHook {
     buzzToAssignTeamId,
     setBuzzToAssignTeamId,
     setConnectedBoxes,
+    setOnBoxColorChange,
     assignBoxToTeam,
     autoAssignBoxes,
     clearBoxAssignments,
@@ -612,8 +694,14 @@ export function useTeamManager(): TeamManagerHook {
     gameFormat,
     setGameFormat,
 
+    scoringMode,
+    setScoringMode,
+    calculateGrandPrixPoints,
+    applyStageRankingPoints,
+
     getTeamForBox,
     stageLeaderboard,
     setStageLeaderboard,
   };
 }
+

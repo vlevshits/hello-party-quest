@@ -65,6 +65,7 @@ export function DeviceCard({
   onAssignTeam,
   isBuzzToAssignTarget = false,
 }: DeviceCardProps) {
+
   const [flashType, setFlashType] = useState<"pressed" | "danger" | null>(null);
 
   useEffect(() => {
@@ -102,7 +103,9 @@ export function DeviceCard({
   const isLocked = box.isLocked;
   const isSuccess = box.lastEvent === BoxEventStatus.Success;
 
-  const variant = isMole
+  const variant = box.isOffline
+    ? "danger"
+    : isMole
     ? "warning"
     : isWinner
     ? "warning"
@@ -120,6 +123,8 @@ export function DeviceCard({
     ? "ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]"
     : "";
 
+  const activeAccentColor = assignedTeam?.color || box.color || "#38bdf8";
+
   return (
     <GlassCard id={`box-card-${box.id}`} variant={variant} className={flashClass}>
       <DeviceCardHeader
@@ -131,6 +136,7 @@ export function DeviceCard({
         assignedColor={assignedColor}
         onUnregister={onUnregister}
         onRenameBox={onRenameBox}
+        onColorChange={onColorChange}
         t={t}
         assignmentMode={assignmentMode}
         assignedTeam={assignedTeam}
@@ -142,6 +148,7 @@ export function DeviceCard({
       <GlassCardBody>
         <DeviceCardStatus
           isLocked={isLocked}
+          isOffline={box.isOffline}
           lastEvent={box.lastEvent}
           lastEventTime={box.lastEventTime}
           timerValue={timerValue}
@@ -171,9 +178,15 @@ export function DeviceCard({
             <Button
               variant="secondary"
               onClick={() => onEmulateClick && onEmulateClick(box.id)}
-              className="w-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+              style={{
+                backgroundColor: `${activeAccentColor}1a`,
+                borderColor: `${activeAccentColor}66`,
+                color: activeAccentColor,
+                boxShadow: `0 0 12px ${activeAccentColor}1a`,
+              }}
+              className="w-full hover:brightness-125 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 font-semibold"
             >
-              <MousePointerClick className="w-3.5 h-3.5 text-amber-400 mr-1.5" />
+              <MousePointerClick className="w-3.5 h-3.5 mr-1.5" style={{ color: activeAccentColor }} />
               {t("emulateClick")}
             </Button>
           )}
@@ -199,3 +212,5 @@ export function DeviceCard({
     </GlassCard>
   );
 }
+
+

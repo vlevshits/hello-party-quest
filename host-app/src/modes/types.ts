@@ -12,7 +12,8 @@ import {
   PictureRevealMode,
   ButtonAssignmentMode,
   GameFormat,
-  AssignmentStrategy
+  AssignmentStrategy,
+  ScoringMode
 } from "../types/enums";
 import {
   Team,
@@ -37,7 +38,8 @@ export {
   PictureRevealMode,
   ButtonAssignmentMode,
   GameFormat,
-  AssignmentStrategy
+  AssignmentStrategy,
+  ScoringMode
 };
 export type {
   Team,
@@ -131,6 +133,9 @@ export interface ButtonBox {
   isLocked: boolean;
   lastEvent: BoxEventStatus | string;
   lastEventTime: string;
+  isOffline?: boolean;
+  isExcluded?: boolean;
+  lastSeen?: number;
 }
 
 export interface GameStateSync {
@@ -178,4 +183,9 @@ export interface GameStateSync {
   gameFormat?: GameFormat;
   assignmentMode?: ButtonAssignmentMode;
   stageLeaderboard?: StageLeaderboardEntry[];
+  // UX & Automation Controls Sync
+  isMasterPaused?: boolean;
+  scoringMode?: ScoringMode;
+  autoAdvanceTurns?: boolean;
 }
+

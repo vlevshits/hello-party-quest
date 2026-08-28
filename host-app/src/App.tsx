@@ -13,7 +13,9 @@ import { AccessibilityPermissionBanner } from "./components/AccessibilityPermiss
 import { Console } from "./components/Console";
 import { IpadToolbar } from "./components/IpadToolbar";
 import { TeamManagerModal } from "./components/TeamManager/TeamManagerModal";
+import { GeneralSettingsModal } from "./components/Settings/GeneralSettingsModal";
 import { GameStateSync, OperatingMode, ButtonAssignmentMode, BoxEventStatus } from "./modes/types";
+
 import { getAssignmentMode } from "./modes/config";
 
 function App() {
@@ -42,31 +44,65 @@ function App() {
 
   const buttonBox = useButtonBox(language, handlePhysicalPress, isTestMode);
 
-  // Sync connected button boxes with team assignment manager
+  // Sync connected button boxes & color updater with team assignment manager
   useEffect(() => {
     teamManager.setConnectedBoxes(buttonBox.boxes);
-  }, [buttonBox.boxes, teamManager]);
+    teamManager.setOnBoxColorChange?.(buttonBox.handleColorChange);
+  }, [buttonBox.boxes, buttonBox.handleColorChange, teamManager]);
 
   const accessibility = useAccessibilityPermission();
   const [gameState, setGameState] = useState<GameStateSync>({});
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [isTeamManagerOpen, setIsTeamManagerOpen] = useState<boolean>(false);
+  const [isGeneralSettingsOpen, setIsGeneralSettingsOpen] = useState<boolean>(false);
+  const [isMasterPaused, setIsMasterPaused] = useState<boolean>(false);
+
+
+  const toggleMasterPause = useCallback(async () => {
+    setIsMasterPaused((prev) => {
+      const next = !prev;
+      if (next) {
+        serialReceiver.lockAll().catch(console.error);
+      } else {
+        serialReceiver.unlockAll().catch(console.error);
+      }
+      return next;
+    });
+  }, []);
+
+  // Keyboard shortcut listener for Master Pause (Space / Esc) and iPad OS navigation (Cmd+B / Ctrl+B)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const isInput =
+        target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setIsSidebarOpen((prev) => !prev);
+        return;
+      }
+
+      if (!isInput && (e.code === "Space" || e.key === " ")) {
+        e.preventDefault();
+        toggleMasterPause();
+        return;
+      }
+
+      if (!isInput && e.key === "Escape" && isMasterPaused) {
+        e.preventDefault();
+        toggleMasterPause();
+        return;
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [toggleMasterPause, isMasterPaused]);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen((prev) => !prev);
   }, []);
 
-  // Keyboard shortcut listener for iPad OS navigation (Cmd+B / Ctrl+B)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
-        e.preventDefault();
-        setIsSidebarOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
 
   const [projectorZoom, setProjectorZoomState] = useState<number>(() => {
     const saved = localStorage.getItem("quest_hub_projector_zoom");
@@ -154,6 +190,8 @@ function App() {
       boxAssignments: teamManager.boxAssignments,
       activeTeamTurnId: teamManager.activeTeamTurnId,
       gameFormat: teamManager.gameFormat,
+      scoringMode: teamManager.scoringMode,
+      isMasterPaused,
       assignmentMode,
       stageLeaderboard: teamManager.stageLeaderboard,
     };
@@ -163,7 +201,9 @@ function App() {
     teamManager.boxAssignments,
     teamManager.activeTeamTurnId,
     teamManager.gameFormat,
+    teamManager.scoringMode,
     teamManager.stageLeaderboard,
+    isMasterPaused,
     assignmentMode,
   ]);
 
@@ -243,15 +283,15 @@ function App() {
         onToggleSidebar={toggleSidebar}
         isConnected={connection.isConnected}
         isConnecting={connection.isConnecting}
-        activeDevicesCount={buttonBox.boxes.length}
-        activeTeamsCount={teamManager.sessionTeams.length}
-        onOpenTeamManager={() => setIsTeamManagerOpen(true)}
         isTestMode={isTestMode}
         onToggleTestMode={setIsTestMode}
+        isMasterPaused={isMasterPaused}
+        onToggleMasterPause={toggleMasterPause}
         language={language}
         onLanguageChange={setLanguage}
         t={t}
       />
+
 
       <div className="flex flex-1 min-h-0 w-full overflow-hidden relative">
         {/* Sidebar Container with smooth collapse transition */}
@@ -277,19 +317,9 @@ function App() {
             lastPingTime={connection.lastPingTime}
             language={language}
             t={t}
-            boxes={buttonBox.boxes}
-            onTurnOffAll={buttonBox.turnOffAllStandbyColors}
-            selectedPaletteId={buttonBox.selectedPaletteId}
-            onSelectPalette={buttonBox.selectPalette}
-            onApplyPalette={buttonBox.selectPalette}
-            projectorZoom={projectorZoom}
-            onProjectorZoomChange={setProjectorZoom}
-            projectorTitle={projectorTitle}
-            onProjectorTitleChange={setProjectorTitle}
-            projectorBgImage={projectorBgImage}
-            onProjectorBgImageChange={setProjectorBgImage}
             teamManager={teamManager}
             onOpenTeamManager={() => setIsTeamManagerOpen(true)}
+            onOpenGeneralSettings={() => setIsGeneralSettingsOpen(true)}
           />
         </div>
 
@@ -340,6 +370,23 @@ function App() {
         t={t}
       />
 
+      {/* General & Appearance Settings Modal */}
+      <GeneralSettingsModal
+        isOpen={isGeneralSettingsOpen}
+        onClose={() => setIsGeneralSettingsOpen(false)}
+        projectorZoom={projectorZoom}
+        onProjectorZoomChange={setProjectorZoom}
+        projectorTitle={projectorTitle}
+        onProjectorTitleChange={setProjectorTitle}
+        projectorBgImage={projectorBgImage}
+        onProjectorBgImageChange={setProjectorBgImage}
+        selectedPaletteId={buttonBox.selectedPaletteId}
+        onSelectPalette={buttonBox.selectPalette}
+        onTurnOffAll={buttonBox.turnOffAllStandbyColors}
+        language={language}
+        t={t}
+      />
+
       {/* Bottom Live Serial Console */}
       <Console
         logs={connection.logs}
@@ -352,3 +399,4 @@ function App() {
 }
 
 export default App;
+

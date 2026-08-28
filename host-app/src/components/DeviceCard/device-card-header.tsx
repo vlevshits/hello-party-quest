@@ -17,6 +17,7 @@ interface DeviceCardHeaderProps {
   assignedColor?: string;
   onUnregister: (boxId: number) => void;
   onRenameBox?: (boxId: number, newName: string) => void;
+  onColorChange?: (boxId: number, hexColor: string) => void;
   t: (key: any) => string;
   assignmentMode?: ButtonAssignmentMode;
   assignedTeam?: Team | null;
@@ -34,6 +35,7 @@ export function DeviceCardHeader({
   assignedColor,
   onUnregister,
   onRenameBox,
+  onColorChange,
   t,
   assignmentMode = ButtonAssignmentMode.DirectEmulation,
   assignedTeam = null,
@@ -68,10 +70,21 @@ export function DeviceCardHeader({
       <div className="flex flex-col gap-1.5 flex-1 min-w-0 pr-2">
         {/* Title row with Ordinal Number & Edit button */}
         <div className="flex items-center gap-2 min-w-0">
-          {/* Ordinal Badge */}
+          {/* Ordinal Badge synchronized with assigned team color */}
           <Badge
             variant="outline"
-            className="px-2 py-0.5 rounded-lg border-border/80 font-mono font-bold text-xs text-sky-400 shrink-0 shadow-sm"
+            className={`px-2 py-0.5 rounded-lg font-mono font-bold text-xs shrink-0 shadow-sm transition-all ${
+              !assignedTeam?.color ? "text-sky-400 border-border/80" : ""
+            }`}
+            style={
+              assignedTeam?.color
+                ? {
+                    color: assignedTeam.color,
+                    borderColor: `${assignedTeam.color}66`,
+                    backgroundColor: `${assignedTeam.color}15`,
+                  }
+                : undefined
+            }
             title={`${t("ordinalPrefix")}${ordinal}`}
           >
             {t("ordinalPrefix")}{ordinal}
@@ -83,11 +96,18 @@ export function DeviceCardHeader({
               <select
                 value={assignedTeam?.id || ""}
                 onChange={(e) => {
+                  const newTeamId = e.target.value || null;
                   if (onAssignTeam) {
-                    onAssignTeam(boxId, e.target.value || null);
+                    onAssignTeam(boxId, newTeamId);
+                  }
+                  if (newTeamId) {
+                    const matchedTeam = sessionTeams.find((t) => t.id === newTeamId);
+                    if (matchedTeam && onColorChange) {
+                      onColorChange(boxId, matchedTeam.color);
+                    }
                   }
                 }}
-                className={`h-7 text-xs font-bold rounded-lg px-2 border focus:ring-1 focus:ring-sky-500 cursor-pointer flex-1 min-w-0 truncate ${
+                className={`h-7 text-xs font-bold rounded-lg px-2 border focus:ring-1 focus:ring-sky-500 cursor-pointer flex-1 min-w-0 truncate transition-all ${
                   assignedTeam
                     ? "bg-zinc-900/90 text-zinc-100 border-zinc-700 shadow-sm"
                     : "bg-zinc-950/70 text-zinc-500 border-dashed border-zinc-800"
@@ -99,14 +119,14 @@ export function DeviceCardHeader({
                 <option value="">-- {t("unassignedBox")} --</option>
                 {sessionTeams.map((team) => (
                   <option key={team.id} value={team.id}>
-                    {team.name} ({team.score} {t("points")})
+                    {team.name}
                   </option>
                 ))}
               </select>
 
               {assignedTeam && (
                 <div
-                  className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm"
+                  className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm transition-all"
                   style={{
                     backgroundColor: assignedTeam.color,
                     boxShadow: `0 0 8px ${assignedTeam.color}80`,
@@ -180,18 +200,12 @@ export function DeviceCardHeader({
           )}
         </div>
 
-        {/* Subtitle row with Receiver Hardware ID & Mode Indicator */}
+        {/* Subtitle row with Receiver Hardware ID (duplicate team name removed) */}
         <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
           <span className="flex items-center gap-1">
             <span>{t("receiverId")}</span>
             <span className="text-zinc-400 font-bold">{boxId}</span>
           </span>
-
-          {isDedicated && assignedTeam && (
-            <span className="text-sky-400 font-bold font-sans truncate max-w-[120px]">
-              {assignedTeam.name}
-            </span>
-          )}
         </div>
       </div>
 

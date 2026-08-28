@@ -69,6 +69,8 @@ export function DeviceGrid({
   onResetPressed,
   teamManager,
 }: DeviceGridProps) {
+
+
   const [isGameActive, setIsGameActive] = useState<boolean>(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
 
@@ -123,8 +125,11 @@ export function DeviceGrid({
           teamManager={teamManager}
           onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
           t={t}
+          roundStatus={roundStatus}
+          onResetRound={onResetPressed}
         />
       )}
+
 
       {/* Dedicated Per-Team Quick Assignment Toolbar */}
       {isDedicatedMode && teamManager && (
@@ -204,6 +209,7 @@ export function DeviceGrid({
                 isBuzzToAssignTarget={isBuzzTarget}
               />
             );
+
           })}
         </Grid>
       )}

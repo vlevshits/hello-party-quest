@@ -1,5 +1,5 @@
-import { Radio } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus, ButtonAssignmentMode, GameFormat, Team, StageLeaderboardEntry } from "../modes/types";
+import { Radio, Pause } from "lucide-react";
+import { ButtonBox, OperatingMode, RoundStatus, ButtonAssignmentMode, GameFormat, Team, StageLeaderboardEntry, ScoringMode } from "../modes/types";
 import { ProjectorHeader } from "./ProjectorView/projector-header";
 import { PresenterView as ProjectorSimpleView } from "./modes/simple/presenter-view";
 import { PresenterView as ProjectorFirstWinView } from "./modes/firstWin/presenter-view";
@@ -22,6 +22,8 @@ interface ProjectorViewProps {
   isConnected: boolean;
   projectorTitle?: string;
   projectorBgImage?: string | null;
+  isMasterPaused?: boolean;
+  scoringMode?: ScoringMode;
   roundStatus?: RoundStatus;
   winnerId?: number | null;
   timers?: Record<number, number>;
@@ -63,6 +65,7 @@ interface ProjectorViewProps {
   assignmentMode?: ButtonAssignmentMode;
   stageLeaderboard?: StageLeaderboardEntry[];
 }
+
 
 export function ProjectorView(props: ProjectorViewProps) {
   const {
@@ -112,7 +115,9 @@ export function ProjectorView(props: ProjectorViewProps) {
     activeTeamTurnId = null,
     gameFormat = GameFormat.Team,
     assignmentMode = ButtonAssignmentMode.DirectEmulation,
+    isMasterPaused = false,
   } = props;
+
 
   const activeTeam = sessionTeams.find((t) => t.id === activeTeamTurnId) || null;
 
@@ -129,6 +134,25 @@ export function ProjectorView(props: ProjectorViewProps) {
       }}
       className="min-h-screen w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between relative overflow-hidden select-none"
     >
+      {/* MASTER PAUSE OVERLAY */}
+      {isMasterPaused && (
+        <div className="absolute inset-0 z-50 bg-zinc-950/85 backdrop-blur-2xl flex flex-col items-center justify-center animate-in fade-in duration-300">
+          <div className="bg-zinc-900/90 border border-amber-500/40 rounded-3xl p-12 flex flex-col items-center gap-5 max-w-xl text-center shadow-2xl shadow-amber-500/10">
+            <div className="w-24 h-24 rounded-3xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-[0_0_35px_rgba(245,158,11,0.35)] animate-pulse">
+              <Pause className="w-12 h-12 fill-amber-400" />
+            </div>
+            <div>
+              <h2 className="text-4xl font-black tracking-wider text-zinc-100 uppercase font-sans">
+                {t("gamePausedTitle")}
+              </h2>
+              <p className="text-base font-sans text-zinc-400 mt-2 max-w-md">
+                {t("gamePausedDesc")}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Background overlay if custom background image is set, or ambient glows if default */}
       {projectorBgImage ? (
         <div className="absolute inset-0 bg-zinc-950/80 backdrop-blur-sm pointer-events-none" />
@@ -138,6 +162,7 @@ export function ProjectorView(props: ProjectorViewProps) {
           <div className="absolute -bottom-[30%] -right-[10%] w-[60%] h-[70%] rounded-full bg-sky-500/5 blur-[120px]" />
         </div>
       )}
+
 
       <ProjectorHeader
         mode={mode}

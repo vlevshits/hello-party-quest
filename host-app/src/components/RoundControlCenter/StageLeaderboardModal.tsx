@@ -1,4 +1,5 @@
 import { Trophy, Medal } from "lucide-react";
+
 import {
   Dialog,
   DialogContent,
@@ -6,8 +7,10 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
+import { ScoringMode } from "../../types/enums";
 
 interface StageLeaderboardModalProps {
   isOpen: boolean;
@@ -22,7 +25,7 @@ export function StageLeaderboardModal({
   teamManager,
   t,
 }: StageLeaderboardModalProps) {
-  const { sessionTeams, stageLeaderboard } = teamManager;
+  const { sessionTeams, stageLeaderboard, scoringMode } = teamManager;
 
   // Build sorted leaderboard combining session teams with stage results
   const sortedEntries = [...sessionTeams]
@@ -34,6 +37,7 @@ export function StageLeaderboardModal({
         color: team.color,
         stageMetric: stageEntry?.primaryMetric || "—",
         stageScore: stageEntry?.stageScore || 0,
+        grandPrixPoints: stageEntry?.grandPrixPoints,
         totalScore: team.score,
       };
     })
@@ -48,15 +52,32 @@ export function StageLeaderboardModal({
               <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <DialogTitle className="text-lg font-bold tracking-tight">
-                {t("stageLeaderboardTitle")}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-zinc-400">
-                {t("totalTournamentScore")}
+              <div className="flex items-center gap-2">
+                <DialogTitle className="text-lg font-bold tracking-tight">
+                  {t("stageLeaderboardTitle")}
+                </DialogTitle>
+                <Badge
+                  variant="outline"
+                  className={`text-[10px] py-0 px-2 font-mono ${
+                    scoringMode === ScoringMode.GrandPrixTiers
+                      ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                      : "bg-zinc-900 text-zinc-400 border-zinc-700"
+                  }`}
+                >
+                  {scoringMode === ScoringMode.GrandPrixTiers
+                    ? t("grandPrixTiersShort")
+                    : t("scoringModeRaw")}
+                </Badge>
+              </div>
+              <DialogDescription className="text-xs text-zinc-400 mt-0.5">
+                {scoringMode === ScoringMode.GrandPrixTiers
+                  ? t("grandPrixTiersInfo")
+                  : t("totalTournamentScore")}
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
+
 
         <div className="mt-4 space-y-2 max-h-[60vh] overflow-y-auto pr-1 custom-scrollbar">
           {sortedEntries.length === 0 ? (

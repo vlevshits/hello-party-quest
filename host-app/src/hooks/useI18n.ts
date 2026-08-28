@@ -461,8 +461,41 @@ const translations = {
     soloFormat: "Solo",
     teamFormat: "Teams",
     soloDesc: "Single player records individual high scores",
-    teamDesc: "Teams compete in turn-based challenges & buzzer duels"
+    teamDesc: "Teams compete in turn-based challenges & buzzer duels",
+
+    // Grand Prix Scoring & Automation
+    scoringMode: "Scoring System",
+    scoringModeRaw: "Raw Game Points",
+    scoringModeGrandPrix: "Grand Prix (100/60/30/10)",
+    scoringModeDesc: "Choose whether teams accumulate raw mini-game points or normalized Grand Prix tier placements",
+    grandPrixTiersInfo: "1st: +100 | 2nd: +60 | 3rd: +30 | 4th+: +10 pts",
+    grandPrixTiersShort: "Grand Prix Tiers",
+    autoAdvanceTurns: "Auto-advance queue",
+    autoAdvanceTurnsDesc: "Automatically switch to the next team after 3s countdown when turn ends",
+    autoAdvancingCountdown: "Next team turn in",
+    cancelAutoAdvance: "Cancel",
+    pauseGame: "Pause Game",
+    resumeGame: "Resume Game",
+    gamePaused: "GAME PAUSED",
+    gamePausedDesc: "The Game Master has paused the session",
+    gamePausedHotkeys: "Press Space or click Resume to continue",
+    excludeBox: "Exclude Box",
+    excludeBoxFromRound: "Exclude from round",
+    boxOffline: "Offline",
+    boxOnline: "Online",
+    offlineBoxes: "Offline Devices",
+    activeRemaining: "Active remaining",
+    simulatedDisconnect: "Simulate Disconnect",
+    simulatedReconnect: "Reconnect Device",
+    settings: "Settings",
+    appearanceSettingsTitle: "Appearance & Display Settings",
+    appearanceSettingsDesc: "Configure projector zoom, custom title, backdrop wallpaper, and hardware button backlight palettes",
+    projectorSettingsTab: "Projector & Display",
+    backlightSettingsTab: "Button Backlight",
+    generalSettings: "Appearance Settings"
   },
+
+
   ru: {
     // Sidebar
     logoSub: "МАРШРУТИЗАТОР V1.0",
@@ -921,9 +954,42 @@ const translations = {
     soloFormat: "Соло",
     teamFormat: "Команды",
     soloDesc: "Один игрок проходит испытания на личный рекорд",
-    teamDesc: "Команды соревнуются по очереди или в дуэлях на скорость"
+    teamDesc: "Команды соревнуются по очереди или в дуэлях на скорость",
+
+    // Grand Prix Scoring & Automation
+    scoringMode: "Система подсчета очков",
+    scoringModeRaw: "Абсолютные очки",
+    scoringModeGrandPrix: "Гран-при (Зачет 100/60/30/10)",
+    scoringModeDesc: "Выберите, получают ли команды абсолютные очки или нормированные баллы Гран-при за занятые места",
+    grandPrixTiersInfo: "1-е: +100 | 2-е: +60 | 3-е: +30 | 4-е+: +10 очков",
+    grandPrixTiersShort: "Зачет Гран-при",
+    autoAdvanceTurns: "Авто-смена очереди",
+    autoAdvanceTurnsDesc: "Автоматически переключать на следующую команду через 3 секунды после завершения попытки",
+    autoAdvancingCountdown: "Смена команды через",
+    cancelAutoAdvance: "Отмена",
+    pauseGame: "Пауза игры",
+    resumeGame: "Продолжить игру",
+    gamePaused: "ИГРА НА ПАУЗЕ",
+    gamePausedDesc: "Ведущий приостановил игру",
+    gamePausedHotkeys: "Нажмите Пробел или кнопку для продолжения",
+    excludeBox: "Исключить пульт",
+    excludeBoxFromRound: "Исключить из раунда",
+    boxOffline: "Не в сети",
+    boxOnline: "В сети",
+    offlineBoxes: "Отключенные пульты",
+    activeRemaining: "Осталось нажать",
+    simulatedDisconnect: "Эмуляция обрыва связи",
+    simulatedReconnect: "Восстановить связь",
+    settings: "Настройки",
+    appearanceSettingsTitle: "Внешний вид и система",
+    appearanceSettingsDesc: "Настройка экрана проектора, масштабирования, фона и подсветки пультов",
+    projectorSettingsTab: "Проектор и экран",
+    backlightSettingsTab: "Подсветка пультов",
+    generalSettings: "Внешний вид"
   }
 };
+
+
 
 export function useI18n() {
   const [language, setLanguageState] = useState<Language>(() => {

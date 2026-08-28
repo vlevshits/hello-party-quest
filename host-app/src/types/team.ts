@@ -1,4 +1,4 @@
-import { AssignmentStrategy } from "./enums";
+import { AssignmentStrategy, ScoringMode } from "./enums";
 
 export interface TeamTemplateMember {
   id: string;
@@ -42,6 +42,7 @@ export interface ActiveGameSession {
   templateId?: string | null;
   teams: Team[];
   activeTeamTurnId: string | null;
+  scoringMode?: ScoringMode;
   createdAt: number;
 }
 
@@ -57,6 +58,8 @@ export interface StageLeaderboardEntry {
   teamColor: string;
   stageScore: number;
   totalScore: number;
+  grandPrixPoints?: number;
   primaryMetric?: string; // e.g. "12.4s" or "8 pts"
   isCurrent?: boolean;
 }
+

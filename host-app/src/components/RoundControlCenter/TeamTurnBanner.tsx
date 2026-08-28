@@ -1,19 +1,26 @@
-import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, Trophy, Users } from "lucide-react";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { ChevronLeft, ChevronRight, Trophy, Users, Timer, X } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/input/switch";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
+import { RoundStatus } from "../../modes/types";
 
 interface TeamTurnBannerProps {
   teamManager: TeamManagerHook;
   onOpenLeaderboard: () => void;
   t: (key: any) => string;
+  roundStatus?: RoundStatus;
+  onResetRound?: () => void;
 }
 
 export function TeamTurnBanner({
   teamManager,
   onOpenLeaderboard,
   t,
+  roundStatus,
+  onResetRound,
 }: TeamTurnBannerProps) {
   const {
     sessionTeams,
@@ -24,6 +31,56 @@ export function TeamTurnBanner({
     setTeamTurnIndex,
     stageLeaderboard,
   } = teamManager;
+
+  const [autoAdvanceTurns, setAutoAdvanceTurnsState] = useState<boolean>(() => {
+    return localStorage.getItem("quest_hub_auto_advance_turns") === "true";
+  });
+
+  const setAutoAdvanceTurns = useCallback((val: boolean) => {
+    setAutoAdvanceTurnsState(val);
+    localStorage.setItem("quest_hub_auto_advance_turns", val ? "true" : "false");
+  }, []);
+
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const prevRoundStatusRef = useRef<RoundStatus | undefined>(roundStatus);
+
+  // Trigger countdown when round transitions to Finished or AllPressed
+  useEffect(() => {
+    const isFinished = roundStatus === RoundStatus.Finished || roundStatus === RoundStatus.AllPressed;
+    const wasActive =
+      prevRoundStatusRef.current === RoundStatus.Active ||
+      prevRoundStatusRef.current === RoundStatus.Checking ||
+      prevRoundStatusRef.current === RoundStatus.Waiting;
+
+    if (autoAdvanceTurns && isFinished && wasActive && sessionTeams.length > 1) {
+      setCountdown(3);
+    } else if (!isFinished) {
+      setCountdown(null);
+    }
+    prevRoundStatusRef.current = roundStatus;
+  }, [roundStatus, autoAdvanceTurns, sessionTeams.length]);
+
+  // Handle countdown tick
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown <= 0) {
+      setCountdown(null);
+      nextTeamTurn();
+      onResetRound?.();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCountdown((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [countdown, nextTeamTurn, onResetRound]);
+
+  const cancelCountdown = useCallback(() => {
+    setCountdown(null);
+  }, []);
+
 
   const carouselRef = useRef<HTMLDivElement>(null);
 
@@ -117,8 +174,37 @@ export function TeamTurnBanner({
         })}
       </div>
 
-      {/* Right: Turn Controls & Stage Leaderboard */}
-      <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+      {/* Right: Auto-Advance Switch, Controls & Stage Leaderboard */}
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end md:self-center">
+        {/* Countdown Indicator Banner */}
+        {countdown !== null && (
+          <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/20 border border-amber-500/50 rounded-xl text-amber-300 text-xs font-mono animate-pulse shadow-md">
+            <Timer className="w-3.5 h-3.5 text-amber-400 animate-spin" />
+            <span>
+              {t("autoAdvancingCountdown")} {countdown}s...
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={cancelCountdown}
+              className="h-5 w-5 p-0 hover:bg-amber-500/30 text-amber-200 rounded-lg ml-1"
+              title={t("cancelAutoAdvance")}
+            >
+              <X className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        )}
+
+        {/* Auto-Advance Turns Switch */}
+        <div className="flex items-center gap-2 px-2.5 py-1 bg-zinc-950/70 border border-zinc-800 rounded-xl">
+          <Switch
+            checked={autoAdvanceTurns}
+            onChange={(checked) => setAutoAdvanceTurns(checked)}
+            label={t("autoAdvanceTurns")}
+          />
+        </div>
+
         <Button
           type="button"
           variant="outline"
@@ -157,3 +243,4 @@ export function TeamTurnBanner({
     </div>
   );
 }
+
