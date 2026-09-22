@@ -15,7 +15,13 @@ import {
   Volume1,
   Play,
   RotateCcw,
-  Music
+  Music,
+  Radio,
+  Sun,
+  RotateCw,
+  Sparkles,
+  Flame,
+  Activity,
 } from "lucide-react";
 import {
   Dialog,
@@ -33,8 +39,22 @@ import { COLOR_PALETTES, normalizePaletteId } from "../../data/palettes";
 import { optimizeImageFile } from "../../lib/imageOptimizer";
 import { Language } from "../../hooks/useI18n";
 import { useSoundEffects } from "../../hooks/useSoundEffects";
-import { SoundEffectType, SoundPackId } from "../../types/enums";
+import { SoundEffectType, SoundPackId, ButtonAnimationMode } from "../../types/enums";
 import { SOUND_PRESETS, SOUND_EVENTS } from "../../types/sound";
+
+const ANIMATION_MODES: Array<{
+  id: ButtonAnimationMode;
+  titleKey: string;
+  descKey: string;
+  icon: React.ElementType;
+}> = [
+  { id: ButtonAnimationMode.Breathing, titleKey: "animBreathing", descKey: "animBreathingDesc", icon: Radio },
+  { id: ButtonAnimationMode.Still,     titleKey: "animStill",     descKey: "animStillDesc",     icon: Sun },
+  { id: ButtonAnimationMode.Circle,    titleKey: "animCircle",    descKey: "animCircleDesc",    icon: RotateCw },
+  { id: ButtonAnimationMode.Rainbow,   titleKey: "animRainbow",   descKey: "animRainbowDesc",   icon: Sparkles },
+  { id: ButtonAnimationMode.Sparkle,   titleKey: "animSparkle",   descKey: "animSparkleDesc",   icon: Flame },
+  { id: ButtonAnimationMode.Pulse,     titleKey: "animPulse",     descKey: "animPulseDesc",     icon: Activity },
+];
 
 interface GeneralSettingsModalProps {
   isOpen: boolean;
@@ -52,6 +72,8 @@ interface GeneralSettingsModalProps {
   selectedPaletteId: string | null;
   onSelectPalette: (paletteId: string) => void;
   onTurnOffAll: () => void;
+  selectedAnimationMode: ButtonAnimationMode;
+  onSelectAnimationMode: (mode: ButtonAnimationMode) => void;
   language: Language;
   t: (key: any) => string;
 }
@@ -72,6 +94,8 @@ export function GeneralSettingsModal({
   selectedPaletteId = "neon",
   onSelectPalette,
   onTurnOffAll,
+  selectedAnimationMode = ButtonAnimationMode.Breathing,
+  onSelectAnimationMode,
   t,
 }: GeneralSettingsModalProps) {
   const [activeTab, setActiveTab] = useState<"projector" | "backlight" | "audio">("projector");
@@ -377,8 +401,65 @@ export function GeneralSettingsModal({
           {/* TAB 2: GLOBAL COLOR PALETTE & BUTTON BACKLIGHT */}
           <TabsContent
             value="backlight"
-            className="flex-1 min-h-0 mt-4 overflow-y-auto pr-1.5 custom-scrollbar"
+            className="flex-1 min-h-0 mt-4 overflow-y-auto pr-1.5 custom-scrollbar space-y-4"
           >
+            {/* LED Animation Mode Selection */}
+            <div className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 shadow-sm overflow-hidden flex flex-col p-4 gap-3.5 shrink-0">
+              <div>
+                <h4 className="text-sm font-semibold text-zinc-200">
+                  {t("buttonAnimationTitle")}
+                </h4>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  {t("buttonAnimationDesc")}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                {ANIMATION_MODES.map((mode) => {
+                  const isSelected = selectedAnimationMode === mode.id;
+                  const Icon = mode.icon;
+
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => onSelectAnimationMode(mode.id)}
+                      className={`p-3 rounded-xl border flex flex-col gap-2 transition-all cursor-pointer text-left group relative overflow-hidden ${
+                        isSelected
+                          ? "border-sky-500/80 bg-sky-500/10 shadow-[0_0_20px_rgba(14,165,233,0.2)] ring-1 ring-sky-500/40 text-sky-200 font-bold"
+                          : "bg-zinc-950/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-sky-500/40 text-zinc-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${isSelected ? "bg-sky-500/20 text-sky-400" : "bg-zinc-900 text-zinc-400 group-hover:text-zinc-200"}`}>
+                            <Icon className="w-3.5 h-3.5" />
+                          </div>
+                          <span className="text-xs font-bold whitespace-nowrap truncate">
+                            {t(mode.titleKey)}
+                          </span>
+                        </div>
+
+                        {isSelected && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] h-4 bg-sky-500/20 text-sky-300 border-sky-500/40 gap-1 px-1.5 shrink-0"
+                          >
+                            <Check className="w-2.5 h-2.5 text-sky-400" />
+                            {t("statusActive")}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-zinc-400 font-normal leading-tight line-clamp-2">
+                        {t(mode.descKey)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Color Palettes */}
             <div className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 shadow-sm overflow-hidden flex flex-col p-4 gap-3.5 shrink-0">
               <div>
                 <h4 className="text-sm font-semibold text-zinc-200">

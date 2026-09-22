@@ -64,9 +64,9 @@ function App() {
     setIsMasterPaused((prev) => {
       const next = !prev;
       if (next) {
-        serialReceiver.lockAll().catch(console.error);
+        serialReceiver.pauseAll().catch(console.error);
       } else {
-        serialReceiver.unlockAll().catch(console.error);
+        serialReceiver.resumeAll().catch(console.error);
       }
       return next;
     });
@@ -386,6 +386,8 @@ function App() {
             onEmulateClick={handleEmulateClick}
             onResetPressed={buttonBox.clearAllPressedStates}
             teamManager={teamManager}
+            onProbe={buttonBox.probeBox}
+            probingBoxId={buttonBox.probingBoxId}
           />
         </div>
       </div>
@@ -416,6 +418,8 @@ function App() {
         selectedPaletteId={buttonBox.selectedPaletteId}
         onSelectPalette={buttonBox.selectPalette}
         onTurnOffAll={buttonBox.turnOffAllStandbyColors}
+        selectedAnimationMode={buttonBox.selectedAnimationMode}
+        onSelectAnimationMode={buttonBox.selectAnimationMode}
         language={language}
         t={t}
       />

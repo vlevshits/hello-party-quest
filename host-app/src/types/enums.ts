@@ -123,3 +123,13 @@ export enum SoundPackId {
   CartoonFun     = "CARTOON_FUN",
   Custom         = "CUSTOM"
 }
+
+export enum ButtonAnimationMode {
+  Breathing = "BREATHING",
+  Still     = "STILL",
+  Circle    = "CIRCLE",
+  Rainbow   = "RAINBOW",
+  Sparkle   = "SPARKLE",
+  Pulse     = "PULSE"
+}
+

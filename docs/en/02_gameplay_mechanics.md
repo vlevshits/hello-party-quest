@@ -267,3 +267,41 @@ The engine supports two distinct tournament scoring models (`ScoringMode`):
    8, & \text{Rank } 6 \\
    0, & \text{Rank } \ge 7
    \end{cases}$$
+
+---
+
+## 6. Hardware LED Presentation, Animation Models & Device Identification
+
+### 6.1. Hardware Backlight Animation Modes (`ButtonAnimationMode`)
+
+Each wireless button box features a 32-LED circular WS2812B NeoPixel ring beneath translucent diffusers. The host app allows live configuration of LED animation styles per box or across all boxes:
+
+| Mode ID | Enum Name | Animation Style | Visual Dynamics & Frequency | Use Case |
+| :-: | :--- | :--- | :--- | :--- |
+| **0** | `BREATHING` | **Breathing** | Smooth sine brightness oscillation ($0.4\times$ to $1.0\times$) at 0.5 Hz | Default ambient state; soft, organic pulsing |
+| **1** | `STILL` | **Still (Solid)** | Fixed constant brightness without intensity variation | Minimal distraction; steady stage presence |
+| **2** | `CIRCLE` | **Circle Chaser** | 4-LED sequential rotating chaser around 32-LED ring (~2.5 rev/sec) | Dynamic waiting cue; rotating arcade countdown |
+| **3** | `RAINBOW` | **Rainbow Flow** | Continuous chromatic HSV spectrum wave rolling around perimeter | Celebration, party attract loops, idle showcase |
+| **4** | `SPARKLE` | **Sparkle Twinkle** | Subtle shimmer with pseudo-random LEDs flaring to white over base hue | High-stakes tension, mystery rounds, cosmic vibes |
+| **5** | `PULSE` | **Pulse (Heartbeat)**| Double-strobe rhythmic heartbeat pulse (80 BPM) | Fast countdowns, hurry-up phases, panic rounds |
+
+### 6.2. Monochromatic Team Palettes
+
+In addition to dynamic multi-color palettes (Vibrant, Neon, Pastel, Cyberpunk, Forest, Sunset, Oceanic), the host provides single-color monochromatic schemes:
+* **Monochrome White** (`#ffffff`): Neutral studio/broadcast aesthetic.
+* **Monochrome Blue** (`#3b82f6`): High-contrast tech blue.
+* **Monochrome Cyan** (`#06b6d4`): Vibrant electric aqua.
+* **Monochrome Yellow** (`#eab308`): High-visibility competition amber.
+* **Monochrome Purple** (`#a855f7`): Deep ultraviolet violet.
+* **Monochrome Orange** (`#f97316`): Warm high-energy citrus.
+
+> [!NOTE]
+> Monochromatic palettes intentionally exclude pure Red (`#ef4444`) and Green (`#22c55e`), reserving them strictly for system-level lockout/penalty states and winning/success confirmations.
+
+### 6.3. Physical Button Identification & Probing (`PROBE`)
+
+To locate which physical box on the table corresponds to an on-screen device card:
+1. Operator taps **Identify** on a box card or invokes `PROBE:<box_id>`.
+2. Receiver Hub immediately powers off LEDs on all other boxes (`dimmed/off`).
+3. The targeted box pulses with high-intensity bright white strobe flashes.
+4. Tapping **Done** or sending `UNPROBE` instantly restores all boxes to their pre-probe colors and animation states.

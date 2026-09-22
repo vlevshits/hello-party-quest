@@ -40,6 +40,8 @@ interface DeviceGridProps {
   onEmulateClick?: (boxId: number) => void;
   onResetPressed?: () => void;
   teamManager?: TeamManagerHook;
+  onProbe?: (boxId: number) => void;
+  probingBoxId?: number | null;
 }
 
 export function DeviceGrid({
@@ -68,6 +70,8 @@ export function DeviceGrid({
   onEmulateClick,
   onResetPressed,
   teamManager,
+  onProbe,
+  probingBoxId = null,
 }: DeviceGridProps) {
 
 
@@ -207,6 +211,8 @@ export function DeviceGrid({
                 sessionTeams={teamManager?.sessionTeams || []}
                 onAssignTeam={teamManager?.assignBoxToTeam}
                 isBuzzToAssignTarget={isBuzzTarget}
+                onProbe={onProbe}
+                isProbing={probingBoxId === box.id}
               />
             );
 

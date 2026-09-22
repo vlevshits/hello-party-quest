@@ -83,7 +83,7 @@ npx tauri ios dev "iPad Pro 13-inch (M5)"
 
 ### 2. Wireless Button Box (ESP32-C3 SuperMini)
 * **Arcade Pushbutton**: **GPIO 3** (`INPUT_PULLUP`, active `LOW`, wake from deep sleep).
-* **WS2812B Smart LEDs**: **GPIO 4** (32 addressable RGB LEDs in 4 daisy-chained blocks).
+* **WS2812B Smart LEDs**: **GPIO 4** (32 addressable RGB LEDs, 6 hardware animation modes, monochromatic team palettes, and table probe/identification).
 * **Power Management**: Auto deep-sleep after 10 min inactivity (< 15 µA consumption).
 
 ---

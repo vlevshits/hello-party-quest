@@ -60,6 +60,42 @@ export const COLOR_PALETTE_PRESETS: ColorPalettePreset[] = [
     ],
   },
   {
+    id: "MONO_WHITE",
+    name: "Моно Белый",
+    nameKey: "paletteMonoWhite",
+    colors: ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"],
+  },
+  {
+    id: "MONO_BLUE",
+    name: "Моно Синий",
+    nameKey: "paletteMonoBlue",
+    colors: ["#0055ff", "#0055ff", "#0055ff", "#0055ff", "#0055ff", "#0055ff", "#0055ff", "#0055ff"],
+  },
+  {
+    id: "MONO_CYAN",
+    name: "Моно Циан",
+    nameKey: "paletteMonoCyan",
+    colors: ["#00e5ff", "#00e5ff", "#00e5ff", "#00e5ff", "#00e5ff", "#00e5ff", "#00e5ff", "#00e5ff"],
+  },
+  {
+    id: "MONO_YELLOW",
+    name: "Моно Желтый",
+    nameKey: "paletteMonoYellow",
+    colors: ["#ffe600", "#ffe600", "#ffe600", "#ffe600", "#ffe600", "#ffe600", "#ffe600", "#ffe600"],
+  },
+  {
+    id: "MONO_PURPLE",
+    name: "Моно Фиолетовый",
+    nameKey: "paletteMonoPurple",
+    colors: ["#9d00ff", "#9d00ff", "#9d00ff", "#9d00ff", "#9d00ff", "#9d00ff", "#9d00ff", "#9d00ff"],
+  },
+  {
+    id: "MONO_ORANGE",
+    name: "Моно Оранжевый",
+    nameKey: "paletteMonoOrange",
+    colors: ["#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00"],
+  },
+  {
     id: "off",
     name: "Выключить подсветку",
     nameKey: "turnOffLeds",
@@ -75,7 +111,7 @@ export type ColorPalette = ColorPalettePreset;
 export const COLOR_PALETTES = COLOR_PALETTE_PRESETS;
 
 /**
- * Normalizes legacy palette IDs to the 3 distinct canonical preset IDs or 'off'.
+ * Normalizes legacy palette IDs to the distinct canonical preset IDs or 'off'.
  */
 export function normalizePaletteId(id: string | null | undefined): string {
   if (!id || id === "off") return "off";
@@ -89,6 +125,12 @@ export function normalizePaletteId(id: string | null | undefined): string {
   if (lower === "retro" || lower === "retro_arcade" || lower === "pastel" || lower === "pastel_party" || lower === "sunset" || lower === "sunset_glow") {
     return "RETRO_ARCADE";
   }
+  if (lower === "mono_white" || lower === "white") return "MONO_WHITE";
+  if (lower === "mono_blue" || lower === "blue") return "MONO_BLUE";
+  if (lower === "mono_cyan" || lower === "cyan") return "MONO_CYAN";
+  if (lower === "mono_yellow" || lower === "yellow") return "MONO_YELLOW";
+  if (lower === "mono_purple" || lower === "purple") return "MONO_PURPLE";
+  if (lower === "mono_orange" || lower === "orange") return "MONO_ORANGE";
   
   const found = COLOR_PALETTE_PRESETS.find((p) => p.id === id);
   return found ? found.id : "VIBRANT_NEON";

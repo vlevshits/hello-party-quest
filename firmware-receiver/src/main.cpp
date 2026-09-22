@@ -104,7 +104,70 @@ void saveDevice(int idx) {
     String keyLock = "lock_" + String(box_id);
     preferences.putBool(keyLock.c_str(), registry[idx].locked);
     
+    String keyAnim = "anim_" + String(box_id);
+    preferences.putUChar(keyAnim.c_str(), registry[idx].anim_mode);
+    
     preferences.end();
+}
+
+uint8_t parseAnimMode(String val) {
+    val.trim();
+    val.toUpperCase();
+    if (val == "STILL" || val == "1") return ANIM_STILL;
+    if (val == "CIRCLE" || val == "2") return ANIM_CIRCLE;
+    if (val == "RAINBOW" || val == "3") return ANIM_RAINBOW;
+    if (val == "SPARKLE" || val == "4") return ANIM_SPARKLE;
+    if (val == "PULSE" || val == "5") return ANIM_PULSE;
+    return ANIM_BREATHING; // 0
+}
+
+const char* getAnimName(uint8_t mode) {
+    switch (mode) {
+        case ANIM_STILL: return "STILL";
+        case ANIM_CIRCLE: return "CIRCLE";
+        case ANIM_RAINBOW: return "RAINBOW";
+        case ANIM_SPARKLE: return "SPARKLE";
+        case ANIM_PULSE: return "PULSE";
+        default: return "BREATHING";
+    }
+}
+
+// Backup structure for PAUSE_ALL / PROBE
+struct DeviceBackupState {
+    bool valid;
+    bool locked;
+    uint8_t r, g, b;
+    uint8_t anim_mode;
+};
+DeviceBackupState backupStates[MAX_DEVICES];
+bool isPaused = false;
+bool isProbing = false;
+
+void saveBackupStates() {
+    for (int i = 0; i < deviceCount; i++) {
+        backupStates[i].valid = registry[i].active;
+        backupStates[i].locked = registry[i].locked;
+        backupStates[i].r = registry[i].r;
+        backupStates[i].g = registry[i].g;
+        backupStates[i].b = registry[i].b;
+        backupStates[i].anim_mode = registry[i].anim_mode;
+    }
+}
+
+void restoreBackupStates() {
+    for (int i = 0; i < deviceCount; i++) {
+        if (backupStates[i].valid && registry[i].active) {
+            registry[i].locked = backupStates[i].locked;
+            registry[i].r = backupStates[i].r;
+            registry[i].g = backupStates[i].g;
+            registry[i].b = backupStates[i].b;
+            registry[i].anim_mode = backupStates[i].anim_mode;
+            sendConfigToBox(i);
+            broadcastPrintf("BOX_ID:%d:STATUS:%s", registry[i].box_id, registry[i].locked ? "LOCKED" : "IDLE");
+            broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+            broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(registry[i].anim_mode));
+        }
+    }
 }
 
 void loadRegistry() {
@@ -118,6 +181,8 @@ void loadRegistry() {
         registry[i].r = 0;
         registry[i].g = 128;
         registry[i].b = 255;
+        registry[i].anim_mode = 0;
+        registry[i].lastSeenMs = 0;
         memset(registry[i].mac, 0, 6);
     }
     
@@ -141,12 +206,16 @@ void loadRegistry() {
                 
                 String keyLock = "lock_" + String(box_id);
                 registry[idx].locked = preferences.getBool(keyLock.c_str(), false);
+
+                String keyAnim = "anim_" + String(box_id);
+                registry[idx].anim_mode = preferences.getUChar(keyAnim.c_str(), 0);
                 
-                broadcastPrintf("SYSTEM_MSG:Loaded Box %d from NVS (MAC %02X:%02X:%02X:%02X:%02X:%02X, Color R:%d G:%d B:%d, Locked:%s)",
+                broadcastPrintf("SYSTEM_MSG:Loaded Box %d from NVS (MAC %02X:%02X:%02X:%02X:%02X:%02X, Color R:%d G:%d B:%d, Anim:%s, Locked:%s)",
                               box_id,
                               registry[idx].mac[0], registry[idx].mac[1], registry[idx].mac[2],
                               registry[idx].mac[3], registry[idx].mac[4], registry[idx].mac[5],
                               registry[idx].r, registry[idx].g, registry[idx].b,
+                              getAnimName(registry[idx].anim_mode),
                               registry[idx].locked ? "YES" : "NO");
             }
         }
@@ -273,7 +342,16 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     
     int idx = findDeviceIndex(assigned_id);
     if (idx != -1) {
+        uint32_t now = millis();
+        bool isNewConnection = (registry[idx].lastSeenMs == 0) || (now - registry[idx].lastSeenMs > 8000);
+        registry[idx].lastSeenMs = now;
+
         if (packet.status == 0) {
+            if (isNewConnection) {
+                broadcastPrintf("BOX_ID:%d:STATUS:%s", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
+                broadcastPrintf("BOX_ID:%d:CONNECTED", assigned_id);
+                broadcastPrintf("SYSTEM_MSG:[CONNECTED] Box ID:%d online", assigned_id);
+            }
             sendConfigToBox(idx);
             return;
         }
@@ -304,13 +382,364 @@ void handleSerialInput() {
 }
 
 void processCommand(const String& cmd) {
-    if (cmd.startsWith("SET_COLOR:")) {
-        // SET_COLOR:<box_id>:<r>,<g>,<b>
+    if (cmd.startsWith("CONFIG_BOX:")) {
+        // CONFIG_BOX:<box_id>:<r>,<g>,<b>:<anim>[:<lock>]
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        int c3 = cmd.indexOf(':', c2 + 1);
+        if (c1 != -1 && c2 != -1 && c3 != -1) {
+            int box_id = cmd.substring(c1 + 1, c2).toInt();
+            String rgbStr = cmd.substring(c2 + 1, c3);
+            String rem = cmd.substring(c3 + 1);
+            int c4 = rem.indexOf(':');
+            String animStr = (c4 != -1) ? rem.substring(0, c4) : rem;
+            String lockStr = (c4 != -1) ? rem.substring(c4 + 1) : "";
+
+            int comma1 = rgbStr.indexOf(',');
+            int comma2 = rgbStr.indexOf(',', comma1 + 1);
+            if (comma1 != -1 && comma2 != -1) {
+                uint8_t r = rgbStr.substring(0, comma1).toInt();
+                uint8_t g = rgbStr.substring(comma1 + 1, comma2).toInt();
+                uint8_t b = rgbStr.substring(comma2 + 1).toInt();
+                uint8_t anim = parseAnimMode(animStr);
+
+                int idx = findDeviceIndex(box_id);
+                if (idx == -1 && deviceCount < MAX_DEVICES) {
+                    idx = deviceCount++;
+                    registry[idx].box_id = box_id;
+                    registry[idx].active = false;
+                }
+                if (idx != -1) {
+                    registry[idx].r = r;
+                    registry[idx].g = g;
+                    registry[idx].b = b;
+                    registry[idx].anim_mode = anim;
+                    if (lockStr.length() > 0) {
+                        lockStr.toUpperCase();
+                        registry[idx].locked = (lockStr == "1" || lockStr == "LOCK" || lockStr == "LOCKED" || lockStr == "TRUE");
+                    }
+                    saveDevice(idx);
+                    if (registry[idx].active) {
+                        sendConfigToBox(idx);
+                    }
+                    broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", box_id, r, g, b);
+                    broadcastPrintf("BOX_ID:%d:ANIM:%s", box_id, getAnimName(anim));
+                    broadcastPrintf("BOX_ID:%d:STATUS:%s", box_id, registry[idx].locked ? "LOCKED" : "IDLE");
+                }
+            }
+        }
+    } else if (cmd.startsWith("CONFIG_ALL:")) {
+        // CONFIG_ALL:<r>,<g>,<b>:<anim>[:<lock>]
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        if (c1 != -1 && c2 != -1) {
+            String rgbStr = cmd.substring(c1 + 1, c2);
+            String rem = cmd.substring(c2 + 1);
+            int c3 = rem.indexOf(':');
+            String animStr = (c3 != -1) ? rem.substring(0, c3) : rem;
+            String lockStr = (c3 != -1) ? rem.substring(c3 + 1) : "";
+
+            int comma1 = rgbStr.indexOf(',');
+            int comma2 = rgbStr.indexOf(',', comma1 + 1);
+            if (comma1 != -1 && comma2 != -1) {
+                uint8_t r = rgbStr.substring(0, comma1).toInt();
+                uint8_t g = rgbStr.substring(comma1 + 1, comma2).toInt();
+                uint8_t b = rgbStr.substring(comma2 + 1).toInt();
+                uint8_t anim = parseAnimMode(animStr);
+                bool hasLock = (lockStr.length() > 0);
+                lockStr.toUpperCase();
+                bool shouldLock = (lockStr == "1" || lockStr == "LOCK" || lockStr == "LOCKED" || lockStr == "TRUE");
+
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active) {
+                        registry[i].r = r;
+                        registry[i].g = g;
+                        registry[i].b = b;
+                        registry[i].anim_mode = anim;
+                        if (hasLock) {
+                            registry[i].locked = shouldLock;
+                        }
+                        saveDevice(i);
+                        sendConfigToBox(i);
+                        broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, r, g, b);
+                        broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(anim));
+                        broadcastPrintf("BOX_ID:%d:STATUS:%s", registry[i].box_id, registry[i].locked ? "LOCKED" : "IDLE");
+                    }
+                }
+            }
+        }
+    } else if (cmd.startsWith("SET_ANIM:")) {
+        // SET_ANIM:<box_id>:<anim>
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        if (c1 != -1 && c2 != -1) {
+            int box_id = cmd.substring(c1 + 1, c2).toInt();
+            String animStr = cmd.substring(c2 + 1);
+            uint8_t anim = parseAnimMode(animStr);
+            int idx = findDeviceIndex(box_id);
+            if (idx != -1) {
+                registry[idx].anim_mode = anim;
+                saveDevice(idx);
+                if (registry[idx].active) {
+                    sendConfigToBox(idx);
+                }
+                broadcastPrintf("BOX_ID:%d:ANIM:%s", box_id, getAnimName(anim));
+            }
+        }
+    } else if (cmd.startsWith("SET_ANIM_ALL:")) {
+        // SET_ANIM_ALL:<anim>
+        int c1 = cmd.indexOf(':');
+        String animStr = cmd.substring(c1 + 1);
+        uint8_t anim = parseAnimMode(animStr);
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                registry[i].anim_mode = anim;
+                saveDevice(i);
+                sendConfigToBox(i);
+                broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(anim));
+            }
+        }
+    } else if (cmd == "PAUSE_ALL") {
+        if (!isPaused && !isProbing) {
+            saveBackupStates();
+            isPaused = true;
+        }
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                registry[i].locked = true;
+                registry[i].r = 60;
+                registry[i].g = 45;
+                registry[i].b = 10; // Calm standby amber
+                registry[i].anim_mode = ANIM_STILL;
+                sendConfigToBox(i);
+                broadcastPrintf("BOX_ID:%d:STATUS:LOCKED", registry[i].box_id);
+            }
+        }
+        broadcastOutput("SYSTEM_MSG:PAUSE_ALL_ACTIVE");
+    } else if (cmd == "RESUME_ALL") {
+        if (isPaused) {
+            restoreBackupStates();
+            isPaused = false;
+            broadcastOutput("SYSTEM_MSG:RESUME_ALL_COMPLETE");
+        } else {
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) {
+                    registry[i].locked = false;
+                    saveDevice(i);
+                    sendConfigToBox(i);
+                    broadcastPrintf("BOX_ID:%d:STATUS:IDLE", registry[i].box_id);
+                }
+            }
+            broadcastOutput("SYSTEM_MSG:RESUME_ALL_COMPLETE");
+        }
+    } else if (cmd.startsWith("STAGE_READY")) {
+        // STAGE_READY[:<r>,<g>,<b>]
+        uint8_t r = 255, g = 0, b = 0;
+        int colon = cmd.indexOf(':');
+        if (colon != -1) {
+            String rgb = cmd.substring(colon + 1);
+            int comma1 = rgb.indexOf(',');
+            int comma2 = rgb.indexOf(',', comma1 + 1);
+            if (comma1 != -1 && comma2 != -1) {
+                r = rgb.substring(0, comma1).toInt();
+                g = rgb.substring(comma1 + 1, comma2).toInt();
+                b = rgb.substring(comma2 + 1).toInt();
+            }
+        }
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                registry[i].locked = false;
+                registry[i].r = r;
+                registry[i].g = g;
+                registry[i].b = b;
+                registry[i].anim_mode = ANIM_PULSE;
+                sendConfigToBox(i);
+                broadcastPrintf("BOX_ID:%d:STATUS:IDLE", registry[i].box_id);
+                broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, r, g, b);
+                broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(ANIM_PULSE));
+            }
+        }
+        broadcastOutput("SYSTEM_MSG:STAGE_READY_ACTIVE");
+    } else if (cmd.startsWith("STAGE_GO")) {
+        // STAGE_GO[:<r>,<g>,<b>]
+        uint8_t r = 0, g = 255, b = 0;
+        int colon = cmd.indexOf(':');
+        if (colon != -1) {
+            String rgb = cmd.substring(colon + 1);
+            int comma1 = rgb.indexOf(',');
+            int comma2 = rgb.indexOf(',', comma1 + 1);
+            if (comma1 != -1 && comma2 != -1) {
+                r = rgb.substring(0, comma1).toInt();
+                g = rgb.substring(comma1 + 1, comma2).toInt();
+                b = rgb.substring(comma2 + 1).toInt();
+            }
+        }
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                registry[i].locked = false;
+                registry[i].r = r;
+                registry[i].g = g;
+                registry[i].b = b;
+                registry[i].anim_mode = ANIM_CIRCLE;
+                sendConfigToBox(i);
+                broadcastPrintf("BOX_ID:%d:STATUS:IDLE", registry[i].box_id);
+                broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, r, g, b);
+                broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(ANIM_CIRCLE));
+            }
+        }
+        broadcastOutput("SYSTEM_MSG:STAGE_GO_ACTIVE");
+    } else if (cmd == "RESTORE_STANDBY") {
+        isPaused = false;
+        isProbing = false;
+        preferences.begin("receiver-hub", true);
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                uint8_t box_id = registry[i].box_id;
+                String keyR = "r_" + String(box_id);
+                String keyG = "g_" + String(box_id);
+                String keyB = "b_" + String(box_id);
+                String keyAnim = "anim_" + String(box_id);
+                registry[i].r = preferences.getUChar(keyR.c_str(), 0);
+                registry[i].g = preferences.getUChar(keyG.c_str(), 128);
+                registry[i].b = preferences.getUChar(keyB.c_str(), 255);
+                registry[i].anim_mode = preferences.getUChar(keyAnim.c_str(), 0);
+                registry[i].locked = false;
+                sendConfigToBox(i);
+                broadcastPrintf("BOX_ID:%d:STATUS:IDLE", box_id);
+                broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", box_id, registry[i].r, registry[i].g, registry[i].b);
+                broadcastPrintf("BOX_ID:%d:ANIM:%s", box_id, getAnimName(registry[i].anim_mode));
+            }
+        }
+        preferences.end();
+        broadcastOutput("SYSTEM_MSG:STANDBY_RESTORED");
+    } else if (cmd.startsWith("HIGHLIGHT_WINNER:")) {
+        // HIGHLIGHT_WINNER:<box_id>[:<r>,<g>,<b>]
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        int winner_id = (c2 != -1) ? cmd.substring(c1 + 1, c2).toInt() : cmd.substring(c1 + 1).toInt();
+        uint8_t winR = 0, winG = 255, winB = 0;
+        if (c2 != -1) {
+            String rgb = cmd.substring(c2 + 1);
+            int comma1 = rgb.indexOf(',');
+            int comma2 = rgb.indexOf(',', comma1 + 1);
+            if (comma1 != -1 && comma2 != -1) {
+                winR = rgb.substring(0, comma1).toInt();
+                winG = rgb.substring(comma1 + 1, comma2).toInt();
+                winB = rgb.substring(comma2 + 1).toInt();
+            }
+        }
+        for (int i = 0; i < deviceCount; i++) {
+            if (registry[i].active) {
+                if (registry[i].box_id == winner_id) {
+                    registry[i].locked = false;
+                    registry[i].r = winR;
+                    registry[i].g = winG;
+                    registry[i].b = winB;
+                    registry[i].anim_mode = ANIM_PULSE;
+                } else {
+                    registry[i].locked = true;
+                    registry[i].r = 50;
+                    registry[i].g = 0;
+                    registry[i].b = 0; // dim red
+                    registry[i].anim_mode = ANIM_STILL;
+                }
+                sendConfigToBox(i);
+                broadcastPrintf("BOX_ID:%d:STATUS:%s", registry[i].box_id, registry[i].locked ? "LOCKED" : "IDLE");
+                broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+                broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(registry[i].anim_mode));
+            }
+        }
+        broadcastPrintf("SYSTEM_MSG:WINNER_HIGHLIGHTED:%d", winner_id);
+    } else if (cmd.startsWith("SOLO_ACTIVE:")) {
+        // SOLO_ACTIVE:<box_id>:<r>,<g>,<b>:<anim>
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        int c3 = cmd.indexOf(':', c2 + 1);
+        if (c1 != -1 && c2 != -1 && c3 != -1) {
+            int active_id = cmd.substring(c1 + 1, c2).toInt();
+            String rgbStr = cmd.substring(c2 + 1, c3);
+            String animStr = cmd.substring(c3 + 1);
+            int comma1 = rgbStr.indexOf(',');
+            int comma2 = rgbStr.indexOf(',', comma1 + 1);
+            if (comma1 != -1 && comma2 != -1) {
+                uint8_t r = rgbStr.substring(0, comma1).toInt();
+                uint8_t g = rgbStr.substring(comma1 + 1, comma2).toInt();
+                uint8_t b = rgbStr.substring(comma2 + 1).toInt();
+                uint8_t anim = parseAnimMode(animStr);
+
+                for (int i = 0; i < deviceCount; i++) {
+                    if (registry[i].active) {
+                        if (registry[i].box_id == active_id) {
+                            registry[i].locked = false;
+                            registry[i].r = r;
+                            registry[i].g = g;
+                            registry[i].b = b;
+                            registry[i].anim_mode = anim;
+                        } else {
+                            registry[i].locked = true;
+                            registry[i].r = 0;
+                            registry[i].g = 0;
+                            registry[i].b = 0;
+                            registry[i].anim_mode = ANIM_STILL;
+                        }
+                        sendConfigToBox(i);
+                        broadcastPrintf("BOX_ID:%d:STATUS:%s", registry[i].box_id, registry[i].locked ? "LOCKED" : "IDLE");
+                        broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+                        broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(registry[i].anim_mode));
+                    }
+                }
+                broadcastPrintf("SYSTEM_MSG:SOLO_ACTIVE:%d", active_id);
+            }
+        }
+    } else if (cmd.startsWith("PROBE:")) {
+        // PROBE:<box_id>
+        int colon = cmd.indexOf(':');
+        if (colon != -1) {
+            int probe_id = cmd.substring(colon + 1).toInt();
+            if (!isProbing && !isPaused) {
+                saveBackupStates();
+                isProbing = true;
+            }
+            for (int i = 0; i < deviceCount; i++) {
+                if (registry[i].active) {
+                    if (registry[i].box_id == probe_id) {
+                        registry[i].locked = false;
+                        registry[i].r = 255;
+                        registry[i].g = 255;
+                        registry[i].b = 255; // Pure brilliant white strobe orbit
+                        registry[i].anim_mode = ANIM_CIRCLE;
+                    } else {
+                        registry[i].locked = true;
+                        registry[i].r = 0;
+                        registry[i].g = 0;
+                        registry[i].b = 0;
+                        registry[i].anim_mode = ANIM_STILL;
+                    }
+                    sendConfigToBox(i);
+                    broadcastPrintf("BOX_ID:%d:STATUS:%s", registry[i].box_id, registry[i].locked ? "LOCKED" : "IDLE");
+                    broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+                    broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(registry[i].anim_mode));
+                }
+            }
+            broadcastPrintf("SYSTEM_MSG:PROBE_ACTIVE:%d", probe_id);
+        }
+    } else if (cmd == "UNPROBE") {
+        if (isProbing) {
+            restoreBackupStates();
+            isProbing = false;
+            broadcastOutput("SYSTEM_MSG:PROBE_RESTORED");
+        }
+    } else if (cmd.startsWith("SET_COLOR:")) {
+        // SET_COLOR:<box_id>:<r>,<g>,<b>[:<anim>]
         int firstColon = cmd.indexOf(':');
         int secondColon = cmd.indexOf(':', firstColon + 1);
         if (firstColon != -1 && secondColon != -1) {
             int box_id = cmd.substring(firstColon + 1, secondColon).toInt();
-            String rgbStr = cmd.substring(secondColon + 1);
+            String rem = cmd.substring(secondColon + 1);
+            int thirdColon = rem.indexOf(':');
+            String rgbStr = (thirdColon != -1) ? rem.substring(0, thirdColon) : rem;
+            String animStr = (thirdColon != -1) ? rem.substring(thirdColon + 1) : "";
+
             int firstComma = rgbStr.indexOf(',');
             int secondComma = rgbStr.indexOf(',', firstComma + 1);
             if (firstComma != -1 && secondComma != -1) {
@@ -329,11 +758,15 @@ void processCommand(const String& cmd) {
                     registry[idx].r = r;
                     registry[idx].g = g;
                     registry[idx].b = b;
+                    if (animStr.length() > 0) {
+                        registry[idx].anim_mode = parseAnimMode(animStr);
+                    }
                     saveDevice(idx);
                     if (registry[idx].active) {
                         sendConfigToBox(idx);
                     }
                     broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", box_id, r, g, b);
+                    broadcastPrintf("BOX_ID:%d:ANIM:%s", box_id, getAnimName(registry[idx].anim_mode));
                 }
             }
         }
@@ -415,6 +848,8 @@ void processCommand(const String& cmd) {
                 preferences.remove(keyActive.c_str());
                 String keyMac = "mac_" + String(box_id);
                 preferences.remove(keyMac.c_str());
+                String keyAnim = "anim_" + String(box_id);
+                preferences.remove(keyAnim.c_str());
                 preferences.end();
                 
                 broadcastPrintf("BOX_ID:%d:STATUS:UNREGISTERED", box_id);
@@ -428,6 +863,7 @@ void processCommand(const String& cmd) {
                 const char* statusStr = registry[i].locked ? "LOCKED" : "IDLE";
                 broadcastPrintf("BOX_ID:%d:STATUS:%s", registry[i].box_id, statusStr);
                 broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", registry[i].box_id, registry[i].r, registry[i].g, registry[i].b);
+                broadcastPrintf("BOX_ID:%d:ANIM:%s", registry[i].box_id, getAnimName(registry[i].anim_mode));
                 reported++;
             }
         }
@@ -488,6 +924,7 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
             registry[idx].box_id = assigned_id;
             registry[idx].active = false;
             registry[idx].locked = false;
+            registry[idx].anim_mode = 0;
             memset(registry[idx].mac, 0, 6);
         } else {
             broadcastOutput("SYSTEM_MSG:ERROR - Device registry full, cannot register new box.");
@@ -504,6 +941,7 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
         saveDevice(idx);
         broadcastPrintf("BOX_ID:%d:STATUS:%s", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
         broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", assigned_id, registry[idx].r, registry[idx].g, registry[idx].b);
+        broadcastPrintf("BOX_ID:%d:ANIM:%s", assigned_id, getAnimName(registry[idx].anim_mode));
         broadcastPrintf("SYSTEM_MSG:[NEW DEVICE] Box ID:%d | MAC:%02X:%02X:%02X:%02X:%02X:%02X | Lock:%s",
                       assigned_id,
                       mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
@@ -511,6 +949,8 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
     } else if (macChanged) {
         saveDevice(idx);
         broadcastPrintf("BOX_ID:%d:STATUS:%s", assigned_id, registry[idx].locked ? "LOCKED" : "IDLE");
+        broadcastPrintf("BOX_ID:%d:COLOR:%d,%d,%d", assigned_id, registry[idx].r, registry[idx].g, registry[idx].b);
+        broadcastPrintf("BOX_ID:%d:ANIM:%s", assigned_id, getAnimName(registry[idx].anim_mode));
         broadcastPrintf("SYSTEM_MSG:[MAC UPDATE] Box ID:%d | New MAC:%02X:%02X:%02X:%02X:%02X:%02X",
                       assigned_id,
                       mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
@@ -544,6 +984,7 @@ void sendConfigToBox(int devIdx) {
     packet.g = registry[devIdx].g;
     packet.b = registry[devIdx].b;
     packet.assigned_id = registry[devIdx].box_id;
+    packet.anim_mode = registry[devIdx].anim_mode;
     
     esp_now_send(registry[devIdx].mac, (uint8_t *)&packet, sizeof(packet));
 }

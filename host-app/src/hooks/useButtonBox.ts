@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { serialReceiver } from "../services/serialReceiver";
 import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
+import { ButtonAnimationMode } from "../types/enums";
 import { Language } from "./useI18n";
 import {
   normalizePaletteId,
@@ -32,6 +33,17 @@ export function useButtonBox(
     return normalizePaletteId(saved);
   });
 
+  const [selectedAnimationMode, setSelectedAnimationModeState] = useState<ButtonAnimationMode>(() => {
+    const saved = localStorage.getItem("quest_hub_selected_animation");
+    if (saved && Object.values(ButtonAnimationMode).includes(saved as ButtonAnimationMode)) {
+      return saved as ButtonAnimationMode;
+    }
+    return ButtonAnimationMode.Breathing;
+  });
+
+  const [probingBoxId, setProbingBoxId] = useState<number | null>(null);
+  const probeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const [boxes, setBoxes] = useState<ButtonBox[]>(() => {
     if (isTestMode) {
       const savedPalette = localStorage.getItem("quest_hub_selected_palette");
@@ -59,6 +71,11 @@ export function useButtonBox(
     selectedPaletteIdRef.current = selectedPaletteId;
   }, [selectedPaletteId]);
 
+  const selectedAnimationModeRef = useRef(selectedAnimationMode);
+  useEffect(() => {
+    selectedAnimationModeRef.current = selectedAnimationMode;
+  }, [selectedAnimationMode]);
+
   const onPhysicalPressRef = useRef(onPhysicalPress);
   useEffect(() => {
     onPhysicalPressRef.current = onPhysicalPress;
@@ -75,6 +92,7 @@ export function useButtonBox(
   }, [mode]);
 
   const resetTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+  const sessionSyncedBoxesRef = useRef<Set<number>>(new Set());
 
   const loadHotkeys = useCallback(async () => {
     try {
@@ -115,6 +133,7 @@ export function useButtonBox(
         }
 
         if (status === BoxEventStatus.Unregistered) {
+          sessionSyncedBoxesRef.current.delete(box_id);
           setBoxes((prev) => prev.filter((b) => b.id !== box_id));
           return;
         }
@@ -135,14 +154,31 @@ export function useButtonBox(
           }, 1000);
         }
 
+        const isNewToSession = !sessionSyncedBoxesRef.current.has(box_id);
+        if (isNewToSession) {
+          sessionSyncedBoxesRef.current.add(box_id);
+        }
+
         setBoxes((prev) => {
-          const exists = prev.some((box) => box.id === box_id);
+          const existingIndex = prev.findIndex((box) => box.id === box_id);
+          const exists = existingIndex !== -1;
+          const ordinalIndex = exists ? existingIndex : prev.length;
+          const targetColor = getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
+          const targetAnim = selectedAnimationModeRef.current;
+
+          // If this button is detected for the first time in this session, reset/configure it immediately to active session settings
+          if (isNewToSession) {
+            serialReceiver
+              .configBoxHex(box_id, targetColor, targetAnim, status === BoxEventStatus.Locked)
+              .catch((err) => console.error(`Failed to sync box ${box_id} on connect:`, err));
+          }
+
           if (!exists) {
             const nextOrdinal = prev.length + 1;
             const newBox: ButtonBox = {
               id: box_id,
               name: `Button #${nextOrdinal}`,
-              color: getColorForBoxIndex(prev.length, selectedPaletteIdRef.current),
+              color: targetColor,
               isLocked: status === BoxEventStatus.Locked,
               lastEvent: status,
               lastEventTime: time,
@@ -155,6 +191,7 @@ export function useButtonBox(
             box.id === box_id
               ? {
                   ...box,
+                  color: isNewToSession ? targetColor : box.color,
                   isLocked:
                     status === BoxEventStatus.Locked
                       ? true
@@ -173,46 +210,20 @@ export function useButtonBox(
 
       const unlistenInfo = await serialReceiver.onSerialRx((rawLine: string) => {
         const now = Date.now();
-        if (rawLine.startsWith("STANDBY_COLOR_SAVED")) {
+        if (rawLine.includes(":CONNECTED")) {
           const parts = rawLine.split(":");
-          if (parts.length === 3) {
-            const boxId = parseInt(parts[1], 10);
-            const rgb = parts[2].split(",");
-            if (rgb.length === 3) {
-              const r = parseInt(rgb[0], 10);
-              const g = parseInt(rgb[1], 10);
-              const b = parseInt(rgb[2], 10);
-              const hexColor =
-                "#" +
-                [r, g, b]
-                  .map((x) => {
-                    const hex = x.toString(16);
-                    return hex.length === 1 ? "0" + hex : hex;
-                  })
-                  .join("");
-              setBoxes((prev) => {
-                const exists = prev.some((box) => box.id === boxId);
-                if (!exists) {
-                  const nextOrdinal = prev.length + 1;
-                  return [
-                    ...prev,
-                    {
-                      id: boxId,
-                      name: `Button #${nextOrdinal}`,
-                      color: hexColor,
-                      isLocked: false,
-                      lastEvent: BoxEventStatus.Idle,
-                      lastEventTime: new Date().toLocaleTimeString(),
-                      lastSeen: now,
-                      isOffline: false,
-                    },
-                  ];
-                }
-                return prev.map((b) =>
-                  b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b
-                );
-              });
-            }
+          const boxId = parseInt(parts[1], 10);
+          if (!isNaN(boxId)) {
+            setBoxes((prev) => {
+              const existingIndex = prev.findIndex((b) => b.id === boxId);
+              const ordinalIndex = existingIndex >= 0 ? existingIndex : prev.length;
+              const targetColor = existingIndex >= 0 ? prev[existingIndex].color : getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
+              const targetAnim = selectedAnimationModeRef.current;
+              serialReceiver
+                .configBoxHex(boxId, targetColor, targetAnim, false)
+                .catch((err) => console.error(`Failed to re-sync box ${boxId} on connect:`, err));
+              return prev.map((b) => (b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b));
+            });
           }
         } else if (rawLine.startsWith("BOX_ID:")) {
           // Parse box heartbeat or status response
@@ -227,6 +238,7 @@ export function useButtonBox(
       });
 
       const unlistenDisconnect = await serialReceiver.onDisconnected(() => {
+        sessionSyncedBoxesRef.current.clear();
         setBoxes([]);
       });
 
@@ -276,12 +288,56 @@ export function useButtonBox(
     setBoxes((prev) => {
       const updated = prev.map((box, index) => {
         const color = palette.colors[index % palette.colors.length];
-        serialReceiver.setHexColor(box.id, color).catch(console.error);
+        serialReceiver.setHexColor(box.id, color, selectedAnimationModeRef.current).catch(console.error);
         return { ...box, color };
       });
       return updated;
     });
   }, []);
+
+  const selectAnimationMode = useCallback(async (animMode: ButtonAnimationMode) => {
+    setSelectedAnimationModeState(animMode);
+    localStorage.setItem("quest_hub_selected_animation", animMode);
+    try {
+      await serialReceiver.setAnimationAll(animMode);
+    } catch (e) {
+      console.error("Failed to broadcast animation mode:", e);
+    }
+  }, []);
+
+  const unprobeBox = useCallback(async () => {
+    if (probeTimeoutRef.current) {
+      clearTimeout(probeTimeoutRef.current);
+      probeTimeoutRef.current = null;
+    }
+    setProbingBoxId(null);
+    try {
+      await serialReceiver.unprobe();
+    } catch (e) {
+      console.error("Failed to send unprobe command:", e);
+    }
+  }, []);
+
+  const probeBox = useCallback(async (boxId: number) => {
+    if (probeTimeoutRef.current) {
+      clearTimeout(probeTimeoutRef.current);
+      probeTimeoutRef.current = null;
+    }
+    if (probingBoxId === boxId) {
+      await unprobeBox();
+      return;
+    }
+    setProbingBoxId(boxId);
+    try {
+      await serialReceiver.probeBox(boxId);
+    } catch (e) {
+      console.error(`Failed to probe box ${boxId}:`, e);
+    }
+    // Auto restore after 6 seconds
+    probeTimeoutRef.current = setTimeout(() => {
+      unprobeBox();
+    }, 6000);
+  }, [probingBoxId, unprobeBox]);
 
   const turnOffAllStandbyColors = useCallback(async () => {
     setSelectedPaletteIdState("off");
@@ -368,6 +424,7 @@ export function useButtonBox(
   }, []);
 
   const resetAllDevices = useCallback(async () => {
+    sessionSyncedBoxesRef.current.clear();
     await serialReceiver.resetAllDevices();
     setBoxes([]);
   }, []);
@@ -396,6 +453,11 @@ export function useButtonBox(
     selectedPaletteId,
     selectPalette,
     applyPaletteToAllBoxes: selectPalette,
+    selectedAnimationMode,
+    selectAnimationMode,
+    probingBoxId,
+    probeBox,
+    unprobeBox,
     toggleLock,
     saveHotkey,
     unregisterDevice,

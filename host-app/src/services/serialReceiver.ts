@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 
+import { ButtonAnimationMode } from "../types/enums";
+
 export interface ButtonEventPayload {
   box_id: number;
   status: string;
@@ -96,20 +98,158 @@ export class SerialReceiverService {
     }
   }
 
-  // ── Primitive Serial / BLE Commands ─────────────────────────────────────────
+  // ── Compound & Atomic Configuration Commands ───────────────────────────────
 
-  /** Set RGB color of a specific button box */
-  public async setColor(boxId: number, r: number, g: number, b: number): Promise<void> {
-    await this.sendRawCommand(`SET_COLOR:${boxId}:${r},${g},${b}`);
+  /** Configure color, animation mode, and optional lock state in one atomic command */
+  public async configBox(
+    boxId: number,
+    r: number,
+    g: number,
+    b: number,
+    animMode: ButtonAnimationMode | string = ButtonAnimationMode.Breathing,
+    locked?: boolean
+  ): Promise<void> {
+    const lockSuffix = locked !== undefined ? `:${locked ? 1 : 0}` : "";
+    await this.sendRawCommand(`CONFIG_BOX:${boxId}:${r},${g},${b}:${animMode}${lockSuffix}`);
   }
 
-  /** Convert hex color string to RGB and set color */
-  public async setHexColor(boxId: number, hexColor: string): Promise<void> {
+  /** Hex helper for configBox */
+  public async configBoxHex(
+    boxId: number,
+    hexColor: string,
+    animMode: ButtonAnimationMode | string = ButtonAnimationMode.Breathing,
+    locked?: boolean
+  ): Promise<void> {
     const hex = hexColor.replace("#", "");
     const r = parseInt(hex.slice(0, 2), 16) || 0;
     const g = parseInt(hex.slice(2, 4), 16) || 0;
     const b = parseInt(hex.slice(4, 6), 16) || 0;
-    await this.setColor(boxId, r, g, b);
+    await this.configBox(boxId, r, g, b, animMode, locked);
+  }
+
+  /** Bulk configure all active button boxes at once */
+  public async configAll(
+    r: number,
+    g: number,
+    b: number,
+    animMode: ButtonAnimationMode | string = ButtonAnimationMode.Breathing,
+    locked?: boolean
+  ): Promise<void> {
+    const lockSuffix = locked !== undefined ? `:${locked ? 1 : 0}` : "";
+    await this.sendRawCommand(`CONFIG_ALL:${r},${g},${b}:${animMode}${lockSuffix}`);
+  }
+
+  /** Bulk configure all active button boxes with Hex color */
+  public async configAllHex(
+    hexColor: string,
+    animMode: ButtonAnimationMode | string = ButtonAnimationMode.Breathing,
+    locked?: boolean
+  ): Promise<void> {
+    const hex = hexColor.replace("#", "");
+    const r = parseInt(hex.slice(0, 2), 16) || 0;
+    const g = parseInt(hex.slice(2, 4), 16) || 0;
+    const b = parseInt(hex.slice(4, 6), 16) || 0;
+    await this.configAll(r, g, b, animMode, locked);
+  }
+
+  /** Set animation mode for a specific button box without changing its RGB color */
+  public async setAnimation(
+    boxId: number,
+    animMode: ButtonAnimationMode | string
+  ): Promise<void> {
+    await this.sendRawCommand(`SET_ANIM:${boxId}:${animMode}`);
+  }
+
+  /** Set animation mode for all connected button boxes */
+  public async setAnimationAll(
+    animMode: ButtonAnimationMode | string
+  ): Promise<void> {
+    await this.sendRawCommand(`SET_ANIM_ALL:${animMode}`);
+  }
+
+  // ── Multi-Button Macro Commands ────────────────────────────────────────────
+
+  /** Freeze all button inputs and drop brightness to calm standby amber */
+  public async pauseAll(): Promise<void> {
+    await this.sendRawCommand("PAUSE_ALL");
+  }
+
+  /** Restore pre-pause button states, colors, and animations */
+  public async resumeAll(): Promise<void> {
+    await this.sendRawCommand("RESUME_ALL");
+  }
+
+  /** Synchronized game countdown / get-ready trigger across all boxes */
+  public async stageReady(r: number = 255, g: number = 0, b: number = 0): Promise<void> {
+    await this.sendRawCommand(`STAGE_READY:${r},${g},${b}`);
+  }
+
+  /** Synchronized game GO! trigger across all boxes */
+  public async stageGo(r: number = 0, g: number = 255, b: number = 0): Promise<void> {
+    await this.sendRawCommand(`STAGE_GO:${r},${g},${b}`);
+  }
+
+  /** Restore all boxes to their persistent standby colors and animations */
+  public async restoreStandby(): Promise<void> {
+    await this.sendRawCommand("RESTORE_STANDBY");
+  }
+
+  /** Highlight winning box and lock/dim all other boxes */
+  public async highlightWinner(
+    boxId: number,
+    r: number = 0,
+    g: number = 255,
+    b: number = 0
+  ): Promise<void> {
+    await this.sendRawCommand(`HIGHLIGHT_WINNER:${boxId}:${r},${g},${b}`);
+  }
+
+  /** Activate a single target box (e.g. Whack-a-Mole / Simon) and dim others */
+  public async soloActive(
+    boxId: number,
+    r: number,
+    g: number,
+    b: number,
+    animMode: ButtonAnimationMode | string = ButtonAnimationMode.Still
+  ): Promise<void> {
+    await this.sendRawCommand(`SOLO_ACTIVE:${boxId}:${r},${g},${b}:${animMode}`);
+  }
+
+  /** Identify a physical button on the table by strobing it in white while dimming all others */
+  public async probeBox(boxId: number): Promise<void> {
+    await this.sendRawCommand(`PROBE:${boxId}`);
+  }
+
+  /** Stop probing and restore all devices to their previous state */
+  public async unprobe(): Promise<void> {
+    await this.sendRawCommand("UNPROBE");
+  }
+
+  // ── Legacy Primitive Serial / BLE Commands ─────────────────────────────────
+
+  /** Set RGB color of a specific button box (with optional animation mode) */
+  public async setColor(
+    boxId: number,
+    r: number,
+    g: number,
+    b: number,
+    animMode?: ButtonAnimationMode | string
+  ): Promise<void> {
+    const animSuffix = animMode ? `:${animMode}` : "";
+    await this.sendRawCommand(`SET_COLOR:${boxId}:${r},${g},${b}${animSuffix}`);
+  }
+
+  /** Convert hex color string to RGB and set color */
+  public async setHexColor(
+    boxId: number,
+    hexColor: string,
+    animMode?: ButtonAnimationMode | string
+  ): Promise<void> {
+    const hex = hexColor.replace("#", "");
+    const r = parseInt(hex.slice(0, 2), 16) || 0;
+    const g = parseInt(hex.slice(2, 4), 16) || 0;
+    const b = parseInt(hex.slice(4, 6), 16) || 0;
+    await this.setColor(boxId, r, g, b, animMode);
   }
 
   /** Lock a box to prevent active presses */

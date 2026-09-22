@@ -12,6 +12,7 @@ RTC_DATA_ATTR uint8_t ledR = 0;
 RTC_DATA_ATTR uint8_t ledG = 128; // Default: elegant teal/cyan
 RTC_DATA_ATTR uint8_t ledB = 255;
 RTC_DATA_ATTR uint8_t boxId = 0;   // Dynamically assigned box ID
+RTC_DATA_ATTR uint8_t animMode = 0; // 0=Breathing, 1=Still, 2=Circle, 3=Rainbow, 4=Sparkle, 5=Pulse
 
 // LED frame buffer
 CRGB leds[NUM_LEDS];
@@ -254,13 +255,16 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     connectionEstablished = true;
     lastActivityTime = millis();
     
-    Serial.printf("ESP-NOW Rx: Command=%d, RGB=(%d, %d, %d)\n", packet.command, packet.r, packet.g, packet.b);
+    Serial.printf("ESP-NOW Rx: Command=%d, RGB=(%d, %d, %d), Anim=%d\n", packet.command, packet.r, packet.g, packet.b, packet.anim_mode);
     
     // Process commands
-    if (packet.command == 1 || packet.command == 3 || packet.command == 4) { // SET_COLOR, UNLOCK or CONFIRM_SUCCESS
+    if (packet.command == 1 || packet.command == 3 || packet.command == 4 || packet.command == 5) { // SET_COLOR, UNLOCK, CONFIRM_SUCCESS, SET_CONFIG
         ledR = packet.r;
         ledG = packet.g;
         ledB = packet.b;
+        if (packet.anim_mode <= 5) {
+            animMode = packet.anim_mode;
+        }
     }
     
     if (packet.command == 2) { // LOCK
@@ -306,10 +310,75 @@ void handleLEDAnimation() {
                 fill_solid(leds, NUM_LEDS, CRGB(255, 0, 0));
                 FastLED.setBrightness(50);
             } else {
-                // Breath effect
-                uint8_t breathVal = beatsin8(15, 15, 110); // 15 breaths per minute, brightness 15 to 110
-                fill_solid(leds, NUM_LEDS, CRGB(ledR, ledG, ledB));
-                FastLED.setBrightness(breathVal);
+                switch (animMode) {
+                    case ANIM_STILL: {
+                        // Constant solid illumination
+                        fill_solid(leds, NUM_LEDS, CRGB(ledR, ledG, ledB));
+                        FastLED.setBrightness(70);
+                        break;
+                    }
+                    case ANIM_CIRCLE: {
+                        // Sequential orbital comet around the 32 LEDs
+                        CRGB dimAmbient = CRGB(ledR, ledG, ledB);
+                        dimAmbient.nscale8_video(35);
+                        fill_solid(leds, NUM_LEDS, dimAmbient);
+
+                        uint8_t head = (millis() / 32) % NUM_LEDS;
+                        for (uint8_t i = 0; i < 6; i++) {
+                            uint8_t idx = (head + NUM_LEDS - i) % NUM_LEDS;
+                            uint8_t scale = 255 - (i * 42);
+                            CRGB cometColor = CRGB(ledR, ledG, ledB);
+                            cometColor.nscale8_video(scale);
+                            leds[idx] = cometColor;
+                        }
+                        FastLED.setBrightness(85);
+                        break;
+                    }
+                    case ANIM_RAINBOW: {
+                        // Dynamic chromatic spectrum cycling around the ring
+                        uint8_t startHue = (millis() / 20) % 256;
+                        for (int i = 0; i < NUM_LEDS; i++) {
+                            leds[i] = CHSV(startHue + (i * 256 / NUM_LEDS), 240, 220);
+                        }
+                        FastLED.setBrightness(75);
+                        break;
+                    }
+                    case ANIM_SPARKLE: {
+                        // Ambient glow with random shimmering starry sparkles
+                        CRGB baseAmbient = CRGB(ledR, ledG, ledB);
+                        baseAmbient.nscale8_video(45);
+                        for (int i = 0; i < NUM_LEDS; i++) {
+                            leds[i] = blend(leds[i], baseAmbient, 45);
+                        }
+                        if (random8() < 70) {
+                            uint8_t sparkIdx = random8(NUM_LEDS);
+                            leds[sparkIdx] = CRGB(255, 255, 255);
+                        }
+                        FastLED.setBrightness(80);
+                        break;
+                    }
+                    case ANIM_PULSE: {
+                        // Double heartbeat pulse (lub-dub... lub-dub...)
+                        uint16_t beatMs = millis() % 1000;
+                        uint8_t pulseBrightness = 15;
+                        if (beatMs < 120) {
+                            pulseBrightness = map(sin8(beatMs * 256 / 120), 0, 255, 20, 110);
+                        } else if (beatMs >= 200 && beatMs < 340) {
+                            pulseBrightness = map(sin8((beatMs - 200) * 256 / 140), 0, 255, 20, 130);
+                        }
+                        fill_solid(leds, NUM_LEDS, CRGB(ledR, ledG, ledB));
+                        FastLED.setBrightness(pulseBrightness);
+                        break;
+                    }
+                    case ANIM_BREATHING:
+                    default: {
+                        // Smooth sinusoidal fade
+                        uint8_t breathVal = beatsin8(16, 18, 100);
+                        fill_solid(leds, NUM_LEDS, CRGB(ledR, ledG, ledB));
+                        FastLED.setBrightness(breathVal);
+                        break;
+                    }
+                }
             }
             break;
         }

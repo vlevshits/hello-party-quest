@@ -33,7 +33,18 @@ typedef struct __attribute__((packed)) {
     uint8_t g;
     uint8_t b;
     uint8_t assigned_id; // Assigned ID for the button box
+    uint8_t anim_mode;   // 0 = BREATHING, 1 = STILL, 2 = CIRCLE, 3 = RAINBOW, 4 = SPARKLE, 5 = PULSE
 } receiver_packet_t;
+
+// Animation modes for idle/standby
+enum ButtonAnimMode {
+    ANIM_BREATHING = 0,
+    ANIM_STILL     = 1,
+    ANIM_CIRCLE    = 2,
+    ANIM_RAINBOW   = 3,
+    ANIM_SPARKLE   = 4,
+    ANIM_PULSE     = 5
+};
 
 // Visual Status Engine states
 enum LedState {
