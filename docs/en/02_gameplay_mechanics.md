@@ -111,9 +111,10 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 ### Mode 0: Direct Emulation (`OperatingMode.Simple = 0`)
 * **Objective**: Universal macro trigger for streaming tools, presentation slides, or raw hardware testing.
 * **Mechanics**:
-  1. All active wireless boxes are permanently unlocked (`unlockAll`).
-  2. Button clicks dispatch `PRESSED` events to the host and fire configured OS virtual keycodes via Enigo.
-  3. No automatic lockout or scoring evaluation is enforced.
+  1. All active wireless boxes remain unlocked (`unlockAll`).
+  2. Entering `OperatingMode.Simple` enables the Rust backend macro gate (`set_macros_enabled(true)` when unpaused and not in buzz-to-assign capture); switching to any other game mode (`1`–`10`), activating Master Pause, or capturing a buzz-to-assign button immediately sets `set_macros_enabled(false)`.
+  3. Button clicks dispatch `PRESSED` events to the host and fire configured OS virtual keycodes (`set_hotkey` / `update_hotkey_map`, defaulting to `"1"`–`"9"` for Boxes `1`–`9` and `"0"` for Box `10`) via Enigo.
+  4. No automatic lockout or scoring evaluation is enforced.
 
 ---
 
@@ -162,13 +163,13 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 * **Mechanics**:
   1. **Playback Phase (`SimonPhase.Playback`)**:
      - The engine generates a random sequence of button IDs (e.g., `1 -> 3 -> 2`).
-     - All physical inputs are hardware-locked (`LOCK_ALL`).
+     - All physical inputs are hardware-locked (`LOCK_ALL`), while Hub soft-lock color overrides allow the active sequence button to illuminate in its assigned palette color.
      - Playback is **operator-stepped**: step 1 illuminates its target button with a synthesized musical pitch (`playSimonTone`), and the host clicks **Next Step** (`simonAdvance`) to step through the sequence before clicking **Start Player Turn** (`startPlayerPhase`).
   2. **Player Phase (`SimonPhase.Player`)**:
      - Hardware unlocks (`UNLOCK_ALL`). The player must press buttons in exact sequence from memory.
      - Correct button: musical tone plays, advances step index.
-     - Full sequence completed: +1 round progression, sequence length increases by +1 (`simonGrowSteps`).
-     - Wrong button: 600ms red flash on error box, `SoundEffectType.Incorrect`, round terminates (`RoundResult.Failed`).
+     - Full sequence completed: +1 round progression, sequence length increases by +1 when `simonGrowSteps` is enabled (`RoundResult.Success` on round completion).
+     - Wrong button: all boxes lock (`LOCK_ALL`) and restore colors, `SoundEffectType.Incorrect` plays, and the round terminates (`RoundResult.Failed`).
 
 ---
 
@@ -188,10 +189,10 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 * **Objective**: Strict reaction trial with false-start detection and multi-round championship standings.
 * **Mechanics**:
   1. **Waiting Phase (`FastestFingerPhase.Waiting`)**:
-     - Boxes illuminate **RED** (`RGB(255, 0, 0)`) while remaining **unlocked** (`UNLOCK:<id>`, matching `STAGE_READY` unlocked red `PULSE` semantics) so premature presses are transmitted to the host.
+     - Boxes illuminate **RED** (`RGB(255, 0, 0)`) while remaining **unlocked** (`STAGE_READY` / `UNLOCK:<id>` semantics) so premature presses are transmitted to the host.
      - Any press during this phase triggers immediate single-round disqualification (`ffDisqualified`), `SoundEffectType.FalseStart`, and hardware lock (`LOCK:<id>`).
   2. **GO Phase (`FastestFingerPhase.Active`)**:
-     - After a random jitter of **1.5 to 5.0 seconds**, non-disqualified boxes turn **GREEN** (`RGB(0, 255, 0)`), projector flashes **"GO!"**, and precision 30ms tickers start.
+     - After a random jitter of **1.5 to 5.0 seconds**, non-disqualified boxes turn **GREEN** (`RGB(0, 255, 0)`), `SoundEffectType.RoundStart` fires, the projector flashes **"GO!"**, and precision 30ms tickers start.
   3. **Scoring**:
      - Fastest responder earns +1 win and records their reaction time in milliseconds (`bestReactions`).
      - Remaining eligible boxes stay unlocked to record individual split times before `LOCK_ALL` fires.
@@ -201,19 +202,19 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 ### Mode 7: Whack-a-Mole (`OperatingMode.WhackMole = 7`)
 * **Objective**: High-energy physical reaction game across the room.
 * **Mechanics**:
-  1. **Spawn**: All boxes turn off (`RGB(0, 0, 0)`) unlocked; after a random **0.5 to 5.0 second** delay (`500–5000 ms`), one random unlocked box illuminates in vibrant **orange** (`RGB(255, 100, 0)`).
+  1. **Spawn**: All active online boxes turn off (`RGB(0, 0, 0)`) unlocked; after a random **0.5 to 5.0 second** delay (`500–5000 ms`), one random unlocked box illuminates in vibrant **orange** (`RGB(255, 100, 0)`).
   2. **Whack**:
      - Player must strike the active box before `moleInterval` (default 2.0s) expires.
      - Hit: +1 point (`moleScore`), 300ms green flash (`RGB(0, 255, 0)`), followed by a random **0.5–5.0s** delay before the next mole spawns.
      - Miss (Timeout): +1 miss (`moleMisses`), box goes dark, and the next mole is scheduled after **0.5–5.0s**.
-  3. **Win Condition**: Reaching `moleScoreLimit` (default 10) or session timer (`moleTimeLimit`, default 60s) reaching 0.
+  3. **Win Condition**: Reaching `moleScoreLimit` (default 10) or session timer (`moleTimeLimit`, default 60s; paused cleanly during Master Pause) reaching 0.
 
 ---
 
 ### Mode 8: Elimination (`OperatingMode.Elimination = 8`)
 * **Objective**: Battle Royale tournament where the slowest player is eliminated every round.
 * **Mechanics**:
-  1. All active survivors start unlocked in Waiting (**Red** `255, 0, 0`, `1.5–5.0s` random hold; early press assigns a `999999 ms` false-start penalty and locks the box) -> Active (**Green** `0, 255, 0`).
+  1. All active survivors start unlocked in Waiting (**Red** `255, 0, 0`, `1.5–5.0s` random hold; early press plays `SoundEffectType.FalseStart`, assigns a `999999 ms` false-start penalty, and locks the box) -> Active (**Green** `0, 255, 0`, firing `SoundEffectType.RoundStart`).
   2. All players press their buttons; precision 30ms split times are captured.
   3. The player with the highest reaction time is eliminated (`elimEliminatedIds`), and their box is locked in red.
   4. Rounds repeat until exactly 1 player remains, crowned as the Champion (`elimWinnerId`).
@@ -230,10 +231,11 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 | **Stage 2** | First 4 Emojis | Emoji clues only | **`+2 Points`** |
 | **Stage 3** | First 5 Emojis | Emoji clues only (Full emojis, Title, Year, Genre & Synopsis shown on summary) | **`+1 Point`** |
 
-* **Buzz & Lockout Rule**:
-  - When an unlocked team buzzes (via Button Box or keyboard shortcut), the game enters `GuessMovieStatus.Buzzed` with **no countdown timer** (the stopwatch pauses until the host adjudicates).
-  - **Correct**: `+3 / +2 / +1` points awarded to `teamManager`, and the full movie summary card (all emojis, localized title, year, genre, synopsis) reveals on the projector (`MovieSuccess`).
-  - **Incorrect**: On Stages 1–2, **immediately advances to the next stage** (`currentStage + 1`) and locks out the erring team for one stage; on Stage 3, ends the round (`MovieFailed`).
+* **Buzz, Hardware Sync & Lockout Rule**:
+  - Physical button LEDs stay synchronized with quiz state via `quizHardwareSync.ts`: unlocked eligible teams glow in their team palette color (`UNLOCK` + `SET_COLOR`), buzzing fires `HIGHLIGHT_WINNER:<box_id>:<team_rgb>` (winner pulses in team color while opponents dim-lock), and locked-out teams receive `LOCK:<box_id>`.
+  - When an unlocked team buzzes (via Button Box or keyboard shortcut), the game enters `GuessMovieStatus.Buzzed` with **no automatic verbal countdown timer** (the stopwatch pauses until the host adjudicates).
+  - **Correct**: `+3 / +2 / +1` points awarded to `teamManager`, hardware resets to standby (`RESTORE_STANDBY`), and the full movie summary card (all emojis, localized title, year, genre, synopsis) reveals on the projector (`MovieSuccess`).
+  - **Incorrect**: Marks the erring team `isLockedOut = true` and locks their physical box while keeping the **current stage** active if other unlocked teams remain. Only when all active teams have missed does the round advance to `currentStage + 1` (resetting team lockouts for the new stage), or conclude with `MovieFailed` after Stage 3.
 
 ---
 
@@ -243,8 +245,9 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
   * **Zoom (`zoom`)**: Stage 1 zooms to `scale(8.5)` around `zoomPoint` (default `50% 50%`), Stage 2 to `scale(4.8)`, Stage 3 to `scale(2.2)`, and `scale(1.0)` full frame on round completion.
   * **Blur (`blur`)**: Stage 1 applies `blur(45px)` + `scale(1.05)`, Stage 2 applies `blur(24px)` + `scale(1.05)`, Stage 3 applies `blur(10px)` + `scale(1.05)`, and `blur(0px)` crisp image on round completion.
   * **Random (`random`)**: Alternates deterministically between `Zoom` (even picture index) and `Blur` (odd picture index).
-* **Buzz & Lockout Rule**:
-  * No answer countdown timer is enforced on buzz. A wrong answer locks out the erring team (`isLockedOut = true`) while keeping the **current stage** active if other unlocked teams remain, advancing to the next stage only when all teams miss.
+* **Buzz, Hardware Sync & Lockout Rule**:
+  * Uses the shared `quizHardwareSync.ts` LED lifecycle (`HIGHLIGHT_WINNER` on buzz, per-team `LOCK` on lockout, `RESTORE_STANDBY` on round end/reset) and slim `GuessPictureSyncState` projector payloads.
+  * No automatic answer countdown timer is enforced on buzz. A wrong answer locks out the erring team (`isLockedOut = true`) while keeping the **current stage** active if other unlocked teams remain, advancing to the next stage only when all teams miss.
 
 ---
 
@@ -256,17 +259,16 @@ The engine supports two distinct tournament scoring models (`ScoringMode`):
 
 1. **Raw Points Mode (`ScoringMode.Raw`)**:
    $$\text{Total Score} = \sum \text{Round Points}$$
-   * Trivia modes (Guess Movie / Guess Picture): **3 / 2 / 1 pts** per stage.
+   * Trivia modes (Guess Movie / Guess Picture): **3 / 2 / 1 pts** per stage (`Stage 1 = +3`, `Stage 2 = +2`, `Stage 3 = +1`).
    * Arcade modes (Whack-a-Mole / Color Match / Fastest Finger): **1 pt** per hit or round win.
 
 2. **Grand Prix Tier Scoring (`ScoringMode.GrandPrixTiers`)**:
-   In multi-team tournaments, stage finish rankings award normalized `GRAND_PRIX_POINTS` (`[100, 60, 30, 10]`):
+   In multi-team `SHARED_TEAM_ROTATION` tournaments, `RoundControlCenter` records each active team's turn metric via `recordStageTurnResult`, and when the operator confirms **Award Stage Points** (`finalizeStageRankings` in `TeamTurnBanner` / `StageLeaderboardModal`), `calculateGrandPrixPoints(rank)` awards normalized tier points (`GRAND_PRIX_POINTS = [100, 60, 30, 10]`):
    $$\text{Points}(\text{Rank}) = \begin{cases} 
    100, & \text{Rank } 1 \\
    60, & \text{Rank } 2 \\
    30, & \text{Rank } 3 \\
-   10, & \text{Rank } 4 \\
-   0, & \text{Rank } \ge 5
+   10, & \text{Rank } \ge 4
    \end{cases}$$
 
 ---
@@ -303,6 +305,6 @@ In addition to dynamic multi-color palettes (Vibrant, Neon, Pastel, Cyberpunk, F
 
 To locate which physical box on the table corresponds to an on-screen device card:
 1. Operator taps **Identify** on a box card or invokes `PROBE:<box_id>`.
-2. Receiver Hub immediately powers off LEDs on all other boxes (`dimmed/off`).
-3. The targeted box pulses with high-intensity bright white strobe flashes.
-4. Tapping **Done** or sending `UNPROBE` instantly restores all boxes to their pre-probe colors and animation states.
+2. Receiver Hub backs up current states (`saveBackupStates`) and soft-locks all other active boxes in black (`RGB(0, 0, 0)`, `ANIM_STILL`).
+3. The targeted box unlocks in bright white (`RGB(255, 255, 255)`) running `ANIM_CIRCLE` orbital chaser flashes.
+4. Tapping **Done** or sending `UNPROBE` instantly restores all boxes to their backed-up pre-probe colors, lock states, and animations.

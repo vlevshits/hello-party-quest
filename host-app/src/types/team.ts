@@ -33,7 +33,7 @@ export interface Team {
   isLockedOut?: boolean; // Temporary lockout in buzzer modes
   buttonKey?: string; // For keyboard emulation fallback
   stats?: TeamStats;
-  history?: Record<string, any>;
+  history?: Record<string, unknown>;
   icon?: string;
 }
 

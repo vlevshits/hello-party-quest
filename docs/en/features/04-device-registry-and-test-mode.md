@@ -44,9 +44,7 @@ flowchart TD
 - **Key Prefixes (`useI18n.ts`):** `interactiveDevices`, `activeNodes`, `awaitingConnections`, `noBoxesRegistered`, `resetDevices`, `testMode`, `emulateClick`, `probeButton`, `probingActive`, `boxHardwareId`, `idleColor`, `palette*`, `anim*`.
 
 ## 7. Limitations & Edge Cases
-- **`Identify Button` Hidden Outside Test Mode ([TD-013](../../technical-debt.md)):** `DeviceCard.tsx` currently renders the `probeButton` action inside `{isTestMode && onProbe && (...)}`, hiding physical `PROBE:<id>` strobing unless Test Mode is toggled on.
-- **Broken Hotkey Save IPC ([TD-003](../../technical-debt.md)):** `useButtonBox.saveHotkey` invokes `"set_hotkey"` instead of `"update_hotkey_map"`, preventing custom per-card hotkeys from saving.
-- **Missing Lock Status Key ([TD-013](../../technical-debt.md)):** `device-card-status.tsx` calls `t("statusLocked")` instead of `t("locked")`, and custom inline box names (`renameBox`) are stored only in session RAM.
+- **`Identify Button` Scoped to Test Mode Card Footer ([TD-013](../../technical-debt.md)):** `DeviceCard.tsx` renders the `probeButton` action inside the Test Mode card action group, and custom inline box names (`renameBox`) are stored in session RAM rather than `localStorage`.
 
 ## 8. Acceptance Checklist
 - [ ] Enabling `Test Mode` with no connected hardware populates 4 colored mock boxes (`#1`–`#4`) immediately.

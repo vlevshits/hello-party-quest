@@ -3,16 +3,27 @@ import { Trophy, Play, RotateCcw } from "lucide-react";
 import { useFirstWinMode } from "../../../modes/firstWin";
 import { Button } from "../../ui/button/button";
 import { RoundStatus, GameStateSync, ButtonBox } from "../../../modes/types";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface FirstWinAdminControlsProps {
   boxes?: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
+  isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function FirstWinAdminControls({ boxes = [], t, onRoundActiveChange, onGameStateChange }: FirstWinAdminControlsProps) {
-  const { roundStatus, winnerId, timers, startRound, resetRound } = useFirstWinMode({ boxes });
+export function FirstWinAdminControls({
+  boxes = [],
+  t,
+  isMasterPaused = false,
+  onRoundActiveChange,
+  onGameStateChange,
+}: FirstWinAdminControlsProps) {
+  const { roundStatus, winnerId, timers, startRound, resetRound } = useFirstWinMode({
+    boxes,
+    isMasterPaused,
+  });
   const isActive = roundStatus === RoundStatus.Active || roundStatus === RoundStatus.Checking;
 
   useEffect(() => {

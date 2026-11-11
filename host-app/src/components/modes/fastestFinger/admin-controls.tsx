@@ -7,10 +7,12 @@ import { Stepper } from "../../ui/button/stepper";
 import { Progress } from "../../ui/display/progress";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 import { cn } from "../../../lib/utils";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface FastestFingerAdminControlsProps {
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
+  isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
 }
@@ -18,6 +20,7 @@ interface FastestFingerAdminControlsProps {
 export function FastestFingerAdminControls({
   boxes,
   t,
+  isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: FastestFingerAdminControlsProps) {
@@ -37,7 +40,7 @@ export function FastestFingerAdminControls({
     startRound,
     nextRound,
     resetRound,
-  } = useFastestFingerMode({ boxes });
+  } = useFastestFingerMode({ boxes, isMasterPaused });
 
   const isActive = ffPhase === FastestFingerPhase.Waiting || ffPhase === FastestFingerPhase.Active;
   const isGameCompleted = (ffPhase === FastestFingerPhase.Finished || roundStatus === RoundStatus.Finished) && currentRound >= roundsLimit;

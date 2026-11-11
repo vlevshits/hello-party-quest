@@ -48,13 +48,13 @@ Buzzer Duel (`OperatingMode.FirstWin = 1`, UI: "Buzzer Duel" / "Дуэль кн�
 
 ## 6. Gotchas & Known Limitations
 
-- **FSM Never Reaches `RoundStatus.Finished`:** `docs/en/02_gameplay_mechanics.md` diagrams `Checking --> Finished`, and `FirstWinPresenterView` checks `roundStatus === RoundStatus.Checking || roundStatus === RoundStatus.Finished`, but `useFirstWinMode` stays in `RoundStatus.Checking` until `resetRound()`. Anything watching strictly for `RoundStatus.Finished` (such as auto-advance hooks) will not trigger.
-- **Host Controls Display Raw Winner ID:** `FirstWinAdminControls` renders `{t("winner")}: #{winnerId}` instead of resolving the assigned team name or custom button label via `getButtonDisplayLabel`, unlike `FirstWinPresenterView`.
+- **FSM Never Reaches `RoundStatus.Finished`:** Although `FirstWinPresenterView` checks `roundStatus === RoundStatus.Checking || roundStatus === RoundStatus.Finished`, `useFirstWinMode` stays in `RoundStatus.Checking` until `resetRound()`. Anything watching strictly for `RoundStatus.Finished` (such as `TeamTurnBanner` auto-advance) will not trigger.
+- **No Winner Identity in `FirstWinAdminControls`:** In `RoundStatus.Checking`, `FirstWinAdminControls` (`host-app/src/components/modes/firstWin/admin-controls.tsx`) renders **only** the `{t("resetRound")}` button without displaying `winnerId` or the winning team/player label — hosts must inspect `DeviceCard` status badges or `ProjectorView`.
 - **Offline Boxes Tick in `timers`:** The `50ms` interval in `useFirstWinMode` iterates over all `boxes` without filtering `!box.isOffline`, updating elapsed ms on disconnected boxes until someone buzzes.
-- **Projector Time Unit Mismatch with Docs:** `FirstWinPresenterView` formats reaction latency as `(winnerTime / 1000).toFixed(2)s`, whereas `docs/en/02_gameplay_mechanics.md` states reaction latency is shown in milliseconds (`ms`).
+- **Seconds Display Precision:** `FirstWinPresenterView` formats reaction latency in seconds as `(winnerTime / 1000).toFixed(2)s` (`10ms` display precision) rather than raw milliseconds.
 
 ## 7. Extension Points
 
 - **Host Adjudication Buttons (Correct / Wrong Re-Buzz):** Adding Correct/Incorrect buttons in `Checking` state could integrate directly with `teamManager.updateTeamScore` and optionally re-open the round (`LOCK:<failedId>` instead of `UNLOCK_ALL`) for rebound steals.
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-11 (spec-writer memory notes sync)_

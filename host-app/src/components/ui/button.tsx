@@ -28,12 +28,12 @@ const buttonVariants = cva(
           "bg-secondary/80 hover:bg-secondary text-muted-foreground hover:text-foreground border border-border/60 p-1.5 rounded-xl aspect-square shrink-0 hover:scale-[1.02] active:scale-[0.98]",
       },
       size: {
-        default: "h-9 px-3.5 py-2 rounded-xl",
-        xs: "h-6 text-[10px] px-2 rounded-lg gap-1",
-        sm: "h-8 text-xs px-2.5 rounded-xl gap-1.5",
-        md: "h-9 text-xs px-3.5 py-2.5 rounded-xl gap-2",
-        lg: "h-11 text-sm px-5 rounded-2xl gap-2.5",
-        icon: "h-8 w-8 p-1.5 rounded-xl",
+        default: "min-h-11 h-11 px-4 py-2 rounded-xl",
+        xs: "min-h-9 h-9 text-[11px] px-2.5 rounded-lg gap-1",
+        sm: "min-h-11 h-11 text-xs px-3.5 rounded-xl gap-1.5",
+        md: "min-h-11 h-11 text-xs px-4 py-2.5 rounded-xl gap-2",
+        lg: "min-h-12 h-12 text-sm px-5 rounded-2xl gap-2.5",
+        icon: "min-h-11 min-w-11 h-11 w-11 p-2 rounded-xl",
       },
     },
     defaultVariants: {
@@ -45,7 +45,7 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

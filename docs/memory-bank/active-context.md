@@ -15,26 +15,26 @@
 ## 3. Uncommitted Working-Tree & Governance Milestones (`2026-11-11`)
 1. **Full-Codebase Architecture Review & Technical Debt Register**:
    - Completed 3-tier audit in [docs/reviews/2026-11-11-full-codebase-review.md](../reviews/2026-11-11-full-codebase-review.md) (`5` Blockers, `15` Majors, `14` Minors, `6` Nits across ESP32 firmware, Rust/Swift native layer, React 19 frontend, and docs).
-   - Initialized living register [docs/technical-debt.md](../technical-debt.md) with `TD-001`..`TD-015` cross-linked to `GOT-001`..`GOT-021` in [gotchas.md](gotchas.md).
-2. **Multi-Agent Subfolder Restructure, iPadOS HIG Glob Rule & Memory Bank**:
+   - Maintained living register [docs/technical-debt.md](../technical-debt.md) (`TD-001`..`TD-015`; `TD-014` **Resolved**) cross-linked to `GOT-001`..`GOT-021` in [gotchas.md](gotchas.md).
+2. **Bilingual Documentation & Feature-Spec Close Pass (`TD-014` Resolved)**:
+   - Authored all **48 bilingual feature specification files** (`00`–`11` platform, `20`–`30` game modes, plus `README.md` indexes; see [docs/en/features/README.md](../en/features/README.md) and [docs/ru/features/README.md](../ru/features/README.md)) with 1:1 EN↔RU parity.
+   - Synchronized `docs/en/01_architecture.md`..`docs/en/06_troubleshooting.md`, `docs/ru/01_architecture.md`..`docs/ru/06_troubleshooting.md`, `README.md`, and `README.ru.md` with `v0.1.7` code constants (`100/60/30/10` Grand Prix points, `3/2/1` trivia stage points, `Zoom`/`Blur`/`Random` reveal modes, manual Simon playback, 6-byte `ConfigPacket`, `com.levshitsvv.quest-hub` bundle ID).
+3. **Multi-Agent Subfolder Restructure, Workflow Rules & Memory Bank**:
    - Restructured all 8 custom subagents into compact entrypoints (`.agents/agents/<name>.md`) paired with dedicated reference subfolders (`.agents/agents/<name>/README.md`, checklists, templates, writing rules).
-   - Added glob-scoped `.agents/rules/ipados-hig.md` (`**/host-app/src/**/*.tsx, **/host-app/src/**/*.css, **/gen/apple/**/*.swift`) backed by on-demand skill `.agents/skills/ipados-design-guidelines/SKILL.md`, plus `.agents/rules/memory-bank.md`, `.agents/rules/subagent-delegation.md`, `.agents/rules/modular-architecture-and-file-size.md`, and `scripts/check-memory-bank.sh`.
-   - Bootstrapped all 25 feature implementation memory files (`docs/memory-bank/features/`) and consolidated shared memory bank files (`glossary.md`, `decisions.md`, `gotchas.md`, `codebase-map.md`, `active-context.md`).
-3. **Ongoing Bilingual Feature Spec Generation (`spec-writer`)**:
-   - Generating per-feature bilingual specifications (`00`–`11` platform, `20`–`30` game modes, `README.md` indexes) in `docs/en/features/` and `docs/ru/features/`, alongside `TD-014` chapter sync.
+   - Added `.agents/rules/documentation-language-workflow.md` (enforcing English-only docs during active development, Russian translation only at Close, and strictly relative paths in all `.md` files), glob-scoped `.agents/rules/ipados-hig.md`, `.agents/rules/memory-bank.md`, `.agents/rules/subagent-delegation.md`, `.agents/rules/modular-architecture-and-file-size.md`, and `scripts/check-memory-bank.sh` (checking inline paths, relative links, and zero `file://` or `/Users/...` violations across the repo).
+   - Completed full 25-feature + shared-file memory bank curation under `docs/memory-bank/`, folding all `architect-reviewer` and `spec-writer` memory notes.
 4. **In-Flight iPadOS Projector Modal Fallback & Zoom Presets (Uncommitted Code)**:
    - `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift` & `host-app/src/components/Sidebar/sidebar-port-section.tsx`: Added `setupModalProjector()` single-screen iPad preview fallback when no external `UIScreen` is attached.
    - `host-app/src/App.tsx`, `host-app/src/components/ProjectorView.tsx`, `host-app/src/index.css`, `host-app/src/types/enums.ts`, `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/hooks/useI18n.ts`: Added `ProjectorZoomPreset` (`Fit = 1.0`, `Normal = 1.5`, `Fill = 2.0`) and `.projector-canvas` scaling — **blocked on `TD-005`** (`4.0x` compounded double-zoom) and **`TD-009`** (UIKit main-thread & hot-plug bridge fixes) before commit.
    - `.agents/skills/release-ipad/SKILL.md` & `.agents/skills/release-ipad/scripts/release-ipad.sh`: Added pre-flight build/memory-bank checks and `--ignore-version-mismatches`.
 
 ## 4. Next Steps & Priority Remediation Queue
-1. **Finish Bilingual Feature Docs (`TD-014`)**: Complete `docs/en/features/*.md` + `docs/ru/features/*.md` (`spec-writer`), then re-run `./scripts/check-memory-bank.sh` to confirm zero missing links.
-2. **Resolve Top 5 Blockers ([docs/technical-debt.md](../technical-debt.md))**:
+1. **Resolve Top 5 Blockers ([docs/technical-debt.md](../technical-debt.md))**:
    - `TD-001` (`firmware-button-box` / `firmware-receiver`): Honor `r,g,b,anim_mode` on `cmd = 2` (`LOCK`) instead of forcing solid red `(255,0,0)`.
    - `TD-002` (`firmware-receiver`): Fix off-by-zero `box_id = 0` assignment on first paired Button Box in `registerDevice()`.
-   - `TD-003` (`serial.rs` / `useButtonBox.ts` / `macros.rs`): Fix `set_hotkey` vs `update_hotkey_map` IPC mismatch, normalize arrow/space tokens, and gate Enigo keystrokes strictly to `OperatingMode.Simple`.
+   - `TD-003` (`serial.rs` / `useButtonBox.ts` / `macros.rs`): Fix `set_hotkey` vs `update_hotkey_map` IPC mismatch, normalize arrow/space tokens (`GOT-019`), and gate Enigo keystrokes strictly to `OperatingMode.Simple`.
    - `TD-004` (`guessPicture/index.ts` / `pictureStorage.ts`): Wire debounced `savePictureSets()` persistence, remove duplicate `activeItems` `useEffect`, and use Tauri `save_json_file` for exports.
    - `TD-005` (`App.tsx` / `ProjectorView.tsx` / `index.css`): Eliminate compounded `4.0x` double-zoom (`fontSize` × `transform: scale`) on `ProjectorView`.
-3. **Follow-Up Major Quality Passes**: Address `TD-006`..`TD-013` and bootstrap Vitest + Playwright E2E coverage (`TD-015`).
+2. **Follow-Up Major Quality Passes**: Address `TD-006`..`TD-013` (including `GOT-020` unwired `applyStageRankingPoints`) and bootstrap Vitest + Playwright E2E coverage (`TD-015`).
 
-_Last curated: 2026-11-11 (post-bootstrap consolidation & full-codebase audit)_
+_Last curated: 2026-11-11 (documentation & feature-spec close pass)_

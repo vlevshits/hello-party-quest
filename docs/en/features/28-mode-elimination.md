@@ -17,8 +17,8 @@
 - **Assignment Model:** Supports `GameFormat.Solo` (`ButtonAssignmentMode.SoloIndividual`) and `GameFormat.Team` (`ButtonAssignmentMode.DedicatedPerTeam`, default). Requires `>= 2` online non-excluded boxes (`!b.isOffline && !excludedBoxIds.includes(b.id)`) to start.
 - **Tournament Lifecycle (`FastestFingerPhase` & `RoundStatus`):**
   1. `Idle` → `Waiting` (`elimStartNextRound`): Increments `elimRound`, sets eliminated/excluded boxes to `LOCK` + Red (`255, 0, 0`) and active survivors to Red (`255, 0, 0`) + `UNLOCK`, and arms a random delay of `1500 + Math.random() * 3500` ms (`1.5s–5.0s`).
-  2. **Early Press Penalty (`Waiting`):** Pressing before `GO!` assigns `stoppedTimersRef[box_id] = 999999` ms and sends `LOCK:<id>`. If all active survivors false-start during `Waiting`, the round immediately evaluates without waiting for `GO!`.
-  3. `Active`: Starts `30 ms` live `timers` updates and lights active boxes Green (`0, 255, 0`). Each valid `PRESSED` event plays `SoundEffectType.Buzzer`, records `Date.now() - elimGoStartRef`, and sends `LOCK:<id>`.
+  2. **Early Press Penalty (`Waiting`):** Pressing before `GO!` plays `SoundEffectType.FalseStart`, assigns `stoppedTimersRef[box_id] = 999999` ms, and sends `LOCK:<id>`. If all active survivors false-start during `Waiting`, the round immediately evaluates without waiting for `GO!`.
+  3. `Active`: Fires `SoundEffectType.RoundStart`, starts `30 ms` live `timers` updates (pausing cleanly during Master Pause), and lights active boxes Green (`0, 255, 0`). Each valid `PRESSED` event plays `SoundEffectType.Buzzer`, records `Date.now() - elimGoStartRef`, and sends `LOCK:<id>`.
   4. **Knockout Evaluation (`evaluateSlowestAndEliminate`):** Once every active online survivor has a recorded timestamp (or if the host clicks `Eliminate Slowest`, defaulting unpressed boxes to `999999 ms`), entries sort descending by `ms`. The highest-time box (`pressEntries[0].id`) is appended to `elimEliminatedIds` and locked on Red.
   5. **Victory Check:** If `remainingActive.length === 1`, sets `elimWinnerId`, plays `SoundEffectType.RoundWin`, and unlocks the champion box in Green (`0, 255, 0`). Otherwise, the host clicks `Next Round` to run the next knockout stage.
 
@@ -68,9 +68,7 @@ Defined in `host-app/src/hooks/useI18n.ts` under the `modeElimination*`, `elim*`
 
 ## 7. Limitations & Edge Cases
 
-- **Inverted False-Start Audio Cue (`TD-010`):** `elimStartNextRound` currently triggers `SoundEffectType.FalseStart` when transitioning to `Active` (`GO!`), whereas actual early presses during `Waiting` play no audio cue.
-- **Multiple Simultaneous False Starts:** Because `evaluateSlowestAndEliminate` eliminates only `pressEntries[0].id`, if two or more players false-start (`999999 ms`) in the same round, only the first box in array order is eliminated while other false-starters advance.
-- **Missing Key & Projector Exclusion Sync (`TD-013`, `TD-010`):** `EliminationAdminControls` calls missing key `t("buttons")`, omits `excludedBoxIds` from projector state sync, and `EliminationPresenterView` renders `GO!` at `z-[100]` above Master Pause (`z-50`).
+- **Multiple Simultaneous False Starts:** Because `evaluateSlowestAndEliminate` eliminates one player per round (`pressEntries[0].id`), if two or more players false-start (`999999 ms`) in the same round, the first matching box in order is eliminated and remaining survivors advance to the next round.
 
 ## 8. Acceptance Checklist
 

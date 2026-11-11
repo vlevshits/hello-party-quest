@@ -6,15 +6,23 @@ import { Button } from "../../ui/button/button";
 import { Stepper } from "../../ui/button/stepper";
 import { Progress } from "../../ui/display/progress";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface WhackMoleAdminControlsProps {
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
+  isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: WhackMoleAdminControlsProps) {
+export function WhackMoleAdminControls({
+  boxes,
+  t,
+  isMasterPaused = false,
+  onRoundActiveChange,
+  onGameStateChange,
+}: WhackMoleAdminControlsProps) {
   const {
     roundStatus,
     moleBoxId,
@@ -29,7 +37,7 @@ export function WhackMoleAdminControls({ boxes, t, onRoundActiveChange, onGameSt
     moleTimeRemaining,
     startWhackMole,
     resetRound
-  } = useWhackMoleMode({ boxes });
+  } = useWhackMoleMode({ boxes, isMasterPaused });
 
   const isRunning = roundStatus === RoundStatus.Active;
   const isFinished = roundStatus === RoundStatus.Finished;

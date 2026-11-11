@@ -1,5 +1,4 @@
-import { Trophy, Medal } from "lucide-react";
-
+import { Trophy, Medal, CheckCircle2, RotateCcw } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,12 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { ScoringMode } from "../../types/enums";
+import { TranslateFn } from "../../hooks/useI18n";
 
 interface StageLeaderboardModalProps {
   isOpen: boolean;
   onClose: () => void;
   teamManager: TeamManagerHook;
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function StageLeaderboardModal({
@@ -25,9 +25,16 @@ export function StageLeaderboardModal({
   teamManager,
   t,
 }: StageLeaderboardModalProps) {
-  const { sessionTeams, stageLeaderboard, scoringMode } = teamManager;
+  const {
+    sessionTeams,
+    stageLeaderboard,
+    scoringMode,
+    recordedStageTeamIds,
+    stagePointsFinalized,
+    finalizeStageRankings,
+    clearStageResults,
+  } = teamManager;
 
-  // Build sorted leaderboard combining session teams with stage results
   const sortedEntries = [...sessionTeams]
     .map((team) => {
       const stageEntry = stageLeaderboard.find((e) => e.teamId === team.id);
@@ -52,22 +59,29 @@ export function StageLeaderboardModal({
               <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <DialogTitle className="text-lg font-bold tracking-tight">
                   {t("stageLeaderboardTitle")}
                 </DialogTitle>
                 <Badge
                   variant="outline"
-                  className={`text-[10px] py-0 px-2 font-mono ${
-                    scoringMode === ScoringMode.GrandPrixTiers
+                  className={`text-[10px] py-0 px-2 font-mono ${scoringMode === ScoringMode.GrandPrixTiers
                       ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
                       : "bg-zinc-900 text-zinc-400 border-zinc-700"
-                  }`}
+                    }`}
                 >
                   {scoringMode === ScoringMode.GrandPrixTiers
                     ? t("grandPrixTiersShort")
                     : t("scoringModeRaw")}
                 </Badge>
+                {stagePointsFinalized && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] py-0 px-2 font-mono bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                  >
+                    {t("stagePointsAwarded")}
+                  </Badge>
+                )}
               </div>
               <DialogDescription className="text-xs text-zinc-400 mt-0.5">
                 {scoringMode === ScoringMode.GrandPrixTiers
@@ -77,7 +91,6 @@ export function StageLeaderboardModal({
             </div>
           </div>
         </DialogHeader>
-
 
         <div className="mt-4 space-y-2 max-h-[60vh] overflow-y-auto pr-1 custom-scrollbar">
           {sortedEntries.length === 0 ? (
@@ -93,18 +106,16 @@ export function StageLeaderboardModal({
               return (
                 <div
                   key={entry.teamId}
-                  className={`flex items-center justify-between p-3.5 rounded-2xl border transition-all ${
-                    isFirst
+                  className={`flex items-center justify-between p-3.5 rounded-2xl border transition-all ${isFirst
                       ? "bg-amber-500/10 border-amber-500/40 shadow-md"
                       : isSecond
-                      ? "bg-zinc-800/40 border-zinc-700/60"
-                      : isThird
-                      ? "bg-amber-900/10 border-amber-800/40"
-                      : "bg-zinc-900/30 border-zinc-800/60"
-                  }`}
+                        ? "bg-zinc-800/40 border-zinc-700/60"
+                        : isThird
+                          ? "bg-amber-900/10 border-amber-800/40"
+                          : "bg-zinc-900/30 border-zinc-800/60"
+                    }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {/* Rank Badge / Medal */}
                     <div className="w-7 h-7 rounded-xl flex items-center justify-center font-mono font-bold text-xs shrink-0">
                       {isFirst ? (
                         <Medal className="w-5 h-5 text-amber-400" />
@@ -117,7 +128,6 @@ export function StageLeaderboardModal({
                       )}
                     </div>
 
-                    {/* Team Color & Name */}
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div
                         className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm"
@@ -129,7 +139,6 @@ export function StageLeaderboardModal({
                     </div>
                   </div>
 
-                  {/* Metrics */}
                   <div className="flex items-center gap-4 shrink-0 ml-3">
                     {entry.stageMetric !== "—" && (
                       <div className="flex flex-col items-end">
@@ -138,6 +147,7 @@ export function StageLeaderboardModal({
                         </span>
                         <span className="font-mono text-xs font-semibold text-emerald-400">
                           {entry.stageMetric}
+                          {entry.stageScore > 0 ? ` (+${entry.stageScore})` : ""}
                         </span>
                       </div>
                     )}
@@ -157,12 +167,39 @@ export function StageLeaderboardModal({
           )}
         </div>
 
-        <div className="flex justify-end pt-3 border-t border-zinc-800/80 mt-2">
+        <div className="flex items-center justify-between gap-2 pt-3 border-t border-zinc-800/80 mt-2">
+          <div className="flex items-center gap-2">
+            {recordedStageTeamIds.length > 0 && !stagePointsFinalized && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={finalizeStageRankings}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl gap-1.5"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{t("finalizeStagePoints")}</span>
+              </Button>
+            )}
+            {stageLeaderboard.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={clearStageResults}
+                className="text-xs text-zinc-400 hover:text-zinc-200 rounded-xl gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t("clearStageResults")}</span>
+              </Button>
+            )}
+          </div>
+
           <Button
             type="button"
             variant="ghost"
             onClick={onClose}
-            className="h-8 px-4 text-xs text-zinc-400 hover:text-zinc-200 rounded-xl"
+            className="px-4 text-xs text-zinc-400 hover:text-zinc-200 rounded-xl"
           >
             {t("close")}
           </Button>

@@ -84,8 +84,8 @@ Verified against current source code with exact `file:line` citations and cross-
 - **Where:** `host-app/src/hooks/useTeamManager.ts:66`, `host-app/src/hooks/useTeamManager.ts:182-236`, `host-app/src/components/RoundControlCenter/TeamTurnBanner.tsx:147`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx:28-35`
 - **Pitfall:** `useTeamManager` implements `calculateGrandPrixPoints` (`+100/+60/+30/+10` at `:182-187`) and `applyStageRankingPoints` (`:193-236`), which is the sole caller of `setStageLeaderboard` (`:219`). Because no game mode or UI control ever calls `applyStageRankingPoints`, `stageLeaderboard` remains `[]`, `TeamTurnBanner`'s `hasScoreRecorded` badge (`:147`) stays `false`, and `ScoringMode.GrandPrixTiers` never awards tier points.
 
-### GOT-021: Disabled Tauri CSP (`"csp": null`), Unvalidated JSON Imports, Legacy Doc Constants & Zero Automated Tests ([`TD-012`](../technical-debt.md), [`TD-014`](../technical-debt.md), [`TD-015`](../technical-debt.md))
+### GOT-021: Disabled Tauri CSP (`"csp": null`), Unvalidated JSON Imports & Zero Automated Tests ([`TD-012`](../technical-debt.md), [`TD-015`](../technical-debt.md))
 - **Where:** `host-app/src-tauri/tauri.conf.json:21`, `host-app/src/modes/guessPicture/index.ts:646-654`, `host-app/src/modes/guessMovie/index.ts:310-330`, `host-app/package.json:6-12`
-- **Pitfall:** `tauri.conf.json:21` sets `"csp": null` while JSON pack importers accept unvalidated `imageUrl` schemes (`TD-012`); `host-app/package.json:6-12` has no Vitest or Playwright test runner configured yet (`TD-015`); and `docs/en/01_architecture.md`..`docs/en/06_troubleshooting.md` (+ `docs/ru/` pairs) still contain pre-`0.1.7` discrepancies (`25/18/15` GP points, `150/100/50` trivia points, `Tiles` reveal mode, auto-timed Simon, 5-byte `ConfigPacket`) tracked under `TD-014`.
+- **Pitfall:** `tauri.conf.json:21` sets `"csp": null` while JSON pack importers accept unvalidated `imageUrl` schemes (`TD-012`), and `host-app/package.json:6-12` has no Vitest or Playwright test runner configured yet (`TD-015`).
 
-_Last curated: 2026-11-11 (post-bootstrap consolidation & full-codebase audit)_
+_Last curated: 2026-11-11 (documentation & feature-spec close pass)_

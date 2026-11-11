@@ -1,5 +1,6 @@
 import { Target, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface WhackMolePresenterViewProps {
   roundStatus: RoundStatus;
@@ -10,7 +11,7 @@ interface WhackMolePresenterViewProps {
   moleTimeLimit: number;
   moleTimeRemaining: number;
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function WhackMolePresenterView({

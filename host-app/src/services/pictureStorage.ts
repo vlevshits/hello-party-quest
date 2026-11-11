@@ -43,6 +43,9 @@ export async function loadPictureSets(defaultSets: PictureSet[]): Promise<Pictur
     const db = await openPictureDatabase();
     const sets = await new Promise<PictureSet[] | null>((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readonly");
+      transaction.oncomplete = () => db.close();
+      transaction.onerror = () => db.close();
+      transaction.onabort = () => db.close();
       const store = transaction.objectStore(STORE_NAME);
       const getRequest = store.get(SETS_KEY);
 
@@ -90,6 +93,9 @@ export async function savePictureSets(sets: PictureSet[]): Promise<void> {
     const db = await openPictureDatabase();
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readwrite");
+      transaction.oncomplete = () => db.close();
+      transaction.onerror = () => db.close();
+      transaction.onabort = () => db.close();
       const store = transaction.objectStore(STORE_NAME);
       const putRequest = store.put(sets, SETS_KEY);
 

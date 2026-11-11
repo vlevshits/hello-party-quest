@@ -67,10 +67,8 @@ stateDiagram-v2
 
 ## 7. Limitations & Edge Cases
 
-- **Impure React 19 State Updater ([TD-010](../../technical-debt.md)):** `useHotPotatoMode` triggers audio playback, `setRoundResult`, `setPressedSafeBoxIds`, and `serialReceiver` lock commands inside `setRoundStatus`.
-- **Hardcoded String & Host Screen Spoiler ([TD-013](../../technical-debt.md)):** `HotPotatoAdminControls` renders unlocalized `` `Box #${hotBoxId}` `` openly during `Active` (spoiling the trap if players can see the iPad/Mac operator screen), and `HotPotatoPresenterView` falls back to `` `Box #${explodedBox.id}` ``.
-- **Hardware Lock Red LEDs ([TD-001](../../technical-debt.md)) & Desktop Hotkeys ([TD-003](../../technical-debt.md)):** Safe-locked boxes turn solid red `(255,0,0)` on hardware (`TD-001`, paradoxically looking "exploded"), the detonated box does not receive a distinct LED animation, and desktop presses trigger `enigo` keystrokes (`TD-003`).
-- **Single-Box & Offline Edge Cases:** With `1` connected box, `allSafeIds.length === 0`, making `RoundResult.Success` unreachable. Offline boxes (`b.isOffline`) are not filtered out of `hotBoxId` selection or `allSafeIds`, which can prevent detonation or block safe-clear victory.
+- **Host Screen Trap Readout:** `HotPotatoAdminControls` displays the armed `hotBoxId` openly on the operator screen during `Active` for Game Master visibility; keep the iPad/Mac angled away from contestants during play.
+- **Hard Red Lock on Safe Boxes & Single-Box Guard:** Safe-locked boxes receive `LOCK:<id>` (`CMD_LOCK = 2`, solid red `(255,0,0)` on hardware), and starting with only `1` online box leaves `allSafeIds.length === 0`, requiring `>= 2` online boxes for a winnable round.
 
 ## 8. Acceptance Checklist
 

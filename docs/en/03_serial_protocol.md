@@ -24,15 +24,19 @@ Communication in the **Hello Party Quest** ecosystem is organized into two prima
 | **Destination Address** | Point-to-point stream | Peripheral UUID / MAC | **`DE:AD:BE:EF:32:01`** |
 | **Line Delimiter** | Newline (`\n` / ASCII `0x0A`) | Newline (`\n` / ASCII `0x0A`) | Packed binary byte array |
 
-### 1.2. Bluetooth Low Energy (NUS) UUID Matrix
+### 1.2. Bluetooth Low Energy (NUS) UUID Matrix & Chunking Pipeline
 
-The ESP32 Receiver Hub advertises as `QuestHub-Receiver` implementing the Nordic Semiconductor UART Service:
+The ESP32 Receiver Hub advertises as `QuestHub-Receiver` implementing the Nordic Semiconductor UART Service (`BLEDevice::setMTU(247)`):
 
 | Service / Characteristic | UUID | Properties | Direction | Description |
 | :--- | :--- | :--- | :---: | :--- |
 | **NUS Service** | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | Primary Service | — | Root Nordic UART Service |
-| **NUS RX Characteristic** | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | Write, Write Without Response | Host $\to$ Hub | Incoming command stream from host |
-| **NUS TX Characteristic** | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | Notify (with BLE 2902 CCCD) | Hub $\to$ Host | Asynchronous telemetry & event notifications |
+| **NUS RX Characteristic** | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | Write, Write Without Response | Host $\to$ Hub | Incoming command stream (`180`-byte host write chunks reassembled on `\n`) |
+| **NUS TX Characteristic** | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | Notify (with BLE 2902 CCCD) | Hub $\to$ Host | Paced telemetry & event notifications (`>= 4 ms` interval, `peerMtu - 3` slices) |
+
+#### BLE Framing, MTU & FreeRTOS Queue Guarantees:
+* **Host Write Chunking (`host-app/src-tauri/src/ble.rs`)**: `send_ble_cmd` appends `\n` if missing and splits outgoing payloads into `BLE_WRITE_CHUNK_BYTES = 180` chunks (`WriteType::WithoutResponse`) so commands never exceed negotiated ATT MTU limits. On connect, `ble.rs` awaits `peripheral.subscribe(&tx_char)` before opening `peripheral.notifications()`, isolates reader tasks per session via `stop_flag`, and enforces an `8192`-byte RX buffer ceiling.
+* **Hub Queue Decoupling (`firmware-receiver/src/ble_nus.cpp`)**: GATT callbacks never parse strings or call ESP-NOW directly. `NUSRxCallbacks::onWrite` accumulates bytes across GATT writes in `bleAccumBuf[128]` until `\n` and pushes complete lines into `bleRxQueue` (FreeRTOS queue, depth `16`). Outgoing telemetry is pushed into `bleTxQueue` (depth `48`, `160`-byte lines) and drained on `loop()` by `pumpBleTxQueue()` with `>= 4 ms` (`BLE_NOTIFY_INTERVAL_MS`) spacing per notification slice (`peerMtu - 3`). On disconnect, advertising restarts cleanly after `500 ms` on `loop()`.
 
 ---
 
@@ -79,12 +83,12 @@ typedef struct __attribute__((packed)) {
 
 #### Field Breakdown:
 * **`command` (Byte 0)**:
-  * `1` (`SET_COLOR`) / `5` (`SET_CONFIG`): Supported on `firmware-button-box` to update RGB target values and `anim_mode`. *(Note: `firmware-receiver`'s `sendConfigToBox()` always transmits `2` when locked or `3` when unlocked.)*
-  * `2` (`LOCK`): Set `isLocked = true`; switch LED state to solid red (`STATE_LOCKED`).
-  * `3` (`UNLOCK`): Set `isLocked = false`; apply `r, g, b` and `anim_mode` (flashing green `STATE_SUCCEEDED` if acknowledging a press).
+  * `1` (`SET_COLOR`) / `5` (`SET_CONFIG`): Supported on `firmware-button-box` to update RGB target values and `anim_mode`. *(Note: `firmware-receiver`'s `sendConfigToBox()` always transmits `2` [`CMD_LOCK`] for Hard Red Lock or `3` [`CMD_UNLOCK`] when unlocked or in Custom-RGB Soft Lock.)*
+  * `2` (`LOCK`): Set `isLocked = true`; switch LED state on Button Box to solid red `(255, 0, 0)` (`STATE_LOCKED`).
+  * `3` (`UNLOCK`): Set `isLocked = false` on Button Box; apply `r, g, b` and `anim_mode` (flashing green `STATE_SUCCEEDED` for `1000 ms` if acknowledging an active `STATE_PRESSED` press).
   * `4` (`CONFIRM_SUCCESS`): Acknowledge winning press; clear lock and trigger 1s green pulse (`STATE_SUCCEEDED`).
 * **`r`, `g`, `b` (Bytes 1–3)**: 8-bit RGB color components.
-* **`assigned_id` (Byte 4)**: The authoritative box ID assigned by the Hub's NVS registry.
+* **`assigned_id` (Byte 4)**: The authoritative box ID (`1..10`) assigned by the Hub's NVS registry.
 * **`anim_mode` (Byte 5)**:
   * `0` (`BREATHING`): Smooth sine brightness wave (`beatsin8(16, 18, 100)`).
   * `1` (`STILL`): Constant solid illumination at fixed brightness.
@@ -92,6 +96,11 @@ typedef struct __attribute__((packed)) {
   * `3` (`RAINBOW`): Continuous chromatic HSV rainbow wave rotation.
   * `4` (`SPARKLE`): Dimmed base hue with random LEDs flaring to pure white.
   * `5` (`PULSE`): Double lub-dub heartbeat pulse (`1000 ms` period).
+
+#### Hub Lock Semantics (`Hard Red Lock` vs `Custom-RGB Soft Lock`) & Standby Separation:
+* **Standby vs Live Override Separation (`device_registry.h`)**: Each `RegisteredDevice` stores persistent NVS standby values (`standby_r`, `standby_g`, `standby_b`, `standby_anim`) separately from live transient stage fields (`r`, `g`, `b`, `anim_mode`). `saveDevice()` always writes `standby_*` to NVS, ensuring `LOCK`, `UNLOCK`, `STAGE_READY`, `STAGE_GO`, `PAUSE_ALL`, `HIGHLIGHT_WINNER`, `SOLO_ACTIVE`, and `PROBE` never overwrite saved team standby colors. `RESTORE_STANDBY` copies `standby_*` back into live `r/g/b/anim_mode`.
+* **Hard Red Lock (`locked = true, soft_locked = false`)**: Used by `LOCK:<id>`, `LOCK_ALL`, and `LOCK_OTHERS:<id>`. `sendConfigToBox()` sends `command = 2` (`CMD_LOCK`), locking the remote Button Box locally in solid red `(255, 0, 0)`.
+* **Custom-RGB Soft Lock (`locked = true, soft_locked = true`)**: Used when a locked box must display non-red or blacked-out LEDs without modifying `firmware-button-box` — specifically `PAUSE_ALL` `(60, 45, 10)` amber `STILL`, `HIGHLIGHT_WINNER` losers `(50, 0, 0)` dim red `STILL`, `SOLO_ACTIVE` non-targets `(0, 0, 0)` `STILL`, `PROBE` non-targets `(0, 0, 0)` `STILL`, `CONFIG_BOX`/`CONFIG_ALL` with `<lock>=1`, and `SET_COLOR` on an already-locked box (e.g., Simon sequence playback). `sendConfigToBox()` transmits `command = 3` (`CMD_UNLOCK`) with the custom RGB/animation while keeping `dev.locked = true` on the Hub (using a `30 ms` `CMD_LOCK` clear pulse first if the box pressed within the prior `1500 ms` so `CMD_UNLOCK` does not trigger a green `STATE_SUCCEEDED` flash). If a player presses a soft-locked box, the Hub suppresses `PRESSED`, emits `BOX_ID:<id>:STATUS:LOCKED`, sends `CMD_LOCK` for `350 ms` (`SOFT_LOCK_PRESS_REJECT_MS`) to clear the remote yellow `STATE_PRESSED` flash with a brief red rejection flash, and automatically restores the custom soft-lock RGB via `processSoftLockTimers()`.
 
 ---
 
@@ -103,28 +112,28 @@ All commands and events exchanged between the Host application and the Receiver 
 
 | Command / Opcode | Direction | Description | Payload Format | Actual Hub Response |
 | :--- | :---: | :--- | :--- | :--- |
-| `SET_COLOR` | Host $\to$ Hub | Sets RGB backlight color (and optional animation) for a box | `SET_COLOR:<box_id>:<r>,<g>,<b>[:<anim>]\n` | `BOX_ID:<id>:COLOR:<r>,<g>,<b>\n` + `BOX_ID:<id>:ANIM:<name>\n` |
-| `CONFIG_BOX` | Host $\to$ Hub | Atomic configuration of RGB, animation, and optional lock state | `CONFIG_BOX:<box_id>:<r>,<g>,<b>:<anim>[:<lock>]\n` | `BOX_ID:<id>:COLOR:...`, `ANIM:<name>`, `STATUS:<LOCKED\|IDLE>` |
-| `CONFIG_ALL` | Host $\to$ Hub | Broadcasts RGB, animation, and optional lock state to active boxes | `CONFIG_ALL:<r>,<g>,<b>:<anim>[:<lock>]\n` | `BOX_ID:<id>:COLOR:...`, `ANIM:<name>`, `STATUS:...` per box |
-| `SET_ANIM` | Host $\to$ Hub | Updates LED animation mode for a specific box | `SET_ANIM:<box_id>:<anim>\n` | `BOX_ID:<id>:ANIM:<name>\n` |
-| `SET_ANIM_ALL` | Host $\to$ Hub | Updates LED animation mode across all active boxes | `SET_ANIM_ALL:<anim>\n` | `BOX_ID:<id>:ANIM:<name>\n` for each active box |
-| `LOCK` | Host $\to$ Hub | Locks physical button input on a specific box ID | `LOCK:<box_id>\n` | `BOX_ID:<id>:STATUS:LOCKED\n` |
-| `LOCK_ALL` | Host $\to$ Hub | Locks all active paired button boxes | `LOCK_ALL\n` | `BOX_ID:<id>:STATUS:LOCKED\n` for each box |
-| `LOCK_OTHERS` | Host $\to$ Hub | Locks all active boxes except the specified ID | `LOCK_OTHERS:<except_id>\n` | `BOX_ID:<id>:STATUS:LOCKED\n` for others |
+| `SET_COLOR` | Host $\to$ Hub | Sets persistent standby + live RGB color (and optional animation); enables soft-lock if box is currently locked | `SET_COLOR:<box_id>:<r>,<g>,<b>[:<anim>]\n` | `BOX_ID:<id>:COLOR:<r>,<g>,<b>\n` + `BOX_ID:<id>:ANIM:<name>\n` |
+| `CONFIG_BOX` | Host $\to$ Hub | Atomic configuration of standby + live RGB, animation, and optional soft-lock state | `CONFIG_BOX:<box_id>:<r>,<g>,<b>:<anim>[:<lock>]\n` | `BOX_ID:<id>:COLOR:...`, `ANIM:<name>`, `STATUS:<LOCKED\|IDLE>` |
+| `CONFIG_ALL` | Host $\to$ Hub | Broadcasts standby + live RGB, animation, and optional soft-lock state to active boxes | `CONFIG_ALL:<r>,<g>,<b>:<anim>[:<lock>]\n` | `BOX_ID:<id>:COLOR:...`, `ANIM:<name>`, `STATUS:...` per box |
+| `SET_ANIM` | Host $\to$ Hub | Updates standby + live LED animation mode for a specific box | `SET_ANIM:<box_id>:<anim>\n` | `BOX_ID:<id>:ANIM:<name>\n` |
+| `SET_ANIM_ALL` | Host $\to$ Hub | Updates standby + live LED animation mode across all active boxes | `SET_ANIM_ALL:<anim>\n` | `BOX_ID:<id>:ANIM:<name>\n` for each active box |
+| `LOCK` | Host $\to$ Hub | Hard-locks physical button input in solid red (`CMD_LOCK`) on a specific box ID | `LOCK:<box_id>\n` | `BOX_ID:<id>:STATUS:LOCKED\n` |
+| `LOCK_ALL` | Host $\to$ Hub | Hard-locks all active paired button boxes in solid red (`CMD_LOCK`) | `LOCK_ALL\n` | `BOX_ID:<id>:STATUS:LOCKED\n` for each box |
+| `LOCK_OTHERS` | Host $\to$ Hub | Hard-locks all active boxes in solid red except the specified ID | `LOCK_OTHERS:<except_id>\n` | `BOX_ID:<id>:STATUS:LOCKED\n` for others |
 | `UNLOCK` | Host $\to$ Hub | Unlocks physical button input on a specific box ID | `UNLOCK:<box_id>\n` | `BOX_ID:<id>:STATUS:IDLE\n` |
 | `UNLOCK_ALL` | Host $\to$ Hub | Unlocks all active paired button boxes | `UNLOCK_ALL\n` | `BOX_ID:<id>:STATUS:IDLE\n` for each box |
-| `PAUSE_ALL` | Host $\to$ Hub | Master pause: backs up state, locks all boxes in standby amber `(60,45,10)` `STILL` | `PAUSE_ALL\n` | `BOX_ID:<id>:STATUS:LOCKED\n` + `SYSTEM_MSG:PAUSE_ALL_ACTIVE\n` |
+| `PAUSE_ALL` | Host $\to$ Hub | Master pause: backs up state, soft-locks all boxes in standby amber `(60,45,10)` `STILL` | `PAUSE_ALL\n` | `BOX_ID:<id>:STATUS:LOCKED\n` + `SYSTEM_MSG:PAUSE_ALL_ACTIVE\n` |
 | `RESUME_ALL` | Host $\to$ Hub | Master resume: restores backed-up states (or unlocks active boxes) | `RESUME_ALL\n` | `SYSTEM_MSG:RESUME_ALL_COMPLETE\n` |
 | `STAGE_READY` | Host $\to$ Hub | Pre-round staging: **unlocks** all boxes in red `(255,0,0)` `PULSE` for false-start detection | `STAGE_READY[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:STATUS:IDLE`, `COLOR`, `ANIM:PULSE` + `SYSTEM_MSG:STAGE_READY_ACTIVE\n` |
 | `STAGE_GO` | Host $\to$ Hub | Round start: unlocks all boxes in vibrant green `(0,255,0)` `CIRCLE` | `STAGE_GO[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:STATUS:IDLE`, `COLOR`, `ANIM:CIRCLE` + `SYSTEM_MSG:STAGE_GO_ACTIVE\n` |
-| `RESTORE_STANDBY` | Host $\to$ Hub | Post-round reset: restores NVS palette colors & animation unlocked | `RESTORE_STANDBY\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:STANDBY_RESTORED\n` |
-| `HIGHLIGHT_WINNER` | Host $\to$ Hub | Unlocks winner in `(0,255,0)` `PULSE`, locks others in dim red `(50,0,0)` `STILL` | `HIGHLIGHT_WINNER:<box_id>[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:WINNER_HIGHLIGHTED:<id>\n` |
-| `SOLO_ACTIVE` | Host $\to$ Hub | Unlocks one target box with RGB/anim while locking/blacking out `(0,0,0)` others | `SOLO_ACTIVE:<box_id>:<r>,<g>,<b>:<anim>\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:SOLO_ACTIVE:<id>\n` |
-| `PROBE` | Host $\to$ Hub | Identifies physical button: unlocks target in white `(255,255,255)` `CIRCLE`, locks/dims others | `PROBE:<box_id>\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:PROBE_ACTIVE:<id>\n` |
+| `RESTORE_STANDBY` | Host $\to$ Hub | Post-round reset: restores NVS `standby_*` palette colors & animation unlocked | `RESTORE_STANDBY\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:STANDBY_RESTORED\n` |
+| `HIGHLIGHT_WINNER` | Host $\to$ Hub | Unlocks winner in `(0,255,0)` (or custom RGB) `PULSE`; soft-locks others in dim red `(50,0,0)` `STILL` | `HIGHLIGHT_WINNER:<box_id>[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:WINNER_HIGHLIGHTED:<id>\n` |
+| `SOLO_ACTIVE` | Host $\to$ Hub | Unlocks one target box with RGB/anim while soft-locking/blacking out `(0,0,0)` others | `SOLO_ACTIVE:<box_id>:<r>,<g>,<b>:<anim>\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:SOLO_ACTIVE:<id>\n` |
+| `PROBE` | Host $\to$ Hub | Identifies physical button: unlocks target in white `(255,255,255)` `CIRCLE`, soft-locks others `(0,0,0)` | `PROBE:<box_id>\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:PROBE_ACTIVE:<id>\n` |
 | `UNPROBE` | Host $\to$ Hub | Cancels probe mode and restores backed-up states to all boxes | `UNPROBE\n` | `SYSTEM_MSG:PROBE_RESTORED\n` |
-| `UNREGISTER` | Host $\to$ Hub | Marks box inactive and removes its NVS keys (`act_`, `mac_`, `anim_`) | `UNREGISTER:<box_id>\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` + `SYSTEM_MSG:Unregistered Box ID <id>\n` |
-| `LIST_DEVICES` | Host $\to$ Hub | Requests status, color & animation dump of all active boxes | `LIST_DEVICES\n` | `BOX_ID:<id>:STATUS/COLOR/ANIM` lines (or `No active devices...`) |
-| `RESET_ALL` / `CLEAR_DEVICES` | Host $\to$ Hub | Unregisters all active boxes and clears entire `receiver-hub` NVS namespace | `RESET_ALL\n` or `CLEAR_DEVICES\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` + `SYSTEM_MSG:All devices reset...` |
+| `UNREGISTER` | Host $\to$ Hub | Marks box inactive, calls `esp_now_del_peer`, and removes all NVS keys (`act_`, `mac_`, `r_`, `g_`, `b_`, `lock_`, `anim_`) | `UNREGISTER:<box_id>\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` + `SYSTEM_MSG:Unregistered Box ID <id>\n` |
+| `LIST_DEVICES` | Host $\to$ Hub | Requests status, color & animation dump of all active boxes | `LIST_DEVICES\n` | `BOX_ID:<id>:STATUS/COLOR/ANIM` lines (or `SYSTEM_MSG:No active devices in registry.`) |
+| `RESET_ALL` / `CLEAR_DEVICES` | Host $\to$ Hub | Deletes ESP-NOW peers, unregisters all active boxes, and clears `receiver-hub` NVS namespace | `RESET_ALL\n` or `CLEAR_DEVICES\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` + `SYSTEM_MSG:All devices reset and NVS cleared.\n` |
 
 ---
 

@@ -34,6 +34,9 @@ export async function loadCustomSoundFiles(): Promise<Partial<Record<SoundEffect
     const db = await openSoundDatabase();
     return await new Promise<Partial<Record<SoundEffectType, string>>>((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readonly");
+      transaction.oncomplete = () => db.close();
+      transaction.onerror = () => db.close();
+      transaction.onabort = () => db.close();
       const store = transaction.objectStore(STORE_NAME);
       const results: Partial<Record<SoundEffectType, string>> = {};
       const request = store.openCursor();
@@ -71,6 +74,9 @@ export async function saveCustomSoundFile(type: SoundEffectType, dataUri: string
     const db = await openSoundDatabase();
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readwrite");
+      transaction.oncomplete = () => db.close();
+      transaction.onerror = () => db.close();
+      transaction.onabort = () => db.close();
       const store = transaction.objectStore(STORE_NAME);
       const request = store.put(dataUri, type);
 
@@ -97,6 +103,9 @@ export async function deleteCustomSoundFile(type: SoundEffectType): Promise<void
     const db = await openSoundDatabase();
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, "readwrite");
+      transaction.oncomplete = () => db.close();
+      transaction.onerror = () => db.close();
+      transaction.onabort = () => db.close();
       const store = transaction.objectStore(STORE_NAME);
       const request = store.delete(type);
 

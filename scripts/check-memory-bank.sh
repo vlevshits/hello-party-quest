@@ -31,7 +31,7 @@ while IFS= read -r mdfile; do
     echo "ABSOLUTE_PATH  $rel:$hit"
     abs_violations=$((abs_violations + 1))
   done < <(grep -nE 'file:///[A-Za-z0-9_-]|\]\(file:|\]\(/[^)]|(/Users/|/home/)[A-Za-z0-9_-]+' "$mdfile" || true)
-done < <(find "$ROOT" \( -name node_modules -o -name .git -o -name target -o -name dist -o -name DerivedData \) -prune -o -name '*.md' -type f -print | sort)
+done < <(find "$ROOT" \( -name node_modules -o -name .git -o -name .pio -o -name target -o -name dist -o -name DerivedData \) -prune -o -name '*.md' -type f -print | sort)
 
 # 1 & 2. Check memory-bank references
 while IFS= read -r file; do

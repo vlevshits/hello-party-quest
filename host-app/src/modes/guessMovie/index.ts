@@ -5,20 +5,31 @@ import {
   GuessMovieStage,
   MovieItem,
   MovieCategory,
+  MovieCategoryValue,
   MovieList,
   Team,
   GameState,
-  ButtonBox
+  ButtonBox,
+  BoxEventStatus,
 } from "../types";
 import { SoundEffectType } from "../../types/enums";
+import { DEFAULT_BOX_COLOR_HEX } from "../config";
 import { DEFAULT_MOVIES, DEFAULT_MOVIE_LISTS } from "../../data/defaultMovies";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
+import { exportJsonFile } from "../../lib/exportJson";
+import { validateImportedMoviesPayload } from "../../lib/jsonValidators";
+import {
+  syncHardwareForGuessingTeams,
+  syncHardwareOnTeamBuzz,
+  syncHardwareResetQuiz,
+} from "../../lib/quizHardwareSync";
 
 export interface GuessMovieModeOptions {
   boxes?: ButtonBox[];
   teamManager?: TeamManagerHook;
+  isMasterPaused?: boolean;
 }
 
 export interface GuessMovieModeState {
@@ -45,21 +56,25 @@ export interface GuessMovieModeState {
   deleteCustomList: (id: string) => void;
   setSelectedListId: (id: string | null) => void;
   setTotalRounds: (rounds: number) => void;
-  setSelectedCategory: (cat: MovieCategory) => void;
+  setSelectedCategory: (cat: MovieCategoryValue) => void;
   setRandomizeOrder: (random: boolean) => void;
   startMovieSession: () => void;
-  exportMoviesToJson: () => void;
+  exportMoviesToJson: () => Promise<void>;
   importMoviesFromJson: (jsonString: string) => boolean;
 }
 
-export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOptions = {}): GuessMovieModeState {
-  // Full raw movie collection
+export function useGuessMovieMode({
+  boxes = [],
+  teamManager,
+  isMasterPaused = false,
+}: GuessMovieModeOptions = {}): GuessMovieModeState {
   const [allMovies, setAllMoviesState] = useState<MovieItem[]>(() => {
     const saved = localStorage.getItem("quest_hub_guess_movies_v2");
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        const validated = validateImportedMoviesPayload(parsed);
+        if (validated && validated.movies.length > 0) return validated.movies;
       } catch (e) {
         console.error("Failed to parse saved guess movies:", e);
       }
@@ -67,7 +82,6 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     return DEFAULT_MOVIES;
   });
 
-  // Custom playlists / lists
   const [customLists, setCustomListsState] = useState<MovieList[]>(() => {
     const saved = localStorage.getItem("quest_hub_movie_lists_v1");
     if (saved) {
@@ -82,28 +96,24 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
   });
 
   const [selectedListId, setSelectedListIdState] = useState<string | null>(null);
-
-  // Game session configuration state
   const [totalRounds, setTotalRoundsState] = useState<number>(10);
-  const [selectedCategory, setSelectedCategoryState] = useState<MovieCategory>('all');
+  const [selectedCategory, setSelectedCategoryState] = useState<MovieCategoryValue>(MovieCategory.All);
   const [randomizeOrder, setRandomizeOrderState] = useState<boolean>(true);
 
-  // Filtered session movies
   const [sessionMovies, setSessionMovies] = useState<MovieItem[]>(() => DEFAULT_MOVIES.slice(0, 10));
-
   const [currentMovieIndex, setCurrentMovieIndex] = useState<number>(0);
   const [currentStage, setCurrentStage] = useState<1 | 2 | 3>(GuessMovieStage.Stage1 as 1);
   const [status, setStatus] = useState<GuessMovieStatus>(GuessMovieStatus.Idle);
   const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
   const [lastLockedOutTeamId, setLastLockedOutTeamId] = useState<string | null>(null);
   const [elapsedTimeMs, setElapsedTimeMs] = useState<number>(0);
-
-  // Teams mapping state based on boxes & default keyboard keys
   const [teams, setTeams] = useState<Record<string, Team>>({});
 
-  const startTimeRef = useRef<number | null>(null);
-  const statusRef = useRef(status);
-  const teamsRef = useRef(teams);
+  const elapsedMsRef = useRef<number>(0);
+  const statusRef = useRef<GuessMovieStatus>(status);
+  const teamsRef = useRef<Record<string, Team>>(teams);
+  const boxesRef = useRef<ButtonBox[]>(boxes);
+  const isMasterPausedRef = useRef<boolean>(isMasterPaused);
 
   useEffect(() => {
     statusRef.current = status;
@@ -113,7 +123,14 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     teamsRef.current = teams;
   }, [teams]);
 
-  // Persist full movie library
+  useEffect(() => {
+    boxesRef.current = boxes;
+  }, [boxes]);
+
+  useEffect(() => {
+    isMasterPausedRef.current = isMasterPaused;
+  }, [isMasterPaused]);
+
   const saveAllMovies = useCallback((newMovies: MovieItem[]) => {
     setAllMoviesState(newMovies);
     localStorage.setItem("quest_hub_guess_movies_v2", JSON.stringify(newMovies));
@@ -124,26 +141,35 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     localStorage.setItem("quest_hub_movie_lists_v1", JSON.stringify(newLists));
   }, []);
 
-  const createCustomList = useCallback((name: string, movieIds: string[], name_ru?: string) => {
-    const newList: MovieList = {
-      id: `list-${Date.now()}`,
-      name: name.trim(),
-      name_ru: name_ru?.trim() || name.trim(),
-      movieIds
-    };
-    saveCustomLists([...customLists, newList]);
-  }, [customLists, saveCustomLists]);
+  const createCustomList = useCallback(
+    (name: string, movieIds: string[], name_ru?: string) => {
+      const newList: MovieList = {
+        id: `list-${Date.now()}`,
+        name: name.trim(),
+        name_ru: name_ru?.trim() || name.trim(),
+        movieIds,
+      };
+      saveCustomLists([...customLists, newList]);
+    },
+    [customLists, saveCustomLists]
+  );
 
-  const updateCustomList = useCallback((updatedList: MovieList) => {
-    saveCustomLists(customLists.map((l) => (l.id === updatedList.id ? updatedList : l)));
-  }, [customLists, saveCustomLists]);
+  const updateCustomList = useCallback(
+    (updatedList: MovieList) => {
+      saveCustomLists(customLists.map((l) => (l.id === updatedList.id ? updatedList : l)));
+    },
+    [customLists, saveCustomLists]
+  );
 
-  const deleteCustomList = useCallback((id: string) => {
-    saveCustomLists(customLists.filter((l) => l.id !== id));
-    if (selectedListId === id) {
-      setSelectedListIdState(null);
-    }
-  }, [customLists, selectedListId, saveCustomLists]);
+  const deleteCustomList = useCallback(
+    (id: string) => {
+      saveCustomLists(customLists.filter((l) => l.id !== id));
+      if (selectedListId === id) {
+        setSelectedListIdState(null);
+      }
+    },
+    [customLists, selectedListId, saveCustomLists]
+  );
 
   const addMovie = useCallback((movieData: Omit<MovieItem, "id">) => {
     const newId = `movie-${Date.now()}`;
@@ -161,9 +187,7 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
       localStorage.setItem("quest_hub_guess_movies_v2", JSON.stringify(updated));
       return updated;
     });
-    setSessionMovies((prev) =>
-      prev.map((m) => (m.id === updatedMovie.id ? updatedMovie : m))
-    );
+    setSessionMovies((prev) => prev.map((m) => (m.id === updatedMovie.id ? updatedMovie : m)));
   }, []);
 
   const removeMovie = useCallback((id: string) => {
@@ -175,44 +199,60 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     setSessionMovies((prev) => prev.filter((m) => m.id !== id));
   }, []);
 
-  // Helper to build a session movie list from full pool according to config
-  const buildSessionMovies = useCallback((
-    pool: MovieItem[],
-    listId: string | null,
-    cat: MovieCategory,
-    rounds: number,
-    randomize: boolean
-  ) => {
-    let filtered = [...pool];
+  const buildSessionMovies = useCallback(
+    (
+      pool: MovieItem[],
+      listId: string | null,
+      cat: MovieCategoryValue,
+      rounds: number,
+      randomize: boolean
+    ) => {
+      let filtered = [...pool];
 
-    // If a custom list is selected, filter by the list's movie IDs
-    if (listId) {
-      const activeList = customLists.find((l) => l.id === listId);
-      if (activeList && activeList.movieIds.length > 0) {
-        filtered = pool.filter((m) => activeList.movieIds.includes(m.id));
+      if (listId) {
+        const activeList = customLists.find((l) => l.id === listId);
+        if (activeList && activeList.movieIds.length > 0) {
+          filtered = pool.filter((m) => activeList.movieIds.includes(m.id));
+        }
       }
-    }
 
-    // Apply category filter if not 'all'
-    if (cat !== 'all') {
-      filtered = filtered.filter((m) => m.type === cat);
-    }
-
-    if (filtered.length === 0) filtered = [...pool];
-
-    if (randomize) {
-      for (let i = filtered.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+      if (cat !== MovieCategory.All) {
+        filtered = filtered.filter((m) => m.type === cat);
       }
-    }
 
-    return filtered.slice(0, Math.min(rounds, filtered.length));
-  }, [customLists]);
+      if (filtered.length === 0) filtered = [...pool];
 
-  // Start new game session with selected options
+      if (randomize) {
+        for (let i = filtered.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+        }
+      }
+
+      return filtered.slice(0, Math.min(rounds, filtered.length));
+    },
+    [customLists]
+  );
+
+  const unlockAllTeamsMap = useCallback((source: Record<string, Team>, resetScores = false) => {
+    const next: Record<string, Team> = {};
+    Object.keys(source).forEach((id) => {
+      next[id] = {
+        ...source[id],
+        ...(resetScores ? { score: 0 } : {}),
+        isLockedOut: false,
+      };
+    });
+    return next;
+  }, []);
+
   const startMovieSession = useCallback(() => {
-    const newSession = buildSessionMovies(allMovies, selectedListId, selectedCategory, totalRounds, true);
+    const newSession = buildSessionMovies(allMovies, selectedListId, selectedCategory, totalRounds, randomizeOrder);
+    const unlocked = unlockAllTeamsMap(teamsRef.current, true);
+    teamsRef.current = unlocked;
+    statusRef.current = GuessMovieStatus.Guessing;
+    elapsedMsRef.current = 0;
+
     setSessionMovies(newSession);
     setCurrentMovieIndex(0);
     setCurrentStage(1);
@@ -220,114 +260,67 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
     setElapsedTimeMs(0);
+    setTeams(unlocked);
 
-    setTeams((prev) => {
-      const next: Record<string, Team> = {};
-      Object.keys(prev).forEach((id) => {
-        next[id] = { ...prev[id], score: 0, isLockedOut: false };
-      });
-      return next;
-    });
-  }, [allMovies, selectedListId, selectedCategory, totalRounds, buildSessionMovies]);
+    syncHardwareForGuessingTeams(unlocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [allMovies, selectedListId, selectedCategory, totalRounds, randomizeOrder, buildSessionMovies, unlockAllTeamsMap, teamManager]);
 
-  // Pick random movie during gameplay
   const pickRandomMovie = useCallback(() => {
     if (sessionMovies.length <= 1) return;
     let nextIdx = Math.floor(Math.random() * sessionMovies.length);
     if (nextIdx === currentMovieIndex) {
       nextIdx = (currentMovieIndex + 1) % sessionMovies.length;
     }
+    const unlocked = unlockAllTeamsMap(teamsRef.current, false);
+    teamsRef.current = unlocked;
+    statusRef.current = GuessMovieStatus.Guessing;
+    elapsedMsRef.current = 0;
+
     setCurrentMovieIndex(nextIdx);
     setCurrentStage(1);
     setStatus(GuessMovieStatus.Guessing);
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
     setElapsedTimeMs(0);
-    setTeams((prev) => {
-      const next: Record<string, Team> = {};
-      Object.keys(prev).forEach((id) => {
-        next[id] = { ...prev[id], isLockedOut: false };
-      });
-      return next;
-    });
-  }, [sessionMovies.length, currentMovieIndex]);
+    setTeams(unlocked);
 
-  // JSON Export & Import (Includes movies + custom lists)
+    syncHardwareForGuessingTeams(unlocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [sessionMovies.length, currentMovieIndex, unlockAllTeamsMap, teamManager]);
+
   const exportMoviesToJson = useCallback(async () => {
     const payload = {
       movies: allMovies,
-      customLists: customLists
+      customLists,
     };
     const jsonString = JSON.stringify(payload, null, 2);
     const fileName = `quest_hub_movies_pack_${Date.now()}.json`;
-
-    // 1. Try Tauri native save file dialog (macOS Cocoa NSSavePanel / Windows SaveAs)
-    if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
-      try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("save_json_file", { defaultName: fileName, content: jsonString });
-        return;
-      } catch (e) {
-        console.warn("Tauri save_json_file failed, trying web fallback:", e);
-      }
-    }
-
-    // 2. Try modern File System Access API (Chromium prompt)
-    if (typeof window !== "undefined" && "showSaveFilePicker" in window) {
-      try {
-        const handle = await (window as any).showSaveFilePicker({
-          suggestedName: fileName,
-          types: [
-            {
-              description: "JSON File",
-              accept: { "application/json": [".json"] }
-            }
-          ]
-        });
-        const writable = await handle.createWritable();
-        await writable.write(jsonString);
-        await writable.close();
-        return;
-      } catch (err: any) {
-        if (err?.name === "AbortError") return; // User cancelled prompt
-        console.warn("SaveFilePicker failed or cancelled, falling back to Blob download:", err);
-      }
-    }
-
-    // 3. Fallback: Blob URL download
-    const blob = new Blob([jsonString], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const downloadAnchor = document.createElement("a");
-    downloadAnchor.href = url;
-    downloadAnchor.download = fileName;
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    document.body.removeChild(downloadAnchor);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await exportJsonFile(fileName, jsonString);
   }, [allMovies, customLists]);
 
-  const importMoviesFromJson = useCallback((jsonString: string): boolean => {
-    try {
-      const parsed = JSON.parse(jsonString);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        saveAllMovies(parsed);
-        setSessionMovies(parsed.slice(0, totalRounds));
-        return true;
-      } else if (parsed && typeof parsed === "object") {
-        if (Array.isArray(parsed.movies)) {
-          saveAllMovies(parsed.movies);
-          if (Array.isArray(parsed.customLists)) {
-            saveCustomLists(parsed.customLists);
-          }
-          setSessionMovies(parsed.movies.slice(0, totalRounds));
-          return true;
+  const importMoviesFromJson = useCallback(
+    (jsonString: string): boolean => {
+      try {
+        const parsed: unknown = JSON.parse(jsonString);
+        const validated = validateImportedMoviesPayload(parsed);
+        if (!validated) return false;
+
+        saveAllMovies(validated.movies);
+        if (validated.customLists) {
+          saveCustomLists(validated.customLists);
         }
+        setSessionMovies(validated.movies.slice(0, totalRounds));
+        return true;
+      } catch (e) {
+        console.error("Failed to import movies JSON:", e);
+        return false;
       }
-    } catch (e) {
-      console.error("Failed to import movies JSON:", e);
-    }
-    return false;
-  }, [saveAllMovies, saveCustomLists, totalRounds]);
+    },
+    [saveAllMovies, saveCustomLists, totalRounds]
+  );
 
   // Sync teams strictly with teamManager or connected button boxes
   useEffect(() => {
@@ -339,7 +332,7 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
           nextTeams[t.id] = {
             id: t.id,
             name: t.name,
-            color: t.color || "#38bdf8",
+            color: t.color || DEFAULT_BOX_COLOR_HEX,
             buttonKey: t.buttonKey || `Key${t.name.charAt(0)}`,
             score: t.score,
             isLockedOut: existing ? existing.isLockedOut : false,
@@ -350,38 +343,38 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     } else {
       setTeams((prevTeams) => {
         const nextTeams: Record<string, Team> = {};
-        if (boxes.length > 0) {
-          boxes.forEach((box) => {
-            const teamId = `box-${box.id}`;
-            const existing = prevTeams[teamId];
-            nextTeams[teamId] = {
-              id: teamId,
-              name: box.name || `Team ${box.id}`,
-              color: box.color || "#38bdf8",
-              buttonKey: `Key${box.id}`,
-              score: existing ? existing.score : 0,
-              isLockedOut: existing ? existing.isLockedOut : false
-            };
-          });
-        }
+        boxes.forEach((box) => {
+          const teamId = `box-${box.id}`;
+          const existing = prevTeams[teamId];
+          nextTeams[teamId] = {
+            id: teamId,
+            name: box.name,
+            color: box.color || DEFAULT_BOX_COLOR_HEX,
+            buttonKey: `Key${box.id}`,
+            score: existing ? existing.score : 0,
+            isLockedOut: existing ? existing.isLockedOut : false,
+          };
+        });
         return nextTeams;
       });
     }
   }, [boxes, teamManager, teamManager?.sessionTeams]);
 
-  // Stopwatch effect for active GUESSING state
+  // Stopwatch effect for active GUESSING state — stable interval (`FE-05`)
   useEffect(() => {
-    if (status === GuessMovieStatus.Guessing) {
-      const startTime = Date.now() - elapsedTimeMs;
-      startTimeRef.current = startTime;
-      const interval = setInterval(() => {
-        setElapsedTimeMs(Date.now() - startTime);
-      }, 50);
-      return () => clearInterval(interval);
-    }
-  }, [status, elapsedTimeMs]);
+    if (status !== GuessMovieStatus.Guessing || isMasterPaused) return;
 
-  // Calculate points per stage (Stage 1 = 3, Stage 2 = 2, Stage 3 = 1)
+    const anchorTimestamp = Date.now() - elapsedMsRef.current;
+    const interval = setInterval(() => {
+      if (isMasterPausedRef.current) return;
+      const nextElapsed = Date.now() - anchorTimestamp;
+      elapsedMsRef.current = nextElapsed;
+      setElapsedTimeMs(nextElapsed);
+    }, 200);
+
+    return () => clearInterval(interval);
+  }, [status, isMasterPaused]);
+
   const getStagePoints = (stage: 1 | 2 | 3): number => {
     if (stage === 1) return 3;
     if (stage === 2) return 2;
@@ -390,31 +383,37 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
 
   const stagePoints = getStagePoints(currentStage);
 
-  // Trigger team buzz
-  const handleTeamBuzz = useCallback((teamId: string) => {
-    const currentTeams = teamsRef.current;
-    const team = currentTeams[teamId];
+  const handleTeamBuzz = useCallback(
+    (teamId: string) => {
+      if (isMasterPausedRef.current) return;
+      const currentTeams = teamsRef.current;
+      const team = currentTeams[teamId];
 
-    if (!team || team.isLockedOut) return;
-    if (statusRef.current !== GuessMovieStatus.Guessing) return;
+      if (!team || team.isLockedOut) return;
+      if (statusRef.current !== GuessMovieStatus.Guessing) return;
 
-    soundEngine.playSfx(SoundEffectType.Buzzer);
-    setActiveTeamId(teamId);
-    setStatus(GuessMovieStatus.Buzzed);
-  }, []);
+      statusRef.current = GuessMovieStatus.Buzzed;
+      soundEngine.playSfx(SoundEffectType.Buzzer);
+      setActiveTeamId(teamId);
+      setStatus(GuessMovieStatus.Buzzed);
 
-  // Listen to physical button events
+      syncHardwareOnTeamBuzz(teamId, team.color, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+        console.error
+      );
+    },
+    [teamManager]
+  );
+
   useEffect(() => {
     let unlisten: (() => void) | undefined;
 
     serialReceiver
       .onButtonEvent((payload) => {
-        if (payload.status === "PRESSED" || payload.status === "PRESSED_DOWN") {
+        if (payload.status === BoxEventStatus.Pressed || payload.status === BoxEventStatus.PressedDown) {
           let teamId: string | null = null;
           if (teamManager) {
             teamId = teamManager.boxAssignments[payload.box_id] || null;
             if (!teamId) {
-              // fallback if not explicitly assigned
               const matched = teamManager.sessionTeams.find((t: Team) => t.id === `box-${payload.box_id}`);
               teamId = matched ? matched.id : `box-${payload.box_id}`;
             }
@@ -436,9 +435,9 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     };
   }, [handleTeamBuzz, teamManager]);
 
-  // Listen to keyboard shortcuts (keyboard emulation)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isMasterPausedRef.current) return;
       if (
         document.activeElement?.tagName === "INPUT" ||
         document.activeElement?.tagName === "TEXTAREA"
@@ -448,7 +447,9 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
 
       const currentTeams = teamsRef.current;
       const matchingTeam = Object.values(currentTeams).find(
-        (t) => t.buttonKey?.toLowerCase() === e.code.toLowerCase() || t.buttonKey?.toLowerCase() === e.key.toLowerCase()
+        (t) =>
+          t.buttonKey?.toLowerCase() === e.code.toLowerCase() ||
+          t.buttonKey?.toLowerCase() === e.key.toLowerCase()
       );
 
       if (matchingTeam) {
@@ -460,83 +461,125 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleTeamBuzz]);
 
-  // Start / restart current movie guessing stage
   const startMovie = useCallback(() => {
+    const unlocked = unlockAllTeamsMap(teamsRef.current, false);
+    teamsRef.current = unlocked;
+    statusRef.current = GuessMovieStatus.Guessing;
+    elapsedMsRef.current = 0;
+
     setCurrentStage(1);
     setStatus(GuessMovieStatus.Guessing);
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
     setElapsedTimeMs(0);
+    setTeams(unlocked);
 
-    setTeams((prev) => {
-      const next: Record<string, Team> = {};
-      Object.keys(prev).forEach((id) => {
-        next[id] = { ...prev[id], isLockedOut: false };
-      });
-      return next;
-    });
-  }, []);
+    syncHardwareForGuessingTeams(unlocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [unlockAllTeamsMap, teamManager]);
 
-  // Admin clicks Correct
   const handleCorrect = useCallback(() => {
     if (status !== GuessMovieStatus.Buzzed || !activeTeamId) return;
 
     soundEngine.playSfx(SoundEffectType.Correct);
     const points = getStagePoints(currentStage);
-    setTeams((prev) => ({
-      ...prev,
-      [activeTeamId]: {
-        ...prev[activeTeamId],
-        score: prev[activeTeamId].score + points
-      }
-    }));
+    setTeams((prev) => {
+      const target = prev[activeTeamId];
+      if (!target) return prev;
+      const next = {
+        ...prev,
+        [activeTeamId]: {
+          ...target,
+          score: target.score + points,
+        },
+      };
+      teamsRef.current = next;
+      return next;
+    });
 
     if (teamManager) {
       teamManager.updateTeamScore(activeTeamId, points);
     }
 
+    statusRef.current = GuessMovieStatus.MovieSuccess;
     setStatus(GuessMovieStatus.MovieSuccess);
+    serialReceiver.lockAll().catch(console.error);
   }, [status, activeTeamId, currentStage, teamManager]);
 
-  // Admin clicks Incorrect -> Auto advance stage & toggle lockout
+  // Admin clicks Incorrect -> Preserve prior lockouts until all teams have missed (`FE-05`)
   const handleIncorrect = useCallback(() => {
     if (status !== GuessMovieStatus.Buzzed || !activeTeamId) return;
 
     soundEngine.playSfx(SoundEffectType.Incorrect);
     const failedTeamId = activeTeamId;
 
+    const nextWithFailedLocked: Record<string, Team> = {};
+    Object.keys(teamsRef.current).forEach((id) => {
+      nextWithFailedLocked[id] = {
+        ...teamsRef.current[id],
+        isLockedOut: id === failedTeamId ? true : teamsRef.current[id].isLockedOut,
+      };
+    });
+
+    const stillAvailableTeams = Object.values(nextWithFailedLocked).filter((t) => !t.isLockedOut);
+
     if (currentStage < 3) {
-      const nextStage = (currentStage + 1) as 2 | 3;
-      setCurrentStage(nextStage);
+      const nextStageVal = (currentStage + 1) as 2 | 3;
+      const nextTeamsState =
+        stillAvailableTeams.length > 0
+          ? nextWithFailedLocked
+          : unlockAllTeamsMap(nextWithFailedLocked, false);
+
+      teamsRef.current = nextTeamsState;
+      statusRef.current = GuessMovieStatus.Guessing;
+
+      setCurrentStage(nextStageVal);
       setLastLockedOutTeamId(failedTeamId);
       setActiveTeamId(null);
-
-      setTeams((prev) => {
-        const next: Record<string, Team> = {};
-        Object.keys(prev).forEach((id) => {
-          if (id === failedTeamId) {
-            next[id] = { ...prev[id], isLockedOut: true };
-          } else {
-            next[id] = { ...prev[id], isLockedOut: false };
-          }
-        });
-        return next;
-      });
-
+      setTeams(nextTeamsState);
       setStatus(GuessMovieStatus.Guessing);
-    } else {
-      setActiveTeamId(null);
-      setStatus(GuessMovieStatus.MovieFailed);
-    }
-  }, [status, activeTeamId, currentStage]);
 
-  // Movie navigation
-  const selectMovie = useCallback((index: number) => {
-    if (index >= 0 && index < sessionMovies.length) {
-      setCurrentMovieIndex(index);
-      startMovie();
+      syncHardwareForGuessingTeams(nextTeamsState, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+        console.error
+      );
+    } else if (stillAvailableTeams.length > 0) {
+      // Stage 3 still has unlocked teams remaining — let remaining teams attempt Stage 3
+      teamsRef.current = nextWithFailedLocked;
+      statusRef.current = GuessMovieStatus.Guessing;
+
+      setLastLockedOutTeamId(failedTeamId);
+      setActiveTeamId(null);
+      setTeams(nextWithFailedLocked);
+      setStatus(GuessMovieStatus.Guessing);
+
+      syncHardwareForGuessingTeams(nextWithFailedLocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+        console.error
+      );
+    } else {
+      teamsRef.current = nextWithFailedLocked;
+      statusRef.current = GuessMovieStatus.MovieFailed;
+
+      setLastLockedOutTeamId(failedTeamId);
+      setActiveTeamId(null);
+      setTeams(nextWithFailedLocked);
+      setStatus(GuessMovieStatus.MovieFailed);
+
+      syncHardwareResetQuiz(true, nextWithFailedLocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+        console.error
+      );
     }
-  }, [sessionMovies.length, startMovie]);
+  }, [status, activeTeamId, currentStage, unlockAllTeamsMap, teamManager]);
+
+  const selectMovie = useCallback(
+    (index: number) => {
+      if (index >= 0 && index < sessionMovies.length) {
+        setCurrentMovieIndex(index);
+        startMovie();
+      }
+    },
+    [sessionMovies.length, startMovie]
+  );
 
   const nextMovie = useCallback(() => {
     if (currentMovieIndex < sessionMovies.length - 1) {
@@ -558,7 +601,9 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     } else if (currentStage === 2) {
       setCurrentStage(3);
     } else {
+      statusRef.current = GuessMovieStatus.MovieFailed;
       setStatus(GuessMovieStatus.MovieFailed);
+      serialReceiver.lockAll().catch(console.error);
     }
   }, [currentStage]);
 
@@ -567,45 +612,61 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
   }, [startMovie]);
 
   const resetGame = useCallback(() => {
+    const unlocked = unlockAllTeamsMap(teamsRef.current, true);
+    teamsRef.current = unlocked;
+    statusRef.current = GuessMovieStatus.Idle;
+    elapsedMsRef.current = 0;
+
     setCurrentMovieIndex(0);
     setCurrentStage(1);
     setStatus(GuessMovieStatus.Idle);
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
     setElapsedTimeMs(0);
+    setTeams(unlocked);
 
-    setTeams((prev) => {
-      const next: Record<string, Team> = {};
-      Object.keys(prev).forEach((id) => {
-        next[id] = { ...prev[id], score: 0, isLockedOut: false };
-      });
-      return next;
-    });
-  }, []);
+    syncHardwareResetQuiz(false, unlocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [unlockAllTeamsMap, teamManager]);
 
   const safeMovieIndex = Math.min(currentMovieIndex, Math.max(0, sessionMovies.length - 1));
   const currentMovie = sessionMovies[safeMovieIndex] || DEFAULT_MOVIES[0];
 
-  const gameState: GameState = useMemo(() => ({
-    movies: sessionMovies,
-    allMovies,
-    customLists,
-    selectedListId,
-    currentMovieIndex: safeMovieIndex,
-    currentStage,
-    status,
-    activeTeamId,
-    teams,
-    elapsedTimeMs,
-    lastLockedOutTeamId,
-    totalRounds,
-    selectedCategory,
-    randomizeOrder
-  }), [
-    sessionMovies, allMovies, customLists, selectedListId, safeMovieIndex, currentStage,
-    status, activeTeamId, teams, elapsedTimeMs, lastLockedOutTeamId,
-    totalRounds, selectedCategory, randomizeOrder
-  ]);
+  const gameState: GameState = useMemo(
+    () => ({
+      movies: sessionMovies,
+      allMovies,
+      customLists,
+      selectedListId,
+      currentMovieIndex: safeMovieIndex,
+      currentStage,
+      status,
+      activeTeamId,
+      teams,
+      elapsedTimeMs,
+      lastLockedOutTeamId,
+      totalRounds,
+      selectedCategory: selectedCategory as MovieCategory,
+      randomizeOrder,
+    }),
+    [
+      sessionMovies,
+      allMovies,
+      customLists,
+      selectedListId,
+      safeMovieIndex,
+      currentStage,
+      status,
+      activeTeamId,
+      teams,
+      elapsedTimeMs,
+      lastLockedOutTeamId,
+      totalRounds,
+      selectedCategory,
+      randomizeOrder,
+    ]
+  );
 
   return {
     mode: OperatingMode.GuessMovie,
@@ -635,6 +696,6 @@ export function useGuessMovieMode({ boxes = [], teamManager }: GuessMovieModeOpt
     setRandomizeOrder: setRandomizeOrderState,
     startMovieSession,
     exportMoviesToJson,
-    importMoviesFromJson
+    importMoviesFromJson,
   };
 }

@@ -9,7 +9,7 @@ Battery-optimized Arduino/ESP-IDF (`>= 5.1`) firmware for wireless **ESP32-C3 (`
 - **Operator Console (iPad / Mac):** Displays live press/lock states, customizes per-box or global RGB colors and animations, and triggers 6-second white `CIRCLE` identification strobes (`PROBE:<id>`).
 - **Spectator Projector:** Reacts within milliseconds to physical button presses forwarded through the Receiver Hub.
 - **Hardware Feedback:**
-  - **6 Idle / Scene Animations (`ButtonAnimMode`):** `0 = BREATHING` (`beatsin8` wave), `1 = STILL` (solid fill), `2 = CIRCLE` (6-LED orbiting comet), `3 = RAINBOW` (rotating HSV spectrum), `4 = SPARKLE` (dimmed base + white twinkles), `5 = PULSE` (`1000 ms` double heartbeat).
+  - **6 Idle / Scene Animations (`ButtonAnimMode`):** `0 = BREATHING` (`beatsin8(16, 18, 100)` sine wave), `1 = STILL` (solid fill), `2 = CIRCLE` (6-LED orbiting comet), `3 = RAINBOW` (rotating HSV spectrum), `4 = SPARKLE` (dimmed base + white twinkles), `5 = PULSE` (`1000 ms` double heartbeat).
   - **4 Transient Press Flashes (`LedState`):** Warm white/amber `255,230,150` while awaiting hub ACK (`STATE_PRESSED`), bright green `0,255,0` on ACK (`STATE_SUCCEEDED`, `1000 ms`), red blink on delivery timeout (`STATE_FAILED`, `1000 ms`), or solid red `255,0,0` when pressed while locked (`STATE_LOCKED`, `1500 ms`).
 
 ## 3. Rules & Behaviour
@@ -45,9 +45,9 @@ stateDiagram-v2
 - Pure embedded C++ firmware with no text UI; animation mode names map to `animBreathing`, `animStill`, `animCircle`, `animRainbow`, `animSparkle`, and `animPulse` in `host-app/src/hooks/useI18n.ts`.
 
 ## 7. Limitations & Edge Cases
-- **`LOCK` Overrides Custom RGB/Animations ([TD-001](../../technical-debt.md)):** `command == 2` (`LOCK`) ignores incoming `r, g, b, anim_mode` fields and `handleLEDAnimation()` forces solid red `(255,0,0)` whenever `isLocked == true`, lighting paused/inactive/probed-peer boxes red instead of black or amber.
+- **Local `CMD_LOCK` Solid Red & Hub Soft-Lock Workaround:** On `firmware-button-box` (kept untouched), `command == 2` (`LOCK`) sets `isLocked = true` and `handleLEDAnimation()` forces solid red `(255,0,0)`. For scenes requiring custom locked colors or blackouts (`PAUSE_ALL` amber, `HIGHLIGHT_WINNER` dim losers, `SOLO_ACTIVE` / `PROBE` blackouts, `Simon` playback), `firmware-receiver` uses **Custom-RGB Soft Lock** (`command == 3` with custom RGB + Hub-side press rejection and a `350 ms` `CMD_LOCK` flash).
 - **`500 ms` Boot Delay on Deep-Sleep Wake ([TD-008](../../technical-debt.md)):** `setup()` runs an unconditional `delay(500)` before Wi-Fi/ESP-NOW initialization, adding `500 ms` latency to a wake-from-sleep button press.
-- **Unused `BOX_HARDWARE_ID` & Connection Flag ([TD-002](../../technical-debt.md)):** `#define BOX_HARDWARE_ID 1` in `main.h` is unreferenced (`boxId` starts at `0` and ignores `assigned_id == 0`), and `connectionEstablished = false` after 3 failed pings is not rendered by `handleLEDAnimation()`.
+- **Internal `connectionEstablished` Flag & `BOX_HARDWARE_ID`:** `#define BOX_HARDWARE_ID 1` in `main.h` is unreferenced (`boxId` starts at `0`, ignores `assigned_id == 0`, and receives `1..10` from the Hub), and `connectionEstablished = false` after 3 failed `onDataSent` ACKs (`failedPingCount >= 3`) is tracked internally without altering `handleLEDAnimation()` idle visuals.
 
 ## 8. Acceptance Checklist
 - [ ] Pressing an unlocked button transmits `status = 1` on Channel 1 to `DE:AD:BE:EF:32:01` and flashes green (`STATE_SUCCEEDED`) for `1000 ms` upon hub ACK.

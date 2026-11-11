@@ -77,22 +77,22 @@ export function useProjectorSync(
   useEffect(() => {
     if (!isProjector) return;
 
-    const handleStateSync = (data: any) => {
-      if (data && data.type === "STATE_SYNC") {
-        const s = data.state;
-        if (s) {
-          if (s.mode !== undefined && setMode) setMode(s.mode);
-          if (s.boxes !== undefined && setBoxes) setBoxes(s.boxes);
-          if (s.isConnected !== undefined && setIsConnected) setIsConnected(s.isConnected);
-          if (s.isConnecting !== undefined && setIsConnecting) setIsConnecting(s.isConnecting);
-          if (s.gameState !== undefined && setGameState) setGameState(s.gameState);
-          if (s.language !== undefined && setLanguage) setLanguage(s.language);
-          if (s.projectorZoom !== undefined && setProjectorZoom) setProjectorZoom(s.projectorZoom);
-          if (s.projectorTitle !== undefined && setProjectorTitle) setProjectorTitle(s.projectorTitle);
-          if (s.projectorBgImage !== undefined && setProjectorBgImage) setProjectorBgImage(s.projectorBgImage);
-          if (s.projectorShowHeader !== undefined && setProjectorShowHeader) setProjectorShowHeader(s.projectorShowHeader);
-          if (s.projectorShowFooter !== undefined && setProjectorShowFooter) setProjectorShowFooter(s.projectorShowFooter);
-        }
+    const handleStateSync = (data: unknown) => {
+      if (!data || typeof data !== "object") return;
+      const msg = data as { type?: unknown; state?: Partial<ProjectorSyncState> };
+      if (msg.type === "STATE_SYNC" && msg.state && typeof msg.state === "object") {
+        const s = msg.state;
+        if (s.mode !== undefined && setMode) setMode(s.mode);
+        if (s.boxes !== undefined && setBoxes) setBoxes(s.boxes);
+        if (s.isConnected !== undefined && setIsConnected) setIsConnected(s.isConnected);
+        if (s.isConnecting !== undefined && setIsConnecting) setIsConnecting(s.isConnecting);
+        if (s.gameState !== undefined && setGameState) setGameState(s.gameState);
+        if (s.language !== undefined && setLanguage) setLanguage(s.language);
+        if (s.projectorZoom !== undefined && setProjectorZoom) setProjectorZoom(s.projectorZoom);
+        if (s.projectorTitle !== undefined && setProjectorTitle) setProjectorTitle(s.projectorTitle);
+        if (s.projectorBgImage !== undefined && setProjectorBgImage) setProjectorBgImage(s.projectorBgImage);
+        if (s.projectorShowHeader !== undefined && setProjectorShowHeader) setProjectorShowHeader(s.projectorShowHeader);
+        if (s.projectorShowFooter !== undefined && setProjectorShowFooter) setProjectorShowFooter(s.projectorShowFooter);
       }
     };
 

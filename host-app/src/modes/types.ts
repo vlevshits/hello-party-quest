@@ -2,6 +2,7 @@ import {
   OperatingMode,
   RoundStatus,
   BoxEventStatus,
+  ButtonHardwareAction,
   RoundResult,
   SimonPhase,
   FastestFingerPhase,
@@ -13,7 +14,11 @@ import {
   ButtonAssignmentMode,
   GameFormat,
   AssignmentStrategy,
-  ScoringMode
+  ScoringMode,
+  MovieCategory,
+  ConnectionMode,
+  LanguageCode,
+  ExternalDisplayEvent
 } from "../types/enums";
 import {
   Team,
@@ -28,6 +33,7 @@ export {
   OperatingMode,
   RoundStatus,
   BoxEventStatus,
+  ButtonHardwareAction,
   RoundResult,
   SimonPhase,
   FastestFingerPhase,
@@ -39,7 +45,11 @@ export {
   ButtonAssignmentMode,
   GameFormat,
   AssignmentStrategy,
-  ScoringMode
+  ScoringMode,
+  MovieCategory,
+  ConnectionMode,
+  LanguageCode,
+  ExternalDisplayEvent
 };
 export type {
   Team,
@@ -68,7 +78,7 @@ export interface GuessPictureGameState {
   sets: PictureSet[];
   primarySetId: string;
   secondarySetId: string;
-  activeSetId: string | 'all';
+  activeSetId: string | MovieCategory.All | "all";
   activeItems: PictureItem[];
   currentItemIndex: number;
   currentStage: 1 | 2 | 3;
@@ -83,9 +93,35 @@ export interface GuessPictureGameState {
   randomizeOrder: boolean;
 }
 
+export interface GuessPictureSyncItem {
+  id: string;
+  imageUrl: string;
+  title?: string;
+  zoomPoint?: { x: number; y: number };
+}
+
+export interface GuessPictureSyncState {
+  status: GuessPictureStatus;
+  currentPicture: GuessPictureSyncItem | null;
+  currentItemIndex: number;
+  totalCount: number;
+  currentStage: 1 | 2 | 3;
+  revealMode: PictureRevealMode;
+  effectiveRevealMode?: PictureRevealMode.Zoom | PictureRevealMode.Blur;
+  activeCategoryTitle?: string | null;
+  primaryCategoryTitle?: string | null;
+  secondaryCategoryTitle?: string | null;
+  isDualCategory?: boolean;
+  activeTeamId: string | null;
+  teams: Record<string, Team>;
+  stageStartedAt: number | null;
+  pausedElapsedMs: number;
+  lastLockedOutTeamId?: string | null;
+}
+
 export type RoundResultType = RoundResult | null;
 
-export type MovieCategory = 'all' | 'movie' | 'series' | 'cartoon';
+export type MovieCategoryValue = MovieCategory | `${MovieCategory}`;
 
 export interface MovieItem {
   id: string;
@@ -94,11 +130,22 @@ export interface MovieItem {
   title_ru: string;       // Russian title
   category: string;       // e.g., "Romance / Drama"
   category_ru?: string;    // Russian category
-  type: MovieCategory;    // 'movie' | 'series' | 'cartoon'
+  type: MovieCategoryValue; // 'movie' | 'series' | 'cartoon'
   year: number;
   emojis: string[];       // Minimum 5 emojis per movie entry
   description_en?: string;// English synopsis/description
   description_ru?: string;// Russian synopsis/description
+}
+
+export function getBilingualText(
+  enText: string | undefined,
+  ruText: string | undefined,
+  lang: `${LanguageCode}` = LanguageCode.Ru
+): string {
+  if (lang === LanguageCode.Ru) {
+    return ruText || enText || "";
+  }
+  return enText || ruText || "";
 }
 
 export interface MovieList {
@@ -169,7 +216,7 @@ export interface GameStateSync {
   elimWinnerId?: number | null;
   excludedBoxIds?: number[];
   guessMovieState?: GameState;
-  guessPictureState?: GuessPictureGameState;
+  guessPictureState?: GuessPictureSyncState;
   colorMatchCurrentRound?: number;
   colorMatchRoundsLimit?: number;
   colorMatchScore?: number;

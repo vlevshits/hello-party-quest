@@ -1,9 +1,16 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { Cpu, RotateCcw } from "lucide-react";
 import { DeviceCard } from "./DeviceCard";
 import { ModeSelector } from "./ModeSelector";
 import { RoundControlCenter } from "./RoundControlCenter";
-import { GameStateSync, ButtonBox, OperatingMode, RoundStatus, ButtonAssignmentMode } from "../modes/types";
+import {
+  GameStateSync,
+  ButtonBox,
+  OperatingMode,
+  RoundStatus,
+  ButtonAssignmentMode,
+  RoundResultType,
+} from "../modes/types";
 import { Grid } from "./ui/layout/grid";
 import { EmptyState } from "./ui/layout/empty-state";
 import { Button } from "./ui/button/button";
@@ -11,7 +18,13 @@ import { TeamManagerHook } from "../hooks/useTeamManager";
 import { getAssignmentMode } from "../modes/config";
 import { QuickAssignmentToolbar } from "./BoxAssignment/QuickAssignmentToolbar";
 import { TeamTurnBanner } from "./RoundControlCenter/TeamTurnBanner";
-import { StageLeaderboardModal } from "./RoundControlCenter/StageLeaderboardModal";
+import { Language, TranslateFn } from "../hooks/useI18n";
+
+const StageLeaderboardModal = lazy(() =>
+  import("./RoundControlCenter/StageLeaderboardModal").then((m) => ({
+    default: m.StageLeaderboardModal,
+  }))
+);
 
 interface DeviceGridProps {
   boxes: ButtonBox[];
@@ -22,9 +35,8 @@ interface DeviceGridProps {
   onRenameBox?: (boxId: number, newName: string) => void;
   unregisterDevice: (boxId: number) => void;
   onResetAllDevices?: () => void;
-  t: (key: any) => string;
-  language: "en" | "ru";
-  
+  t: TranslateFn;
+  language: Language;
   mode: OperatingMode;
   handleModeChange: (mode: OperatingMode) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -32,11 +44,13 @@ interface DeviceGridProps {
   winnerId?: number | null;
   timers?: Record<number, number>;
   boxColors?: Record<number, string>;
-  roundResult?: any;
+  roundResult?: RoundResultType;
   moleBoxId?: number | null;
   targetBoxId?: number | null;
   hotBoxId?: number | null;
   isTestMode?: boolean;
+  isConnected?: boolean;
+  isMasterPaused?: boolean;
   onEmulateClick?: (boxId: number) => void;
   onResetPressed?: () => void;
   teamManager?: TeamManagerHook;
@@ -67,14 +81,14 @@ export function DeviceGrid({
   targetBoxId = null,
   hotBoxId = null,
   isTestMode = false,
+  isConnected = false,
+  isMasterPaused = false,
   onEmulateClick,
   onResetPressed,
   teamManager,
   onProbe,
   probingBoxId = null,
 }: DeviceGridProps) {
-
-
   const [isGameActive, setIsGameActive] = useState<boolean>(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
 
@@ -92,17 +106,11 @@ export function DeviceGrid({
 
   return (
     <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto p-5 md:p-8 pb-28 md:pb-32 custom-scrollbar">
-      {/* Operating Modes Section Header */}
       <div className="mb-4">
-        <h2 className="text-xl font-bold text-zinc-100 tracking-tight">
-          {t("gameFormat")}
-        </h2>
-        <p className="text-xs text-zinc-500 mt-0.5 font-sans">
-          {t("gameFormatDesc")}
-        </p>
+        <h2 className="text-xl font-bold text-zinc-100 tracking-tight">{t("gameFormat")}</h2>
+        <p className="text-xs text-zinc-500 mt-0.5 font-sans">{t("gameFormatDesc")}</p>
       </div>
 
-      {/* Mode Selector */}
       <ModeSelector
         mode={mode}
         handleModeChange={onModeChange}
@@ -110,12 +118,12 @@ export function DeviceGrid({
         t={t}
       />
 
-      {/* Round Control Center */}
       <RoundControlCenter
         mode={mode}
         boxes={boxes}
         t={t}
         language={language}
+        isMasterPaused={isMasterPaused}
         onRoundActiveChange={setIsGameActive}
         onGameStateChange={onGameStateChange}
         onResetPressed={onResetPressed}
@@ -123,7 +131,6 @@ export function DeviceGrid({
         assignmentMode={assignmentMode}
       />
 
-      {/* Shared Rotation Team Turn Banner */}
       {isSharedRotationMode && teamManager && (
         <TeamTurnBanner
           teamManager={teamManager}
@@ -134,25 +141,16 @@ export function DeviceGrid({
         />
       )}
 
-
-      {/* Dedicated Per-Team Quick Assignment Toolbar */}
       {isDedicatedMode && teamManager && (
-        <QuickAssignmentToolbar
-          teamManager={teamManager}
-          boxes={boxes}
-          t={t}
-        />
+        <QuickAssignmentToolbar teamManager={teamManager} boxes={boxes} t={t} />
       )}
 
-      {/* Devices Section Header */}
       <div className="flex justify-between items-center mb-4 mt-2">
         <div>
           <h2 className="text-xl font-bold text-zinc-100 tracking-tight">
             {t("interactiveDevices")}
           </h2>
-          <p className="text-xs text-zinc-500 mt-0.5 font-sans">
-            {t("subHeader")}
-          </p>
+          <p className="text-xs text-zinc-500 mt-0.5 font-sans">{t("subHeader")}</p>
         </div>
 
         {onResetAllDevices && boxes.length > 0 && (
@@ -160,7 +158,7 @@ export function DeviceGrid({
             variant="outline"
             size="sm"
             onClick={onResetAllDevices}
-            className="h-8 px-3 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50 rounded-xl"
+            className="px-3.5 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50 rounded-xl"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             {t("resetDevices")}
@@ -168,7 +166,6 @@ export function DeviceGrid({
         )}
       </div>
 
-      {/* Device Cards Grid */}
       {boxes.length === 0 ? (
         <EmptyState
           icon={<Cpu className="w-6 h-6 animate-pulse text-zinc-400" />}
@@ -201,6 +198,7 @@ export function DeviceGrid({
                 timerValue={timers[box.id] || 0}
                 onUnregister={unregisterDevice}
                 isTestMode={isTestMode}
+                isConnected={isConnected}
                 onEmulateClick={onEmulateClick}
                 assignedColor={boxColors[box.id]}
                 moleBoxId={moleBoxId}
@@ -215,19 +213,19 @@ export function DeviceGrid({
                 isProbing={probingBoxId === box.id}
               />
             );
-
           })}
         </Grid>
       )}
 
-      {/* Stage Leaderboard Modal */}
-      {teamManager && (
-        <StageLeaderboardModal
-          isOpen={isLeaderboardOpen}
-          onClose={() => setIsLeaderboardOpen(false)}
-          teamManager={teamManager}
-          t={t}
-        />
+      {teamManager && isLeaderboardOpen && (
+        <Suspense fallback={null}>
+          <StageLeaderboardModal
+            isOpen={isLeaderboardOpen}
+            onClose={() => setIsLeaderboardOpen(false)}
+            teamManager={teamManager}
+            t={t}
+          />
+        </Suspense>
       )}
     </main>
   );

@@ -17,20 +17,20 @@ To compile the firmware, build the host applications, and run test suites, your 
   * Arduino framework for ESP32
 
 ### 1.2. Host Software Development Toolchains
-* **Node.js**: `v18.0.0` or higher (Node 20 LTS recommended) + `npm`
-* **Rust**: `1.75.0` or higher with `cargo` and `rustup`
-* **Tauri v2 CLI**: Installed via npm or cargo (`@tauri-apps/cli`)
+* **Node.js**: `v18.0.0` or higher (Node 20 LTS recommended) + `npm` (frontend stack: **React 19** `^19.3.0`, **Vite 8** `^8.3.0`, **Tailwind CSS v4** `^4.3.3`)
+* **Rust**: `1.75.0` or higher with `cargo` and `rustup` (`tauri 2`, `btleplug 0.13`, `serialport 4.10`, `enigo 0.6`, `rfd 0.17`)
+* **Tauri v2 CLI**: Installed via npm or cargo (`@tauri-apps/cli`), bundle identifier **`com.levshitsvv.quest-hub`** (`version: "0.1.7"`)
 * **Xcode (for macOS & iPadOS builds)**:
   * Xcode 15.0+ with Command Line Tools (`xcode-select --install`)
   * iOS 17.0+ SDK and simulators
-  * `xcodegen` (`brew install xcodegen`) for declarative Xcode project generation
+  * `xcodegen` (`brew install xcodegen`) for declarative Xcode project generation (`host-app/src-tauri/gen/apple/project.yml`)
 
 ---
 
 ## 2. Compiling & Flashing Hardware Firmware
 
 ### 2.1. Receiver Hub Firmware (`firmware-receiver`)
-The Receiver Hub uses a standard **ESP32-WROOM-32** development board with a CP2102 or CH340 USB-UART bridge.
+The Receiver Hub uses a standard **ESP32-WROOM-32** development board with a CP2102 or CH340 USB-UART bridge. Its firmware is organized into five modular compilation units under `firmware-receiver/src/` (`main.cpp`, `espnow_transport.cpp`, `ble_nus.cpp`, `device_registry.cpp`, `serial_protocol.cpp`) plus `firmware-receiver/include/main.h`.
 
 1. Connect the ESP32-WROOM-32 board to your computer via USB.
 2. Navigate to the project directory and build/upload:
@@ -113,7 +113,14 @@ The wireless remotes utilize the compact **ESP32-C3 SuperMini** board.
 
 ---
 
-### 3.2. iPadOS Deployment (Simulator & Physical iPad)
+### 3.2. iPadOS Deployment & Multi-Scene External Display Configuration
+
+#### iPadOS Multi-Scene Architecture (`gen/apple/`):
+The iPadOS target (`com.levshitsvv.quest-hub`) uses dedicated `UIWindowScene` routing so the spectator projector renders strictly on external **USB-C / Thunderbolt / HDMI** monitors and **AirPlay** receivers without ever covering the operator's built-in iPad display:
+* `host-app/src-tauri/gen/apple/quest-hub_iOS/Info.plist`: Configures `UIApplicationSceneManifest` with `UIApplicationSupportsMultipleScenes = true`, binding `UIWindowSceneSessionRoleApplication` to `TaoSceneDelegate` and `UIWindowSceneSessionRoleExternalDisplayNonInteractive` to `ExternalDisplaySceneDelegate`.
+* `host-app/src-tauri/gen/apple/Sources/quest-hub/main.mm`: Installs a runtime `UIApplicationDelegate` scene-configuration selector hook (`QuestHubInstallAppDelegateHook`) before `ffi::start_app()` so iOS routes external display sessions to `ExternalDisplaySceneDelegate`.
+* `ExternalDisplaySceneDelegate.swift`, `ExternalDisplayView.swift` & `ExternalDisplayManager.swift`: Host the secondary `WKWebView` (`?view=projector`) inside a SwiftUI `ExternalDisplayView` (`ProjectorWebViewRepresentable` + `NonInteractiveExternalWindow`, `overscanCompensation = .none`) and publish connection state (`isExternalDisplayConnected`, `externalScreenBounds`, `external_display_changed` DOM events) to the main operator WebView.
+* Whenever Swift/ObjC++ files or `project.yml` under `host-app/src-tauri/gen/apple/` are added or modified, regenerate the Xcode project via `xcodegen generate` inside `host-app/src-tauri/gen/apple/` while preserving the `UIApplicationSceneManifest` keys in `Info.plist`.
 
 #### Running on iPad Simulator:
 ```bash
@@ -125,6 +132,7 @@ xcrun simctl list devices
 # Launch on iPad Pro simulator
 npx tauri ios dev "iPad Pro 13-inch (M5)"
 ```
+*(In Xcode Simulator, attach a virtual external display via **I/O -> External Displays** to exercise `ExternalDisplaySceneDelegate`.)*
 
 #### Deploying to Physical iPad via `devicectl`:
 1. Connect your physical iPad to your Mac via USB-C.
@@ -146,7 +154,7 @@ npx tauri ios dev "iPad Pro 13-inch (M5)"
 
 ## 4. Documentation Site Deployment (Cloudflare Pages)
 
-The public marketing and documentation portal located in `/pages` can be previewed locally and deployed directly to Cloudflare Pages:
+The public marketing and documentation portal located in `pages/` can be previewed locally and deployed directly to Cloudflare Pages:
 
 ```bash
 cd pages

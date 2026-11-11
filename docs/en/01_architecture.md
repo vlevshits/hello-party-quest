@@ -141,44 +141,49 @@ sequenceDiagram
     * `RTC_DATA_ATTR bool isLocked;`
     * `RTC_DATA_ATTR uint8_t ledR, ledG, ledB;`
     * `RTC_DATA_ATTR uint8_t boxId;`
+    * `RTC_DATA_ATTR uint8_t animMode;`
   * After 10 minutes (`600,000 ms`) of zero activity, the microcontroller shuts down Wi-Fi, clears FastLED buffers, arms `esp_deep_sleep_enable_gpio_wakeup(1ULL << BUTTON_PIN, ESP_GPIO_WAKEUP_GPIO_LOW)`, and enters ultra-low-power deep sleep (< 15 µA).
   * Waking from GPIO immediately triggers the button press callback and transmits the upstream packet without requiring Wi-Fi association delays.
-* **Debouncing & FastLED Animation Engine**:
+* **Debouncing, Link Telemetry & FastLED Animation Engine**:
   * 50 ms debounce threshold for physical contacts.
-  * FastLED sine-wave breathing effect `beatsin8(16, 18, 100)` in `STATE_IDLE`.
+  * FastLED sine-wave breathing effect `beatsin8(16, 18, 100)` in `STATE_IDLE` (`ANIM_BREATHING`), plus `ANIM_STILL`, `ANIM_CIRCLE`, `ANIM_RAINBOW`, `ANIM_SPARKLE`, and `ANIM_PULSE`.
+  * In `onDataSent`, three consecutive missed ESP-NOW ACKs (`failedPingCount >= 3`) clear the internal `connectionEstablished` boolean (`false`) without altering `handleLEDAnimation()` idle visuals; a failed press ACK or a `1500 ms` Hub timeout transitions `STATE_PRESSED` into a `1000 ms` red `STATE_FAILED` flash.
 
 #### B. Receiver Hub Firmware (`firmware-receiver`)
-* **Radio Engine**: Wi-Fi Station mode locked to Channel 1 with hardware MAC `DE:AD:BE:EF:32:01`.
-* **Non-Volatile Storage (NVS)**: Uses Arduino `Preferences` library under namespace `receiver-hub` to store registration records for up to `MAX_DEVICES = 10` devices (`act_<id>`, `mac_<id>`, `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`).
-* **Dual Transports**:
-  * CP2102/CH340 USB-UART bridge at 115200 Baud.
-  * BLE GATT Server advertising as `QuestHub-Receiver` with Nordic Semiconductor UART Service UUID.
+* **Modular 5-Unit Firmware Layout (`firmware-receiver/src/` + `include/main.h`)**:
+  * `main.cpp`: Hardware startup (`Serial.begin(115200)`, NVS load, Wi-Fi/ESP-NOW init, BLE NUS init) and single-threaded Core 1 `loop()` orchestration (`drainEspNowRxQueue`, `drainBleRxQueue`, `handleSerialInput`, `processSoftLockTimers`, `pumpBleTxQueue`, and `3000 ms` heartbeat).
+  * `espnow_transport.{h,cpp}`: Wi-Fi Station mode locked to Channel 1 with custom MAC `DE:AD:BE:EF:32:01`, `esp_now_add_peer` / `esp_now_del_peer` lifecycle, and ISR-safe `onDataRecv` enqueuing into `espNowRxQueue` (FreeRTOS queue, depth `32`).
+  * `ble_nus.{h,cpp}`: BLE GATT Server advertising as `QuestHub-Receiver` with `BLEDevice::setMTU(247)`, newline-delimited RX chunk reassembly (`bleAccumBuf[128]`) into `bleRxQueue` (depth `16`), non-blocking `bleTxQueue` (depth `48`, `160`-byte lines) paced at `>= 4 ms` per notification chunk (`peerMtu - 3`), and `500 ms` post-disconnect re-advertising.
+  * `device_registry.{h,cpp}`: NVS `Preferences` registry (`receiver-hub` namespace) for up to `MAX_DEVICES = 10` boxes (`act_<id>`, `mac_<id>`, `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`, `anim_<id>`), strict `1..10` ID allocation (`INVALID_BOX_ID = 0xFF` when full), separation of persistent `standby_r/g/b/anim` from transient live `r/g/b/anim_mode` overrides, and **Hard Red Lock** (`CMD_LOCK`) vs **Custom-RGB Soft Lock** (`CMD_UNLOCK` carrying custom RGB/blackout while Hub rejects presses with a `350 ms` `CMD_LOCK` flash).
+  * `serial_protocol.{h,cpp}`: Bounded `128`-byte USB UART line parser (`serialAccumBuf`) and unified ASCII command dispatcher shared by USB Serial and BLE NUS.
 
 ---
 
-### 3.2. Host Rust Backend (`host-app/src-tauri`)
+### 3.2. Host Rust Backend & iPadOS Scene Layer (`host-app/src-tauri`)
 
-The native Rust layer provides high-performance asynchronous I/O and OS integration:
+The native Rust layer (`tauri 2`, bundle ID `com.levshitsvv.quest-hub`) and Swift/Objective-C++ iOS bridge provide asynchronous hardware I/O, multi-display presentation, and OS integration:
 
 | Module | Implementation | Description |
 | :--- | :--- | :--- |
-| [`serial.rs`](../../host-app/src-tauri/src/serial.rs) | `serialport` crate | Manages USB serial connections at 115200 Baud on macOS. Spawns a dedicated OS thread with `BufReader` to parse lines ending in `\n` and dispatches `serial-rx` and `button-event` Tauri events. |
-| [`ble.rs`](../../host-app/src-tauri/src/ble.rs) | `btleplug` crate | Handles cross-platform CoreBluetooth BLE communication on iPadOS and macOS. Scans for Nordic UART Service UUIDs, subscribes to TX notifications, and sends commands to the RX characteristic. |
-| [`macros.rs`](../../host-app/src-tauri/src/macros.rs) | `enigo` crate | Translates hardware button clicks into OS keystrokes/hotkeys (e.g., `Cmd+Space`, `F5`, `1-9`). Includes macOS Accessibility permission validation via `AXIsProcessTrusted()` to prevent crashes. |
-| [`lib.rs`](../../host-app/src-tauri/src/lib.rs) | Tauri Runtime | Configures multi-window instances (`main` console and `projector` screen), native iOS external display bridge via `ExternalDisplayManager.swift` (direct `UIWindow` breakout on `UIScreen` for USB-C/HDMI/AirPlay with iPad modal preview fallback), system tray integration, and native file dialogs. |
+| [`serial.rs`](../../host-app/src-tauri/src/serial.rs) | `serialport 4.10` | Manages USB serial connections at 115200 Baud on desktop, central `handle_serial_line` parsing (`serial-rx`, `button-event`), hotkey storage (`set_hotkey`, `update_hotkey_map`), and `set_macros_enabled` (`Arc<AtomicBool>` gating OS keystrokes strictly to `OperatingMode.Simple`). |
+| [`ble.rs`](../../host-app/src-tauri/src/ble.rs) | `btleplug 0.13` | Cross-platform CoreBluetooth BLE NUS client on iPadOS and macOS. Subscribes to TX CCCD before opening the notification stream, isolates sessions via per-connection `stop_flag`, caps RX line buffering at `8192` bytes, and chunks outgoing RX writes into `180`-byte slices (`BLE_WRITE_CHUNK_BYTES`). |
+| [`macros.rs`](../../host-app/src-tauri/src/macros.rs) | `enigo 0.6` | Translates hardware button presses into OS keystrokes/hotkeys (`Cmd+Space`, `F5`, `1`–`9`, `0`) when `macros_enabled` is active. Validates macOS Accessibility trust via `AXIsProcessTrusted()`. |
+| [`lib.rs`](../../host-app/src-tauri/src/lib.rs) | Tauri v2 + `rfd 0.17` | Configures the desktop `"main"` operator window (hidden to tray on close) and secondary `"projector"` `WebviewWindow` (`open_projector_window`, cleanly closed/unmounted on window close), native file dialogs, and C FFI hooks into the iPadOS external display manager. |
+| [`gen/apple/Sources/quest-hub/`](../../host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift) | SwiftUI + `UIWindowScene` + `WKWebView` | Dedicated iPadOS external display scene pipeline (`Info.plist` `UIApplicationSceneManifest` with `UIApplicationSupportsMultipleScenes = true`, `main.mm` `AppDelegate` scene routing to `TaoSceneDelegate` vs `ExternalDisplaySceneDelegate`, `ExternalDisplayView` + `ProjectorWebViewRepresentable` + `NonInteractiveExternalWindow` with `overscanCompensation = .none`, and `@MainActor @Observable ExternalDisplayManager` publishing `isExternalDisplayConnected`, `externalScreenBounds`, and `external_display_changed` DOM events). Strictly isolated to external USB-C/Thunderbolt/HDMI and AirPlay scenes with no single-screen modal fallback on the iPad display. |
 
 ---
 
-### 3.3. React Frontend & State Management (`host-app/src`)
+### 3.3. React 19 Frontend & State Management (`host-app/src`)
 
-The frontend application follows a modular, reactive architecture:
+Built with **React 19** (`^19.3.0`), **Vite 8** (`^8.3.0`), and **Tailwind CSS v4** (`^4.3.3`), the frontend splits operator and spectator runtimes at the root entrypoint:
+* **Dual Entrypoint Split (`App.tsx`)**:
+  * Lazy-routes `?view=projector` to [`ProjectorApp.tsx`](../../host-app/src/components/App/ProjectorApp.tsx) (mounting only `useI18n` and `useProjectorSync`, applying a single root `html` `fontSize` zoom scale across presets `Fit 1.0x`, `Normal 1.5x`, `Fill 2.0x`) and the primary host console to [`OperatorApp.tsx`](../../host-app/src/components/App/OperatorApp.tsx).
 * **Custom Hooks Layer**:
-  * `useButtonBox`: Maintains reactive registry of connected boxes, lock states, online telemetry, and signal ping heartbeats.
+  * `useButtonBox`: Maintains reactive registry of connected boxes (`1..10`), lock/animation states, online telemetry, hotkey persistence (`set_hotkey`), and `LIST_DEVICES` / `CONFIG_BOX` synchronization.
   * `useSerialConnection`: Manages dual-mode USB Serial / BLE state, connection lifecycle, and baud rate handshakes.
-  * `useTeamManager`: Controls 4 assignment models (`DIRECT_EMULATION`, `DEDICATED_PER_TEAM`, `SHARED_TEAM_ROTATION`, `SOLO_INDIVIDUAL`), roster presets, and score multipliers.
-  * `useProjectorSync`: Synchronizes the secondary display window with zero-latency visual states, image reveal masks, and countdown timers.
+  * `useTeamManager`: Controls 4 assignment models (`DIRECT_EMULATION`, `DEDICATED_PER_TEAM`, `SHARED_TEAM_ROTATION`, `SOLO_INDIVIDUAL`), roster presets, `ScoringMode.Raw` vs `ScoringMode.GrandPrixTiers` (`100 / 60 / 30 / 10`), and stage turn recording/finalization.
+  * `useProjectorSync`: Synchronizes the secondary desktop window or iPadOS external display `WKWebView` via Tauri IPC, `BroadcastChannel`, `localStorage`, and iOS `WKScriptMessageHandler` (`projectorSync`), transmitting slimmed payloads such as `GuessPictureSyncState` (current picture metadata and stage anchor timestamps rather than full base64 set libraries).
   * `useI18n`: Enforces complete localization parity between English and Russian.
-* **Audio Synthesis Engine (`soundEngine.ts`)**:
-  * Real-time procedural audio synthesis using the Web Audio API (`AudioContext`, `OscillatorNode`, `GainNode`, `BiquadFilterNode`).
-  * 5 selectable sound presets (`TvQuiz`, `ClassicArcade`, `MinimalDigital`, `CartoonFun`, `Custom`) plus Simon pitch generator (`playSimonTone`).
-  * Custom sound file upload support backed by IndexedDB storage.
+* **Modular Audio Synthesis Engine (`services/soundEngine.ts` + `services/sound/packs/*`)**:
+  * Real-time procedural Web Audio synthesis (`AudioContext`, `OscillatorNode`, `GainNode`, `BiquadFilterNode`) split across `soundEngine.ts` and four synth pack modules (`tvQuiz.ts`, `classicArcade.ts`, `minimalDigital.ts`, `cartoonFun.ts`).
+  * **8 `SoundEffectType` cues** (`Buzzer`, `Correct`, `Incorrect`, `FalseStart`, `RoundStart`, `RoundWin`, `TimerTick`, `Explosion` — 32 synthesized cues across the 4 procedural packs), `SoundPackId.Custom` user audio uploads backed by IndexedDB, and the Simon pentatonic pitch generator (`playSimonTone`).

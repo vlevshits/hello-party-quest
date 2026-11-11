@@ -1,10 +1,11 @@
 import { Radio } from "lucide-react";
 import { OperatingMode, ButtonAssignmentMode } from "../../modes/types";
 import { Team } from "../../types/team";
+import { TranslateFn } from "../../hooks/useI18n";
 
 interface ProjectorHeaderProps {
   mode: OperatingMode;
-  t: (key: any) => string;
+  t: TranslateFn;
   projectorTitle?: string;
   activeTeam?: Team | null;
   assignmentMode?: ButtonAssignmentMode;
@@ -13,7 +14,7 @@ interface ProjectorHeaderProps {
 export function ProjectorHeader({
   mode,
   t,
-  projectorTitle = "QUEST SPECTATOR",
+  projectorTitle,
   activeTeam = null,
   assignmentMode = ButtonAssignmentMode.DirectEmulation,
 }: ProjectorHeaderProps) {
@@ -31,7 +32,7 @@ export function ProjectorHeader({
     [OperatingMode.GuessPicture]: { label: t("modeGuessPicture"), color: "from-cyan-500 to-blue-600" },
   };
 
-  const currentModeInfo = modeInfo[mode] || { label: "Unknown", color: "from-zinc-500 to-zinc-600" };
+  const currentModeInfo = modeInfo[mode] || { label: t("unknownMode"), color: "from-zinc-500 to-zinc-600" };
   const isSharedRotation = assignmentMode === ButtonAssignmentMode.SharedTeamRotation;
 
   return (
@@ -42,7 +43,7 @@ export function ProjectorHeader({
         </div>
         <div>
           <h1 className="text-xl font-bold tracking-wider text-zinc-200 font-mono uppercase">
-            {projectorTitle || "QUEST SPECTATOR"}
+            {projectorTitle || t("defaultProjectorTitle")}
           </h1>
           <p className="text-xs text-emerald-400 font-mono flex items-center gap-1.5 mt-0.5">
             <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />

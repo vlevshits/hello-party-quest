@@ -1,7 +1,8 @@
 import { Lock, Unlock, Timer, Palette, WifiOff } from "lucide-react";
-
 import { MonospaceReadout } from "../ui/display/monospace-readout";
 import { OperatingMode, BoxEventStatus } from "../../modes/types";
+import { Language, TranslateFn } from "../../hooks/useI18n";
+import { LanguageCode } from "../../types/enums";
 
 interface DeviceCardStatusProps {
   isLocked: boolean;
@@ -14,12 +15,11 @@ interface DeviceCardStatusProps {
   isSuccess: boolean;
   isMole?: boolean;
   assignedColor?: string;
-  language?: "en" | "ru";
-  t: (key: any) => string;
+  language?: Language;
+  t: TranslateFn;
 }
 
-
-function getColorName(hex: string, lang?: "en" | "ru"): string {
+function getColorName(hex: string, lang?: Language): string {
   const h = hex.toLowerCase();
   const names: Record<string, { en: string; ru: string }> = {
     "#ff0000": { en: "Red", ru: "Красный" },
@@ -32,7 +32,7 @@ function getColorName(hex: string, lang?: "en" | "ru"): string {
     "#8000ff": { en: "Purple", ru: "Фиолетовый" },
     "#ff0080": { en: "Pink", ru: "Розовый" },
   };
-  return names[h]?.[lang || "en"] || names[h]?.en || hex;
+  return names[h]?.[lang || LanguageCode.En] || names[h]?.en || hex;
 }
 
 export function DeviceCardStatus({
@@ -54,11 +54,16 @@ export function DeviceCardStatus({
       case BoxEventStatus.Idle:
         return t("statusIdle");
       case BoxEventStatus.Pressed:
+      case BoxEventStatus.PressedDown:
         return t("statusPressed");
       case BoxEventStatus.Locked:
-        return t("statusLocked");
+        return t("locked");
       case BoxEventStatus.Success:
         return t("statusSuccess");
+      case BoxEventStatus.Failed:
+        return t("statusFailed");
+      case BoxEventStatus.Disqualified:
+        return t("statusDisqualified");
       default:
         return lastEvent;
     }
@@ -67,12 +72,12 @@ export function DeviceCardStatus({
   const timerVariant = isMole
     ? "orange"
     : isWinner
-    ? "amber"
-    : isSuccess
-    ? "emerald"
-    : isLocked
-    ? "zinc"
-    : "sky";
+      ? "amber"
+      : isSuccess
+        ? "emerald"
+        : isLocked
+          ? "zinc"
+          : "sky";
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -106,9 +111,8 @@ export function DeviceCardStatus({
               </span>
             ) : (
               <span
-                className={`font-semibold flex items-center gap-1 ${
-                  isLocked ? "text-red-400" : "text-emerald-400"
-                }`}
+                className={`font-semibold flex items-center gap-1 ${isLocked ? "text-red-400" : "text-emerald-400"
+                  }`}
               >
                 {isLocked ? (
                   <>
@@ -131,7 +135,6 @@ export function DeviceCardStatus({
           </span>
         </div>
       </div>
-
 
       {/* Timer readout if not in Simple mode */}
       {mode !== OperatingMode.Simple && (

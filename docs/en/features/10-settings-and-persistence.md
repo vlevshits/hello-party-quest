@@ -1,15 +1,15 @@
 # Settings & Persistence
 
-> **Status:** Implemented · **Code:** `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/lib/imageOptimizer.ts`, `host-app/src/services/pictureStorage.ts`, `host-app/src/services/customSoundStorage.ts` · **Related:** [01 Architecture](../01_architecture.md), [05 Configuration](../05_configuration.md)
+> **Status:** Implemented · **Code:** `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/components/Settings/tabs/{ProjectorTab,LightingTab,AudioTab}.tsx`, `host-app/src/lib/imageOptimizer.ts`, `host-app/src/services/pictureStorage.ts`, `host-app/src/services/customSoundStorage.ts` · **Related:** [01 Architecture](../01_architecture.md), [05 Configuration](../05_configuration.md)
 
 ## 1. Overview
-Centralized configuration dialog (`GeneralSettingsModal`) and offline-first persistence architecture spanning **24 `localStorage` keys**, **2 `IndexedDB` binary/media databases**, ESP32 **Flash NVS** (`"receiver-hub"`), and desktop native file export (`save_json_file`). Zero cloud accounts or external servers are required.
+Centralized configuration dialog (`GeneralSettingsModal` + modular `ProjectorTab`, `LightingTab`, and `AudioTab`) and offline-first persistence architecture spanning **24 `localStorage` keys**, **2 `IndexedDB` binary/media databases**, ESP32 **Flash NVS** (`"receiver-hub"`), Content Security Policy (`tauri.conf.json`), and desktop/web JSON export (`exportJsonFile` / `save_json_file`). Zero cloud accounts or external servers are required.
 
 ## 2. User Experience
 - **Operator Console (iPad / Mac):** Opening **Settings** from `Sidebar` launches `GeneralSettingsModal` with three tabs:
-  1. **Projector:** Zoom slider (`1.0x`–`3.0x`, `0.25x` step) + quick presets (`Fit 1.0x`, `100% 1.5x`, `Fill 2.0x`), custom spectator title input, `Show Header` / `Show Footer` switches, and wallpaper upload (downscaled client-side to `1920 px` JPEG `0.85`).
-  2. **Button Backlights:** 6 `ButtonAnimationMode` tiles (`Breathing`, `Solid Glow`, `Circle Orbit`, `Rainbow Flow`, `Sparkle Twinkle`, `Heartbeat Pulse`) and 10 `COLOR_PALETTE_PRESETS` (including `Turn Off LEDs` / `"off"`).
-  3. **Audio & Sound FX:** Master volume, mute switch, 5 `SoundPackId` cards, and 7 per-event preview/custom upload rows.
+  1. **Projector (`ProjectorTab.tsx`):** Zoom stepper (`1.0×`–`3.0×`, `0.25×` step) + quick presets (`Fit 1.0×`, `1.5× (Standard)`, `Fill 2.0×`), custom spectator title input, `Show Header` / `Show Footer` switches, and wallpaper upload (downscaled client-side to `1920 px` JPEG `0.85`).
+  2. **Button Backlights (`LightingTab.tsx`):** 6 `ButtonAnimationMode` tiles (`Breathing`, `Solid Glow`, `Circle Orbit`, `Rainbow Flow`, `Sparkle Twinkle`, `Heartbeat Pulse`) and 10 `COLOR_PALETTE_PRESETS` (including `Turn Off LEDs` / `"off"`).
+  3. **Audio & Sound FX (`AudioTab.tsx`):** Master volume, mute switch, 5 `SoundPackId` cards, and **8 per-event preview/custom upload rows** (`SoundEffectType`).
 - **Spectator Projector:** Receives updated zoom, title, header/footer toggles, and optimized wallpaper immediately via `useProjectorSync`.
 - **Hardware Feedback:** Changing backlight settings broadcasts `SET_ANIM_ALL:<anim>` (`selectAnimationMode`) or per-box `SET_COLOR:<id>:<r>,<g>,<b>[:<anim>]` (`selectPalette`) to connected Button Boxes and persists in Hub NVS.
 
@@ -34,25 +34,23 @@ Centralized configuration dialog (`GeneralSettingsModal`) and offline-first pers
 | :--- | :--- | :--- | :--- |
 | `IndexedDB` (`v1`) | `quest_hub_sound_db` → `custom_sound_store` | `customSoundStorage.ts` | `SoundEffectType` → audio Data URI |
 | `IndexedDB` (`v1`) | `quest_hub_picture_db` → `picture_store` | `pictureStorage.ts` | `"picture_sets_v1"` → `PictureSet[]` |
-| ESP32 Flash NVS | `Preferences` `"receiver-hub"` | `firmware-receiver` | `act_`, `mac_`, `r_`, `g_`, `b_`, `lock_`, `anim_` (`0..9`) |
+| ESP32 Flash NVS | `Preferences` `"receiver-hub"` | `firmware-receiver` | `act_`, `mac_`, `r_`, `g_`, `b_`, `lock_`, `anim_` (`1..10`, storing `standby_*` colors & animations) |
 
 ## 5. Technical Architecture
 ```mermaid
 flowchart TD
-  Modal["GeneralSettingsModal (3 Tabs)"] --> LS["localStorage (24 quest_hub_* keys)"]
+  Modal["GeneralSettingsModal (ProjectorTab / LightingTab / AudioTab)"] --> LS["localStorage (24 quest_hub_* keys)"]
   Modal -->|"Upload Audio / Images"| Opt["optimizeImageFile / FileReader"]
   Opt --> IDB["IndexedDB (quest_hub_sound_db & quest_hub_picture_db)"]
-  Modal -->|"selectPalette / selectAnimationMode"| Hub["Receiver Hub NVS ('receiver-hub')"]
+  Modal -->|"selectPalette / selectAnimationMode"| Hub["Receiver Hub NVS ('receiver-hub' standby_*)"]
 ```
 
 ## 6. Localization
 - **Key Prefixes (`useI18n.ts`):** `appearanceSettingsTitle`, `projectorSettingsTab`, `backlightSettingsTab`, `soundSettingsTab`, `buttonAnimationTitle`, `globalColorPalette`, `turnOffLeds`.
 
 ## 7. Limitations & Edge Cases
-- **`GuessPicture` Edits Not Persisted After Seed ([TD-004](../../technical-debt.md)):** `savePictureSets()` is currently called during initial seed/migration in `guessPicture/index.ts`, but omitted on subsequent category/image CRUD and JSON imports.
-- **Oversized Modal File ([TD-011](../../technical-debt.md)):** `GeneralSettingsModal.tsx` is `819` lines (above the 800-line ceiling) and should be split into per-tab subcomponents.
-- **Unvalidated JSON Media Imports ([TD-012](../../technical-debt.md)):** Importing `GuessMovie` / `GuessPicture` JSON packs requires schema and URL-scheme (`data:image/` or `https:`) validation, plus an explicit CSP in `tauri.conf.json`.
-- **iOS JSON Export Stub:** `save_json_file` in `src-tauri/src/lib.rs` opens a native `rfd::AsyncFileDialog` on desktop but returns `Ok(false)` on iOS.
+- **iOS JSON Export Fallback:** `save_json_file` in `src-tauri/src/lib.rs` opens a native `rfd::AsyncFileDialog` on desktop and returns `Ok(false)` on iOS, where `exportJsonFile` falls back to Web Share / `<a download>` Blob export.
+- **JSON Pack Size Caps:** Media and roster JSON imports validate schema, item counts, and safe `imageUrl` schemes (`data:image/` or `https:`), rejecting malformed or oversized files (`> 50 MB` for picture packs, `> 10 MB` for movie packs).
 
 ## 8. Acceptance Checklist
 - [ ] Reloading the host app restores language, transport mode, projector settings, team rosters, backlight palette/animation, and audio settings from `localStorage`.

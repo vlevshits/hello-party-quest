@@ -1,18 +1,26 @@
 import { useEffect } from "react";
 import { Swords, RotateCcw, Play, UserX } from "lucide-react";
-import { ButtonBox, GameStateSync } from "../../../modes/types";
+import { ButtonBox, GameStateSync, FastestFingerPhase } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
 import { Button } from "../../ui/button/button";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface EliminationAdminControlsProps {
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
+  isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: EliminationAdminControlsProps) {
+export function EliminationAdminControls({
+  boxes,
+  t,
+  isMasterPaused = false,
+  onRoundActiveChange,
+  onGameStateChange,
+}: EliminationAdminControlsProps) {
   const {
     roundStatus,
     elimPressTimestamps,
@@ -25,11 +33,11 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
     resetRound,
     timers,
     ffPhase
-  } = useEliminationMode({ boxes });
+  } = useEliminationMode({ boxes, isMasterPaused });
 
   const totalPlayers = boxes.length;
   const isFinished = elimWinnerId !== null && elimWinnerId !== undefined;
-  const isActive = ffPhase === "waiting" || ffPhase === "active";
+  const isActive = ffPhase === FastestFingerPhase.Waiting || ffPhase === FastestFingerPhase.Active;
 
   useEffect(() => {
     onRoundActiveChange?.(isActive);
@@ -89,15 +97,14 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
             return (
               <div
                 key={box.id}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono transition-all ${
-                  isEliminated
+                className={`flex items-center gap-1.5 min-h-11 px-3 py-1 rounded-xl border text-xs font-mono transition-all ${isEliminated
                     ? "border-red-900/50 bg-red-950/40 text-red-500 line-through opacity-60"
                     : isExcluded
-                    ? "border-zinc-800 bg-zinc-900/40 text-zinc-500 line-through"
-                    : isPressed
-                    ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
-                    : "border-red-500/40 bg-red-950/20 text-red-300 animate-pulse"
-                }`}
+                      ? "border-zinc-800 bg-zinc-900/40 text-zinc-500 line-through"
+                      : isPressed
+                        ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
+                        : "border-red-500/40 bg-red-950/20 text-red-300 animate-pulse"
+                  }`}
               >
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -109,9 +116,9 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
                     type="button"
                     onClick={() => excludeBoxFromRound(box.id)}
                     title={t("excludeFromRound")}
-                    className="ml-1 p-0.5 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                    className="ml-1 min-h-9 min-w-9 flex items-center justify-center text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                   >
-                    <UserX className="w-3 h-3" />
+                    <UserX className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -125,7 +132,7 @@ export function EliminationAdminControls({ boxes, t, onRoundActiveChange, onGame
           <Button variant="secondary" onClick={resetRound} className="flex-1">
             <RotateCcw className="w-4 h-4" /> {t("resetRound")}
           </Button>
-        ) : ffPhase === "idle" || ffPhase === "finished" ? (
+        ) : ffPhase === FastestFingerPhase.Idle || ffPhase === FastestFingerPhase.Finished ? (
           <>
             <Button variant="primary" onClick={startRound} disabled={boxes.length === 0} className="flex-1">
               <Play className="w-4 h-4 fill-current" /> {elimRound === 0 ? t("startRound") : t("elimNextRoundBtn")}

@@ -1,12 +1,23 @@
 import { useState, useEffect } from "react";
 import { Lock, Unlock, MousePointerClick, Radio } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus, BoxEventStatus, RoundResult, RoundResultType, ButtonAssignmentMode, Team, GameFormat } from "../modes/types";
+import {
+  ButtonBox,
+  OperatingMode,
+  RoundStatus,
+  BoxEventStatus,
+  RoundResult,
+  RoundResultType,
+  ButtonAssignmentMode,
+  Team,
+  GameFormat,
+} from "../modes/types";
 import { getButtonDisplayLabel } from "../modes/config";
 import { GlassCard, GlassCardBody } from "./ui/card/glass-card";
 import { Button } from "./ui/button/button";
 import { DeviceCardHeader } from "./DeviceCard/device-card-header";
 import { DeviceCardStatus } from "./DeviceCard/device-card-status";
 import { DeviceCardConfig } from "./DeviceCard/device-card-config";
+import { Language, TranslateFn } from "../hooks/useI18n";
 
 interface DeviceCardProps {
   box: ButtonBox;
@@ -16,8 +27,8 @@ interface DeviceCardProps {
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
   onRenameBox?: (boxId: number, newName: string) => void;
-  t: (key: any) => string;
-  language?: "en" | "ru";
+  t: TranslateFn;
+  language?: Language;
   mode: OperatingMode;
   gameFormat?: GameFormat;
   roundStatus?: RoundStatus;
@@ -26,6 +37,7 @@ interface DeviceCardProps {
   timerValue?: number;
   onUnregister?: (boxId: number) => void;
   isTestMode?: boolean;
+  isConnected?: boolean;
   onEmulateClick?: (boxId: number) => void;
   assignedColor?: string;
   moleBoxId?: number | null;
@@ -56,8 +68,9 @@ export function DeviceCard({
   winnerId,
   roundResult,
   timerValue = 0,
-  onUnregister = () => {},
+  onUnregister = () => { },
   isTestMode = false,
+  isConnected = false,
   onEmulateClick,
   assignedColor,
   moleBoxId = null,
@@ -69,7 +82,6 @@ export function DeviceCard({
   onProbe,
   isProbing = false,
 }: DeviceCardProps) {
-
   const [flashType, setFlashType] = useState<"pressed" | "danger" | null>(null);
 
   useEffect(() => {
@@ -111,32 +123,34 @@ export function DeviceCard({
   const variant = box.isOffline
     ? "danger"
     : isMole
-    ? "warning"
-    : isWinner
-    ? "warning"
-    : isSuccess
-    ? "success"
-    : isFailed || isLocked
-    ? "danger"
-    : "default";
+      ? "warning"
+      : isWinner
+        ? "warning"
+        : isSuccess
+          ? "success"
+          : isFailed || isLocked
+            ? "danger"
+            : "default";
 
   const flashClass = isProbing
     ? "ring-2 ring-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.5)] border-amber-400/80 bg-amber-500/10 animate-pulse"
     : isMole
-    ? "ring-2 ring-orange-500 shadow-[0_0_25px_rgba(249,115,22,0.6)] border-orange-500/80 bg-orange-500/10"
-    : flashType === "pressed"
-    ? "ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
-    : flashType === "danger"
-    ? "ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]"
-    : "";
+      ? "ring-2 ring-orange-500 shadow-[0_0_25px_rgba(249,115,22,0.6)] border-orange-500/80 bg-orange-500/10"
+      : flashType === "pressed"
+        ? "ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
+        : flashType === "danger"
+          ? "ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]"
+          : "";
+
+  const canProbe = (isConnected || isTestMode) && Boolean(onProbe);
+  const showActions = canProbe || isTestMode || mode === OperatingMode.Simple;
 
   return (
     <GlassCard
       id={`box-card-${box.id}`}
       variant={variant}
-      className={`min-w-0 flex flex-col transition-all duration-300 ${
-        isBuzzToAssignTarget ? "ring-2 ring-amber-500/80 shadow-[0_0_20px_rgba(245,158,11,0.3)] animate-pulse" : ""
-      } ${flashClass}`}
+      className={`min-w-0 flex flex-col transition-all duration-300 ${isBuzzToAssignTarget ? "ring-2 ring-amber-500/80 shadow-[0_0_20px_rgba(245,158,11,0.3)] animate-pulse" : ""
+        } ${flashClass}`}
     >
       <DeviceCardHeader
         displayName={displayName}
@@ -183,17 +197,16 @@ export function DeviceCard({
       </GlassCardBody>
 
       {/* Action Buttons */}
-      {(isTestMode || mode === OperatingMode.Simple) && (
+      {showActions && (
         <div className="flex flex-col gap-2 pt-2">
-          {isTestMode && onProbe && (
+          {canProbe && onProbe && (
             <Button
               variant="ghost"
               onClick={() => onProbe(box.id)}
-              className={`w-full text-xs font-semibold rounded-xl border transition-all h-8 ${
-                isProbing
+              className={`w-full text-xs font-semibold rounded-xl border transition-all ${isProbing
                   ? "bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-[0_0_12px_rgba(245,158,11,0.3)] animate-pulse"
                   : "border-zinc-800/80 bg-zinc-900/40 hover:bg-zinc-800/60 text-zinc-300 hover:text-zinc-100"
-              }`}
+                }`}
             >
               <Radio className={`w-3.5 h-3.5 mr-1.5 ${isProbing ? "text-amber-400 animate-spin" : "text-zinc-400"}`} />
               {isProbing ? t("probingActive") : t("probeButton")}

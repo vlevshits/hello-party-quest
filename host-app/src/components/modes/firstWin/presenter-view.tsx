@@ -1,13 +1,14 @@
 import { Trophy, Timer, Target } from "lucide-react";
 import { ButtonBox, RoundStatus, ButtonAssignmentMode, Team, GameFormat, OperatingMode } from "../../../modes/types";
 import { getButtonDisplayLabel } from "../../../modes/config";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface FirstWinPresenterViewProps {
   roundStatus: RoundStatus;
   winnerId: number | null;
   boxes: ButtonBox[];
   timers: Record<number, number>;
-  t: (key: any) => string;
+  t: TranslateFn;
   assignmentMode?: ButtonAssignmentMode;
   boxAssignments?: Record<number, string>;
   sessionTeams?: Team[];
@@ -31,16 +32,16 @@ export function FirstWinPresenterView({
 
   const winnerName = winnerBox
     ? getButtonDisplayLabel({
-        box: winnerBox,
-        ordinal: winnerIndex + 1,
-        mode: OperatingMode.FirstWin,
-        gameFormat,
-        assignedTeam,
-        t,
-      })
+      box: winnerBox,
+      ordinal: winnerIndex + 1,
+      mode: OperatingMode.FirstWin,
+      gameFormat,
+      assignedTeam,
+      t,
+    })
     : winnerId !== null
-    ? `${t("buttonBoxPrefix")} ${winnerId}`
-    : "";
+      ? `${t("buttonBoxPrefix")} ${winnerId}`
+      : "";
   const winnerColor = assignedTeam?.color || winnerBox?.color || "#10b981";
   const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
 

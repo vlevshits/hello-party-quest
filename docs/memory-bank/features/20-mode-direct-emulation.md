@@ -23,7 +23,7 @@ Direct Emulation (`OperatingMode.Simple = 0`, UI: "Direct Emulation" / "Прям
 ## 3. Key Flows
 
 1. **Mode Entry & Always-Active Mount:**
-   - Switching `operatingMode` to `OperatingMode.Simple` in `host-app/src/hooks/useButtonBox.ts` sends `MODE:0` (`SET_MODE`) to the receiver hub and calls `reapplyStandbyColors()` (`SET_COLOR` + `SET_ANIM` from `quest_hub_selected_palette` / `quest_hub_selected_animation`).
+   - Switching to `OperatingMode.Simple` via `useButtonBox.handleModeChange` (`host-app/src/hooks/useButtonBox.ts`) updates React state (`setMode(newMode)`) and calls `reapplyStandbyColors()` (sending per-box `SET_COLOR:<id>:<r>,<g>,<b>:<anim>` from `quest_hub_selected_palette` and `quest_hub_selected_animation`); it does **not** send any `MODE:0` (`SET_MODE`) command to hardware.
    - `SimpleAdminControls` runs a mount `useEffect` calling `onRoundActiveChange(false)` (keeps top settings/navigation unlocked) and `onGameStateChange({ roundStatus: RoundStatus.Active })` for projector sync.
 2. **Press -> Macro -> Visual Flash:**
    - Hub emits `BOX:<id>:PRESSED` (or Test Mode calls `simulateBoxPress(boxId)`).
@@ -57,4 +57,4 @@ Direct Emulation (`OperatingMode.Simple = 0`, UI: "Direct Emulation" / "Прям
 - **Per-Press Sound Toggle:** Direct Emulation currently plays no Web Audio SFX on press; optional per-button soundboard triggers can hook into `useButtonBox` when `operatingMode === OperatingMode.Simple`.
 - **Persisted Hotkey Profiles:** Syncing `box.hotkey` presets into named profiles alongside `localStorage` settings would allow instant switching between presentation apps (Keynote, OBS, Kahoot).
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-11 (spec-writer memory notes sync)_

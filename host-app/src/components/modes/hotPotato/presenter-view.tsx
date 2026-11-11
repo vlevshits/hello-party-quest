@@ -1,13 +1,14 @@
 import { Trophy, Flame, CheckCircle2 } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { ButtonBox, RoundStatus, RoundResult, RoundResultType, BoxEventStatus } from "../../../modes/types";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface HotPotatoPresenterViewProps {
   roundStatus: RoundStatus;
   winnerId: number | null;
   hotBoxId: number | null;
-  roundResult?: "SUCCESS" | "FAILED" | null;
+  roundResult?: RoundResultType;
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function HotPotatoPresenterView({
@@ -18,22 +19,20 @@ export function HotPotatoPresenterView({
   t,
 }: HotPotatoPresenterViewProps) {
   if (roundStatus === RoundStatus.Finished) {
-    const isExploded = roundResult === "FAILED";
+    const isExploded = roundResult === RoundResult.Failed;
     const explodedBox = isExploded ? boxes.find((b) => b.id === hotBoxId) : null;
 
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">
         <div
-          className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${
-            !isExploded ? "bg-emerald-500 shadow-emerald-500/20" : "bg-orange-600 shadow-orange-600/30 animate-bounce"
-          }`}
+          className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${!isExploded ? "bg-emerald-500 shadow-emerald-500/20" : "bg-orange-600 shadow-orange-600/30 animate-bounce"
+            }`}
         >
           {!isExploded ? <Trophy className="w-16 h-16 text-zinc-950" /> : <Flame className="w-16 h-16 text-zinc-950" />}
         </div>
         <h1
-          className={`text-4xl md:text-6xl font-black tracking-wide uppercase ${
-            !isExploded ? "text-emerald-400" : "text-orange-500"
-          }`}
+          className={`text-4xl md:text-6xl font-black tracking-wide uppercase ${!isExploded ? "text-emerald-400" : "text-orange-500"
+            }`}
         >
           {!isExploded ? t("hotPotatoWin") : t("hotPotatoLose")}
         </h1>
@@ -68,7 +67,7 @@ export function HotPotatoPresenterView({
 
         <div className="flex flex-wrap justify-center gap-4 mt-8">
           {boxes.map((box) => {
-            const pressed = box.lastEvent === "PRESSED" || box.isLocked;
+            const pressed = box.lastEvent === BoxEventStatus.Pressed || box.isLocked;
             return (
               <div
                 key={box.id}

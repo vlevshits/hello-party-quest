@@ -68,10 +68,9 @@ stateDiagram-v2
 
 ## 7. Limitations & Edge Cases
 
-- **Hex-to-Name Fallback to Raw `#RRGGBB`:** `getColorName()` in both UI components only maps 9 pure RGB hexes (`#ff0000`, `#00ff00`, `#0000ff`, `#ffff00`, `#ff00ff`, `#00ffff`, `#ff8000`, `#8000ff`, `#ff0080`), whereas `COLOR_PALETTE_PRESETS` uses custom neon/contrast hexes (`#00f5ff`, `#ffe600`, `#0044ff`, etc.), rendering raw hex codes as the color title.
+- **Hex-to-Name Fallback to Raw `#RRGGBB`:** `getColorName()` in both UI components maps the standard 9 RGB hexes (`#ff0000`, `#00ff00`, `#0000ff`, `#ffff00`, `#ff00ff`, `#00ffff`, `#ff8000`, `#8000ff`, `#ff0080`), falling back to the `#RRGGBB` string alongside the visual color swatch for custom palette hues.
 - **Monochrome / `"off"` Palettes & Duplicate Colors:** Validation checks `payload.box_id === targetBoxId` rather than color equality; if a `MONO_*` or `"off"` (`#18181b`) palette is active (or `boxes.length > 8`), multiple boxes share the target color while only `targetBoxId` counts as a hit.
-- **Sub-Round `TeamTurnBanner` Race & Offline Targets:** Because sub-rounds enter `RoundStatus.Finished` during `autoNextDelay`, enabling `quest_hub_auto_advance_turns` with `autoNextDelay >= 3.0 s` triggers `TeamTurnBanner`'s `3 s` team switch mid-series. Offline boxes are also not filtered when sampling `targetBoxId`.
-- **Hardware Lock Red Override & Desktop Hotkeys ([TD-001](../../technical-debt.md), [TD-003](../../technical-debt.md)):** `LOCK_ALL` turns all physical boxes solid red `(255,0,0)` between sub-rounds (`TD-001`), and desktop presses emit `enigo` keystrokes (`TD-003`).
+- **Between-Round Hard Red Lock:** `LOCK_ALL` turns physical boxes solid red `(255,0,0)` during `autoNextDelay` (`0.5–5.0 s`) before `proceedToNextRound()` assigns the next shuffled palette colors and calls `UNLOCK_ALL`.
 
 ## 8. Acceptance Checklist
 

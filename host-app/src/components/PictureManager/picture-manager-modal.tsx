@@ -8,8 +8,9 @@ import {
   Upload,
   Edit3,
   Check,
+  AlertCircle,
   FolderHeart,
-  ChevronDown
+  ChevronDown,
 } from "lucide-react";
 import {
   Dialog,
@@ -22,8 +23,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { PictureSet, PictureItem } from "../../modes/types";
+import { PictureSet, PictureItem, MovieCategory } from "../../modes/types";
 import { optimizeImageFile, optimizeImageFiles } from "../../lib/imageOptimizer";
+import { Language, TranslateFn } from "../../hooks/useI18n";
 
 export interface PictureManagerModalProps {
   isOpen: boolean;
@@ -42,8 +44,8 @@ export interface PictureManagerModalProps {
   onRemovePicture: (setId: string, pictureId: string) => void;
   onExportJson: () => void;
   onImportJson: (jsonString: string) => boolean;
-  t: (key: any) => string;
-  language: "en" | "ru";
+  t: TranslateFn;
+  language: Language;
 }
 
 export function PictureManagerModal({
@@ -59,13 +61,14 @@ export function PictureManagerModal({
   onRemovePicture,
   onExportJson,
   onImportJson,
-  t
+  t,
 }: PictureManagerModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addImageFileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<string>("pictures");
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>("all");
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>(MovieCategory.All);
+  const [feedback, setFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
 
   // Picture editing & adding state
   const [editingPicture, setEditingPicture] = useState<{ setId: string; picture: PictureItem } | null>(null);
@@ -81,6 +84,11 @@ export function PictureManagerModal({
   const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
   const [categoryName, setCategoryName] = useState("");
 
+  const showFeedback = (text: string, isError = false) => {
+    setFeedback({ text, isError });
+    setTimeout(() => setFeedback(null), 3500);
+  };
+
   const totalPicturesCount = sets.reduce((acc, s) => acc + s.items.length, 0);
 
   const allPicturesWithSet = sets.flatMap((s) =>
@@ -88,7 +96,7 @@ export function PictureManagerModal({
   );
 
   const displayedPictures =
-    selectedCategoryFilter === "all"
+    selectedCategoryFilter === MovieCategory.All
       ? allPicturesWithSet
       : allPicturesWithSet.filter((p) => p.parentSetId === selectedCategoryFilter);
 
@@ -212,10 +220,13 @@ export function PictureManagerModal({
       if (content) {
         const success = onImportJson(content);
         if (success) {
-          alert(t("importPicturesSuccess"));
+          showFeedback(t("importPicturesSuccess"), false);
         } else {
-          alert(t("importPicturesFailed"));
+          showFeedback(t("importPicturesFailed"), true);
         }
+      }
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
       }
     };
     reader.readAsText(file);
@@ -245,7 +256,7 @@ export function PictureManagerModal({
 
         {/* Modal Header */}
         <DialogHeader className="pb-3 border-b border-border/60">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
                 <ImageIcon className="w-5 h-5" />
@@ -254,16 +265,33 @@ export function PictureManagerModal({
                 <DialogTitle className="text-base font-bold text-zinc-100 flex items-center gap-2">
                   {t("manageSets")}
                   <Badge variant="outline" className="text-[10px] border-cyan-500/30 text-cyan-400">
-                    {totalPicturesCount} items
+                    {totalPicturesCount} {t("itemsCountSuffix")}
                   </Badge>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  {t("pictureSetsDescription") || "Organize picture collections and categories for Guess Picture mode"}
+                  {t("pictureSetsDescription")}
                 </DialogDescription>
               </div>
             </div>
 
             <div className="flex items-center gap-2 pr-6">
+              {feedback && (
+                <Badge
+                  variant="outline"
+                  className={`text-xs animate-in fade-in ${feedback.isError
+                      ? "bg-red-500/10 text-red-400 border-red-500/30"
+                      : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                    }`}
+                >
+                  {feedback.isError ? (
+                    <AlertCircle className="w-3 h-3 mr-1" />
+                  ) : (
+                    <Check className="w-3 h-3 mr-1" />
+                  )}
+                  {feedback.text}
+                </Badge>
+              )}
+
               <Button
                 variant="outline"
                 size="sm"
@@ -304,15 +332,15 @@ export function PictureManagerModal({
           }}
           className="flex-1 flex flex-col overflow-hidden pt-2"
         >
-          <TabsList className="self-start mb-3">
-            <TabsTrigger value="pictures" className="gap-1.5 text-xs">
+          <TabsList className="self-start mb-3 h-auto p-1">
+            <TabsTrigger value="pictures" className="min-h-11 gap-1.5 text-xs">
               <ImageIcon className="w-3.5 h-3.5" />
               <span>{t("picturesTab")}</span>
               <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
                 {totalPicturesCount}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="categories" className="gap-1.5 text-xs">
+            <TabsTrigger value="categories" className="min-h-11 gap-1.5 text-xs">
               <FolderHeart className="w-3.5 h-3.5" />
               <span>{t("categoriesTab")}</span>
               <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
@@ -333,9 +361,9 @@ export function PictureManagerModal({
                   <select
                     value={selectedCategoryFilter}
                     onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                    className="w-full h-9 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all cursor-pointer"
+                    className="w-full min-h-11 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all cursor-pointer"
                   >
-                    <option value="all">{t("allCategories")}</option>
+                    <option value={MovieCategory.All}>{t("allCategories")}</option>
                     {sets.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} ({s.items.length})
@@ -352,7 +380,7 @@ export function PictureManagerModal({
                   variant="secondary"
                   onClick={() => {
                     setIsAddPictureOpen(true);
-                    if (selectedCategoryFilter !== "all") {
+                    if (selectedCategoryFilter !== MovieCategory.All) {
                       setTargetSetId(selectedCategoryFilter);
                     }
                   }}
@@ -386,6 +414,7 @@ export function PictureManagerModal({
                       placeholder={t("pictureTitlePlaceholder")}
                       value={pictureTitle}
                       onChange={(e) => setPictureTitle(e.target.value)}
+                      className="min-h-11"
                     />
                   </div>
 
@@ -397,7 +426,7 @@ export function PictureManagerModal({
                       <select
                         value={targetSetId}
                         onChange={(e) => setTargetSetId(e.target.value)}
-                        className="w-full h-9 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all cursor-pointer"
+                        className="w-full min-h-11 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all cursor-pointer"
                       >
                         {sets.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -440,7 +469,7 @@ export function PictureManagerModal({
                     <div className="w-12 h-12 rounded-lg overflow-hidden border border-border bg-zinc-950 shrink-0">
                       <img
                         src={uploadedPreviewUrl}
-                        alt="preview"
+                        alt={pictureTitle || t("pictureLabel")}
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -487,29 +516,29 @@ export function PictureManagerModal({
                     <div className="relative aspect-square rounded-xl overflow-hidden bg-zinc-950 border border-border/60">
                       <img
                         src={pic.imageUrl}
-                        alt={pic.title || "image"}
+                        alt={pic.title || t("pictureLabel")}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
+                      <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-opacity">
                         <Button
                           type="button"
                           variant="secondary"
                           size="icon"
                           onClick={() => handleEditPictureClick(pic.parentSetId, pic)}
-                          className="h-7 w-7 rounded-lg"
+                          className="rounded-xl bg-zinc-950/85 hover:bg-zinc-900 border border-zinc-700/80 shadow-md"
                           title={t("editPicture")}
                         >
-                          <Edit3 className="w-3.5 h-3.5 text-cyan-400" />
+                          <Edit3 className="w-4 h-4 text-cyan-400" />
                         </Button>
                         <Button
                           type="button"
                           variant="destructive"
                           size="icon"
                           onClick={() => onRemovePicture(pic.parentSetId, pic.id)}
-                          className="h-7 w-7 rounded-lg"
+                          className="rounded-xl bg-zinc-950/85 hover:bg-red-950 border border-red-500/40 shadow-md"
                           title={t("deletePicture")}
                         >
-                          <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                          <Trash2 className="w-4 h-4 text-red-400" />
                         </Button>
                       </div>
                     </div>
@@ -569,7 +598,7 @@ export function PictureManagerModal({
                     placeholder={t("categoryNamePlaceholder")}
                     value={categoryName}
                     onChange={(e) => setCategoryName(e.target.value)}
-                    className="flex-1"
+                    className="flex-1 min-h-11"
                   />
                   <Button
                     type="submit"
@@ -594,11 +623,10 @@ export function PictureManagerModal({
               {sets.map((set) => (
                 <div
                   key={set.id}
-                  className={`p-3.5 bg-card/40 border rounded-2xl flex items-center justify-between transition-all backdrop-blur-sm ${
-                    editingCategoryId === set.id
+                  className={`p-3.5 bg-card/40 border rounded-2xl flex items-center justify-between transition-all backdrop-blur-sm ${editingCategoryId === set.id
                       ? "border-cyan-500/60 bg-cyan-500/5"
                       : "border-border/60 hover:border-border"
-                  }`}
+                    }`}
                 >
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
@@ -615,7 +643,7 @@ export function PictureManagerModal({
                       variant="ghost"
                       size="icon"
                       onClick={() => handleEditCategoryClick(set)}
-                      className="h-8 w-8 rounded-xl"
+                      className="rounded-xl"
                       title={t("editCategory")}
                     >
                       <Edit3 className="w-4 h-4 text-muted-foreground hover:text-cyan-400" />
@@ -625,7 +653,7 @@ export function PictureManagerModal({
                         variant="ghost"
                         size="icon"
                         onClick={() => onDeleteSet(set.id)}
-                        className="h-8 w-8 rounded-xl hover:bg-destructive/10"
+                        className="rounded-xl hover:bg-destructive/10"
                         title={t("deleteCategory")}
                       >
                         <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />

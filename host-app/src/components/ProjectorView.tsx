@@ -1,5 +1,19 @@
 import { Radio, Pause } from "lucide-react";
-import { ButtonBox, OperatingMode, RoundStatus, ButtonAssignmentMode, GameFormat, Team, StageLeaderboardEntry, ScoringMode } from "../modes/types";
+import {
+  ButtonBox,
+  OperatingMode,
+  RoundStatus,
+  ButtonAssignmentMode,
+  GameFormat,
+  Team,
+  StageLeaderboardEntry,
+  ScoringMode,
+  RoundResultType,
+  SimonPhase,
+  FastestFingerPhase,
+  GameStateSync,
+} from "../modes/types";
+import { Language, TranslateFn } from "../hooks/useI18n";
 import { ProjectorHeader } from "./ProjectorView/projector-header";
 import { PresenterView as ProjectorSimpleView } from "./modes/simple/presenter-view";
 import { PresenterView as ProjectorFirstWinView } from "./modes/firstWin/presenter-view";
@@ -12,13 +26,12 @@ import { PresenterView as ProjectorWhackMoleView } from "./modes/whackMole/prese
 import { PresenterView as ProjectorEliminationView } from "./modes/elimination/presenter-view";
 import { PresenterView as ProjectorGuessMovieView } from "./modes/guessMovie/presenter-view";
 import { PresenterView as ProjectorGuessPictureView } from "./modes/guessPicture/presenter-view";
-import { GameStateSync } from "../modes/types";
 
 interface ProjectorViewProps {
   mode: OperatingMode;
   boxes: ButtonBox[];
-  language: "en" | "ru";
-  t: (key: any) => string;
+  language: Language;
+  t: TranslateFn;
   isConnected: boolean;
   projectorZoom?: number;
   projectorTitle?: string;
@@ -32,13 +45,13 @@ interface ProjectorViewProps {
   timers?: Record<number, number>;
   targetBoxId?: number | null;
   boxColors?: Record<number, string>;
-  roundResult?: "SUCCESS" | "FAILED" | null;
+  roundResult?: RoundResultType;
   simonSequence?: number[];
   simonCurrentStep?: number;
-  simonPhase?: "idle" | "playback" | "player";
+  simonPhase?: SimonPhase | `${SimonPhase}`;
   simonRound?: number;
   hotBoxId?: number | null;
-  ffPhase?: "idle" | "waiting" | "active" | "finished";
+  ffPhase?: FastestFingerPhase | `${FastestFingerPhase}`;
   ffDisqualified?: number[];
   ffReactionMs?: number | null;
   moleBoxId?: number | null;
@@ -77,8 +90,7 @@ export function ProjectorView(props: ProjectorViewProps) {
     language,
     t,
     isConnected,
-    projectorZoom = 1,
-    projectorTitle = "QUEST SPECTATOR",
+    projectorTitle,
     projectorBgImage = null,
     projectorShowHeader = true,
     projectorShowFooter = true,
@@ -90,10 +102,10 @@ export function ProjectorView(props: ProjectorViewProps) {
     roundResult = null,
     simonSequence = [],
     simonCurrentStep = 0,
-    simonPhase = "idle",
+    simonPhase = SimonPhase.Idle,
     simonRound = 0,
     hotBoxId = null,
-    ffPhase = "idle",
+    ffPhase = FastestFingerPhase.Idle,
     ffDisqualified = [],
     ffReactionMs = null,
     ffCurrentRound = 0,
@@ -125,7 +137,7 @@ export function ProjectorView(props: ProjectorViewProps) {
   } = props;
 
 
-  const activeTeam = sessionTeams.find((t) => t.id === activeTeamTurnId) || null;
+  const activeTeam = sessionTeams.find((team) => team.id === activeTeamTurnId) || null;
 
   return (
     <div
@@ -138,7 +150,7 @@ export function ProjectorView(props: ProjectorViewProps) {
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
-      className="min-h-screen w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between relative overflow-hidden select-none"
+      className="min-h-[100dvh] h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between relative overflow-hidden select-none"
     >
       {/* MASTER PAUSE OVERLAY */}
       {isMasterPaused && (
@@ -149,7 +161,7 @@ export function ProjectorView(props: ProjectorViewProps) {
             </div>
             <div>
               <h2 className="text-4xl font-black tracking-wider text-zinc-100 uppercase font-sans">
-                {t("gamePausedTitle")}
+                {t("gamePaused")}
               </h2>
               <p className="text-base font-sans text-zinc-400 mt-2 max-w-md">
                 {t("gamePausedDesc")}
@@ -181,10 +193,7 @@ export function ProjectorView(props: ProjectorViewProps) {
       )}
 
       {/* Main Content Area */}
-      <main
-        className="projector-canvas flex-1 flex flex-col justify-center items-center relative z-10 py-6 w-full"
-        style={{ ["--projector-scale" as any]: projectorZoom || 1 }}
-      >
+      <main className="projector-canvas flex-1 min-h-0 flex flex-col justify-center items-center relative z-10 py-6 w-full">
         {mode === OperatingMode.GuessMovie ? (
           <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} language={language} t={t} />
         ) : mode === OperatingMode.GuessPicture ? (

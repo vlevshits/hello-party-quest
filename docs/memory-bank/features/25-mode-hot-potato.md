@@ -31,8 +31,8 @@ Hot Potato (`OperatingMode.HotPotato = 5`, UI: "Hot Potato" / "Горячая к
    - **Safe Hit (`payload.box_id !== hotBoxId`):** ignores duplicate presses already in `pressedSafeRef`, adds `box_id` to `pressedSafeBoxIds`, and sends `serialReceiver.lockBox(box_id)` (`LOCK:<id>`).
    - **All Safe Boxes Cleared:** checks whether `allSafeIds.length > 0 && allSafeIds.every(id => pressedSafeRef.has(id))` (where `allSafeIds` = every box in `boxesRef.current` except `hotBoxId`). If true, plays `SoundEffectType.RoundWin`, sets `roundResult = RoundResult.Success` and `roundStatus = RoundStatus.Finished`, and sends `LOCK_ALL`; otherwise plays `SoundEffectType.Buzzer`.
 3. **Projector Display & Reset:**
-   - During `Active`, `HotPotatoPresenterView` hides `hotBoxId`, displaying a pulsing `Flame` icon and safe-press progress (`pressedSafeBoxIds.length / Math.max(0, boxes.length - 1)`).
-   - On `Finished` + `Failed`, `HotPotatoPresenterView` reveals the victim using `getButtonDisplayLabel` (`"{Player} exploded!"`); on `Success`, shows a green `ShieldCheck` banner (`hotPotatoSafeClear`).
+   - During `RoundStatus.Active`, `HotPotatoPresenterView` (`host-app/src/components/modes/hotPotato/presenter-view.tsx`) hides `hotBoxId`, rendering a pulsing `Flame` header and per-box status pills (`{box.name}: {pressed ? t("projectorSafe") : t("projectorWaitingLabel")}`, where `pressed = box.lastEvent === "PRESSED" || box.isLocked`) rather than a numeric safe-count fraction.
+   - On `RoundStatus.Finished`, `HotPotatoPresenterView` checks `roundResult === "FAILED"`: when exploded, it renders `{explodedBox.name || \`Box #${explodedBox.id}\`} {t("explodedSuffix")}` directly (without calling `getButtonDisplayLabel`); otherwise it renders `Trophy` + `t("hotPotatoWin")`.
    - `resetRound()` clears `hotBoxId`, `roundResult`, and `pressedSafeBoxIds`, sends `UNLOCK_ALL`, and returns to `RoundStatus.Idle`.
 
 ## 4. Invariants & Business Rules
@@ -55,4 +55,4 @@ Hot Potato (`OperatingMode.HotPotato = 5`, UI: "Hot Potato" / "Горячая к
 
 - **Spoiler Toggle & Offline Filtering:** Mask `hotBoxId` behind a tap-to-reveal badge in `HotPotatoAdminControls` (localized via `useI18n.ts`), filter `!b.isOffline` when sampling `hotBoxId` and `allSafeIds`, and flash the exploded box Red (`RGB(255,0,0)`) on failure.
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-11 (spec-writer memory notes sync)_

@@ -18,9 +18,9 @@
 - **Spawn, Hit & Escape Loop (`RoundStatus`):**
   1. **Session Start (`Idle` → `Active`):** `startWhackMole()` zeroes `moleScore` and `moleMisses`, sets `moleTimeRemaining = moleTimeLimit`, turns every box dark (`SET_COLOR:<id>:0,0,0` + `UNLOCK:<id>`), starts a `1000 ms` session countdown (when `moleTimeLimit > 0`), and calls `scheduleNextMole()`.
   2. **Inter-Mole Delay:** `scheduleNextMole()` waits a randomized `500 + Math.random() * 4500` ms (`0.5s–5.0s`) before calling `spawnMole()`.
-  3. **Mole Spawn:** `spawnMole()` picks a uniform random unlocked box (`!b.isLocked`), sets `moleBoxId`, lights it orange (`RGB(255, 100, 0)`), and starts an escape timeout of `moleInterval * 1000` ms.
-  4. **Valid Whack (`payload.box_id === moleBoxId`):** Cancels the escape timeout, increments `moleScore` by `+1`, clears `moleBoxId`, plays `SoundEffectType.Correct`, and flashes `RGB(0, 255, 0)` for `300 ms` before restoring `RGB(0, 0, 0)`. If `nextScore >= moleScoreLimit`, timers clear, `SoundEffectType.RoundWin` plays, and the round ends with `RoundStatus.Finished` + `RoundResult.Success`; otherwise `scheduleNextMole()` queues the next mole.
-  5. **Mole Escape:** If unhit after `moleInterval` seconds, `moleMisses` increments by `+1`, the box turns dark (`RGB(0, 0, 0)`), and `scheduleNextMole()` runs.
+  3. **Mole Spawn:** `spawnMole()` picks a uniform random online unlocked box (`!b.isLocked && !b.isOffline`), sets `moleBoxId`, lights it orange (`RGB(255, 100, 0)`), and starts an escape timeout of `moleInterval * 1000` ms.
+  4. **Valid Whack (`payload.box_id === moleBoxId`):** Cancels the escape timeout, increments `moleScore` (`moleScoreRef`) synchronously by `+1`, clears `moleBoxId`, plays `SoundEffectType.Correct`, and flashes `RGB(0, 255, 0)` for `300 ms` (`flashTimerRef`) before restoring `RGB(0, 0, 0)`. If `nextScore >= moleScoreLimit`, timers clear immediately, `SoundEffectType.RoundWin` plays, and the round ends with `RoundStatus.Finished` + `RoundResult.Success`; otherwise `scheduleNextMole()` queues the next mole.
+  5. **Mole Escape & Session Expiry:** If unhit after `moleInterval` seconds, `moleMisses` increments by `+1`, the box turns dark (`RGB(0, 0, 0)`), and `scheduleNextMole()` runs. Toggling Master Pause freezes the countdown and clears any active mole timeout cleanly until resumed.
   6. **Dark Button Presses:** Pressing any box other than `moleBoxId` is ignored with zero score deduction or miss penalty.
 
 ## 4. Configuration & Persistence
@@ -70,9 +70,7 @@ Defined in `host-app/src/hooks/useI18n.ts` under the `modeWhackMole*` and `mole*
 
 ## 7. Limitations & Edge Cases
 
-- **React 19 Batched `reachedLimit` Updater (`TD-010`):** `reachedLimit` is mutated inside a `setMoleScore` updater callback; under React 19 automatic batching, the outer handler reads `reachedLimit === false` before the updater runs, preventing immediate round termination at `moleScoreLimit`.
-- **Offline Box Selection & Expiry Cleanup:** `spawnMole()` filters `!b.isLocked` without excluding `b.isOffline`, and session timeout expiry (`prev <= 1`) clears `moleBoxId` without sending `RGB(0, 0, 0)` to an illuminated mole or storing the `300 ms` hit-flash timeout in a ref.
-- **Unconstrained Parameter Ratios:** Setting a short `moleTimeLimit` (e.g., `5 s`) with a high `moleScoreLimit` can make victory unreachable due to the `0.5s–5.0s` spawn delay.
+- **Unconstrained Parameter Ratios:** Setting a very short `moleTimeLimit` (e.g., `5 s`) alongside a high `moleScoreLimit` can make victory unreachable within the session window due to the `0.5s–5.0s` random spawn delay.
 
 ## 8. Acceptance Checklist
 

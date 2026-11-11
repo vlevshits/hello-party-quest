@@ -6,100 +6,39 @@ import {
   PictureItem,
   PictureSet,
   GuessPictureGameState,
+  GuessPictureSyncState,
   Team,
-  ButtonBox
+  ButtonBox,
+  BoxEventStatus,
+  MovieCategory,
 } from "../types";
 import { SoundEffectType } from "../../types/enums";
+import { DEFAULT_BOX_COLOR_HEX } from "../config";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
-import { loadPictureSets } from "../../services/pictureStorage";
+import { loadPictureSets, savePictureSets } from "../../services/pictureStorage";
+import { validateImportedPictureSets } from "../../lib/jsonValidators";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
+import {
+  syncHardwareForGuessingTeams,
+  syncHardwareOnTeamBuzz,
+  syncHardwareResetQuiz,
+} from "../../lib/quizHardwareSync";
+import { buildDefaultPictureSets, DEFAULT_PICTURE_SETS } from "./defaults";
+import { usePictureCatalogActions } from "./usePictureCatalogActions";
 
-// Helper to construct SVG data URIs for high quality demo image placeholders
-function createSvgDataUri(bgGradient: string, iconEmoji: string) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
-    <defs>
-      <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        ${bgGradient}
-      </linearGradient>
-      <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.25"/>
-        <stop offset="100%" stop-color="#000000" stop-opacity="0.6"/>
-      </radialGradient>
-    </defs>
-    <rect width="1200" height="800" fill="url(#bg)"/>
-    <rect width="1200" height="800" fill="url(#glow)"/>
-    <circle cx="600" cy="400" r="180" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.2)" stroke-width="4"/>
-    <text x="600" y="430" font-family="system-ui, sans-serif" font-size="140" text-anchor="middle" dominant-baseline="middle">${iconEmoji}</text>
-  </svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-export const DEFAULT_PICTURE_SETS: PictureSet[] = [
-  {
-    id: "set-movies",
-    name: "Скриншоты из фильмов",
-    items: [
-      {
-        id: "pic-movie-1",
-        setId: "set-movies",
-        title: "Космическая Одиссея",
-        imageUrl: createSvgDataUri('<stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#0284c7"/>', "🎬"),
-        zoomPoint: { x: 50, y: 45 }
-      },
-      {
-        id: "pic-movie-2",
-        setId: "set-movies",
-        title: "Киберпанк Город",
-        imageUrl: createSvgDataUri('<stop offset="0%" stop-color="#4c1d95"/><stop offset="100%" stop-color="#db2777"/>', "🌃"),
-        zoomPoint: { x: 50, y: 50 }
-      },
-      {
-        id: "pic-movie-3",
-        setId: "set-movies",
-        title: "Затерянный Замок",
-        imageUrl: createSvgDataUri('<stop offset="0%" stop-color="#064e3b"/><stop offset="100%" stop-color="#10b981"/>', "🏰"),
-        zoomPoint: { x: 50, y: 50 }
-      }
-    ]
-  },
-  {
-    id: "set-bday",
-    name: "Фотографии именинника",
-    items: [
-      {
-        id: "pic-bday-1",
-        setId: "set-bday",
-        title: "Праздничный Торт",
-        imageUrl: createSvgDataUri('<stop offset="0%" stop-color="#78350f"/><stop offset="100%" stop-color="#f59e0b"/>', "🎂"),
-        zoomPoint: { x: 50, y: 50 }
-      },
-      {
-        id: "pic-bday-2",
-        setId: "set-bday",
-        title: "Вечеринка с друзьями",
-        imageUrl: createSvgDataUri('<stop offset="0%" stop-color="#831843"/><stop offset="100%" stop-color="#f43f5e"/>', "🎉"),
-        zoomPoint: { x: 50, y: 50 }
-      },
-      {
-        id: "pic-bday-3",
-        setId: "set-bday",
-        title: "Детские воспоминания",
-        imageUrl: createSvgDataUri('<stop offset="0%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="#6366f1"/>', "🎈"),
-        zoomPoint: { x: 50, y: 50 }
-      }
-    ]
-  }
-];
+export { DEFAULT_PICTURE_SETS };
 
 export interface GuessPictureModeOptions {
   boxes?: ButtonBox[];
   teamManager?: TeamManagerHook;
+  isMasterPaused?: boolean;
 }
 
 export interface GuessPictureModeState {
   mode: OperatingMode.GuessPicture;
   gameState: GuessPictureGameState;
+  syncState: GuessPictureSyncState;
   currentPicture: PictureItem | null;
   currentSet: PictureSet | null;
   stagePoints: number;
@@ -116,52 +55,85 @@ export interface GuessPictureModeState {
   setRevealMode: (mode: PictureRevealMode) => void;
   setPrimarySetId: (setId: string) => void;
   setSecondarySetId: (setId: string) => void;
-  setActiveSetId: (setId: string | 'all') => void;
+  setActiveSetId: (setId: string | MovieCategory.All | "all") => void;
   setTotalRounds: (rounds: number) => void;
   addPictureSet: (name: string) => PictureSet;
   updatePictureSet: (setId: string, name: string) => void;
   deletePictureSet: (setId: string) => void;
   addPictureToSet: (setId: string, imageUrl: string, title?: string) => void;
   addPicturesToSet: (setId: string, items: Array<{ imageUrl: string; title?: string }>) => void;
-  updatePictureInSet: (setId: string, pictureId: string, updates: { title?: string; setId?: string; zoomPoint?: { x: number; y: number } }) => void;
+  updatePictureInSet: (
+    setId: string,
+    pictureId: string,
+    updates: { title?: string; setId?: string; zoomPoint?: { x: number; y: number } }
+  ) => void;
   removePictureFromSet: (setId: string, pictureId: string) => void;
-  exportSetsToJson: () => void;
+  exportSetsToJson: () => Promise<void>;
   importSetsFromJson: (jsonString: string) => boolean;
   setRandomizeOrder: (random: boolean) => void;
   startPictureSession: () => void;
 }
 
-export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureModeOptions = {}): GuessPictureModeState {
-  // Picture Sets State with IndexedDB & LocalStorage fallback
+export function useGuessPictureMode({
+  boxes = [],
+  teamManager,
+  isMasterPaused = false,
+}: GuessPictureModeOptions = {}): GuessPictureModeState {
   const [sets, setSetsState] = useState<PictureSet[]>(() => {
     try {
       const saved = localStorage.getItem("quest_hub_guess_picture_sets_v1");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        const validated = validateImportedPictureSets(parsed);
+        if (validated && validated.length > 0) return validated;
       }
     } catch (e) {
       console.error("Failed to parse saved picture sets from localStorage:", e);
     }
-    return DEFAULT_PICTURE_SETS;
+    return buildDefaultPictureSets();
   });
 
-  // Load latest picture sets from IndexedDB on mount
+  const isHydratedRef = useRef<boolean>(false);
+
+  // Hydrate latest picture sets from IndexedDB on mount (`FE-01`)
   useEffect(() => {
     let isMounted = true;
-    loadPictureSets(DEFAULT_PICTURE_SETS).then((loaded) => {
-      if (isMounted && loaded && loaded.length > 0) {
-        setSetsState(loaded);
-      }
-    });
+    loadPictureSets(buildDefaultPictureSets())
+      .then((loaded) => {
+        if (!isMounted) return;
+        const validated = validateImportedPictureSets(loaded);
+        if (validated && validated.length > 0) {
+          setSetsState(validated);
+        }
+        isHydratedRef.current = true;
+      })
+      .catch((err) => {
+        console.error("Failed to hydrate picture sets:", err);
+        if (isMounted) {
+          isHydratedRef.current = true;
+        }
+      });
     return () => {
       isMounted = false;
     };
   }, []);
 
-  const [primarySetId, setPrimarySetIdState] = useState<string>(() => DEFAULT_PICTURE_SETS[1]?.id || DEFAULT_PICTURE_SETS[0]?.id || "set-bday");
-  const [secondarySetId, setSecondarySetIdState] = useState<string>(() => DEFAULT_PICTURE_SETS[0]?.id || "set-movies");
-  const [activeSetId, setActiveSetIdState] = useState<string | 'all'>('all');
+  // Debounced (250 ms) persistence of `sets` back to IndexedDB after hydration (`FE-01`)
+  useEffect(() => {
+    if (!isHydratedRef.current) return;
+    const timer = setTimeout(() => {
+      savePictureSets(sets).catch(console.error);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [sets]);
+
+  const [primarySetId, setPrimarySetIdState] = useState<string>(
+    () => DEFAULT_PICTURE_SETS[1]?.id || DEFAULT_PICTURE_SETS[0]?.id || "set-bday"
+  );
+  const [secondarySetId, setSecondarySetIdState] = useState<string>(
+    () => DEFAULT_PICTURE_SETS[0]?.id || "set-movies"
+  );
+  const [activeSetId, setActiveSetIdState] = useState<string | MovieCategory.All | "all">(MovieCategory.All);
   const [revealMode, setRevealModeState] = useState<PictureRevealMode>(PictureRevealMode.Zoom);
   const [randomizeOrder, setRandomizeOrderState] = useState<boolean>(true);
   const [totalRounds, setTotalRoundsState] = useState<number>(10);
@@ -172,11 +144,15 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
   const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
   const [lastLockedOutTeamId, setLastLockedOutTeamId] = useState<string | null>(null);
   const [elapsedTimeMs, setElapsedTimeMs] = useState<number>(0);
+  const [stageStartedAt, setStageStartedAt] = useState<number | null>(null);
+  const [pausedElapsedMs, setPausedElapsedMs] = useState<number>(0);
   const [teams, setTeams] = useState<Record<string, Team>>({});
 
-  const startTimeRef = useRef<number | null>(null);
-  const statusRef = useRef(status);
-  const teamsRef = useRef(teams);
+  const elapsedMsRef = useRef<number>(0);
+  const statusRef = useRef<GuessPictureStatus>(status);
+  const teamsRef = useRef<Record<string, Team>>(teams);
+  const boxesRef = useRef<ButtonBox[]>(boxes);
+  const isMasterPausedRef = useRef<boolean>(isMasterPaused);
 
   useEffect(() => {
     statusRef.current = status;
@@ -186,54 +162,68 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
     teamsRef.current = teams;
   }, [teams]);
 
-  // Active items derived from selected primary and secondary sets
+  useEffect(() => {
+    boxesRef.current = boxes;
+  }, [boxes]);
+
+  useEffect(() => {
+    isMasterPausedRef.current = isMasterPaused;
+  }, [isMasterPaused]);
+
   const [activeItems, setActiveItems] = useState<PictureItem[]>([]);
 
-  const rebuildActiveItems = useCallback((pId: string, sId: string, isRandom: boolean, roundsLimit: number, allSets: PictureSet[]) => {
-    const set1 = allSets.find(s => s.id === pId);
-    const set2 = allSets.find(s => s.id === sId);
+  const rebuildActiveItems = useCallback(
+    (pId: string, sId: string, isRandom: boolean, roundsLimit: number, allSets: PictureSet[]) => {
+      const set1 = allSets.find((s) => s.id === pId);
+      const set2 = allSets.find((s) => s.id === sId);
 
-    let items: PictureItem[] = [];
-    if (pId === sId) {
-      items = set1 ? [...set1.items] : allSets.flatMap(s => s.items);
-    } else {
-      const items1 = set1 ? set1.items : [];
-      const items2 = set2 ? set2.items : [];
-      items = [...items1, ...items2];
-    }
-
-    if (isRandom) {
-      // Fisher-Yates shuffle
-      items = [...items];
-      for (let i = items.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [items[i], items[j]] = [items[j], items[i]];
+      let items: PictureItem[] = [];
+      if (pId === sId) {
+        items = set1 ? [...set1.items] : allSets.flatMap((s) => s.items);
+      } else {
+        const items1 = set1 ? set1.items : [];
+        const items2 = set2 ? set2.items : [];
+        items = [...items1, ...items2];
       }
-    }
 
-    const count = Math.min(items.length, Math.max(1, roundsLimit));
-    const sessionItems = items.slice(0, count);
+      if (items.length === 0) {
+        items = allSets.flatMap((s) => s.items);
+      }
 
-    setActiveItems(sessionItems);
-    setCurrentItemIndex(0);
-  }, []);
+      if (isRandom) {
+        items = [...items];
+        for (let i = items.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+      }
 
+      const count = Math.min(items.length, Math.max(1, roundsLimit));
+      const sessionItems = items.slice(0, count);
+
+      setActiveItems(sessionItems);
+      setCurrentItemIndex(0);
+    },
+    []
+  );
+
+  // Keep primarySetId / secondarySetId aligned when sets change (e.g., after import or deletion)
   useEffect(() => {
-    rebuildActiveItems(primarySetId, secondarySetId, randomizeOrder, totalRounds, sets);
+    if (sets.length === 0) return;
+    if (!sets.some((s) => s.id === primarySetId)) {
+      setPrimarySetIdState(sets[0].id);
+    }
+    if (!sets.some((s) => s.id === secondarySetId)) {
+      setSecondarySetIdState((sets[1] || sets[0]).id);
+    }
+  }, [sets, primarySetId, secondarySetId]);
+
+  // Single authoritative session item builder while Idle (`FE-01` — duplicate overwriting effect deleted)
+  useEffect(() => {
+    if (statusRef.current === GuessPictureStatus.Idle) {
+      rebuildActiveItems(primarySetId, secondarySetId, randomizeOrder, totalRounds, sets);
+    }
   }, [primarySetId, secondarySetId, randomizeOrder, totalRounds, sets, rebuildActiveItems]);
-
-  // Update active items when sets or activeSetId changes
-  useEffect(() => {
-    let items: PictureItem[] = [];
-    if (activeSetId === 'all') {
-      items = sets.flatMap(s => s.items);
-    } else {
-      const targetSet = sets.find(s => s.id === activeSetId);
-      items = targetSet ? targetSet.items : [];
-    }
-    setActiveItems(items);
-    setCurrentItemIndex(0);
-  }, [sets, activeSetId]);
 
   // Sync teams strictly with teamManager or connected button boxes
   useEffect(() => {
@@ -245,7 +235,7 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
           nextTeams[t.id] = {
             id: t.id,
             name: t.name,
-            color: t.color || "#38bdf8",
+            color: t.color || DEFAULT_BOX_COLOR_HEX,
             buttonKey: t.buttonKey || `Key${t.name.charAt(0)}`,
             score: t.score,
             isLockedOut: existing ? existing.isLockedOut : false,
@@ -256,65 +246,85 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
     } else {
       setTeams((prevTeams) => {
         const nextTeams: Record<string, Team> = {};
-        if (boxes.length > 0) {
-          boxes.forEach((box) => {
-            const teamId = `box-${box.id}`;
-            const existing = prevTeams[teamId];
-            nextTeams[teamId] = {
-              id: teamId,
-              name: box.name || `Team ${box.id}`,
-              color: box.color || "#38bdf8",
-              buttonKey: `Key${box.id}`,
-              score: existing ? existing.score : 0,
-              isLockedOut: existing ? existing.isLockedOut : false
-            };
-          });
-        }
+        boxes.forEach((box) => {
+          const teamId = `box-${box.id}`;
+          const existing = prevTeams[teamId];
+          nextTeams[teamId] = {
+            id: teamId,
+            name: box.name,
+            color: box.color || DEFAULT_BOX_COLOR_HEX,
+            buttonKey: `Key${box.id}`,
+            score: existing ? existing.score : 0,
+            isLockedOut: existing ? existing.isLockedOut : false,
+          };
+        });
         return nextTeams;
       });
     }
   }, [boxes, teamManager, teamManager?.sessionTeams]);
 
-  // Stopwatch timer during active guessing
+  // Stopwatch timer during active guessing — stable interval (`FE-05`) + slim sync anchors (`FE-14`)
   useEffect(() => {
-    let interval: any = null;
-
-    if (status === GuessPictureStatus.Guessing || status === GuessPictureStatus.Buzzed) {
-      if (!startTimeRef.current) {
-        startTimeRef.current = Date.now() - elapsedTimeMs;
-      }
-      interval = setInterval(() => {
-        setElapsedTimeMs(Date.now() - (startTimeRef.current || Date.now()));
-      }, 100);
-    } else {
-      startTimeRef.current = null;
+    const isTicking = status === GuessPictureStatus.Guessing && !isMasterPaused;
+    if (!isTicking) {
+      setStageStartedAt(null);
+      setPausedElapsedMs(elapsedMsRef.current);
+      return;
     }
 
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [status, elapsedTimeMs]);
+    const anchorTimestamp = Date.now() - elapsedMsRef.current;
+    setStageStartedAt(anchorTimestamp);
+    setPausedElapsedMs(elapsedMsRef.current);
 
-  // Trigger team buzz
-  const handleTeamBuzz = useCallback((teamId: string) => {
-    const currentTeams = teamsRef.current;
-    const team = currentTeams[teamId];
+    const interval = setInterval(() => {
+      if (isMasterPausedRef.current) return;
+      const nextElapsed = Date.now() - anchorTimestamp;
+      elapsedMsRef.current = nextElapsed;
+      setElapsedTimeMs(nextElapsed);
+    }, 200);
 
-    if (!team || team.isLockedOut) return;
-    if (statusRef.current !== GuessPictureStatus.Guessing) return;
+    return () => clearInterval(interval);
+  }, [status, isMasterPaused]);
 
-    soundEngine.playSfx(SoundEffectType.Buzzer);
-    setActiveTeamId(teamId);
-    setStatus(GuessPictureStatus.Buzzed);
+  const unlockAllTeamsMap = useCallback((source: Record<string, Team>, resetScores = false) => {
+    const next: Record<string, Team> = {};
+    Object.keys(source).forEach((id) => {
+      next[id] = {
+        ...source[id],
+        ...(resetScores ? { score: 0 } : {}),
+        isLockedOut: false,
+      };
+    });
+    return next;
   }, []);
 
-  // Listen to physical button events
+  const handleTeamBuzz = useCallback(
+    (teamId: string) => {
+      if (isMasterPausedRef.current) return;
+      const currentTeams = teamsRef.current;
+      const team = currentTeams[teamId];
+
+      if (!team || team.isLockedOut) return;
+      if (statusRef.current !== GuessPictureStatus.Guessing) return;
+
+      statusRef.current = GuessPictureStatus.Buzzed;
+      soundEngine.playSfx(SoundEffectType.Buzzer);
+      setActiveTeamId(teamId);
+      setStatus(GuessPictureStatus.Buzzed);
+
+      syncHardwareOnTeamBuzz(teamId, team.color, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+        console.error
+      );
+    },
+    [teamManager]
+  );
+
   useEffect(() => {
     let unlisten: (() => void) | undefined;
 
     serialReceiver
       .onButtonEvent((payload) => {
-        if (payload.status === "PRESSED" || payload.status === "PRESSED_DOWN") {
+        if (payload.status === BoxEventStatus.Pressed || payload.status === BoxEventStatus.PressedDown) {
           let teamId: string | null = null;
           if (teamManager) {
             teamId = teamManager.boxAssignments[payload.box_id] || null;
@@ -340,9 +350,9 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
     };
   }, [handleTeamBuzz, teamManager]);
 
-  // Keyboard shortcut listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isMasterPausedRef.current) return;
       if (
         document.activeElement?.tagName === "INPUT" ||
         document.activeElement?.tagName === "TEXTAREA"
@@ -352,7 +362,9 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
 
       const currentTeams = teamsRef.current;
       const matchingTeam = Object.values(currentTeams).find(
-        (t) => t.buttonKey?.toLowerCase() === e.code.toLowerCase() || t.buttonKey?.toLowerCase() === e.key.toLowerCase()
+        (t) =>
+          t.buttonKey?.toLowerCase() === e.code.toLowerCase() ||
+          t.buttonKey?.toLowerCase() === e.key.toLowerCase()
       );
 
       if (matchingTeam) {
@@ -365,325 +377,349 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
   }, [handleTeamBuzz]);
 
   const currentPicture = activeItems[currentItemIndex] || null;
-  const currentSet = currentPicture ? sets.find(s => s.id === currentPicture.setId) || null : null;
+  const currentSet = currentPicture ? sets.find((s) => s.id === currentPicture.setId) || null : null;
+  const primarySet = sets.find((s) => s.id === primarySetId) || null;
+  const secondarySet = sets.find((s) => s.id === secondarySetId) || null;
   const stagePoints = currentStage === 1 ? 3 : currentStage === 2 ? 2 : 1;
 
-  // Session Control Actions
   const startPictureSession = useCallback(() => {
-    rebuildActiveItems(primarySetId, secondarySetId, true, totalRounds, sets);
+    rebuildActiveItems(primarySetId, secondarySetId, randomizeOrder, totalRounds, sets);
+    const unlocked = unlockAllTeamsMap(teamsRef.current, false);
+    teamsRef.current = unlocked;
+    statusRef.current = GuessPictureStatus.Guessing;
+    elapsedMsRef.current = 0;
+
+    setTeams(unlocked);
     setStatus(GuessPictureStatus.Guessing);
     setCurrentStage(1);
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
     setElapsedTimeMs(0);
-    startTimeRef.current = Date.now();
-  }, [primarySetId, secondarySetId, totalRounds, sets, rebuildActiveItems]);
+    setPausedElapsedMs(0);
+    setStageStartedAt(Date.now());
+
+    syncHardwareForGuessingTeams(unlocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [primarySetId, secondarySetId, randomizeOrder, totalRounds, sets, rebuildActiveItems, unlockAllTeamsMap, teamManager]);
 
   const startRound = useCallback(() => {
+    statusRef.current = GuessPictureStatus.Guessing;
     setStatus(GuessPictureStatus.Guessing);
     setActiveTeamId(null);
-  }, []);
+    syncHardwareForGuessingTeams(teamsRef.current, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [teamManager]);
 
   const nextStage = useCallback(() => {
-    if (currentStage === 1) setCurrentStage(2);
-    else if (currentStage === 2) setCurrentStage(3);
-    else setStatus(GuessPictureStatus.PictureFailed);
+    if (currentStage === 1) {
+      setCurrentStage(2);
+    } else if (currentStage === 2) {
+      setCurrentStage(3);
+    } else {
+      statusRef.current = GuessPictureStatus.PictureFailed;
+      setStatus(GuessPictureStatus.PictureFailed);
+      serialReceiver.lockAll().catch(console.error);
+    }
   }, [currentStage]);
 
   const handleCorrect = useCallback(() => {
     if (!activeTeamId) return;
 
     soundEngine.playSfx(SoundEffectType.Correct);
-    setTeams(prev => {
+    setTeams((prev) => {
       const current = prev[activeTeamId];
       if (!current) return prev;
-      return {
+      const next = {
         ...prev,
         [activeTeamId]: {
           ...current,
-          score: current.score + stagePoints
-        }
+          score: current.score + stagePoints,
+        },
       };
+      teamsRef.current = next;
+      return next;
     });
 
     if (teamManager) {
       teamManager.updateTeamScore(activeTeamId, stagePoints);
     }
 
+    statusRef.current = GuessPictureStatus.PictureSuccess;
     setStatus(GuessPictureStatus.PictureSuccess);
+    serialReceiver.lockAll().catch(console.error);
   }, [activeTeamId, stagePoints, teamManager]);
 
   const handleIncorrect = useCallback(() => {
     if (!activeTeamId) return;
 
     soundEngine.playSfx(SoundEffectType.Incorrect);
-    // Lockout the active team for this item
-    setTeams(prev => {
-      const current = prev[activeTeamId];
-      if (!current) return prev;
-      return {
-        ...prev,
-        [activeTeamId]: {
-          ...current,
-          isLockedOut: true
-        }
+    const failedTeamId = activeTeamId;
+
+    const nextWithFailedLocked: Record<string, Team> = {};
+    Object.keys(teamsRef.current).forEach((id) => {
+      nextWithFailedLocked[id] = {
+        ...teamsRef.current[id],
+        isLockedOut: id === failedTeamId ? true : teamsRef.current[id].isLockedOut,
       };
     });
 
-    setLastLockedOutTeamId(activeTeamId);
+    const remainingActiveTeams = Object.values(nextWithFailedLocked).filter((t) => !t.isLockedOut);
+
+    setLastLockedOutTeamId(failedTeamId);
     setActiveTeamId(null);
 
-    // Check if all active teams are locked out
-    const remainingActiveTeams = Object.values(teams).filter(
-      t => t.id !== activeTeamId && !t.isLockedOut
-    );
-
     if (remainingActiveTeams.length === 0) {
-      // All teams failed -> advance stage or end round
       if (currentStage < 3) {
-        nextStage();
+        // All teams missed this stage — advance stage AND reset lockouts so teams can buzz on new stage (`FE-01`)
+        const unlockedForNextStage = unlockAllTeamsMap(nextWithFailedLocked, false);
+        teamsRef.current = unlockedForNextStage;
+        statusRef.current = GuessPictureStatus.Guessing;
+
+        setTeams(unlockedForNextStage);
+        setCurrentStage((currentStage + 1) as 2 | 3);
         setStatus(GuessPictureStatus.Guessing);
+
+        syncHardwareForGuessingTeams(
+          unlockedForNextStage,
+          boxesRef.current,
+          teamManager,
+          isMasterPausedRef.current
+        ).catch(console.error);
       } else {
+        teamsRef.current = nextWithFailedLocked;
+        statusRef.current = GuessPictureStatus.PictureFailed;
+
+        setTeams(nextWithFailedLocked);
         setStatus(GuessPictureStatus.PictureFailed);
+
+        syncHardwareResetQuiz(
+          true,
+          nextWithFailedLocked,
+          boxesRef.current,
+          teamManager,
+          isMasterPausedRef.current
+        ).catch(console.error);
       }
     } else {
-      // Keep guessing for other teams
+      teamsRef.current = nextWithFailedLocked;
+      statusRef.current = GuessPictureStatus.Guessing;
+
+      setTeams(nextWithFailedLocked);
       setStatus(GuessPictureStatus.Guessing);
+
+      syncHardwareForGuessingTeams(
+        nextWithFailedLocked,
+        boxesRef.current,
+        teamManager,
+        isMasterPausedRef.current
+      ).catch(console.error);
     }
-  }, [activeTeamId, teams, currentStage, nextStage]);
+  }, [activeTeamId, currentStage, unlockAllTeamsMap, teamManager]);
 
-  // Re-open round: Unlock team lockouts so players can buzz again without changing stage
   const reopenRound = useCallback(() => {
-    setTeams(prev => {
-      const reset = { ...prev };
-      Object.keys(reset).forEach(k => {
-        reset[k] = { ...reset[k], isLockedOut: false };
-      });
-      return reset;
-    });
+    const unlocked = unlockAllTeamsMap(teamsRef.current, false);
+    teamsRef.current = unlocked;
+    statusRef.current = GuessPictureStatus.Guessing;
 
+    setTeams(unlocked);
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
     setStatus(GuessPictureStatus.Guessing);
-  }, []);
+
+    syncHardwareForGuessingTeams(unlocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [unlockAllTeamsMap, teamManager]);
 
   const resetPicture = useCallback(() => {
+    const unlocked = unlockAllTeamsMap(teamsRef.current, false);
+    teamsRef.current = unlocked;
+    statusRef.current = GuessPictureStatus.Guessing;
+    elapsedMsRef.current = 0;
+
     setCurrentStage(1);
     setStatus(GuessPictureStatus.Guessing);
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
-    setTeams(prev => {
-      const reset = { ...prev };
-      Object.keys(reset).forEach(k => {
-        reset[k] = { ...reset[k], isLockedOut: false };
-      });
-      return reset;
-    });
-  }, []);
+    setElapsedTimeMs(0);
+    setPausedElapsedMs(0);
+    setStageStartedAt(Date.now());
+    setTeams(unlocked);
+
+    syncHardwareForGuessingTeams(unlocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [unlockAllTeamsMap, teamManager]);
 
   const nextPicture = useCallback(() => {
     if (currentItemIndex < activeItems.length - 1) {
-      setCurrentItemIndex(prev => prev + 1);
+      setCurrentItemIndex((prev) => prev + 1);
       resetPicture();
     } else {
+      statusRef.current = GuessPictureStatus.Idle;
       setStatus(GuessPictureStatus.Idle);
+      syncHardwareResetQuiz(false, teamsRef.current, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+        console.error
+      );
     }
-  }, [currentItemIndex, activeItems.length, resetPicture]);
+  }, [currentItemIndex, activeItems.length, resetPicture, teamManager]);
 
   const prevPicture = useCallback(() => {
     if (currentItemIndex > 0) {
-      setCurrentItemIndex(prev => prev - 1);
+      setCurrentItemIndex((prev) => prev - 1);
       resetPicture();
     }
   }, [currentItemIndex, resetPicture]);
 
-  const selectPicture = useCallback((index: number) => {
-    if (index >= 0 && index < activeItems.length) {
-      setCurrentItemIndex(index);
-      resetPicture();
-    }
-  }, [activeItems.length, resetPicture]);
+  const selectPicture = useCallback(
+    (index: number) => {
+      if (index >= 0 && index < activeItems.length) {
+        setCurrentItemIndex(index);
+        resetPicture();
+      }
+    },
+    [activeItems.length, resetPicture]
+  );
 
   const resetGame = useCallback(() => {
+    const unlocked = unlockAllTeamsMap(teamsRef.current, true);
+    teamsRef.current = unlocked;
+    statusRef.current = GuessPictureStatus.Idle;
+    elapsedMsRef.current = 0;
+
     setStatus(GuessPictureStatus.Idle);
     setCurrentItemIndex(0);
     setCurrentStage(1);
     setActiveTeamId(null);
     setLastLockedOutTeamId(null);
     setElapsedTimeMs(0);
-    setTeams(prev => {
-      const reset = { ...prev };
-      Object.keys(reset).forEach(k => {
-        reset[k] = { ...reset[k], score: 0, isLockedOut: false };
-      });
-      return reset;
-    });
-  }, []);
+    setPausedElapsedMs(0);
+    setStageStartedAt(null);
+    setTeams(unlocked);
 
-  // Category & Set Management
-  const addPictureSet = useCallback((name: string): PictureSet => {
-    const newSet: PictureSet = {
-      id: `set-${Date.now()}`,
-      name: name.trim() || "Новая категория",
-      items: []
-    };
-    setSetsState(prev => [...prev, newSet]);
-    return newSet;
-  }, []);
+    syncHardwareResetQuiz(false, unlocked, boxesRef.current, teamManager, isMasterPausedRef.current).catch(
+      console.error
+    );
+  }, [unlockAllTeamsMap, teamManager]);
 
-  const updatePictureSet = useCallback((setId: string, name: string) => {
-    setSetsState(prev => prev.map(s => {
-      if (s.id === setId) {
-        return { ...s, name: name.trim() || s.name };
-      }
-      return s;
-    }));
-  }, []);
-
-  const deletePictureSet = useCallback((setId: string) => {
-    setSetsState(prev => prev.filter(s => s.id !== setId));
-    if (activeSetId === setId) {
-      setActiveSetIdState('all');
-    }
-  }, [activeSetId]);
-
-  const addPictureToSet = useCallback((setId: string, imageUrl: string, title?: string) => {
-    const newPicture: PictureItem = {
-      id: `pic-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      setId,
-      imageUrl,
-      title: title?.trim() || undefined,
-      zoomPoint: { x: 50, y: 50 }
-    };
-
-    setSetsState(prev => prev.map(s => {
-      if (s.id === setId) {
-        return { ...s, items: [...s.items, newPicture] };
-      }
-      return s;
-    }));
-  }, []);
-
-  const addPicturesToSet = useCallback((setId: string, items: Array<{ imageUrl: string; title?: string }>) => {
-    if (items.length === 0) return;
-    const newPictures: PictureItem[] = items.map((item, idx) => ({
-      id: `pic-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
-      setId,
-      imageUrl: item.imageUrl,
-      title: item.title?.trim() || undefined,
-      zoomPoint: { x: 50, y: 50 }
-    }));
-
-    setSetsState(prev => prev.map(s => {
-      if (s.id === setId) {
-        return { ...s, items: [...s.items, ...newPictures] };
-      }
-      return s;
-    }));
-  }, []);
-
-  const updatePictureInSet = useCallback((
-    setId: string,
-    pictureId: string,
-    updates: { title?: string; setId?: string; zoomPoint?: { x: number; y: number } }
-  ) => {
-    setSetsState(prev => {
-      const sourceSet = prev.find(s => s.id === setId);
-      const pic = sourceSet?.items.find(p => p.id === pictureId);
-      if (!pic) return prev;
-
-      const newTargetSetId = updates.setId || setId;
-      const updatedPic: PictureItem = {
-        ...pic,
-        title: updates.title !== undefined ? (updates.title.trim() || undefined) : pic.title,
-        setId: newTargetSetId,
-        zoomPoint: updates.zoomPoint || pic.zoomPoint
-      };
-
-      if (newTargetSetId === setId) {
-        return prev.map(s => s.id === setId ? {
-          ...s,
-          items: s.items.map(p => p.id === pictureId ? updatedPic : p)
-        } : s);
-      } else {
-        return prev.map(s => {
-          if (s.id === setId) {
-            return { ...s, items: s.items.filter(p => p.id !== pictureId) };
-          }
-          if (s.id === newTargetSetId) {
-            return { ...s, items: [...s.items, updatedPic] };
-          }
-          return s;
-        });
-      }
-    });
-  }, []);
-
-  const removePictureFromSet = useCallback((setId: string, pictureId: string) => {
-    setSetsState(prev => prev.map(s => {
-      if (s.id === setId) {
-        return { ...s, items: s.items.filter(item => item.id !== pictureId) };
-      }
-      return s;
-    }));
-  }, []);
-
-  // JSON Import & Export
-  const exportSetsToJson = useCallback(() => {
-    const jsonString = JSON.stringify(sets, null, 2);
-    const blob = new Blob([jsonString], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `quest_hub_picture_sets_${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [sets]);
-
-  const importSetsFromJson = useCallback((jsonString: string): boolean => {
-    try {
-      const parsed = JSON.parse(jsonString);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        setSetsState(parsed);
-        return true;
-      }
-    } catch (e) {
-      console.error("Failed to import picture sets JSON:", e);
-    }
-    return false;
-  }, []);
-
-  const effectiveRevealMode = revealMode === PictureRevealMode.Random
-    ? (currentItemIndex % 2 === 0 ? PictureRevealMode.Zoom : PictureRevealMode.Blur)
-    : revealMode;
-
-  const gameState: GuessPictureGameState = useMemo(() => ({
+  const {
+    addPictureSet,
+    updatePictureSet,
+    deletePictureSet,
+    addPictureToSet,
+    addPicturesToSet,
+    updatePictureInSet,
+    removePictureFromSet,
+    exportSetsToJson,
+    importSetsFromJson,
+  } = usePictureCatalogActions({
     sets,
-    primarySetId,
-    secondarySetId,
+    setSetsState,
     activeSetId,
-    activeItems,
-    currentItemIndex,
-    currentStage,
-    revealMode,
-    effectiveRevealMode,
-    status,
-    activeTeamId,
-    teams,
-    elapsedTimeMs,
-    lastLockedOutTeamId,
-    totalRounds: activeItems.length,
-    randomizeOrder
-  }), [
-    sets, primarySetId, secondarySetId, activeSetId, activeItems,
-    currentItemIndex, currentStage, revealMode, effectiveRevealMode,
-    status, activeTeamId, teams, elapsedTimeMs, lastLockedOutTeamId,
-    randomizeOrder
-  ]);
+    setActiveSetIdState,
+    isHydratedRef,
+  });
+
+  const effectiveRevealMode =
+    revealMode === PictureRevealMode.Random
+      ? currentItemIndex % 2 === 0
+        ? PictureRevealMode.Zoom
+        : PictureRevealMode.Blur
+      : revealMode;
+
+  const gameState: GuessPictureGameState = useMemo(
+    () => ({
+      sets,
+      primarySetId,
+      secondarySetId,
+      activeSetId,
+      activeItems,
+      currentItemIndex,
+      currentStage,
+      revealMode,
+      effectiveRevealMode,
+      status,
+      activeTeamId,
+      teams,
+      elapsedTimeMs,
+      lastLockedOutTeamId,
+      totalRounds,
+      randomizeOrder,
+    }),
+    [
+      sets,
+      primarySetId,
+      secondarySetId,
+      activeSetId,
+      activeItems,
+      currentItemIndex,
+      currentStage,
+      revealMode,
+      effectiveRevealMode,
+      status,
+      activeTeamId,
+      teams,
+      elapsedTimeMs,
+      lastLockedOutTeamId,
+      totalRounds,
+      randomizeOrder,
+    ]
+  );
+
+  // Slim Projector Sync State — zero `sets`/`activeItems` base64 catalogues & zero 10Hz stopwatch churn (`FE-14`)
+  const syncState: GuessPictureSyncState = useMemo(
+    () => ({
+      status,
+      currentPicture: currentPicture
+        ? {
+          id: currentPicture.id,
+          imageUrl: currentPicture.imageUrl,
+          title: currentPicture.title,
+          zoomPoint: currentPicture.zoomPoint,
+        }
+        : null,
+      currentItemIndex,
+      totalCount: activeItems.length,
+      currentStage,
+      revealMode,
+      effectiveRevealMode,
+      activeCategoryTitle: currentSet?.name || null,
+      primaryCategoryTitle: primarySet?.name || null,
+      secondaryCategoryTitle: secondarySet?.name || null,
+      isDualCategory: Boolean(primarySet && secondarySet && primarySetId !== secondarySetId),
+      activeTeamId,
+      teams,
+      stageStartedAt,
+      pausedElapsedMs,
+      lastLockedOutTeamId,
+    }),
+    [
+      status,
+      currentPicture,
+      currentItemIndex,
+      activeItems.length,
+      currentStage,
+      revealMode,
+      effectiveRevealMode,
+      currentSet?.name,
+      primarySet,
+      secondarySet,
+      primarySetId,
+      secondarySetId,
+      activeTeamId,
+      teams,
+      stageStartedAt,
+      pausedElapsedMs,
+      lastLockedOutTeamId,
+    ]
+  );
 
   return {
     mode: OperatingMode.GuessPicture,
     gameState,
+    syncState,
     currentPicture,
     currentSet,
     stagePoints,
@@ -712,6 +748,6 @@ export function useGuessPictureMode({ boxes = [], teamManager }: GuessPictureMod
     exportSetsToJson,
     importSetsFromJson,
     setRandomizeOrder: setRandomizeOrderState,
-    startPictureSession
+    startPictureSession,
   };
 }

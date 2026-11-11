@@ -1,7 +1,8 @@
 import { MonospaceReadout } from "../ui/display/monospace-readout";
+import { TranslateFn } from "../../hooks/useI18n";
 
 interface SidebarInfoSectionProps {
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function SidebarInfoSection({ t }: SidebarInfoSectionProps) {

@@ -6,7 +6,7 @@
 [![Privacy Policy](https://img.shields.io/badge/Privacy-Policy-green?style=flat)](https://hello-party-quest.levshitsvv.pro/privacy.html)
 [![Support](https://img.shields.io/badge/Support-Help%20Center-cyan?style=flat)](https://hello-party-quest.levshitsvv.pro/support.html)
 
-**Hello Party Quest (Quest Hub)** is an ultra-low-latency (< 5ms), zero-configuration hardware-software ecosystem that turns an **iPad** or **Mac** into an interactive game show host console and live spectator scoreboard.
+**Hello Party Quest (Quest Hub `v0.1.7`)** is an ultra-low-latency (< 5ms), zero-configuration hardware-software ecosystem that turns an **iPad** or **Mac** into an interactive game show host console and live spectator scoreboard — driving a dedicated external **USB-C / HDMI / AirPlay `UIWindowScene`** on iPadOS or a secondary **Tauri Projector Window** on macOS.
 
 It uses a dedicated wireless **ESP32 Receiver Hub** connected via BLE / USB Serial to bypass local Wi-Fi router latency, communicating over **ESP-NOW** directly with battery-powered **ESP32-C3 Wireless Button Boxes**.
 
@@ -17,16 +17,16 @@ It uses a dedicated wireless **ESP32 Receiver Hub** connected via BLE / USB Seri
 
 ## 📚 Technical Documentation Hub
 
-Comprehensive, production-grade technical documentation is fully synchronized across English and Russian:
+Comprehensive, production-grade technical documentation is maintained in English and Russian:
 
 | Chapter | English Documentation | Russian Documentation | Key Topics Covered |
 | :---: | :--- | :--- | :--- |
-| **01** | [**System Architecture**](docs/en/01_architecture.md) | [**Архитектура системы**](docs/ru/01_architecture.md) | Three-tier hardware topology, Rust backend, Tauri IPC, Web Audio polyphony. |
-| **02** | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | 11 Game modes, Finite State Machine (FSM), Grand Prix scoring, lockouts. |
-| **03** | [**Serial & Radio Protocol**](docs/en/03_serial_protocol.md) | [**Протокол связи**](docs/ru/03_serial_protocol.md) | ESP-NOW C packed structs, Nordic UART Service (NUS), command opcodes. |
-| **04** | [**Setup & Compilation**](docs/en/04_setup_and_build.md) | [**Сборка и прошивка**](docs/ru/04_setup_and_build.md) | PlatformIO flashing, Tauri v2 build, physical iPad `devicectl` deployment. |
-| **05** | [**Configuration & Tuning**](docs/en/05_configuration.md) | [**Конфигурация и профили**](docs/ru/05_configuration.md) | Game balance tables, team roster presets, audio sound packs, hardware timers. |
-| **06** | [**Troubleshooting**](docs/en/06_troubleshooting.md) | [**Диагностика неполадок**](docs/ru/06_troubleshooting.md) | BLE discovery, macOS Accessibility permissions, ESP-NOW channel lockouts. |
+| **01** | [**System Architecture**](docs/en/01_architecture.md) | [**Архитектура системы**](docs/ru/01_architecture.md) | Three-tier hardware topology, 5-module FreeRTOS Hub, Rust/Tauri v2 IPC, iPadOS `UIWindowScene` external display, Web Audio synthesis. |
+| **02** | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | 11 Game modes, Finite State Machine (FSM), Grand Prix scoring, hardware LED sync & lockouts. |
+| **03** | [**Serial & Radio Protocol**](docs/en/03_serial_protocol.md) | [**Протокол связи**](docs/ru/03_serial_protocol.md) | ESP-NOW C packed structs, BLE NUS chunking & FreeRTOS queues, Hard Red vs Custom-RGB Soft Lock opcodes. |
+| **04** | [**Setup & Compilation**](docs/en/04_setup_and_build.md) | [**Сборка и прошивка**](docs/ru/04_setup_and_build.md) | PlatformIO flashing, Tauri v2 + React 19 build, iPadOS multi-scene & physical `devicectl` deployment. |
+| **05** | [**Configuration & Tuning**](docs/en/05_configuration.md) | [**Конфигурация и профили**](docs/ru/05_configuration.md) | Game balance & Grand Prix tables, team roster presets, 8-cue audio sound packs, projector zoom & hardware timers. |
+| **06** | [**Troubleshooting**](docs/en/06_troubleshooting.md) | [**Диагностика неполадок**](docs/ru/06_troubleshooting.md) | BLE discovery, iPadOS external display scene routing, macOS Accessibility permissions, ESP-NOW channel lockouts. |
 | **Features** | [**Feature Specifications**](docs/en/features/README.md) | [**Спецификации функций**](docs/ru/features/README.md) | Per-feature specifications (`00`–`11` platform, `20`–`30` game modes). |
 
 ---

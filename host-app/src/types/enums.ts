@@ -58,11 +58,17 @@ export enum RoundStatus {
 export enum BoxEventStatus {
   Idle         = "IDLE",
   Pressed      = "PRESSED",
+  PressedDown  = "PRESSED_DOWN",
   Locked       = "LOCKED",
   Success      = "SUCCESS",
   Failed       = "FAILED",
   Unregistered = "UNREGISTERED",
   Disqualified = "DISQUALIFIED"
+}
+
+export enum ButtonHardwareAction {
+  Pressed     = "PRESSED",
+  PressedDown = "PRESSED_DOWN"
 }
 
 export enum RoundResult {
@@ -111,6 +117,7 @@ export enum SoundEffectType {
   Incorrect  = "INCORRECT",
   Buzzer     = "BUZZER",
   FalseStart = "FALSE_START",
+  RoundStart = "ROUND_START",
   RoundWin   = "ROUND_WIN",
   TimerTick  = "TIMER_TICK",
   Explosion  = "EXPLOSION"
@@ -139,7 +146,30 @@ export enum ProjectorZoomPreset {
   Fill   = 2.0
 }
 
-export enum ProjectorTauriEvent {
-  ExternalScreenChanged = "external-screen-changed"
+export enum ExternalDisplayEvent {
+  Changed = "external_display_changed"
+}
+
+export enum LanguageCode {
+  En = "en",
+  Ru = "ru"
+}
+
+export enum ConnectionMode {
+  Serial = "serial",
+  Ble    = "ble"
+}
+
+export enum MovieCategory {
+  All     = "all",
+  Movie   = "movie",
+  Series  = "series",
+  Cartoon = "cartoon"
+}
+
+export enum SettingsTabId {
+  Projector = "projector",
+  Lighting  = "lighting",
+  Audio     = "audio"
 }
 

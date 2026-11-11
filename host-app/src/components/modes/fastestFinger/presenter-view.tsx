@@ -1,14 +1,15 @@
 import { Timer, AlertTriangle, Trophy, XCircle, Medal } from "lucide-react";
-import { ButtonBox } from "../../../modes/types";
+import { ButtonBox, FastestFingerPhase } from "../../../modes/types";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface FastestFingerPresenterViewProps {
-  ffPhase: "idle" | "waiting" | "active" | "finished";
+  ffPhase: FastestFingerPhase | `${FastestFingerPhase}`;
   ffDisqualified: number[];
   ffReactionMs: number | null;
   winnerId: number | null;
   boxes: ButtonBox[];
   timers?: Record<number, number>;
-  t: (key: any) => string;
+  t: TranslateFn;
   currentRound?: number;
   roundsLimit?: number;
   scores?: Record<number, number>;
@@ -28,7 +29,7 @@ export function FastestFingerPresenterView({
   scores = {},
   bestReactions = {},
 }: FastestFingerPresenterViewProps) {
-  const isGameCompleted = ffPhase === "finished" && currentRound >= roundsLimit;
+  const isGameCompleted = ffPhase === FastestFingerPhase.Finished && currentRound >= roundsLimit;
 
   // Sorted boxes for overall match standings
   const sortedBoxes = [...boxes].sort((a, b) => {
@@ -101,11 +102,10 @@ export function FastestFingerPresenterView({
               return (
                 <div
                   key={box.id}
-                  className={`flex justify-between items-center px-4 py-3 rounded-2xl border transition-all ${
-                    isFirst
+                  className={`flex justify-between items-center px-4 py-3 rounded-2xl border transition-all ${isFirst
                       ? "border-yellow-500/40 bg-yellow-500/10 text-yellow-200"
                       : "border-zinc-800 bg-zinc-950/60 text-zinc-300"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-black font-mono text-zinc-500 w-5">
@@ -125,11 +125,10 @@ export function FastestFingerPresenterView({
                       </span>
                     )}
                     <span
-                      className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider ${
-                        boxScore > 0
+                      className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider ${boxScore > 0
                           ? "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30"
                           : "bg-zinc-900 text-zinc-600"
-                      }`}
+                        }`}
                     >
                       {boxScore} {t("ffWins")}
                     </span>
@@ -144,7 +143,7 @@ export function FastestFingerPresenterView({
   }
 
   // 2. WAITING FOR GO SIGNAL
-  if (ffPhase === "waiting") {
+  if (ffPhase === FastestFingerPhase.Waiting) {
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">
         {currentRound > 0 && (
@@ -185,7 +184,7 @@ export function FastestFingerPresenterView({
   }
 
   // 3. ACTIVE (GO!) SCREEN
-  if (ffPhase === "active") {
+  if (ffPhase === FastestFingerPhase.Active) {
     return (
       <div className="fixed inset-0 z-[100] bg-emerald-500 flex flex-col justify-center items-center p-8 animate-in fade-in duration-75 select-none">
         {currentRound > 0 && (
@@ -204,7 +203,7 @@ export function FastestFingerPresenterView({
   }
 
   // 4. ROUND FINISHED (IN-BETWEEN ROUNDS)
-  if (ffPhase === "finished") {
+  if (ffPhase === FastestFingerPhase.Finished) {
     const winnerBox = boxes.find((b) => b.id === winnerId);
     return (
       <div className="flex flex-col items-center w-full max-w-4xl animate-in zoom-in duration-300">
@@ -268,13 +267,12 @@ export function FastestFingerPresenterView({
               return (
                 <div
                   key={box.id}
-                  className={`flex justify-between items-center px-4 py-3 rounded-xl border text-xs ${
-                    isWinner
+                  className={`flex justify-between items-center px-4 py-3 rounded-xl border text-xs ${isWinner
                       ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-300"
                       : isDisq
-                      ? "border-red-500/20 bg-red-500/5 text-red-400"
-                      : "border-zinc-800 text-zinc-400"
-                  }`}
+                        ? "border-red-500/20 bg-red-500/5 text-red-400"
+                        : "border-zinc-800 text-zinc-400"
+                    }`}
                 >
                   <span className="font-bold">{box.name}</span>
                   <div className="flex items-center gap-3 font-mono">
@@ -285,8 +283,8 @@ export function FastestFingerPresenterView({
                       {isWinner
                         ? t("projectorWinner")
                         : isDisq
-                        ? t("projectorDisqualified")
-                        : t("projectorCompleted")}
+                          ? t("projectorDisqualified")
+                          : t("projectorCompleted")}
                     </span>
                   </div>
                 </div>

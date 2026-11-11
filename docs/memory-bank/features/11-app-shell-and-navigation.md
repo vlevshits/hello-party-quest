@@ -29,11 +29,11 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 
 ### 3.2. Mac vs iPad Layout & Transport Adaptation
 1. **Viewport & safe areas:** Root container uses `h-screen min-h-[100dvh] w-screen overflow-hidden` with `env(safe-area-inset-left/right)` on `App.tsx`, `env(safe-area-inset-top)` on `IpadToolbar.tsx`, and `env(safe-area-inset-bottom)` on `Console.tsx` for iPad status bar and Home indicator clearance.
-2. **Transport selector:** `SidebarPortSection` (`host-app/src/components/Sidebar/sidebar-port-section.tsx`) detects iPadOS/iOS via user-agent + multi-touch Mac heuristic (`isIosDevice()`), hiding the USB Serial / Bluetooth segmented switcher and locking `useSerialConnection` to BLE mode (`ConnectionMode.Ble`), while showing an inline external HDMI/AirPlay hint instead of the desktop **Open Projector** button.
-3. **Global keyboard shortcuts (`App.tsx`):** `keydown` listener ignores `INPUT`, `TEXTAREA`, `SELECT`, and `isContentEditable` targets; `Space` (`e.code === "Space"`, non-repeat) toggles `isMasterPaused`, and `⌘B` / `Ctrl+B` toggles `isSidebarOpen`.
+2. **Transport selector & Projector launcher:** `SidebarPortSection` (`host-app/src/components/Sidebar/sidebar-port-section.tsx`) detects iPadOS/iOS via user-agent + multi-touch Mac heuristic (`isIosDevice()`), hiding the USB Serial / Bluetooth segmented switcher and locking `useSerialConnection` to BLE mode (`"ble"`). It renders the `openProjector` button on **all** platforms (opening the secondary desktop window on macOS, or `ExternalDisplayManager` external screen / modal fallback on iPadOS) and shows an inline `{t("externalDisplayRequired")}` HDMI/AirPlay helper hint below it when `isIos && !hasExternalDisplay`.
+3. **Global keyboard shortcuts (`App.tsx`):** `keydown` listener ignores `INPUT`, `TEXTAREA`, and `isContentEditable` targets; `⌘B` / `Ctrl+B` toggles `isSidebarOpen`, `Space` (`e.code === "Space" || e.key === " "`, without checking `!e.repeat` or active round state) calls `toggleMasterPause()`, and `Escape` calls `toggleMasterPause()` to resume when `isMasterPaused` is true.
 
 ### 3.3. Desktop Tray & Window Close Intercept
-1. On non-iOS targets, `host-app/src-tauri/src/lib.rs` builds a `TrayIconBuilder` menu with `"show"` (`Show Dashboard` → `unminimize`, `show`, `set_focus` on `"main"`) and `"quit"` (`app.exit(0)`).
+1. On non-iOS targets, `host-app/src-tauri/src/lib.rs` builds a `TrayIconBuilder` menu with `"show"` (`Show Dashboard` → `unminimize`, `show`, `set_focus` on `"main"`) and `"quit"` (`std::process::exit(0)`).
 2. `on_window_event` intercepts `tauri::WindowEvent::CloseRequested` for **every** window, calling `window.hide()` and `api.prevent_close()` so clicking the macOS red close button hides the window to the menu bar instead of terminating active USB/BLE sessions.
 
 ## 4. Invariants & Business Rules
@@ -53,4 +53,4 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 - **Split `<ProjectorApp />` from `<OperatorApp />` in `App.tsx`:** Check `?view=projector` in a lightweight wrapper component *before* calling operator-only hooks (`useSerialConnection`, `useButtonBox`, `useTeamManager`, `useAccessibilityPermission`) to eliminate duplicate Tauri IPC polling in spectator WebViews.
 - **Clean up dead sidebar files & raise default desktop window dimensions:** Remove `sidebar-header.tsx` / `sidebar-info-section.tsx` and bump `tauri.conf.json` `"main"` default size (e.g., `1280×820`, `minWidth: 960`).
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-11 (spec-writer memory notes sync)_

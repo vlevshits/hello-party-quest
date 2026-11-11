@@ -1,9 +1,9 @@
 # App Shell & Navigation
 
-> **Status:** Implemented · **Code:** `host-app/src/App.tsx`, `host-app/src/components/IpadToolbar.tsx`, `host-app/src/components/Sidebar.tsx`, `host-app/src/components/Console.tsx`, `host-app/src-tauri/src/lib.rs` · **Related:** [01 Architecture](../01_architecture.md), [04 Setup & Build](../04_setup_and_build.md)
+> **Status:** Implemented · **Code:** `host-app/src/App.tsx`, `host-app/src/components/App/{OperatorApp,ProjectorApp}.tsx`, `host-app/src/components/IpadToolbar.tsx`, `host-app/src/components/Sidebar.tsx`, `host-app/src/components/Console.tsx`, `host-app/src-tauri/src/lib.rs` · **Related:** [01 Architecture](../01_architecture.md), [04 Setup & Build](../04_setup_and_build.md)
 
 ## 1. Overview
-Single-bundle React 19 + Tauri v2 application shell serving both the **Operator Console** (macOS desktop and iPadOS) and the **Spectator Projector** (`?view=projector`). Combines a unified safe-area top bar (`IpadToolbar`), a collapsible `320 px` (`w-80`) left hardware/management drawer (`Sidebar`), a scrollable main operator canvas (`DeviceGrid`), a collapsible bottom telemetry drawer (`Console`), global keyboard shortcuts, and a macOS system tray lifecycle.
+Single-bundle React 19 + Tauri v2 application shell lazy-splitting the **Operator Console** (`OperatorApp.tsx` on macOS desktop and iPadOS primary scene) from the **Spectator Projector** (`ProjectorApp.tsx` at `?view=projector`). Combines a unified safe-area top bar (`IpadToolbar`), a collapsible `320 px` (`w-80`) left hardware/management drawer (`Sidebar`), a scrollable main operator canvas (`DeviceGrid`), a collapsible bottom telemetry drawer (`Console`), global keyboard shortcuts, and a macOS system tray lifecycle.
 
 ## 2. User Experience
 - **Operator Console (iPad / Mac):**
@@ -20,33 +20,31 @@ Single-bundle React 19 + Tauri v2 application shell serving both the **Operator 
   - `⌘B` / `Ctrl+B`: Toggles `isSidebarOpen` from anywhere.
   - `Space` (ignored inside `INPUT`, `TEXTAREA`, and `isContentEditable`): Toggles `isMasterPaused`.
   - `Escape` (outside inputs when `isMasterPaused === true`): Resumes gameplay.
-- **Desktop System Tray & Close Intercept (`src-tauri/src/lib.rs`):** On non-iOS targets, `TrayIconBuilder` registers a menu-bar icon with `Show Dashboard` (`unminimize`, `show`, `set_focus`) and `Quit Hello Party Quest` (`app.exit(0)`). `on_window_event` intercepts `WindowEvent::CloseRequested` on all windows (`main` and `projector`), calling `window.hide()` and `api.prevent_close()` so closing the window never drops live USB/BLE connections.
+- **Desktop System Tray & Selective Close Intercept (`src-tauri/src/lib.rs`):** On non-iOS targets, `TrayIconBuilder` registers a menu-bar icon with `Show Dashboard` (`unminimize`, `show`, `set_focus`) and `Quit Hello Party Quest` (`app.exit(0)`). `on_window_event` intercepts `WindowEvent::CloseRequested` **only on `"main"`** (`window.label() == "main"`), calling `window.hide()` and `api.prevent_close()` so closing the main operator window keeps live USB/BLE connections running while closing the secondary `"projector"` window cleanly destroys/unmounts it.
 
 ## 4. Configuration & Persistence
 | Setting / Config | Location | Value / Default | Notes |
 | :--- | :--- | :--- | :--- |
-| Bundle Identifier | `tauri.conf.json` / `project.yml` | `com.levshitsvv.quest-hub` | Product name: `Hello Party Quest` (`v0.1.7`). |
+| Bundle Identifier | `tauri.conf.json` / `project.yml` | `com.levshitsvv.quest-hub` | Product name: `Hello Party Quest` (`v0.1.7`), explicit CSP enabled. |
 | Default Window Size | `tauri.conf.json` | `800×600` (`main`), `1024×768` (`projector`) | Resizable desktop `WebviewWindow`s. |
-| `isSidebarOpen` / `Console` | `App.tsx` / `Console.tsx` | `true` / `defaultCollapsed = true` | Ephemeral session UI state. |
+| `isSidebarOpen` / `Console` | `OperatorApp.tsx` / `Console.tsx` | `true` / `defaultCollapsed = true` | Ephemeral session UI state (`logs[]` capped at `500` entries). |
 
 ## 5. Technical Architecture
 ```mermaid
 flowchart TD
   Entry["main.tsx -> App.tsx"] --> Check{"?view=projector"}
-  Check -->|"true"| Proj["ProjectorView"]
-  Check -->|"false"| Shell["Operator Shell (100dvh, overflow-hidden)"]
+  Check -->|"true (React.lazy)"| Proj["ProjectorApp -> ProjectorView"]
+  Check -->|"false (React.lazy)"| Shell["OperatorApp (100dvh, overflow-hidden)"]
   Shell --> Top["IpadToolbar (Sidebar, Pause, Test Mode, EN/RU)"]
   Shell --> Left["Sidebar (w-80: Port/BLE, Projector, Teams, Settings)"]
   Shell --> Main["Main Scroll Area (ModeSelector, RoundControlCenter, DeviceGrid)"]
-  Shell --> Bottom["Console Drawer (Live Serial/BLE Logs)"]
+  Shell --> Bottom["Console Drawer (Live Serial/BLE Logs, max 500)"]
 ```
 
 ## 6. Localization
 - **Key Prefixes (`useI18n.ts`):** `questHub`, `appSubtitle`, `toggleSidebar`, `pauseGame`, `resumeGame`, `testMode`, `liveSerialConsole`, `verboseLogs`, `clearLogs`.
 
 ## 7. Limitations & Edge Cases
-- **Projector Runs Operator Hooks ([TD-010](../../technical-debt.md)):** Because `if (isProjector)` returns *after* `useSerialConnection`, `useTeamManager`, `useButtonBox`, and `useAccessibilityPermission` run in `App.tsx`, opening the projector window also mounts operator polling hooks.
-- **Touch Target Sizes, Uncapped Logs & Residual Raw Strings ([TD-013](../../technical-debt.md)):** Several compact icon buttons fall below Apple's `44×44 pt` iPadOS HIG minimum, `logs[]` in `useSerialConnection` grows uncapped during long verbose sessions, `sidebar-header.tsx` / `sidebar-info-section.tsx` remain on disk as unused legacy files, and a few attributes (`title="Switch Language"`, `aria-label="Expand Console"`, `"ago"`/`"назад"`) are hardcoded.
 - **Compact Default Desktop Window (`800×600`):** With `Sidebar` (`320 px`) open, the initial `800 px` desktop window leaves `480 px` for `DeviceGrid` until resized.
 
 ## 8. Acceptance Checklist

@@ -63,10 +63,8 @@ stateDiagram-v2
 
 ## 7. Limitations & Edge Cases
 
-- **Missing `t("buttons")` Key ([TD-013](../../technical-debt.md)):** `PressAllAdminControls` calls `t("buttons")`, which is absent from `useI18n.ts`, rendering raw `"buttons:"` in both English and Russian.
-- **Impure State Updater ([TD-010](../../technical-debt.md)):** `usePressAllMode` runs `setTimers`, `serialReceiver.lockBox`, and `soundEngine.playSfx` inside `setRoundStatus`.
-- **Projector Progress in Test Mode & Exclusions:** `PressAllPresenterView` detects pressed boxes via `b.isLocked || b.lastEvent === "SUCCESS"`. In disconnected **Test Mode**, `b.isLocked` stays `false` and `lastEvent` is `"PRESSED"`, leaving projector progress at `0 / N` until `AllPressed`. `PressAllPresenterView` also ignores `excludedBoxIds` in its `totalPlayers` count.
-- **Exclusion Without Hardware Lock & Red Lock LEDs ([TD-001](../../technical-debt.md), [TD-003](../../technical-debt.md)):** `excludeBoxFromRound` neither sends `LOCK:<id>` nor filters `excludedBoxIdsRef` on incoming presses; physically locked boxes glow solid red `(255,0,0)` (`TD-001`), and desktop presses trigger `enigo` hotkeys (`TD-003`).
+- **Hard Red Lock on Checked-In Boxes:** Each checked-in box receives `LOCK:<box_id>` (Hub Hard Red Lock, `CMD_LOCK = 2`), turning its physical WS2812 ring solid red `(255,0,0)` until `resetRound()` / `startRound()` calls `UNLOCK_ALL`.
+- **Software-Filtered Exclusions:** `excludeBoxFromRound(boxId)` filters excluded IDs (`excludedBoxIdsRef`) immediately in software without issuing a separate `LOCK:<id>` packet to the excluded physical box.
 
 ## 8. Acceptance Checklist
 

@@ -1,9 +1,10 @@
 import { AlertBanner } from "./ui/display/alert-banner";
 import { Button } from "./ui/button/button";
+import { TranslateFn } from "../hooks/useI18n";
 
 interface AccessibilityPermissionBannerProps {
   onGrantPermission: () => void;
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function AccessibilityPermissionBanner({

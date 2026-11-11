@@ -2,10 +2,11 @@ import { useEffect } from "react";
 import { Zap, RotateCcw } from "lucide-react";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 import { Button } from "../../ui/button/button";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface SimpleAdminControlsProps {
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
   onResetPressed?: () => void;
@@ -43,7 +44,7 @@ export function SimpleAdminControls({
           variant="secondary"
           size="sm"
           onClick={onResetPressed}
-          className="shrink-0 flex items-center gap-1.5 rounded-xl border border-amber-500/30 hover:border-amber-500/60 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          className="min-h-11 shrink-0 flex items-center gap-1.5 rounded-xl border border-amber-500/30 hover:border-amber-500/60 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
           <span>{t("resetRound")}</span>

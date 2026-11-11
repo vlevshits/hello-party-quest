@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { isTauriRuntime } from "../services/serialReceiver";
 
 export function useAccessibilityPermission() {
   const [hasAccessibilityPermission, setHasAccessibilityPermission] = useState<boolean | null>(null);
 
   const checkAccessibilityPermission = useCallback(async () => {
+    if (!isTauriRuntime()) return;
     try {
       const trusted: boolean = await invoke("has_accessibility_permission");
       setHasAccessibilityPermission(trusted);
@@ -14,6 +16,7 @@ export function useAccessibilityPermission() {
   }, []);
 
   const openAccessibilitySettings = useCallback(async () => {
+    if (!isTauriRuntime()) return;
     try {
       await invoke("open_accessibility_settings");
     } catch (e) {
@@ -22,6 +25,7 @@ export function useAccessibilityPermission() {
   }, []);
 
   useEffect(() => {
+    if (!isTauriRuntime()) return;
     checkAccessibilityPermission();
     const interval = setInterval(() => {
       checkAccessibilityPermission();
@@ -33,6 +37,6 @@ export function useAccessibilityPermission() {
   return {
     hasAccessibilityPermission,
     checkAccessibilityPermission,
-    openAccessibilitySettings
+    openAccessibilitySettings,
   };
 }

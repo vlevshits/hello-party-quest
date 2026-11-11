@@ -1,10 +1,11 @@
 import { ConsoleViewer } from "./ui/display/console-viewer";
+import { TranslateFn } from "../hooks/useI18n";
 
 interface ConsoleProps {
   logs: string[];
   showRawLogs: boolean;
   setShowRawLogs: (val: boolean) => void;
-  t: (key: any) => string;
+  t: TranslateFn;
   className?: string;
 }
 

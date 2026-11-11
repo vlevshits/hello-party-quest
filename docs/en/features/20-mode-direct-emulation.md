@@ -16,7 +16,7 @@
 
 - **Always-Active State:** `SimpleAdminControls` reports `{ roundStatus: RoundStatus.Active }` to `ProjectorView` on mount and bypasses the standalone `useSimpleMode` hook.
 - **Zero Auto-Lockout:** Pressing a button never locks it or any peer box. Repeated presses immediately re-fire the macro and restart the `1000 ms` visual flash timer (`resetTimersRef` in `useButtonBox.ts`).
-- **OS Keystroke Dispatch:** On `BOX_ID:<id>:STATUS:PRESSED`, Rust `handle_serial_line` looks up `box_id` in `AppState.hotkeys`; if unmapped and `box_id <= 9`, it falls back to digit `"0"`–`"9"`. On macOS it verifies `AXIsProcessTrusted()` before invoking `trigger_macro` (`enigo`).
+- **OS Keystroke Dispatch & Mode 0 Gating:** `OperatorApp.tsx` enables `set_macros_enabled(true)` strictly when `mode === OperatingMode.Simple && !isMasterPaused && !buzzToAssignTeamId`. On `BOX_ID:<id>:STATUS:PRESSED`, Rust `handle_serial_line` checks `macros_enabled`, looks up `box_id` in `AppState.hotkeys` (initialized to `"1"`–`"9"` for Boxes `1`–`9` and `"0"` for Box `10`, updated live via `set_hotkey`), verifies `AXIsProcessTrusted()` on macOS, and invokes `trigger_macro` (`enigo 0.6`).
 - **Manual Lock & Global Reset:** Toggling lock on a `DeviceCard` sends `LOCK:<id>` or `UNLOCK:<id>`. Clicking **Reset Round** invokes `clearAllPressedStates()`, clearing all `lastEvent` states to `BoxEventStatus.Idle`, setting `isLocked = false`, and sending `UNLOCK_ALL`.
 - **Assignment & Naming:** `supportsTeamMode: false`, `supportsSoloMode: true`, `defaultFormat: GameFormat.Solo`, strategy `ButtonAssignmentMode.DirectEmulation` (`DIRECT_EMULATION`). `getButtonDisplayLabel` resolves custom names first, then `Button #N (<hotkey>)`, else `Button #N` (`SimplePresenterView` renders `box.name` directly).
 
@@ -35,7 +35,7 @@ stateDiagram-v2
 | :--- | :--- | :--- | :--- |
 | Global Color Palette | `"VIBRANT_NEON"` | 8-color presets, `MONO_*`, `"off"` | `localStorage["quest_hub_selected_palette"]` |
 | LED Animation Mode | `"BREATHING"` | `BREATHING`, `STILL`, `CIRCLE`, `RAINBOW`, `SPARKLE`, `PULSE` | `localStorage["quest_hub_selected_animation"]` |
-| Hotkey Map | Digit `"1"`–`"9"` fallback | Key or modifier combo per `box_id` (`u8`) | Rust `AppState.hotkeys` (in-memory `HashMap<u8, String>`) |
+| Hotkey Map | `"1"`–`"9"` (IDs `1..9`), `"0"` (ID `10`) | Key or modifier combo per `box_id` (`u8`) | Rust `AppState.hotkeys` (`set_hotkey` / `update_hotkey_map`) |
 
 ## 5. Technical Architecture
 
@@ -62,10 +62,8 @@ stateDiagram-v2
 
 ## 7. Limitations & Edge Cases
 
-- **Broken `set_hotkey` IPC & Ungated Macros ([TD-003](../../technical-debt.md)):** `useButtonBox.saveHotkey` invokes `"set_hotkey"` while Rust exposes `"update_hotkey_map"`, preventing custom hotkey persistence to Rust; additionally, `handle_serial_line` fires `enigo` keystrokes across all 11 modes instead of gating to `OperatingMode.Simple`.
-- **Hardware Lock Forces Solid Red ([TD-001](../../technical-debt.md)):** Sending `LOCK:<id>` (`cmd = 2`) forces the physical button's WS2812 ring to solid red `(255,0,0)` instead of preserving standby RGB/animation.
-- **iPadOS Sandbox:** `trigger_macro` is compiled as a no-op under `#[cfg(target_os = "ios")]`; on iPad, Mode 0 acts purely as a visual press monitor.
-- **Orphaned Hook & Raw String Check:** `useSimpleMode` (`modes/simple/index.ts`) is exported but unused by `SimpleAdminControls`, and `SimplePresenterView` compares `box.lastEvent === "PRESSED"` as a raw string literal.
+- **Manual Lock Uses Hard Red Lock:** Toggling `Lock Macro` (`LOCK:<id>`) uses Hub Hard Red Lock (`CMD_LOCK = 2`), illuminating the physical button's WS2812 ring in solid red `(255,0,0)` until unlocked.
+- **Session-Scoped Hotkeys & iPadOS Sandbox:** Custom hotkey bindings live in session memory (resetting to `"1"`–`"9"` / `"0"` on app restart), and `trigger_macro` compiles as a no-op under `#[cfg(target_os = "ios")]` where Mode 0 acts purely as a visual press monitor.
 
 ## 8. Acceptance Checklist
 

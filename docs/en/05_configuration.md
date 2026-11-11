@@ -16,16 +16,25 @@ All gameplay modes expose configurable timing, round count, and difficulty param
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | **Color Match** | Rounds Limit | `roundsLimit` | `5` | $1$ – $50$ | Number of color matching trials per game session. |
 | **Color Match** | Auto Next Delay | `autoNextDelay` | `1.5s` | $0.5\text{s}$ – $5.0\text{s}$ | Delay after a hit before generating the next target color. |
-| **Simon Says** | Start Steps | `simonStartSteps` | `3` | $1$ – $10$ | Initial memory sequence length in round 1. |
+| **Simon Says** | Start Steps | `simonStartSteps` | `3` | $1$ – $10$ | Initial memory sequence length in round 1 (playback is operator-stepped via **Next Step** / **Start Player Turn**). |
 | **Simon Says** | Sequence Growth | `simonGrowSteps` | `true` | `true` / `false` | When enabled, adds +1 step to sequence upon each successful round. |
 | **Fastest Finger** | Rounds Limit | `roundsLimit` | `5` | $1$ – $50$ | Total rounds in the reaction championship series. |
 | **Fastest Finger** | Min GO Jitter | `delay` (code) | `1.5s` | $1.0\text{s}$ – $3.0\text{s}$ | Minimum randomized waiting period before turning green. |
 | **Fastest Finger** | Max GO Jitter | `delay` (code) | `5.0s` | $3.5\text{s}$ – $8.0\text{s}$ | Maximum randomized waiting period before turning green. |
-| **Whack-a-Mole** | Mole Interval | `moleInterval` | `2.0s` | $0.5\text{s}$ – $5.0\text{s}$ | Window of time a lit mole box remains active before a miss occurs. |
+| **Whack-a-Mole** | Mole Interval | `moleInterval` | `2.0s` | $0.5\text{s}$ – $5.0\text{s}$ | Window of time an orange `(255, 100, 0)` mole box stays lit before a miss occurs. |
+| **Whack-a-Mole** | Spawn Delay | `randomDelay` (code) | `0.5–5.0s` | $500$ – $5000\text{ ms}$ | Randomized dark delay before the next mole illuminates. |
 | **Whack-a-Mole** | Score Limit | `moleScoreLimit` | `10` | $1$ – $50$ | Target whacks required for immediate victory. |
 | **Whack-a-Mole** | Time Limit | `moleTimeLimit` | `60s` | $5\text{s}$ – $300\text{s}$ | Global countdown timer for the entire session. |
-| **Guess the Movie** | Total Rounds | `totalRounds` | `10` | $1$ – $50$ | Number of movies queued per game session. |
-| **Guess the Picture** | Reveal Mode | `revealMode` | `Zoom` | `Zoom` / `Blur` / `Random` | Progressive visual deduction filter technique. |
+| **Guess the Movie** | Total Rounds | `totalRounds` | `10` | $1$ – $50$ | Number of movies queued per game session (`+3 / +2 / +1` pts across Stages 1–3; no verbal buzz timer). |
+| **Guess the Picture** | Reveal Mode | `revealMode` | `Zoom` | `Zoom` / `Blur` / `Random` | Progressive visual deduction filter technique (`+3 / +2 / +1` pts across Stages 1–3; no verbal buzz timer). |
+
+### 1.2. Tournament Scoring & Projector Zoom Presets
+
+| Subsystem | Configuration / Enum | Values | Description |
+| :--- | :--- | :--- | :--- |
+| **Trivia Stage Points** | `STAGE_POINTS` (`GuessMovie`, `GuessPicture`) | Stage 1: **`+3`**, Stage 2: **`+2`**, Stage 3: **`+1`** | Awarded to the winning team in `ScoringMode.Raw`. |
+| **Grand Prix Tiers** | `GRAND_PRIX_POINTS` / `calculateGrandPrixPoints(rank)` | 1st: **`+100`**, 2nd: **`+60`**, 3rd: **`+30`**, 4th+: **`+10`** | Awarded when the host finalizes a `SharedTeamRotation` stage (`finalizeStageRankings`). |
+| **Projector Zoom** | `ProjectorZoomPreset` (`quest_hub_projector_zoom`) | `Fit = 1.0` (`1.0×`), `Normal = 1.5` (`1.5×`), `Fill = 2.0` (`2.0×`, default); stepper `1.0×`–`3.0×` (`0.25×` step) | Scales root `html` `font-size` (`100%`–`300%`) inside `<ProjectorApp />` without CSS transform compounding. |
 
 ---
 
@@ -46,17 +55,30 @@ The host application includes 4 built-in team roster templates (`TeamRosterTempl
 
 ## 3. Audio Presets & Procedural Sound Engine
 
-The Web Audio procedural sound engine (`soundEngine.ts`) supports 5 distinct sound packs with polyphonic synthesis:
+The Web Audio procedural sound engine (`host-app/src/services/soundEngine.ts` + `host-app/src/services/sound/packs/{tvQuiz,classicArcade,minimalDigital,cartoonFun}.ts`) supports 5 selectable sound packs across **8 `SoundEffectType` cues** (32 built-in procedural synthesis routines plus Simon pentatonic tones):
 
 ### 3.1. Sound Pack Profiles (`SoundPackId`)
 
 | Preset Enum | Preset Name | Aesthetic & Synthesis Characteristics |
 | :--- | :--- | :--- |
-| `SoundPackId.TvQuiz` | **TV Game Show** (Default) | Rich orchestral chords, punchy buzzers, and celebratory brass fanfare. |
-| `SoundPackId.ClassicArcade` | **Classic 8-Bit Arcade** | Square and triangle wave chiptune arpeggios, vintage 80s coin and explosion sounds. |
-| `SoundPackId.MinimalDigital` | **Modern Minimal** | Clean sine-wave pings, subtle tactile clicks, and modern ambient cues. |
-| `SoundPackId.CartoonFun` | **Cartoon & Party** | Slide whistles, comical boings, spring bounces, and playful party horns. |
-| `SoundPackId.Custom` | **Custom User Audio** | User-uploaded audio files (`.mp3`, `.wav`, `.ogg`) stored in browser IndexedDB. |
+| `SoundPackId.TvQuiz` | **TV Game Show** (Default) | Rich orchestral chords, punchy buzzers, and celebratory brass fanfare (`packs/tvQuiz.ts`). |
+| `SoundPackId.ClassicArcade` | **Classic 8-Bit Arcade** | Square and triangle wave chiptune arpeggios, vintage 80s coin and explosion sounds (`packs/classicArcade.ts`). |
+| `SoundPackId.MinimalDigital` | **Modern Minimal** | Clean sine-wave pings, subtle tactile clicks, and modern ambient cues (`packs/minimalDigital.ts`). |
+| `SoundPackId.CartoonFun` | **Cartoon & Party** | Slide whistles, comical boings, spring bounces, and playful party horns (`packs/cartoonFun.ts`). |
+| `SoundPackId.Custom` | **Custom User Audio** | Per-cue user-uploaded audio files (`.mp3`, `.wav`, `.ogg`) stored in browser IndexedDB (`QuestHubAudioDB`), falling back to `TvQuiz` for unconfigured cues. |
+
+### 3.2. Sound Effect Cues (`SoundEffectType`)
+
+| Enum Member | Wire Value | Primary Trigger Contexts |
+| :--- | :--- | :--- |
+| `SoundEffectType.Buzzer` | `"BUZZER"` | FirstWin duel buzz, quiz team buzz (`GuessMovie`, `GuessPicture`), Fastest Finger hit. |
+| `SoundEffectType.Correct` | `"CORRECT"` | Color Match hit, Whack-a-Mole whack, Hot Potato safe press, quiz correct answer. |
+| `SoundEffectType.Incorrect` | `"INCORRECT"` | Color Match miss, Simon wrong button, quiz wrong answer, Elimination cutoff. |
+| `SoundEffectType.FalseStart` | `"FALSE_START"` | Premature button press during red Waiting phase in Fastest Finger and Elimination. |
+| `SoundEffectType.RoundStart` | `"ROUND_START"` | Green **GO!** transition in Fastest Finger and Elimination (`STAGE_GO`). |
+| `SoundEffectType.RoundWin` | `"ROUND_WIN"` | All-Press completion, Simon round/sequence victory, Whack-a-Mole win, Elimination champion. |
+| `SoundEffectType.TimerTick` | `"TIMER_TICK"` | Countdown tick cue and audio preview testing. |
+| `SoundEffectType.Explosion` | `"EXPLOSION"` | Armed bomb detonation in Hot Potato. |
 
 ---
 
@@ -74,6 +96,9 @@ The Web Audio procedural sound engine (`soundEngine.ts`) supports 5 distinct sou
 | Parameter | Location | Value | Description |
 | :--- | :--- | :---: | :--- |
 | **Button Debounce Delay** | `firmware-button-box/src/main.cpp` | `50ms` | Hardware contact bounce rejection threshold. |
-| **Announce Ping Period** | `firmware-button-box/src/main.cpp` | `5000ms` | Heartbeat announce rate to maintain active registration. |
+| **Announce Ping Period** | `firmware-button-box/src/main.cpp` | `5000ms` | Heartbeat announce rate (`failedPingCount >= 3` marks `connectionEstablished = false` internally). |
 | **LED Idle Breathing Rate** | `firmware-button-box/src/main.cpp` | `16 bpm` | FastLED sine breathing frequency (`beatsin8(16, 18, 100)`). |
 | **Receiver Heartbeat Rate** | `firmware-receiver/src/main.cpp` | `3000ms` | Serial/BLE diagnostic broadcast interval. |
+| **Command Line Buffer** | `firmware-receiver/include/main.h` | `128 bytes` | `CMD_LINE_MAX_LEN` ceiling for USB Serial and BLE NUS line accumulators. |
+| **BLE TX Pacing & MTU** | `firmware-receiver/src/ble_nus.cpp` | `4ms` / `MTU 247` | Non-blocking `bleTxQueue` drain interval (`180`-byte host write chunking in `ble.rs`). |
+| **Soft-Lock Reject Flash** | `firmware-receiver/src/device_registry.cpp` | `350ms` | `CMD_LOCK` red rejection pulse before restoring custom soft-lock RGB (`30ms` init clear if pressed < `1.5s` ago). |

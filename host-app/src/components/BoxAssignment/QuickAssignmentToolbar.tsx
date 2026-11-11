@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { ButtonBox } from "../../modes/types";
+import { TranslateFn } from "../../hooks/useI18n";
 
 interface QuickAssignmentToolbarProps {
   teamManager: TeamManagerHook;
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function QuickAssignmentToolbar({
@@ -32,7 +33,7 @@ export function QuickAssignmentToolbar({
   const assignedCount = boxes.filter((b) => !!boxAssignments[b.id]).length;
   const isAllAssigned = boxes.length > 0 && assignedCount === boxes.length;
 
-  const activeBuzzTeam = sessionTeams.find((t) => t.id === buzzToAssignTeamId);
+  const activeBuzzTeam = sessionTeams.find((team) => team.id === buzzToAssignTeamId);
 
   const handleStartBuzzToAssign = () => {
     const targetId = selectedBuzzTeamId || sessionTeams[0]?.id;
@@ -59,13 +60,12 @@ export function QuickAssignmentToolbar({
             </span>
             <Badge
               variant="outline"
-              className={`text-[10px] py-0 px-2 font-mono shrink-0 ${
-                isAllAssigned
+              className={`text-[10px] py-0 px-2 font-mono shrink-0 ${isAllAssigned
                   ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                   : assignedCount > 0
-                  ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                  : "bg-zinc-800 text-zinc-400 border-zinc-700"
-              }`}
+                    ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                    : "bg-zinc-800 text-zinc-400 border-zinc-700"
+                }`}
             >
               {t("assignedBoxesCount")}
               {assignedCount} / {boxes.length}
@@ -81,7 +81,7 @@ export function QuickAssignmentToolbar({
       <div className="flex flex-wrap items-center gap-2">
         {/* Buzz-to-Assign Active Mode Banner */}
         {buzzToAssignTeamId && activeBuzzTeam ? (
-          <div className="flex items-center gap-2 bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-1.5 animate-pulse">
+          <div className="flex items-center gap-2 bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-1 animate-pulse">
             <div
               className="w-3 h-3 rounded-full shrink-0 shadow-sm"
               style={{ backgroundColor: activeBuzzTeam.color }}
@@ -97,7 +97,7 @@ export function QuickAssignmentToolbar({
               variant="ghost"
               size="icon"
               onClick={handleCancelBuzz}
-              className="h-6 w-6 text-amber-400 hover:text-white rounded-lg ml-1"
+              className="text-amber-400 hover:text-white rounded-xl ml-1"
             >
               <X className="w-3.5 h-3.5" />
             </Button>
@@ -110,7 +110,7 @@ export function QuickAssignmentToolbar({
                 <select
                   value={selectedBuzzTeamId}
                   onChange={(e) => setSelectedBuzzTeamId(e.target.value)}
-                  className="h-7 text-[11px] font-semibold bg-zinc-900 border-none text-zinc-200 rounded-lg px-2 focus:ring-1 focus:ring-sky-500 cursor-pointer min-w-[130px] max-w-[200px] truncate"
+                  className="min-h-11 text-[11px] font-semibold bg-zinc-900 border-none text-zinc-200 rounded-xl px-2.5 focus:ring-1 focus:ring-sky-500 cursor-pointer min-w-[130px] max-w-[200px] truncate"
                 >
                   {sessionTeams.map((team) => (
                     <option key={team.id} value={team.id}>
@@ -123,10 +123,10 @@ export function QuickAssignmentToolbar({
                   variant="ghost"
                   size="sm"
                   onClick={handleStartBuzzToAssign}
-                  className="h-7 px-2.5 text-xs text-zinc-300 hover:text-amber-300 hover:bg-amber-500/10 rounded-lg font-semibold gap-1"
+                  className="px-3 text-xs text-zinc-300 hover:text-amber-300 hover:bg-amber-500/10 rounded-xl font-semibold gap-1"
                   title={t("buzzToAssign")}
                 >
-                  <Radio className="w-3 h-3 text-amber-400" />
+                  <Radio className="w-3.5 h-3.5 text-amber-400" />
                   <span>{t("buzzToAssign")}</span>
                 </Button>
               </div>
@@ -139,7 +139,7 @@ export function QuickAssignmentToolbar({
               size="sm"
               onClick={() => autoAssignBoxes(boxes)}
               disabled={boxes.length === 0 || sessionTeams.length === 0}
-              className="h-8 px-3 text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded-xl"
+              className="px-3 text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded-xl"
             >
               <Zap className="w-3.5 h-3.5 mr-1.5 text-sky-400" />
               {t("autoAssign")}
@@ -152,7 +152,7 @@ export function QuickAssignmentToolbar({
                 variant="ghost"
                 size="sm"
                 onClick={clearBoxAssignments}
-                className="h-8 px-2.5 text-xs text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
+                className="px-2.5 text-xs text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
                 title={t("clearAssignments")}
               >
                 <Trash2 className="w-3.5 h-3.5 mr-1" />

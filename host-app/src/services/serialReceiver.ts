@@ -1,14 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 
-import { ButtonAnimationMode } from "../types/enums";
+import { ButtonAnimationMode, ButtonHardwareAction, ConnectionMode } from "../types/enums";
+
+export { ConnectionMode };
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function isValidBoxId(boxId: unknown): boxId is number {
+  return typeof boxId === "number" && Number.isInteger(boxId) && boxId >= 1 && boxId <= 10;
+}
 
 export interface ButtonEventPayload {
   box_id: number;
   status: string;
 }
-
-export type ConnectionMode = "serial" | "ble";
 
 export interface BleDeviceInfo {
   id: string;
@@ -19,8 +27,11 @@ export interface BleDeviceInfo {
 export class SerialReceiverService {
   private isConnected: boolean = false;
   private selectedPort: string = "";
-  private connectionMode: ConnectionMode = "serial";
+  private connectionMode: ConnectionMode = ConnectionMode.Serial;
   private lastPingTime: number | null = null;
+  private browserButtonListeners = new Set<(payload: ButtonEventPayload) => void>();
+  private browserSerialRxListeners = new Set<(rawLine: string) => void>();
+  private browserDisconnectListeners = new Set<() => void>();
 
   public getIsConnected(): boolean {
     return this.isConnected;
@@ -49,10 +60,12 @@ export class SerialReceiverService {
   // ── Connection Management ──────────────────────────────────────────────────
 
   public async listPorts(): Promise<string[]> {
+    if (!isTauriRuntime()) return [];
     return await invoke<string[]>("list_serial_ports");
   }
 
   public async listBleDevices(): Promise<BleDeviceInfo[]> {
+    if (!isTauriRuntime()) return [];
     return await invoke<BleDeviceInfo[]>("list_ble_devices");
   }
 
@@ -60,7 +73,7 @@ export class SerialReceiverService {
     const res = await invoke<string>("connect_serial_port", { portName });
     this.isConnected = true;
     this.selectedPort = portName;
-    this.connectionMode = "serial";
+    this.connectionMode = ConnectionMode.Serial;
     return res;
   }
 
@@ -68,7 +81,7 @@ export class SerialReceiverService {
     const res = await invoke<string>("connect_ble_device", { deviceId });
     this.isConnected = true;
     this.selectedPort = deviceName || deviceId;
-    this.connectionMode = "ble";
+    this.connectionMode = ConnectionMode.Ble;
     return res;
   }
 
@@ -91,7 +104,7 @@ export class SerialReceiverService {
 
   public async sendRawCommand(cmd: string): Promise<void> {
     if (!this.isConnected) return;
-    if (this.connectionMode === "ble") {
+    if (this.connectionMode === ConnectionMode.Ble) {
       await invoke("send_ble_cmd", { cmd });
     } else {
       await invoke("send_serial_cmd", { cmd });
@@ -294,7 +307,20 @@ export class SerialReceiverService {
 
   /** Emulate physical button press for a box ID */
   public async emulateButtonPress(boxId: number): Promise<void> {
-    await invoke("emulate_button_press", { boxId });
+    if (!isValidBoxId(boxId)) return;
+    if (isTauriRuntime()) {
+      try {
+        await invoke("emulate_button_press", { boxId });
+        return;
+      } catch {
+        // Fallback to in-memory browser event dispatch below
+      }
+    }
+    const payload: ButtonEventPayload = {
+      box_id: boxId,
+      status: ButtonHardwareAction.Pressed,
+    };
+    this.browserButtonListeners.forEach((listener) => listener(payload));
   }
 
   // ── Event Listener Subscriptions ────────────────────────────────────────────
@@ -302,27 +328,63 @@ export class SerialReceiverService {
   public async onButtonEvent(
     callback: (payload: ButtonEventPayload) => void
   ): Promise<UnlistenFn> {
-    return await listen<ButtonEventPayload>("button-event", (event) => {
-      callback(event.payload);
+    const wrapped = (payload: ButtonEventPayload) => {
+      if (!payload || !isValidBoxId(payload.box_id)) return;
+      callback(payload);
+    };
+    this.browserButtonListeners.add(wrapped);
+
+    if (!isTauriRuntime()) {
+      return () => {
+        this.browserButtonListeners.delete(wrapped);
+      };
+    }
+
+    const unlistenTauri = await listen<ButtonEventPayload>("button-event", (event) => {
+      wrapped(event.payload);
     });
+    return () => {
+      this.browserButtonListeners.delete(wrapped);
+      unlistenTauri();
+    };
   }
 
   public async onSerialRx(
     callback: (rawLine: string) => void
   ): Promise<UnlistenFn> {
-    return await listen<string>("serial-rx", (event) => {
+    this.browserSerialRxListeners.add(callback);
+    if (!isTauriRuntime()) {
+      return () => {
+        this.browserSerialRxListeners.delete(callback);
+      };
+    }
+    const unlistenTauri = await listen<string>("serial-rx", (event) => {
       this.lastPingTime = Date.now();
       callback(event.payload);
     });
+    return () => {
+      this.browserSerialRxListeners.delete(callback);
+      unlistenTauri();
+    };
   }
 
   public async onDisconnected(
     callback: () => void
   ): Promise<UnlistenFn> {
-    return await listen("serial-disconnected", () => {
+    this.browserDisconnectListeners.add(callback);
+    if (!isTauriRuntime()) {
+      return () => {
+        this.browserDisconnectListeners.delete(callback);
+      };
+    }
+    const unlistenTauri = await listen("serial-disconnected", () => {
       this.isConnected = false;
       callback();
     });
+    return () => {
+      this.browserDisconnectListeners.delete(callback);
+      unlistenTauri();
+    };
   }
 }
 

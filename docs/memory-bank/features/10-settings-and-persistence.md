@@ -22,9 +22,9 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 ## 3. Key Flows
 
 ### 3.1. Global Backlight Animation & Palette Application
-1. In `GeneralSettingsModal` (**Button Backlights** tab), selecting an animation calls `onChangeAnimation(mode)` (`useButtonBox.changeGlobalAnimation`), which writes `quest_hub_selected_animation` and sends `SET_ANIM:ALL:<mode>` over `serialReceiver`.
-2. Selecting a palette calls `onApplyPalette(palette.id, palette.colors)` (`useButtonBox.applyColorPalette`), which writes canonical `quest_hub_selected_palette` (`"VIBRANT_NEON"`, `"HIGH_CONTRAST"`, ..., `"off"`).
-3. If `paletteId === "off"`, `applyColorPalette` sends `SET_COLOR:ALL:0,0,0` and sets all connected boxes to `#000000`; otherwise it cycles `palette.colors[index % colors.length]` across connected boxes via per-box `serialReceiver.setHexColor(box.id, hex)` and also refreshes `Simon` / `ColorMatch` / `TeamManager` palette lookups that read `quest_hub_selected_palette`.
+1. In `GeneralSettingsModal` (**Button Backlights** tab), selecting an animation calls `selectAnimationMode(animMode)` in `host-app/src/hooks/useButtonBox.ts`, which writes the `ButtonAnimationMode` string enum value to `quest_hub_selected_animation` and broadcasts `SET_ANIM_ALL:<animMode>` via `serialReceiver.setAnimationAll`.
+2. Selecting a palette calls `selectPalette(paletteId)` (also aliased as `applyPaletteToAllBoxes`), which writes canonical `quest_hub_selected_palette` (`"VIBRANT_NEON"`, `"HIGH_CONTRAST"`, ..., `"off"`).
+3. If `canonicalId === "off"` (or via `turnOffAllStandbyColors`), `selectPalette` iterates connected `boxes` sending per-box `SET_COLOR:<id>:0,0,0` (`serialReceiver.setHexColor(box.id, "#000000")`) and sets each box's UI color to `#000000`; otherwise it cycles `palette.colors[index % palette.colors.length]` across connected `boxes` via per-box `SET_COLOR:<id>:<r>,<g>,<b>:<animMode>` (`serialReceiver.setHexColor(box.id, color, selectedAnimationModeRef.current)`), while `Simon`, `ColorMatch`, and `TeamManager` also read `quest_hub_selected_palette`.
 
 ### 3.2. Projector Wallpaper Optimization & Sync
 1. Uploading an image in `GeneralSettingsModal` (**Projector** tab) passes the `File` through `optimizeImageFile(file, 1920, 0.85)` in `host-app/src/lib/imageOptimizer.ts` (preserving `image/svg+xml` as-is and downscaling raster images on an HTML5 `<canvas>` to JPEG).
@@ -39,7 +39,7 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 | `quest_hub_connection_mode` | `host-app/src/hooks/useSerialConnection.ts` | `ConnectionMode` (`"serial" \| "ble"`; forced `"ble"` on iOS) |
 | `quest_hub_test_mode` | `host-app/src/App.tsx` | `"true" \| "false"` (default `"false"`) |
 | `quest_hub_selected_palette` | `host-app/src/hooks/useButtonBox.ts`, `TeamManagerModal.tsx`, `useTeamManager.ts`, `modes/simon/index.ts`, `modes/colorMatch/index.ts` | Canonical palette ID string (default `"VIBRANT_NEON"`, or `"off"`) |
-| `quest_hub_selected_animation` | `host-app/src/hooks/useButtonBox.ts` | Numeric `ButtonAnimationMode` string `"1"`–`"6"` (default `BREATHING = 1`) |
+| `quest_hub_selected_animation` | `host-app/src/hooks/useButtonBox.ts` | `ButtonAnimationMode` string enum (`"BREATHING"` \| `"STILL"` \| `"CIRCLE"` \| `"RAINBOW"` \| `"SPARKLE"` \| `"PULSE"`; default `"BREATHING"`) |
 | `quest_hub_projector_zoom` | `host-app/src/App.tsx` | Float string `"1"`..`"3"` in `0.25` steps (default `"2"`) |
 | `quest_hub_projector_title` | `host-app/src/App.tsx` | Custom spectator header string (default `"QUEST SPECTATOR"`) |
 | `quest_hub_projector_bg` | `host-app/src/App.tsx` | Optimized JPEG/SVG Data URI (removed when cleared) |
@@ -82,4 +82,4 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 - **Extract tab subcomponents from `GeneralSettingsModal.tsx`:** Split into `Settings/ProjectorTab.tsx`, `Settings/BacklightTab.tsx`, and `Settings/AudioTab.tsx` to bring the file well under 800 lines.
 - **Unified export helper:** Wrap `save_json_file` + iOS Web Share / Blob fallback in a shared `lib/fileExport.ts` utility used by Rosters, Guess the Movie, and Guess the Picture.
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-11 (spec-writer memory notes sync)_

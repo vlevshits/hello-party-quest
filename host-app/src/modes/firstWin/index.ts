@@ -6,6 +6,7 @@ import { soundEngine } from "../../services/soundEngine";
 
 export interface FirstWinModeOptions {
   boxes?: ButtonBox[];
+  isMasterPaused?: boolean;
 }
 
 export interface FirstWinModeState {
@@ -17,21 +18,44 @@ export interface FirstWinModeState {
   resetRound: () => Promise<void>;
 }
 
-export function useFirstWinMode({ boxes = [] }: FirstWinModeOptions = {}): FirstWinModeState {
+export function useFirstWinMode({
+  boxes = [],
+  isMasterPaused = false,
+}: FirstWinModeOptions = {}): FirstWinModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
   const [winnerId, setWinnerId] = useState<number | null>(null);
   const [timers, setTimers] = useState<Record<number, number>>({});
+
   const startTimeRef = useRef<number | null>(null);
+  const pausedAtRef = useRef<number | null>(null);
+  const roundStatusRef = useRef<RoundStatus>(RoundStatus.Idle);
+  const isMasterPausedRef = useRef<boolean>(isMasterPaused);
   const boxesRef = useRef(boxes);
 
   useEffect(() => {
     boxesRef.current = boxes;
   }, [boxes]);
 
+  useEffect(() => {
+    roundStatusRef.current = roundStatus;
+  }, [roundStatus]);
+
+  useEffect(() => {
+    if (isMasterPaused && !isMasterPausedRef.current) {
+      pausedAtRef.current = Date.now();
+    } else if (!isMasterPaused && isMasterPausedRef.current && pausedAtRef.current && startTimeRef.current) {
+      startTimeRef.current += Date.now() - pausedAtRef.current;
+      pausedAtRef.current = null;
+    }
+    isMasterPausedRef.current = isMasterPaused;
+  }, [isMasterPaused]);
+
   const startRound = useCallback(async () => {
     setWinnerId(null);
     setTimers({});
     startTimeRef.current = Date.now();
+    pausedAtRef.current = null;
+    roundStatusRef.current = RoundStatus.Active;
     setRoundStatus(RoundStatus.Active);
     await serialReceiver.unlockAll().catch(console.error);
   }, []);
@@ -40,15 +64,17 @@ export function useFirstWinMode({ boxes = [] }: FirstWinModeOptions = {}): First
     setWinnerId(null);
     setTimers({});
     startTimeRef.current = null;
+    pausedAtRef.current = null;
+    roundStatusRef.current = RoundStatus.Idle;
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
   }, []);
 
-  // Live timer tick during active round
+  // Live timer tick during active round (frozen while master-paused)
   useEffect(() => {
-    if (roundStatus !== RoundStatus.Active || !startTimeRef.current) return;
+    if (roundStatus !== RoundStatus.Active || isMasterPaused || !startTimeRef.current) return;
     const interval = setInterval(() => {
-      if (!startTimeRef.current) return;
+      if (!startTimeRef.current || isMasterPausedRef.current) return;
       const elapsed = Date.now() - startTimeRef.current;
       setTimers((prev) => {
         const next = { ...prev };
@@ -61,27 +87,27 @@ export function useFirstWinMode({ boxes = [] }: FirstWinModeOptions = {}): First
       });
     }, 50);
     return () => clearInterval(interval);
-  }, [roundStatus]);
+  }, [roundStatus, isMasterPaused]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    serialReceiver.onButtonEvent((payload) => {
-      if (payload.status === BoxEventStatus.Pressed) {
-        setRoundStatus((prevStatus) => {
-          if (prevStatus === RoundStatus.Active) {
-            const pressTime = startTimeRef.current ? Date.now() - startTimeRef.current : 0;
-            soundEngine.playSfx(SoundEffectType.Buzzer);
-            setWinnerId(payload.box_id);
-            setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
-            serialReceiver.lockOthers(payload.box_id).catch(console.error);
-            return RoundStatus.Checking;
-          }
-          return prevStatus;
-        });
-      }
-    }).then((unsub) => {
-      unlisten = unsub;
-    });
+    serialReceiver
+      .onButtonEvent((payload) => {
+        if (payload.status !== BoxEventStatus.Pressed) return;
+        if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
+
+        roundStatusRef.current = RoundStatus.Checking;
+        const pressTime = startTimeRef.current ? Math.max(0, Date.now() - startTimeRef.current) : 0;
+
+        soundEngine.playSfx(SoundEffectType.Buzzer);
+        setWinnerId(payload.box_id);
+        setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
+        setRoundStatus(RoundStatus.Checking);
+        serialReceiver.lockOthers(payload.box_id).catch(console.error);
+      })
+      .then((unsub) => {
+        unlisten = unsub;
+      });
 
     return () => {
       if (unlisten) unlisten();
@@ -94,6 +120,6 @@ export function useFirstWinMode({ boxes = [] }: FirstWinModeOptions = {}): First
     winnerId,
     timers,
     startRound,
-    resetRound
+    resetRound,
   };
 }

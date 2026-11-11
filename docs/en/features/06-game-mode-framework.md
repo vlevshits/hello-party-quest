@@ -30,7 +30,7 @@ Modular plugin-style architecture hosting all **11 interactive game modes** (`Op
 | `9` | `GuessMovie` | [29 Guess the Movie](29-mode-guess-the-movie.md) | Rose | `DEDICATED_PER_TEAM` / `DEDICATED_PER_TEAM` |
 | `10` | `GuessPicture` | [30 Guess the Picture](30-mode-guess-the-picture.md) | Cyan | `DEDICATED_PER_TEAM` / `DEDICATED_PER_TEAM` |
 
-- **Mount-Scoped Lifecycle:** Only the currently selected mode's `AdminControls` is mounted in `RoundControlCenter`. Switching modes unmounts the previous mode hook (disposing its intervals and `serialReceiver.onButtonEvent` listener), resets `gameState` to `{}`, and re-applies standby palette colors (`Simple`) or bound team colors (`DedicatedPerTeam`).
+- **Mount-Scoped Lifecycle & Hardware Cleanup:** Only the currently selected mode's `AdminControls` is mounted in `RoundControlCenter`. Switching modes unmounts the previous mode hook (disposing its intervals and `serialReceiver.onButtonEvent` listener), resets `gameState` to `{}`, calls `clearStageResults()`, issues `serialReceiver.restoreStandby()`, and re-applies standby palette colors (`reapplyStandbyColors()`) or bound team colors (`DedicatedPerTeam`).
 
 ## 4. Configuration & Persistence
 - **Active `mode`:** Ephemeral React state in `useButtonBox` defaulting to `OperatingMode.Simple` (`0`) on launch.
@@ -42,18 +42,16 @@ flowchart TD
   Event["Tauri 'button-event'"] --> BoxHook["useButtonBox()"]
   Event --> ModeHook["use<Mode>Mode() (mounted in AdminControls)"]
   ModeHook -->|"serialReceiver.* & soundEngine.*"| HW["Hardware LEDs & Web Audio"]
-  ModeHook -->|"onGameStateChange(partial)"| App["App.tsx (GameStateSync)"]
+  ModeHook -->|"onGameStateChange(partial)"| App["OperatorApp.tsx (GameStateSync)"]
   App --> Grid["DeviceGrid (Card Badges & Timers)"]
-  App -->|"useProjectorSync"| Proj["ProjectorView -> <Mode>PresenterView"]
+  App -->|"useProjectorSync"| Proj["ProjectorApp -> ProjectorView -> <Mode>PresenterView"]
 ```
 
 ## 6. Localization
 - **Key Prefixes (`useI18n.ts`):** `operatingMode`, `availableModes`, `modeSimple`..`modeGuessPicture`, `mode*Desc`, `roundControl`, `startRound`, `resetRound`, `confirmModeChange*`, `connectDevicesToStart`.
 
 ## 7. Limitations & Edge Cases
-- **Impure React 19 `setState` Updaters & Standby Restore ([TD-010](../../technical-debt.md)):** Six mode hooks trigger `serialReceiver` / `soundEngine` side effects inside `setState` updaters, and switching between non-`Simple` modes does not call `serialReceiver.restoreStandby()` automatically.
-- **Master Pause Does Not Freeze JS Timers ([TD-010](../../technical-debt.md)):** `toggleMasterPause` locks physical boxes (`PAUSE_ALL`) and displays the projector pause screen, whereas client-side `setInterval`/`setTimeout` clocks inside active mode hooks continue ticking unless paused in mode UI.
-- **Browser-Only Preview Fallback:** Outside Tauri (`serialReceiver.emulateButtonPress` unavailable), the `catch` fallback in `App.handleEmulateClick` updates `boxes` directly without firing `button-event` to mode hooks.
+- **Ephemeral Round Parameters:** Per-mode round limits and timing steppers (`roundsLimit`, `moleInterval`, `simonStartSteps`) reset to mode defaults when switching modes, whereas media libraries (`GuessMovie`, `GuessPicture`) and team scores persist across mode switches.
 
 ## 8. Acceptance Checklist
 - [ ] Selecting any mode when idle switches `RoundControlCenter`, accent borders, and `ProjectorView` immediately without leaked timers.

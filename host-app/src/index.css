@@ -50,7 +50,10 @@
   --radius: 0.75rem;
 }
 
-.dark, :root[class~="dark"], [data-theme="dark"], body {
+.dark,
+:root[class~="dark"],
+[data-theme="dark"],
+body {
   --background: #09090b;
   --foreground: #f4f4f5;
   --card: #0d0d11;
@@ -76,6 +79,7 @@
   * {
     border-color: var(--border);
   }
+
   body {
     background-color: var(--background);
     color: var(--foreground);
@@ -92,13 +96,16 @@
     width: 6px;
     height: 6px;
   }
+
   ::-webkit-scrollbar-track {
     background: transparent;
   }
+
   ::-webkit-scrollbar-thumb {
     background: #27272a;
     border-radius: 3px;
   }
+
   ::-webkit-scrollbar-thumb:hover {
     background: #3f3f46;
   }
@@ -136,15 +143,8 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* Projector View Scaling (2x text and UI scale) */
+/* Projector View Scaling (root rem multiplier controlled via inline fontSize in ProjectorApp) */
 html.projector-view,
 html[data-view="projector"] {
   font-size: 200%;
-}
-
-/* Projector presentation canvas center-anchored scaling */
-.projector-canvas {
-  transform-origin: center center;
-  transform: scale(var(--projector-scale, 1));
-  transition: transform 0.2s ease-out;
 }

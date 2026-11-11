@@ -61,10 +61,8 @@ stateDiagram-v2
 
 ## 7. Limitations & Edge Cases
 
-- **Impure React 19 State Updater ([TD-010](../../technical-debt.md)):** `useFirstWinMode` fires `soundEngine.playSfx`, `setWinnerId`, `setTimers`, and `serialReceiver.lockOthers` inside the `setRoundStatus` updater callback.
-- **Locked Loser Boxes Turn Solid Red ([TD-001](../../technical-debt.md)):** `LOCK_OTHERS:<id>` issues `cmd = 2` (`LOCK`) to losing boxes, forcing their WS2812 rings to solid red `(255,0,0)` instead of dimming or keeping team colors; winning box LEDs are not switched to `HIGHLIGHT_WINNER`.
-- **Ungated Desktop Keystrokes ([TD-003](../../technical-debt.md)):** On macOS/Windows/Linux, buzzing in also synthesizes the fallback/mapped OS keystroke via `enigo`.
-- **UI & Timing Nuances:** `FirstWinAdminControls` does not display the winner's name inside **Round Control Center** during `Checking`; `FirstWinPresenterView` formats time in seconds (`0.00s`) and hides the reaction badge if `timers[winnerBox.id]` is `0`; offline boxes still tick in `timers` during `Active`.
+- **Hard Red Lock on Losers:** `LOCK_OTHERS:<id>` issues Hub Hard Red Lock (`CMD_LOCK = 2`) to non-winning boxes, illuminating losing WS2812 rings in solid red `(255,0,0)` while keeping the winning box unlocked in its assigned team/palette color.
+- **UI & Timing Nuances:** `FirstWinAdminControls` delegates winner card display to `DeviceGrid` / `ProjectorView` during `Checking`, `FirstWinPresenterView` formats time in seconds (`0.00s`), and Master Pause freezes `startTimeRef` cleanly without drift.
 
 ## 8. Acceptance Checklist
 

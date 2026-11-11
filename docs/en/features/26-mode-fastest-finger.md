@@ -10,7 +10,7 @@
 
 - **Operator Console (iPad / Mac):** Yellow-accented `FastestFingerAdminControls` inside `RoundControlCenter` exposes a `Stepper` for `roundsLimit` (`1–50`, default `5`), `Start Game` / `Next Round` / `Skip` / `Reset Round` controls, false-start badges, live millisecond split timers, and cumulative standings (`Wins` + `Best Reaction`).
 - **Spectator Projector:** `FastestFingerPresenterView` displays a high-contrast Red `"Get Ready..."` hold screen, flashes a full-bleed emerald `"GO!"` overlay when active, and transitions to round split times and the final championship podium once `currentRound >= roundsLimit`.
-- **Hardware Feedback:** Active WS2812 rings turn solid Red (`RGB(255, 0, 0)`) while unlocked during `Waiting`, switch to solid Green (`RGB(0, 255, 0)`) on `GO!`, and lock individually (`LOCK:<id>`) upon a false start or valid press. Web Audio fires `SoundEffectType.FalseStart` on early presses, `SoundEffectType.Buzzer` on the winning press, and `SoundEffectType.RoundWin` when all eligible boxes finish or the match concludes.
+- **Hardware Feedback:** Active WS2812 rings turn solid Red (`RGB(255, 0, 0)`) while unlocked during `Waiting`, switch to solid Green (`RGB(0, 255, 0)`) on `GO!`, and lock individually (`LOCK:<id>`) upon a false start or valid press. Web Audio fires `SoundEffectType.FalseStart` on early presses, `SoundEffectType.RoundStart` on `GO!`, `SoundEffectType.Buzzer` on the winning press, and `SoundEffectType.RoundWin` when all eligible boxes finish or the match concludes.
 
 ## 3. Rules & Behaviour
 
@@ -18,7 +18,7 @@
 - **Phase Lifecycle (`FastestFingerPhase` & `RoundStatus`):**
   1. `Idle`: Match unstarted; standby palette colors active.
   2. `Waiting`: `runRound(roundNum)` sets all boxes to `RGB(255, 0, 0)` and **unlocked** (`UNLOCK:<id>`), then schedules the GO trigger with `delay = 1500 + Math.random() * 3500` ms (`1.5s–5.0s`). Any `PRESSED` event appends `box_id` to `ffDisqualified` for the current round, plays `SoundEffectType.FalseStart`, and sends `LOCK:<id>`.
-  3. `Active`: Records `ffGoStartRef = Date.now()`, turns non-disqualified boxes Green (`RGB(0, 255, 0)`), and starts a `30 ms` `setInterval` updating `timers[boxId]`.
+  3. `Active`: Fires `SoundEffectType.RoundStart`, records `ffGoStartRef = Date.now()`, turns non-disqualified boxes Green (`RGB(0, 255, 0)`), and starts a `30 ms` `setInterval` updating `timers[boxId]` (automatically pausing and shifting `ffGoStartRef` if Master Pause is toggled).
   4. `Finished`: First valid press sets `winnerId`, records `ffReactionMs = Date.now() - ffGoStartRef`, increments `scores[box_id]` by `+1`, updates `bestReactions[box_id]`, locks `box_id`, and sets `RoundStatus.Finished`. Remaining non-disqualified boxes can still press once to freeze `stoppedTimersRef[box_id]` and update `bestReactions[box_id]`. Once all eligible boxes press, the `30 ms` ticker stops, `SoundEffectType.RoundWin` plays, and `LOCK_ALL` is sent.
 - **Standings Tie-Breaker:** Participants sort by descending `scores[id]` (round wins), then ascending `bestReactions[id]` (fastest personal millisecond split).
 
@@ -69,9 +69,8 @@ Defined in `host-app/src/hooks/useI18n.ts` under the `modeFastestFinger*` and `f
 
 ## 7. Limitations & Edge Cases
 
-- **Single-Round Disqualification vs. EN Description Copy:** `ffDisqualified` is cleared at the start of every round (`runRound`), whereas English `modeFastestFingerDesc` says *"permanent disqualification"*.
+- **Single-Round Disqualification:** `ffDisqualified` resets at the start of each new round (`runRound`), disqualifying early pressers from the current sprint round only.
 - **All-Players False Start:** If every connected box false-starts during `Waiting`, the timeout still transitions to `Active` (`GO!`) with zero eligible boxes until the host clicks `Skip` or `Reset Round`.
-- **Projector Overlay Stacking & Impure `setState` (`TD-010`):** `FastestFingerPresenterView` renders the active green flash at `z-[100]` (above the `z-50` Master Pause overlay), and button-press side effects currently execute inside `setRoundStatus` updater callbacks (`TD-001` also forces locked boxes red on hardware).
 
 ## 8. Acceptance Checklist
 

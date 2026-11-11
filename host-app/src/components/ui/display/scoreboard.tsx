@@ -1,4 +1,5 @@
 import { Trophy, Lock } from "lucide-react";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 export interface ScoreboardTeam {
   id: string | number;
@@ -13,7 +14,7 @@ export interface ScoreboardTeam {
 export interface ScoreboardProps {
   teams: ScoreboardTeam[];
   activeTeamId?: string | number | null;
-  t: (key: any) => string;
+  t: TranslateFn;
   onResetGame?: () => void;
   title?: string;
   showReset?: boolean;
@@ -43,8 +44,9 @@ export function Scoreboard({
 
         {showReset && onResetGame && (
           <button
+            type="button"
             onClick={onResetGame}
-            className="text-[10px] text-zinc-500 hover:text-zinc-300 font-mono underline transition-colors cursor-pointer"
+            className="min-h-11 px-2 text-[10px] text-zinc-500 hover:text-zinc-300 font-mono underline transition-colors cursor-pointer"
           >
             {t("resetGame")}
           </button>
@@ -62,13 +64,12 @@ export function Scoreboard({
           return (
             <div
               key={team.id}
-              className={`p-3 rounded-xl border flex items-center justify-between transition-all ${
-                isLocked
+              className={`p-3 rounded-xl border flex items-center justify-between transition-all ${isLocked
                   ? "bg-red-950/20 border-red-500/30 text-red-300 opacity-60"
                   : isActive
-                  ? "bg-amber-500/10 border-amber-500/50 text-amber-200 shadow-sm shadow-amber-950/20"
-                  : "bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700/80"
-              }`}
+                    ? "bg-amber-500/10 border-amber-500/50 text-amber-200 shadow-sm shadow-amber-950/20"
+                    : "bg-zinc-950/60 border-zinc-800/80 text-zinc-300 hover:border-zinc-700/80"
+                }`}
             >
               <div className="flex items-center gap-2 min-w-0">
                 {isLocked ? (

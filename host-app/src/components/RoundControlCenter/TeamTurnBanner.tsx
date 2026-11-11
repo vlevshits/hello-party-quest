@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { ChevronLeft, ChevronRight, Trophy, Users, Timer, X } from "lucide-react";
-
+import { ChevronLeft, ChevronRight, Trophy, Users, Timer, X, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/input/switch";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { RoundStatus } from "../../modes/types";
+import { TranslateFn } from "../../hooks/useI18n";
 
 interface TeamTurnBannerProps {
   teamManager: TeamManagerHook;
   onOpenLeaderboard: () => void;
-  t: (key: any) => string;
+  t: TranslateFn;
   roundStatus?: RoundStatus;
   onResetRound?: () => void;
 }
@@ -29,7 +29,9 @@ export function TeamTurnBanner({
     nextTeamTurn,
     prevTeamTurn,
     setTeamTurnIndex,
-    stageLeaderboard,
+    recordedStageTeamIds,
+    stagePointsFinalized,
+    finalizeStageRankings,
   } = teamManager;
 
   const [autoAdvanceTurns, setAutoAdvanceTurnsState] = useState<boolean>(() => {
@@ -44,9 +46,9 @@ export function TeamTurnBanner({
   const [countdown, setCountdown] = useState<number | null>(null);
   const prevRoundStatusRef = useRef<RoundStatus | undefined>(roundStatus);
 
-  // Trigger countdown when round transitions to Finished or AllPressed
   useEffect(() => {
-    const isFinished = roundStatus === RoundStatus.Finished || roundStatus === RoundStatus.AllPressed;
+    const isFinished =
+      roundStatus === RoundStatus.Finished || roundStatus === RoundStatus.AllPressed;
     const wasActive =
       prevRoundStatusRef.current === RoundStatus.Active ||
       prevRoundStatusRef.current === RoundStatus.Checking ||
@@ -60,7 +62,6 @@ export function TeamTurnBanner({
     prevRoundStatusRef.current = roundStatus;
   }, [roundStatus, autoAdvanceTurns, sessionTeams.length]);
 
-  // Handle countdown tick
   useEffect(() => {
     if (countdown === null) return;
     if (countdown <= 0) {
@@ -81,10 +82,8 @@ export function TeamTurnBanner({
     setCountdown(null);
   }, []);
 
-
   const carouselRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll carousel when active team changes
   useEffect(() => {
     if (!carouselRef.current) return;
     const activeBtn = carouselRef.current.querySelector<HTMLElement>('[data-active="true"]');
@@ -104,7 +103,7 @@ export function TeamTurnBanner({
       {/* Left: Active Team Turn Highlight */}
       <div className="flex items-center gap-3 shrink-0">
         <div
-          className="w-10 h-10 rounded-2xl border flex items-center justify-center text-white shrink-0 shadow-lg"
+          className="w-11 h-11 rounded-2xl border flex items-center justify-center text-white shrink-0 shadow-lg"
           style={{
             backgroundColor: `${activeTeam.color}20`,
             borderColor: `${activeTeam.color}80`,
@@ -144,7 +143,7 @@ export function TeamTurnBanner({
       >
         {sessionTeams.map((team, idx) => {
           const isActive = idx === activeTeamTurnIndex;
-          const hasScoreRecorded = stageLeaderboard.some((e) => e.teamId === team.id);
+          const hasScoreRecorded = recordedStageTeamIds.includes(team.id);
 
           return (
             <button
@@ -152,11 +151,10 @@ export function TeamTurnBanner({
               type="button"
               data-active={isActive ? "true" : "false"}
               onClick={() => setTeamTurnIndex(idx)}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 border ${
-                isActive
+              className={`min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 border active:scale-[0.98] ${isActive
                   ? "bg-zinc-800 text-zinc-100 shadow-md ring-1 ring-white/20"
                   : "bg-zinc-950/60 text-zinc-400 border-zinc-800/80 hover:border-zinc-700 hover:text-zinc-300"
-              }`}
+                }`}
               style={{
                 borderColor: isActive ? activeTeam.color : undefined,
               }}
@@ -167,7 +165,7 @@ export function TeamTurnBanner({
               />
               <span className="whitespace-nowrap font-medium">{team.name}</span>
               {hasScoreRecorded && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
               )}
             </button>
           );
@@ -176,9 +174,8 @@ export function TeamTurnBanner({
 
       {/* Right: Auto-Advance Switch, Controls & Stage Leaderboard */}
       <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end md:self-center">
-        {/* Countdown Indicator Banner */}
         {countdown !== null && (
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/20 border border-amber-500/50 rounded-xl text-amber-300 text-xs font-mono animate-pulse shadow-md">
+          <div className="flex items-center gap-1.5 min-h-11 px-3 py-1 bg-amber-500/20 border border-amber-500/50 rounded-xl text-amber-300 text-xs font-mono animate-pulse shadow-md">
             <Timer className="w-3.5 h-3.5 text-amber-400 animate-spin" />
             <span>
               {t("autoAdvancingCountdown")} {countdown}s...
@@ -188,7 +185,7 @@ export function TeamTurnBanner({
               variant="ghost"
               size="icon"
               onClick={cancelCountdown}
-              className="h-5 w-5 p-0 hover:bg-amber-500/30 text-amber-200 rounded-lg ml-1"
+              className="min-h-9 min-w-9 h-9 w-9 p-0 hover:bg-amber-500/30 text-amber-200 rounded-lg ml-1"
               title={t("cancelAutoAdvance")}
             >
               <X className="w-3.5 h-3.5" />
@@ -196,8 +193,7 @@ export function TeamTurnBanner({
           </div>
         )}
 
-        {/* Auto-Advance Turns Switch */}
-        <div className="flex items-center gap-2 px-2.5 py-1 bg-zinc-950/70 border border-zinc-800 rounded-xl">
+        <div className="flex items-center gap-2 min-h-11 px-3 py-1 bg-zinc-950/70 border border-zinc-800 rounded-xl">
           <Switch
             checked={autoAdvanceTurns}
             onChange={(checked) => setAutoAdvanceTurns(checked)}
@@ -211,7 +207,7 @@ export function TeamTurnBanner({
           size="icon"
           onClick={prevTeamTurn}
           disabled={sessionTeams.length <= 1}
-          className="h-8 w-8 rounded-xl border-zinc-800 hover:text-sky-300 disabled:opacity-30"
+          className="rounded-xl border-zinc-800 hover:text-sky-300 disabled:opacity-30"
           title={t("prevTeam")}
         >
           <ChevronLeft className="w-4 h-4" />
@@ -223,18 +219,34 @@ export function TeamTurnBanner({
           size="icon"
           onClick={nextTeamTurn}
           disabled={sessionTeams.length <= 1}
-          className="h-8 w-8 rounded-xl border-zinc-800 hover:text-sky-300 disabled:opacity-30"
+          className="rounded-xl border-zinc-800 hover:text-sky-300 disabled:opacity-30"
           title={t("nextTeam")}
         >
           <ChevronRight className="w-4 h-4" />
         </Button>
+
+        {recordedStageTeamIds.length > 0 && !stagePointsFinalized && (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              finalizeStageRankings();
+              onOpenLeaderboard();
+            }}
+            className="px-3.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl gap-1.5"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>{t("finalizeStagePoints")}</span>
+          </Button>
+        )}
 
         <Button
           type="button"
           variant="secondary"
           size="sm"
           onClick={onOpenLeaderboard}
-          className="h-8 px-3 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl gap-1.5"
+          className="px-3.5 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl gap-1.5"
         >
           <Trophy className="w-3.5 h-3.5 text-amber-400" />
           <span>{t("viewStageLeaderboard")}</span>
@@ -243,4 +255,3 @@ export function TeamTurnBanner({
     </div>
   );
 }
-

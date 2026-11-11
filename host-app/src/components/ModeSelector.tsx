@@ -19,12 +19,13 @@ import { OperatingMode } from "../modes/types";
 import { BentoGrid, BentoItem } from "./ui/layout/bento-grid";
 import { Modal } from "./ui/display/modal";
 import { Button } from "@/components/ui/button";
+import { TranslateFn } from "../hooks/useI18n";
 
 interface ModeSelectorProps {
   mode: OperatingMode;
   handleModeChange: (mode: OperatingMode) => void;
   isGameActive?: boolean;
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function ModeSelector({
@@ -204,7 +205,7 @@ export function ModeSelector({
           variant="outline"
           size="sm"
           onClick={() => setIsCollapsed((prev) => !prev)}
-          className="gap-1.5 h-7 text-xs font-mono"
+          className="gap-1.5 text-xs font-mono"
         >
           <span>{isCollapsed ? t("expandModes") : t("collapseModes")}</span>
           {isCollapsed ? (
@@ -235,11 +236,10 @@ export function ModeSelector({
                   <div className="flex flex-col w-full">
                     <div className="flex items-center gap-2.5 w-full mb-1.5">
                       <div
-                        className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
-                          isSelected
+                        className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${isSelected
                             ? m.iconBg
                             : "bg-zinc-950/60 border-zinc-800 text-zinc-400"
-                        }`}
+                          }`}
                       >
                         <Icon className={`w-3.5 h-3.5 ${isSelected ? m.color : "text-zinc-400"}`} />
                       </div>

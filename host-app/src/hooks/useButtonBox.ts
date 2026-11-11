@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { serialReceiver } from "../services/serialReceiver";
+import { serialReceiver, isValidBoxId, isTauriRuntime } from "../services/serialReceiver";
 import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
-import { ButtonAnimationMode } from "../types/enums";
-import { Language } from "./useI18n";
+import { ButtonAnimationMode, LanguageCode } from "../types/enums";
+import { Language, getCurrentLanguage, getTranslation } from "./useI18n";
 import {
   normalizePaletteId,
   getActivePalette,
@@ -11,9 +11,10 @@ import {
 } from "../data/palettes";
 
 const createMockBoxes = (count = 4, paletteId: string | null = "VIBRANT_NEON"): ButtonBox[] => {
+  const prefix = getTranslation(getCurrentLanguage(), "buttonBoxPrefix");
   return Array.from({ length: count }, (_, i) => ({
     id: i + 1,
-    name: `Button #${i + 1}`,
+    name: `${prefix}${i + 1}`,
     color: getColorForBoxIndex(i, paletteId),
     isLocked: false,
     lastEvent: BoxEventStatus.Idle,
@@ -23,7 +24,7 @@ const createMockBoxes = (count = 4, paletteId: string | null = "VIBRANT_NEON"): 
 };
 
 export function useButtonBox(
-  language: Language = "ru",
+  language: Language = LanguageCode.Ru,
   onPhysicalPress?: (boxId: number) => boolean,
   isTestMode?: boolean
 ) {
@@ -51,7 +52,17 @@ export function useButtonBox(
     }
     return [];
   });
-  const [hotkeys, setHotkeys] = useState<Record<number, string>>({});
+  const [hotkeys, setHotkeys] = useState<Record<number, string>>({
+    1: "1",
+    2: "2",
+    3: "3",
+    4: "4",
+    5: "5",
+    6: "6",
+    7: "7",
+    8: "8",
+    9: "9",
+  });
   const [mode, setMode] = useState<OperatingMode>(OperatingMode.Simple);
 
   // Sync mock boxes when test mode is toggled
@@ -91,16 +102,24 @@ export function useButtonBox(
     modeRef.current = mode;
   }, [mode]);
 
+  const boxesRef = useRef(boxes);
+  useEffect(() => {
+    boxesRef.current = boxes;
+  }, [boxes]);
+
+  const isMasterPausedRef = useRef(false);
+
   const resetTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
   const sessionSyncedBoxesRef = useRef<Set<number>>(new Set());
 
   const loadHotkeys = useCallback(async () => {
+    if (!isTauriRuntime()) return;
     try {
       const mappings: Record<number, string> = await invoke("get_hotkey_map");
-      if (Object.keys(mappings).length > 0) {
+      if (mappings && typeof mappings === "object") {
         setHotkeys(mappings);
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error("Failed to load hotkeys:", e);
     }
   }, []);
@@ -157,6 +176,14 @@ export function useButtonBox(
         const isNewToSession = !sessionSyncedBoxesRef.current.has(box_id);
         if (isNewToSession) {
           sessionSyncedBoxesRef.current.add(box_id);
+          const currentBoxes = boxesRef.current;
+          const existingIndex = currentBoxes.findIndex((box) => box.id === box_id);
+          const ordinalIndex = existingIndex !== -1 ? existingIndex : currentBoxes.length;
+          const initialColor = getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
+          const initialAnim = selectedAnimationModeRef.current;
+          serialReceiver
+            .configBoxHex(box_id, initialColor, initialAnim, status === BoxEventStatus.Locked)
+            .catch((err) => console.error(`Failed to sync box ${box_id} on connect:`, err));
         }
 
         setBoxes((prev) => {
@@ -164,20 +191,12 @@ export function useButtonBox(
           const exists = existingIndex !== -1;
           const ordinalIndex = exists ? existingIndex : prev.length;
           const targetColor = getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
-          const targetAnim = selectedAnimationModeRef.current;
-
-          // If this button is detected for the first time in this session, reset/configure it immediately to active session settings
-          if (isNewToSession) {
-            serialReceiver
-              .configBoxHex(box_id, targetColor, targetAnim, status === BoxEventStatus.Locked)
-              .catch((err) => console.error(`Failed to sync box ${box_id} on connect:`, err));
-          }
 
           if (!exists) {
             const nextOrdinal = prev.length + 1;
             const newBox: ButtonBox = {
               id: box_id,
-              name: `Button #${nextOrdinal}`,
+              name: `${getTranslation(getCurrentLanguage(), "buttonBoxPrefix")}${nextOrdinal}`,
               color: targetColor,
               isLocked: status === BoxEventStatus.Locked,
               lastEvent: status,
@@ -190,19 +209,19 @@ export function useButtonBox(
           return prev.map((box) =>
             box.id === box_id
               ? {
-                  ...box,
-                  color: isNewToSession ? targetColor : box.color,
-                  isLocked:
-                    status === BoxEventStatus.Locked
-                      ? true
-                      : status === BoxEventStatus.Idle
+                ...box,
+                color: isNewToSession ? targetColor : box.color,
+                isLocked:
+                  status === BoxEventStatus.Locked
+                    ? true
+                    : status === BoxEventStatus.Idle
                       ? false
                       : box.isLocked,
-                  lastEvent: status,
-                  lastEventTime: time,
-                  lastSeen: now,
-                  isOffline: false,
-                }
+                lastEvent: status,
+                lastEventTime: time,
+                lastSeen: now,
+                isOffline: false,
+              }
               : box
           );
         });
@@ -213,23 +232,27 @@ export function useButtonBox(
         if (rawLine.includes(":CONNECTED")) {
           const parts = rawLine.split(":");
           const boxId = parseInt(parts[1], 10);
-          if (!isNaN(boxId)) {
-            setBoxes((prev) => {
-              const existingIndex = prev.findIndex((b) => b.id === boxId);
-              const ordinalIndex = existingIndex >= 0 ? existingIndex : prev.length;
-              const targetColor = existingIndex >= 0 ? prev[existingIndex].color : getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
-              const targetAnim = selectedAnimationModeRef.current;
-              serialReceiver
-                .configBoxHex(boxId, targetColor, targetAnim, false)
-                .catch((err) => console.error(`Failed to re-sync box ${boxId} on connect:`, err));
-              return prev.map((b) => (b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b));
-            });
+          if (isValidBoxId(boxId)) {
+            const currentBoxes = boxesRef.current;
+            const existingIndex = currentBoxes.findIndex((b) => b.id === boxId);
+            const ordinalIndex = existingIndex >= 0 ? existingIndex : currentBoxes.length;
+            const targetColor =
+              existingIndex >= 0
+                ? currentBoxes[existingIndex].color
+                : getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
+            const targetAnim = selectedAnimationModeRef.current;
+            serialReceiver
+              .configBoxHex(boxId, targetColor, targetAnim, false)
+              .catch((err) => console.error(`Failed to re-sync box ${boxId} on connect:`, err));
+            setBoxes((prev) =>
+              prev.map((b) => (b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b))
+            );
           }
         } else if (rawLine.startsWith("BOX_ID:")) {
           // Parse box heartbeat or status response
           const parts = rawLine.split(":");
           const boxId = parseInt(parts[1], 10);
-          if (!isNaN(boxId)) {
+          if (isValidBoxId(boxId)) {
             setBoxes((prev) =>
               prev.map((b) => (b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b))
             );
@@ -239,6 +262,8 @@ export function useButtonBox(
 
       const unlistenDisconnect = await serialReceiver.onDisconnected(() => {
         sessionSyncedBoxesRef.current.clear();
+        isMasterPausedRef.current = false;
+        setProbingBoxId(null);
         setBoxes([]);
       });
 
@@ -259,11 +284,17 @@ export function useButtonBox(
 
   const handleColorChange = useCallback(async (boxId: number, hexColor: string) => {
     try {
-      await serialReceiver.setHexColor(boxId, hexColor);
+      const targetBox = boxesRef.current.find((b) => b.id === boxId);
+      await serialReceiver.configBoxHex(
+        boxId,
+        hexColor,
+        selectedAnimationModeRef.current,
+        targetBox?.isLocked
+      );
       setBoxes((prev) =>
         prev.map((box) => (box.id === boxId ? { ...box, color: hexColor } : box))
       );
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(`Failed to set color for box ${boxId}:`, e);
     }
   }, []);
@@ -274,25 +305,24 @@ export function useButtonBox(
     localStorage.setItem("quest_hub_selected_palette", canonicalId);
 
     if (canonicalId === "off") {
-      setBoxes((prev) => {
-        const updated = prev.map((box) => {
-          serialReceiver.setHexColor(box.id, "#000000").catch(console.error);
-          return { ...box, color: "#000000" };
-        });
-        return updated;
-      });
+      serialReceiver.configAllHex("#000000", selectedAnimationModeRef.current).catch(console.error);
+      setBoxes((prev) => prev.map((box) => ({ ...box, color: "#000000" })));
       return;
     }
 
     const palette = getActivePalette(canonicalId);
-    setBoxes((prev) => {
-      const updated = prev.map((box, index) => {
-        const color = palette.colors[index % palette.colors.length];
-        serialReceiver.setHexColor(box.id, color, selectedAnimationModeRef.current).catch(console.error);
-        return { ...box, color };
-      });
-      return updated;
+    boxesRef.current.forEach((box, index) => {
+      const color = palette.colors[index % palette.colors.length];
+      serialReceiver
+        .configBoxHex(box.id, color, selectedAnimationModeRef.current, box.isLocked)
+        .catch(console.error);
     });
+    setBoxes((prev) =>
+      prev.map((box, index) => ({
+        ...box,
+        color: palette.colors[index % palette.colors.length],
+      }))
+    );
   }, []);
 
   const selectAnimationMode = useCallback(async (animMode: ButtonAnimationMode) => {
@@ -343,13 +373,8 @@ export function useButtonBox(
     setSelectedPaletteIdState("off");
     localStorage.setItem("quest_hub_selected_palette", "off");
 
-    setBoxes((prev) => {
-      const updated = prev.map((box) => {
-        serialReceiver.setHexColor(box.id, "#000000").catch(console.error);
-        return { ...box, color: "#000000" };
-      });
-      return updated;
-    });
+    serialReceiver.configAllHex("#000000", selectedAnimationModeRef.current).catch(console.error);
+    setBoxes((prev) => prev.map((box) => ({ ...box, color: "#000000" })));
   }, []);
 
   const reapplyStandbyColors = useCallback(async () => {
@@ -377,7 +402,7 @@ export function useButtonBox(
         setBoxes((prev) =>
           prev.map((b) => (b.id === boxId ? { ...b, isLocked: newLock } : b))
         );
-      } catch (e: any) {
+      } catch (e: unknown) {
         console.error(`Failed to toggle lock for box ${boxId}:`, e);
       }
     },
@@ -386,9 +411,11 @@ export function useButtonBox(
 
   const saveHotkey = useCallback(async (boxId: number, hotkey: string) => {
     try {
-      await invoke("set_hotkey", { boxId, hotkey });
+      if (isTauriRuntime()) {
+        await invoke("set_hotkey", { boxId, hotkey });
+      }
       setHotkeys((prev) => ({ ...prev, [boxId]: hotkey }));
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error("Failed to save hotkey:", e);
     }
   }, []);
@@ -397,7 +424,7 @@ export function useButtonBox(
     try {
       await serialReceiver.unregisterBox(boxId);
       setBoxes((prev) => prev.filter((b) => b.id !== boxId));
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error(`Failed to unregister device ${boxId}:`, e);
     }
   }, []);

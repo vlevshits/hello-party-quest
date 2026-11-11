@@ -11,21 +11,23 @@ import {
 import {
   GuessMovieStatus,
   GameStateSync,
-  ButtonBox
+  ButtonBox,
+  getBilingualText,
 } from "../../../modes/types";
-import { getBilingualText } from "../../MovieManager/movie-manager-modal";
+import { Language, TranslateFn } from "../../../hooks/useI18n";
+import { LanguageCode } from "../../../types/enums";
 
 interface GuessMoviePresenterViewProps {
   guessMovieState?: GameStateSync["guessMovieState"];
   boxes?: ButtonBox[];
-  language?: "en" | "ru";
-  t: (key: any) => string;
+  language?: Language;
+  t: TranslateFn;
 }
 
 export function GuessMoviePresenterView({
   guessMovieState,
   boxes: _boxes = [],
-  language = "ru",
+  language = LanguageCode.Ru,
   t
 }: GuessMoviePresenterViewProps) {
   if (!guessMovieState) {
@@ -99,30 +101,29 @@ export function GuessMoviePresenterView({
       titleLen > 55
         ? "text-xl md:text-2xl lg:text-3xl"
         : titleLen > 35
-        ? "text-2xl md:text-3xl lg:text-4xl"
-        : titleLen > 20
-        ? "text-3xl md:text-4xl lg:text-5xl"
-        : "text-4xl md:text-5xl lg:text-6xl";
+          ? "text-2xl md:text-3xl lg:text-4xl"
+          : titleLen > 20
+            ? "text-3xl md:text-4xl lg:text-5xl"
+            : "text-4xl md:text-5xl lg:text-6xl";
 
-    const movieCategory = language === "ru"
+    const movieCategory = language === LanguageCode.Ru
       ? (currentMovie?.category_ru || currentMovie?.category)
       : (currentMovie?.category || currentMovie?.category_ru);
 
-    const movieDescription = language === "ru"
+    const movieDescription = language === LanguageCode.Ru
       ? (currentMovie?.description_ru || currentMovie?.description_en)
       : (currentMovie?.description_en || currentMovie?.description_ru);
 
     return (
       <div className="w-full max-w-5xl flex flex-col items-center justify-center gap-6 py-4 animate-in zoom-in-95 duration-300">
-        
+
         {/* Result Header Banner */}
         <div className="flex flex-col items-center text-center gap-2">
           <div
-            className={`flex items-center gap-2 px-6 py-2 rounded-full border text-sm font-extrabold uppercase tracking-widest shadow-xl ${
-              isSuccess
+            className={`flex items-center gap-2 px-6 py-2 rounded-full border text-sm font-extrabold uppercase tracking-widest shadow-xl ${isSuccess
                 ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300 shadow-emerald-950/40"
                 : "bg-red-500/20 border-red-500/50 text-red-300 shadow-red-950/40"
-            }`}
+              }`}
           >
             {isSuccess ? (
               <>
@@ -210,7 +211,7 @@ export function GuessMoviePresenterView({
   // Active Guessing / Buzzed Stage View
   return (
     <div className="w-full max-w-5xl flex flex-col items-center justify-center gap-8 py-4">
-      
+
       {/* Top Bar Info */}
       <div className="w-full flex items-center justify-between bg-zinc-900/30 border border-zinc-800/80 backdrop-blur-md rounded-2xl px-6 py-3 shadow-lg">
         <div className="flex items-center gap-3">
@@ -230,7 +231,7 @@ export function GuessMoviePresenterView({
 
       {/* Main Emojis Stage Reveal Display */}
       <div className="w-full bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-xl rounded-3xl p-10 flex flex-col items-center justify-center gap-8 shadow-2xl shadow-rose-950/20 min-h-[320px]">
-        
+
         <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest font-sans flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-rose-400" />
           {t("emojisDisplayed")} ({revealCount} / {currentMovie?.emojis.length || 5})
@@ -242,11 +243,10 @@ export function GuessMoviePresenterView({
             return (
               <div
                 key={idx}
-                className={`w-20 h-24 md:w-24 md:h-32 rounded-3xl border flex items-center justify-center text-4xl md:text-6xl shadow-2xl transition-all duration-500 ${
-                  isRevealed
+                className={`w-20 h-24 md:w-24 md:h-32 rounded-3xl border flex items-center justify-center text-4xl md:text-6xl shadow-2xl transition-all duration-500 ${isRevealed
                     ? "bg-zinc-950 border-rose-500/60 shadow-rose-950/40 scale-100 animate-in zoom-in-50"
                     : "bg-zinc-950/40 border-zinc-800/80 opacity-25 scale-90"
-                }`}
+                  }`}
               >
                 {isRevealed ? (
                   <span>{emoji}</span>
@@ -277,11 +277,10 @@ export function GuessMoviePresenterView({
           {Object.values(teams).map((team) => (
             <div
               key={team.id}
-              className={`p-3 rounded-2xl border flex items-center justify-between ${
-                team.isLockedOut
+              className={`p-3 rounded-2xl border flex items-center justify-between ${team.isLockedOut
                   ? "bg-red-950/20 border-red-500/30 text-red-400 opacity-50"
                   : "bg-zinc-900/30 border-zinc-800/80 text-zinc-300"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2">
                 {team.isLockedOut ? (

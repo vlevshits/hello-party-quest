@@ -1,22 +1,22 @@
 # Mode 10: Guess the Picture
 
-> **Status:** Partial (Persistence Defect `TD-004`) · **Code:** `host-app/src/modes/guessPicture/index.ts`, `host-app/src/components/modes/guessPicture/`, `host-app/src/components/PictureManager/`, `host-app/src/services/pictureStorage.ts`, `host-app/src/lib/imageOptimizer.ts` · **Related:** [02 Gameplay Mechanics](../02_gameplay_mechanics.md), [05 Configuration](../05_configuration.md)
+> **Status:** Implemented · **Code:** `host-app/src/modes/guessPicture/index.ts`, `host-app/src/lib/quizHardwareSync.ts`, `host-app/src/components/modes/guessPicture/`, `host-app/src/components/PictureManager/`, `host-app/src/services/pictureStorage.ts`, `host-app/src/lib/imageOptimizer.ts` · **Related:** [02 Gameplay Mechanics](../02_gameplay_mechanics.md), [05 Configuration](../05_configuration.md)
 
 ## 1. Overview
 
-**Guess the Picture** (`OperatingMode.GuessPicture = 10`) is a 3-stage visual deduction trivia mode for teams. Operators build custom image categories (`PictureSet`), mix two sets in a `"VS"` matchup pool, and challenge teams to identify obscured photos across three progressive CSS reveal stages (`Zoom`, `Blur`, or `Random`) for `+3 / +2 / +1` points.
+**Guess the Picture** (`OperatingMode.GuessPicture = 10`) is a 3-stage visual deduction trivia mode for teams. Operators build custom image categories (`PictureSet`) persisted in `IndexedDB`, mix two sets in a `"VS"` matchup pool, and challenge teams to identify obscured photos across three progressive CSS reveal stages (`Zoom`, `Blur`, or `Random`) for `+3 / +2 / +1` points.
 
 ## 2. User Experience
 
 - **Operator Console (iPad / Mac):** Cyan-accented `GuessPictureAdminControls` provides a dual-category `"VS"` selector (`primarySetId`, `secondarySetId`), `Total Rounds` stepper, `Reveal Effect Mode` selector (`Zoom`, `Blur`, `Random`), an unmasked thumbnail/title preview for the host, `Next Stage`, `Correct` / `Incorrect` buzz adjudication, and `PictureManagerModal` (batch image upload with optimization progress bar, category CRUD, and JSON pack import/export).
-- **Spectator Projector:** `GuessPicturePresenterView` renders even with `0` connected hardware boxes, applying hardware-accelerated CSS `transform: scale(...)` or `filter: blur(...)` masks per stage, displaying team buzz banners (`BUZZED IN!`) and lockouts, and revealing the full crisp `1.0x` image on `PictureSuccess` or `PictureFailed`.
-- **Hardware & Audio Feedback:** Software-only buzz lockouts (`teams[id].isLockedOut`) accepting both wireless Button Box `PRESSED` events and desktop keyboard shortcuts (`team.buttonKey`); Web Audio fires `SoundEffectType.Buzzer`, `SoundEffectType.Correct`, and `SoundEffectType.Incorrect`.
+- **Spectator Projector:** `GuessPicturePresenterView` renders even with `0` connected hardware boxes via slim `GuessPictureSyncState` payloads (`currentPicture`, stage anchor timestamps, and reveal parameters rather than full base64 set libraries), applying hardware-accelerated CSS `transform: scale(...)` or `filter: blur(...)` masks per stage, displaying team buzz banners (`BUZZED IN!`) and lockouts, and revealing the full crisp `1.0x` image + title on `PictureSuccess` or `PictureFailed`.
+- **Hardware & Audio Feedback:** Synchronizes physical WS2812 button states via `quizHardwareSync.ts` (`HIGHLIGHT_WINNER` on buzz, per-team `LOCK` on lockout, `UNLOCK` + team RGB on active teams, `RESTORE_STANDBY` on round end/reset) while accepting both wireless Button Box `PRESSED` events and desktop keyboard shortcuts (`team.buttonKey`); Web Audio fires `SoundEffectType.Buzzer`, `SoundEffectType.Correct`, and `SoundEffectType.Incorrect`.
 
 ## 3. Rules & Behaviour
 
 - **Assignment Model:** Team-only mode (`supportsTeamMode: true`, `supportsSoloMode: false`, `ButtonAssignmentMode.DedicatedPerTeam`).
 - **3-Stage Reveal & Scoring Matrix (`PictureRevealMode` & `GuessPictureStage`):**
-  - `PictureRevealMode.Random` alternates deterministically by item index: `currentItemIndex % 2 === 0` uses `Zoom`; odd indices use `Blur` (`Tiles` is not implemented).
+  - `PictureRevealMode.Random` alternates deterministically by item index: `currentItemIndex % 2 === 0` uses `Zoom`; odd indices use `Blur`.
 
 | Stage | `Zoom` Transform (around `zoomPoint`, default `50% 50%`) | `Blur` Filter | Points Awarded |
 | :---: | :--- | :--- | :---: |
@@ -26,8 +26,9 @@
 | Resolution | `scale(1.0)` (full uncropped frame) | `blur(0px)` + `scale(1.0)` | — |
 
 - **Same-Stage Rebound Lockout (`handleIncorrect`):**
-  - **Correct (`handleCorrect`):** Awards `+3 / +2 / +1` points to `teams[activeTeamId]` and `teamManager.updateTeamScore`, setting `GuessPictureStatus.PictureSuccess`.
-  - **Incorrect (`handleIncorrect`):** Sets `isLockedOut = true` on `activeTeamId`. If unlocked teams remain (`remainingActiveTeams.length > 0`), the round **stays on the current stage** and returns to `Guessing` so other teams can buzz. When all teams miss (`remainingActiveTeams.length === 0`), advances via `nextStage()` (if `< 3`) or ends with `PictureFailed` (on `Stage 3`).
+  - No automatic answer countdown timer is enforced on buzz (stopwatch pauses during `Buzzed` and Master Pause).
+  - **Correct (`handleCorrect`):** Awards `+3 / +2 / +1` points to `teams[activeTeamId]` and `teamManager.updateTeamScore`, restores standby LEDs, and sets `GuessPictureStatus.PictureSuccess`.
+  - **Incorrect (`handleIncorrect`):** Sets `isLockedOut = true` on `activeTeamId` and locks that team's physical box. If unlocked teams remain (`remainingActiveTeams.length > 0`), the round **stays on the current stage** and returns to `Guessing` so other teams can buzz. When all teams miss (`remainingActiveTeams.length === 0`), advances via `nextStage()` (clearing `isLockedOut` for the new stage if `< 3`) or ends with `PictureFailed` (on `Stage 3`).
 
 ## 4. Configuration & Persistence
 
@@ -70,9 +71,8 @@ Defined in `host-app/src/hooks/useI18n.ts`:
 
 ## 7. Limitations & Edge Cases
 
-- **Blocker — Missing `savePictureSets` Calls on CRUD/Import (`TD-004`):** `guessPicture/index.ts` loads from `pictureStorage.ts` on mount but never calls `savePictureSets()` when categories or images are added, edited, deleted, or imported, losing custom sets on app reload.
-- **Blocker — Lockout Not Cleared on Auto Stage Advance (`TD-004`):** When all teams miss on Stage 1 or 2, `handleIncorrect` calls `nextStage()` without resetting `isLockedOut = false`, leaving every team locked out on the next clue stage; a competing `useEffect` also overwrites `activeItems` preview before `startPictureSession()`.
-- **IPC Payload, CSP & Default Demo Names (`TD-012`, `TD-013`):** Base64 `sets` are broadcast at `10 Hz` in `useProjectorSync`, imported `imageUrl` schemes are unvalidated, `DEFAULT_PICTURE_SETS` titles are hardcoded in Russian, and `PictureFailed` omits the `currentItem.title` caption on the Projector.
+- **Import URL & Size Validation:** `importSetsFromJson` validates `imageUrl` schemes (`data:image/` or `https:` only, rejecting `javascript:` or arbitrary schemes) and enforces caps of `50 MB` file size, `50` sets, and `500` items per set.
+- **Built-in Demo Set Titles:** `DEFAULT_PICTURE_SETS` seeds initial demo category titles in Russian until edited or replaced by the operator in `PictureManagerModal` (all CRUD and import mutations auto-persist via debounced `savePictureSets` to `IndexedDB`).
 
 ## 8. Acceptance Checklist
 

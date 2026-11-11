@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ButtonAssignmentMode } from "../../types/enums";
 import { Team } from "../../types/team";
+import { TranslateFn } from "../../hooks/useI18n";
 
 interface DeviceCardHeaderProps {
   displayName: string;
@@ -18,7 +19,7 @@ interface DeviceCardHeaderProps {
   onUnregister: (boxId: number) => void;
   onRenameBox?: (boxId: number, newName: string) => void;
   onColorChange?: (boxId: number, hexColor: string) => void;
-  t: (key: any) => string;
+  t: TranslateFn;
   assignmentMode?: ButtonAssignmentMode;
   assignedTeam?: Team | null;
   sessionTeams?: Team[];
@@ -73,21 +74,21 @@ export function DeviceCardHeader({
           {/* Ordinal Badge synchronized with assigned team color */}
           <Badge
             variant="outline"
-            className={`px-2 py-0.5 rounded-lg font-mono font-bold text-xs shrink-0 shadow-sm transition-all ${
-              !assignedTeam?.color ? "text-sky-400 border-border/80" : ""
-            }`}
+            className={`px-2 py-0.5 rounded-lg font-mono font-bold text-xs shrink-0 shadow-sm transition-all ${!assignedTeam?.color ? "text-sky-400 border-border/80" : ""
+              }`}
             style={
               assignedTeam?.color
                 ? {
-                    color: assignedTeam.color,
-                    borderColor: `${assignedTeam.color}66`,
-                    backgroundColor: `${assignedTeam.color}15`,
-                  }
+                  color: assignedTeam.color,
+                  borderColor: `${assignedTeam.color}66`,
+                  backgroundColor: `${assignedTeam.color}15`,
+                }
                 : undefined
             }
             title={`${t("ordinalPrefix")}${ordinal}`}
           >
-            {t("ordinalPrefix")}{ordinal}
+            {t("ordinalPrefix")}
+            {ordinal}
           </Badge>
 
           {isDedicated ? (
@@ -101,17 +102,16 @@ export function DeviceCardHeader({
                     onAssignTeam(boxId, newTeamId);
                   }
                   if (newTeamId) {
-                    const matchedTeam = sessionTeams.find((t) => t.id === newTeamId);
+                    const matchedTeam = sessionTeams.find((team) => team.id === newTeamId);
                     if (matchedTeam && onColorChange) {
                       onColorChange(boxId, matchedTeam.color);
                     }
                   }
                 }}
-                className={`h-7 text-xs font-bold rounded-lg px-2 border focus:ring-1 focus:ring-sky-500 cursor-pointer flex-1 min-w-0 truncate transition-all ${
-                  assignedTeam
+                className={`min-h-11 text-xs font-bold rounded-xl px-2.5 border focus:ring-1 focus:ring-sky-500 cursor-pointer flex-1 min-w-0 truncate transition-all ${assignedTeam
                     ? "bg-zinc-900/90 text-zinc-100 border-zinc-700 shadow-sm"
                     : "bg-zinc-950/70 text-zinc-500 border-dashed border-zinc-800"
-                }`}
+                  }`}
                 style={{
                   borderColor: assignedTeam ? `${assignedTeam.color}80` : undefined,
                 }}
@@ -146,13 +146,13 @@ export function DeviceCardHeader({
                   if (e.key === "Escape") handleCancelName();
                 }}
                 autoFocus
-                className="h-7 px-2 py-1 text-xs font-semibold"
+                className="min-h-11 px-2.5 py-1 text-xs font-semibold rounded-xl"
               />
               <Button
                 type="submit"
                 variant="secondary"
                 size="icon"
-                className="h-7 w-7 shrink-0 text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20"
+                className="shrink-0 text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20"
                 title={t("saveName")}
               >
                 <Check className="w-3.5 h-3.5" />
@@ -162,7 +162,7 @@ export function DeviceCardHeader({
                 variant="ghost"
                 size="icon"
                 onClick={handleCancelName}
-                className="h-7 w-7 shrink-0"
+                className="shrink-0"
                 title={t("cancelEdit")}
               >
                 <X className="w-3.5 h-3.5" />
@@ -183,24 +183,24 @@ export function DeviceCardHeader({
                     setEditValue(displayName);
                     setIsEditing(true);
                   }}
-                  className="h-6 w-6 text-muted-foreground hover:text-sky-400"
+                  className="text-muted-foreground hover:text-sky-400"
                   title={t("editName")}
                 >
-                  <Pencil className="w-3 h-3" />
+                  <Pencil className="w-3.5 h-3.5" />
                 </Button>
               )}
               {assignedColor && (
                 <div
                   className="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0 shadow-sm animate-in zoom-in duration-200"
                   style={{ backgroundColor: assignedColor, boxShadow: `0 0 8px ${assignedColor}` }}
-                  title={`Round Color: ${assignedColor}`}
+                  title={`${t("roundColor")}: ${assignedColor}`}
                 />
               )}
             </div>
           )}
         </div>
 
-        {/* Subtitle row with Receiver Hardware ID (duplicate team name removed) */}
+        {/* Subtitle row with Receiver Hardware ID */}
         <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
           <span className="flex items-center gap-1">
             <span>{t("receiverId")}</span>
@@ -224,8 +224,8 @@ export function DeviceCardHeader({
                 onUnregister(boxId);
                 setShowConfirm(false);
               }}
-              className="h-7 w-7 shrink-0"
-              title="Confirm Delete"
+              className="shrink-0"
+              title={t("deleteDevice")}
             >
               <Check className="w-3.5 h-3.5" />
             </Button>
@@ -234,8 +234,8 @@ export function DeviceCardHeader({
               variant="ghost"
               size="icon"
               onClick={() => setShowConfirm(false)}
-              className="h-7 w-7 shrink-0"
-              title="Cancel"
+              className="shrink-0"
+              title={t("cancel")}
             >
               <X className="w-3.5 h-3.5" />
             </Button>
@@ -246,7 +246,7 @@ export function DeviceCardHeader({
             variant="ghost"
             size="icon"
             onClick={() => setShowConfirm(true)}
-            className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
             title={t("deleteDevice")}
           >
             <Trash2 className="w-3.5 h-3.5" />

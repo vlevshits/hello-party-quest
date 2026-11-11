@@ -1,7 +1,7 @@
 import { Users, SlidersHorizontal, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
-import { Language } from "../hooks/useI18n";
+import { Language, TranslateFn } from "../hooks/useI18n";
 import { ConnectionMode, BleDeviceInfo } from "../services/serialReceiver";
 import { TeamManagerHook } from "../hooks/useTeamManager";
 
@@ -19,7 +19,7 @@ interface SidebarProps {
   scanPorts: () => void;
   lastPingTime?: number | null;
   language: Language;
-  t: (key: any) => string;
+  t: TranslateFn;
   teamManager?: TeamManagerHook;
   onOpenTeamManager?: () => void;
   onOpenGeneralSettings?: () => void;
@@ -41,8 +41,8 @@ export function Sidebar({
   language,
   t,
   teamManager,
-  onOpenTeamManager = () => {},
-  onOpenGeneralSettings = () => {},
+  onOpenTeamManager = () => { },
+  onOpenGeneralSettings = () => { },
 }: SidebarProps) {
   return (
     <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 pb-24 gap-5 custom-scrollbar transition-all duration-300">
@@ -79,7 +79,7 @@ export function Sidebar({
               type="button"
               variant="secondary"
               onClick={onOpenTeamManager}
-              className="w-full justify-between text-xs font-semibold gap-2 bg-card/60 border border-border/80 hover:text-sky-300 rounded-xl h-9 px-3 group"
+              className="w-full justify-between text-xs font-semibold gap-2 bg-card/60 border border-border/80 hover:text-sky-300 rounded-xl px-3 group"
             >
               <span className="flex items-center gap-2 min-w-0">
                 <Users className="w-3.5 h-3.5 text-sky-400 shrink-0" />
@@ -93,7 +93,7 @@ export function Sidebar({
             type="button"
             variant="secondary"
             onClick={onOpenGeneralSettings}
-            className="w-full justify-between text-xs font-semibold gap-2 bg-card/60 border border-border/80 hover:text-amber-300 rounded-xl h-9 px-3 group"
+            className="w-full justify-between text-xs font-semibold gap-2 bg-card/60 border border-border/80 hover:text-amber-300 rounded-xl px-3 group"
           >
             <span className="flex items-center gap-2 min-w-0">
               <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400 shrink-0" />

@@ -6,6 +6,7 @@ import { soundEngine } from "../../services/soundEngine";
 
 export interface FastestFingerModeOptions {
   boxes: ButtonBox[];
+  isMasterPaused?: boolean;
 }
 
 export interface FastestFingerModeState {
@@ -29,7 +30,10 @@ export interface FastestFingerModeState {
   resetRound: () => Promise<void>;
 }
 
-export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): FastestFingerModeState {
+export function useFastestFingerMode({
+  boxes,
+  isMasterPaused = false,
+}: FastestFingerModeOptions): FastestFingerModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
   const [winnerId, setWinnerId] = useState<number | null>(null);
   const [roundResult, setRoundResult] = useState<RoundResultType>(null);
@@ -45,15 +49,19 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
   const ffGoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const ffGoStartRef = useRef<number>(0);
+  const pausedAtRef = useRef<number | null>(null);
+  const deferredGoSignalRef = useRef<boolean>(false);
   const stoppedTimersRef = useRef<Record<number, number>>({});
   const winnerIdRef = useRef<number | null>(null);
+  const roundStatusRef = useRef<RoundStatus>(RoundStatus.Idle);
+  const isMasterPausedRef = useRef<boolean>(isMasterPaused);
 
   const boxesRef = useRef(boxes);
   useEffect(() => {
     boxesRef.current = boxes;
   }, [boxes]);
 
-  const ffDisqualifiedRef = useRef(ffDisqualified);
+  const ffDisqualifiedRef = useRef<number[]>(ffDisqualified);
   useEffect(() => {
     ffDisqualifiedRef.current = ffDisqualified;
   }, [ffDisqualified]);
@@ -77,63 +85,104 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
       clearInterval(tickerIntervalRef.current);
       tickerIntervalRef.current = null;
     }
+    deferredGoSignalRef.current = false;
   }, []);
 
-  const runRound = useCallback(async (roundNum: number) => {
-    clearAllTimers();
-    stoppedTimersRef.current = {};
-    winnerIdRef.current = null;
-    setWinnerId(null);
-    setFfPhase(FastestFingerPhase.Waiting);
-    setFfDisqualified([]);
-    setFfReactionMs(null);
-    setTimers({});
-    setRoundResult(null);
-    setCurrentRound(roundNum);
-    setRoundStatus(RoundStatus.Waiting);
+  const activateGreenGo = useCallback(async () => {
+    if (isMasterPausedRef.current) {
+      deferredGoSignalRef.current = true;
+      return;
+    }
+    deferredGoSignalRef.current = false;
+    roundStatusRef.current = RoundStatus.Active;
+    setFfPhase(FastestFingerPhase.Active);
+    setRoundStatus(RoundStatus.Active);
+    soundEngine.playSfx(SoundEffectType.RoundStart);
 
-    for (const b of boxesRef.current) {
-      await serialReceiver.setColor(b.id, 255, 0, 0).catch(console.error); // Red = Get ready
-      await serialReceiver.unlockBox(b.id).catch(console.error);
+    const startTime = Date.now();
+    ffGoStartRef.current = startTime;
+    pausedAtRef.current = null;
+
+    const activeBoxes = boxesRef.current;
+    const currentDisq = ffDisqualifiedRef.current;
+
+    for (const b of activeBoxes) {
+      if (!currentDisq.includes(b.id)) {
+        await serialReceiver.setColor(b.id, 0, 255, 0).catch(console.error);
+      }
     }
 
-    const delay = 1500 + Math.random() * 3500;
-    ffGoTimerRef.current = setTimeout(async () => {
-      setFfPhase(FastestFingerPhase.Active);
-      setRoundStatus(RoundStatus.Active);
-      const startTime = Date.now();
-      ffGoStartRef.current = startTime;
+    if (tickerIntervalRef.current) clearInterval(tickerIntervalRef.current);
+    tickerIntervalRef.current = setInterval(() => {
+      if (isMasterPausedRef.current) return;
+      const now = Date.now();
+      const currentBoxes = boxesRef.current;
+      const disq = ffDisqualifiedRef.current;
+      const stopped = stoppedTimersRef.current;
+      const newTimers: Record<number, number> = {};
 
-      const activeBoxes = boxesRef.current;
-      const currentDisq = ffDisqualifiedRef.current;
+      for (const b of currentBoxes) {
+        if (!disq.includes(b.id)) {
+          if (stopped[b.id] !== undefined) {
+            newTimers[b.id] = stopped[b.id];
+          } else {
+            newTimers[b.id] = Math.max(0, now - ffGoStartRef.current);
+          }
+        }
+      }
+      setTimers(newTimers);
+    }, 30);
+  }, []);
 
-      for (const b of activeBoxes) {
-        if (!currentDisq.includes(b.id)) {
-          await serialReceiver.setColor(b.id, 0, 255, 0).catch(console.error); // Green = GO
+  useEffect(() => {
+    const wasPaused = isMasterPausedRef.current;
+    isMasterPausedRef.current = isMasterPaused;
+
+    if (isMasterPaused && !wasPaused) {
+      pausedAtRef.current = Date.now();
+    } else if (!isMasterPaused && wasPaused) {
+      if (pausedAtRef.current && ffGoStartRef.current > 0) {
+        ffGoStartRef.current += Date.now() - pausedAtRef.current;
+      }
+      pausedAtRef.current = null;
+      if (deferredGoSignalRef.current && roundStatusRef.current === RoundStatus.Waiting) {
+        activateGreenGo();
+      }
+    }
+  }, [isMasterPaused, activateGreenGo]);
+
+  const runRound = useCallback(
+    async (roundNum: number) => {
+      clearAllTimers();
+      stoppedTimersRef.current = {};
+      winnerIdRef.current = null;
+      ffDisqualifiedRef.current = [];
+      currentRoundRef.current = roundNum;
+      roundStatusRef.current = RoundStatus.Waiting;
+
+      setWinnerId(null);
+      setFfPhase(FastestFingerPhase.Waiting);
+      setFfDisqualified([]);
+      setFfReactionMs(null);
+      setTimers({});
+      setRoundResult(null);
+      setCurrentRound(roundNum);
+      setRoundStatus(RoundStatus.Waiting);
+
+      if (!isMasterPausedRef.current) {
+        for (const b of boxesRef.current) {
+          await serialReceiver.setColor(b.id, 255, 0, 0).catch(console.error);
+          await serialReceiver.unlockBox(b.id).catch(console.error);
         }
       }
 
-      // Start 30ms live ticker for all active non-disqualified boxes
-      tickerIntervalRef.current = setInterval(() => {
-        const now = Date.now();
-        const currentBoxes = boxesRef.current;
-        const disq = ffDisqualifiedRef.current;
-        const stopped = stoppedTimersRef.current;
-        const newTimers: Record<number, number> = {};
-
-        for (const b of currentBoxes) {
-          if (!disq.includes(b.id)) {
-            if (stopped[b.id] !== undefined) {
-              newTimers[b.id] = stopped[b.id];
-            } else {
-              newTimers[b.id] = Math.max(0, now - startTime);
-            }
-          }
-        }
-        setTimers(newTimers);
-      }, 30);
-    }, delay);
-  }, [clearAllTimers]);
+      const delay = 1500 + Math.random() * 3500;
+      ffGoTimerRef.current = setTimeout(() => {
+        activateGreenGo();
+      }, delay);
+    },
+    [clearAllTimers, activateGreenGo]
+  );
 
   const startRound = useCallback(async () => {
     setScores({});
@@ -145,6 +194,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     const nextRoundIndex = currentRoundRef.current + 1;
     if (nextRoundIndex > roundsLimitRef.current) {
       soundEngine.playSfx(SoundEffectType.RoundWin);
+      roundStatusRef.current = RoundStatus.Finished;
       setRoundStatus(RoundStatus.Finished);
       setFfPhase(FastestFingerPhase.Finished);
       return;
@@ -156,6 +206,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     clearAllTimers();
     if (currentRoundRef.current >= roundsLimitRef.current) {
       soundEngine.playSfx(SoundEffectType.RoundWin);
+      roundStatusRef.current = RoundStatus.Finished;
       setRoundStatus(RoundStatus.Finished);
       setFfPhase(FastestFingerPhase.Finished);
     } else {
@@ -167,6 +218,10 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     clearAllTimers();
     stoppedTimersRef.current = {};
     winnerIdRef.current = null;
+    ffDisqualifiedRef.current = [];
+    currentRoundRef.current = 0;
+    roundStatusRef.current = RoundStatus.Idle;
+
     setWinnerId(null);
     setFfPhase(FastestFingerPhase.Idle);
     setFfDisqualified([]);
@@ -177,6 +232,7 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
     setCurrentRound(0);
     setRoundResult(null);
     setRoundStatus(RoundStatus.Idle);
+    await serialReceiver.restoreStandby().catch(console.error);
     await serialReceiver.unlockAll().catch(console.error);
     for (const b of boxesRef.current) {
       if (b.color) {
@@ -187,75 +243,81 @@ export function useFastestFingerMode({ boxes }: FastestFingerModeOptions): Faste
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    serialReceiver.onButtonEvent((payload) => {
-      if (payload.status === BoxEventStatus.Pressed) {
-        setRoundStatus((prevStatus) => {
-          if (prevStatus === RoundStatus.Waiting) {
-            // False start! Disqualify box
-            soundEngine.playSfx(SoundEffectType.FalseStart);
-            setFfDisqualified((prev) => (prev.includes(payload.box_id) ? prev : [...prev, payload.box_id]));
-            serialReceiver.lockBox(payload.box_id).catch(console.error);
-            return prevStatus;
-          } else if (prevStatus === RoundStatus.Active || prevStatus === RoundStatus.Finished) {
-            if (
-              ffDisqualifiedRef.current.includes(payload.box_id) ||
-              stoppedTimersRef.current[payload.box_id] !== undefined
-            ) {
-              return prevStatus;
-            }
+    serialReceiver
+      .onButtonEvent((payload) => {
+        if (payload.status !== BoxEventStatus.Pressed) return;
+        if (isMasterPausedRef.current) return;
 
-            const elapsed = ffGoStartRef.current > 0 ? Date.now() - ffGoStartRef.current : 0;
-            stoppedTimersRef.current[payload.box_id] = elapsed;
+        const currentStatus = roundStatusRef.current;
 
-            serialReceiver.lockBox(payload.box_id).catch(console.error);
+        if (currentStatus === RoundStatus.Waiting) {
+          if (ffDisqualifiedRef.current.includes(payload.box_id)) return;
+          const nextDisq = [...ffDisqualifiedRef.current, payload.box_id];
+          ffDisqualifiedRef.current = nextDisq;
 
-            // Update best reaction for this box
-            setBestReactions((prev) => ({
-              ...prev,
-              [payload.box_id]: prev[payload.box_id] !== undefined ? Math.min(prev[payload.box_id], elapsed) : elapsed,
-            }));
+          soundEngine.playSfx(SoundEffectType.FalseStart);
+          setFfDisqualified(nextDisq);
+          serialReceiver.lockBox(payload.box_id).catch(console.error);
+          return;
+        }
 
-            if (winnerIdRef.current === null) {
-              soundEngine.playSfx(SoundEffectType.Buzzer);
-              winnerIdRef.current = payload.box_id;
-              setWinnerId(payload.box_id);
-              setFfReactionMs(elapsed);
-              setRoundResult(RoundResult.Success);
-              setFfPhase(FastestFingerPhase.Finished);
-
-              // Award 1 win to this round's winner
-              setScores((prev) => ({
-                ...prev,
-                [payload.box_id]: (prev[payload.box_id] || 0) + 1,
-              }));
-            }
-
-            setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
-
-            const currentBoxes = boxesRef.current;
-            const disq = ffDisqualifiedRef.current;
-            const activeEligibleBoxes = currentBoxes.filter((b) => !disq.includes(b.id));
-            const allPressed = activeEligibleBoxes.every(
-              (b) => stoppedTimersRef.current[b.id] !== undefined
-            );
-
-            if (allPressed && activeEligibleBoxes.length > 0) {
-              if (tickerIntervalRef.current) {
-                clearInterval(tickerIntervalRef.current);
-                tickerIntervalRef.current = null;
-              }
-              soundEngine.playSfx(SoundEffectType.RoundWin);
-              serialReceiver.lockAll().catch(console.error);
-            }
-
-            return RoundStatus.Finished;
+        if (currentStatus === RoundStatus.Active || currentStatus === RoundStatus.Finished) {
+          if (
+            ffDisqualifiedRef.current.includes(payload.box_id) ||
+            stoppedTimersRef.current[payload.box_id] !== undefined
+          ) {
+            return;
           }
-          return prevStatus;
-        });
-      }
-    }).then((unsub) => {
-      unlisten = unsub;
-    });
+
+          const elapsed = ffGoStartRef.current > 0 ? Math.max(0, Date.now() - ffGoStartRef.current) : 0;
+          stoppedTimersRef.current[payload.box_id] = elapsed;
+
+          serialReceiver.lockBox(payload.box_id).catch(console.error);
+
+          setBestReactions((prev) => ({
+            ...prev,
+            [payload.box_id]:
+              prev[payload.box_id] !== undefined ? Math.min(prev[payload.box_id], elapsed) : elapsed,
+          }));
+
+          if (winnerIdRef.current === null) {
+            winnerIdRef.current = payload.box_id;
+            soundEngine.playSfx(SoundEffectType.Buzzer);
+            setWinnerId(payload.box_id);
+            setFfReactionMs(elapsed);
+            setRoundResult(RoundResult.Success);
+            setFfPhase(FastestFingerPhase.Finished);
+            setScores((prev) => ({
+              ...prev,
+              [payload.box_id]: (prev[payload.box_id] || 0) + 1,
+            }));
+          }
+
+          setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
+
+          const activeEligibleBoxes = boxesRef.current.filter(
+            (b) => !b.isOffline && !ffDisqualifiedRef.current.includes(b.id)
+          );
+          const allPressed = activeEligibleBoxes.every(
+            (b) => stoppedTimersRef.current[b.id] !== undefined
+          );
+
+          if (allPressed && activeEligibleBoxes.length > 0) {
+            if (tickerIntervalRef.current) {
+              clearInterval(tickerIntervalRef.current);
+              tickerIntervalRef.current = null;
+            }
+            soundEngine.playSfx(SoundEffectType.RoundWin);
+            serialReceiver.lockAll().catch(console.error);
+          }
+
+          roundStatusRef.current = RoundStatus.Finished;
+          setRoundStatus(RoundStatus.Finished);
+        }
+      })
+      .then((unsub) => {
+        unlisten = unsub;
+      });
 
     return () => {
       clearAllTimers();

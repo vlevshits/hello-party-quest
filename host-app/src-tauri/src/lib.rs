@@ -1,24 +1,21 @@
+mod ble;
 mod macros;
 mod serial;
-mod ble;
+
 #[cfg(not(target_os = "ios"))]
 use tauri::Manager;
 #[cfg(desktop)]
 use tauri::{
-    menu::{Menu, MenuItem}, 
-    tray::{TrayIconBuilder, TrayIconEvent, MouseButton}
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
 };
 
+use ble::{connect_ble_device, disconnect_ble_device, list_ble_devices, send_ble_cmd, BleState};
 use serial::{
-    AppState, list_serial_ports, connect_serial_port, 
-    disconnect_serial_port, send_serial_cmd, update_hotkey_map, get_hotkey_map,
-    has_accessibility_permission, open_accessibility_settings, emulate_button_press
+    connect_serial_port, disconnect_serial_port, emulate_button_press, get_hotkey_map,
+    has_accessibility_permission, list_serial_ports, open_accessibility_settings, send_serial_cmd,
+    set_hotkey, set_macros_enabled, update_hotkey_map, AppState,
 };
-
-use ble::{
-    BleState, list_ble_devices, connect_ble_device, disconnect_ble_device, send_ble_cmd
-};
-
 
 #[cfg(target_os = "ios")]
 extern "C" {
@@ -109,7 +106,6 @@ fn set_macos_dock_icon() {
     let icon_bytes = include_bytes!("../icons/icon.png");
     let data = NSData::with_bytes(icon_bytes);
     if let Some(ns_image) = NSImage::initWithData(NSImage::alloc(), &data) {
-
         if let Some(mtm) = MainThreadMarker::new() {
             let app = NSApplication::sharedApplication(mtm);
             unsafe {
@@ -118,7 +114,6 @@ fn set_macos_dock_icon() {
         }
     }
 }
-
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -135,8 +130,10 @@ pub fn run() {
                 connect_serial_port,
                 disconnect_serial_port,
                 send_serial_cmd,
+                set_hotkey,
                 update_hotkey_map,
                 get_hotkey_map,
+                set_macros_enabled,
                 has_accessibility_permission,
                 open_accessibility_settings,
                 open_projector_window,
@@ -164,8 +161,10 @@ pub fn run() {
                 connect_serial_port,
                 disconnect_serial_port,
                 send_serial_cmd,
+                set_hotkey,
                 update_hotkey_map,
                 get_hotkey_map,
+                set_macros_enabled,
                 has_accessibility_permission,
                 open_accessibility_settings,
                 open_projector_window,
@@ -181,34 +180,38 @@ pub fn run() {
                 set_macos_dock_icon();
 
                 // Create menu items for the system tray
-                let quit_i = MenuItem::with_id(app, "quit", "Quit Hello Party Quest", true, None::<&str>)?;
+                let quit_i =
+                    MenuItem::with_id(app, "quit", "Quit Hello Party Quest", true, None::<&str>)?;
                 let show_i = MenuItem::with_id(app, "show", "Show Dashboard", true, None::<&str>)?;
                 let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
 
                 // Build Tray Icon from the monochrome template image
-                let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-icon.png"))
-                    .expect("failed to load tray icon");
+                let icon =
+                    tauri::image::Image::from_bytes(include_bytes!("../icons/tray-icon.png"))
+                        .expect("failed to load tray icon");
 
                 let _tray = TrayIconBuilder::new()
                     .icon(icon)
                     .icon_as_template(true)
                     .menu(&menu)
-                    .on_menu_event(|app, event| {
-                        match event.id.as_ref() {
-                            "quit" => {
-                                std::process::exit(0);
-                            }
-                            "show" => {
-                                if let Some(window) = app.get_webview_window("main") {
-                                    let _ = window.show();
-                                    let _ = window.set_focus();
-                                }
-                            }
-                            _ => {}
+                    .on_menu_event(|app, event| match event.id.as_ref() {
+                        "quit" => {
+                            app.exit(0);
                         }
+                        "show" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.set_focus();
+                            }
+                        }
+                        _ => {}
                     })
                     .on_tray_icon_event(|tray, event| {
-                        if let TrayIconEvent::Click { button: MouseButton::Left, .. } = event {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            ..
+                        } = event
+                        {
                             let app = tray.app_handle();
                             if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.show();
@@ -220,11 +223,14 @@ pub fn run() {
 
                 Ok(())
             })
-            // Intercept close button clicks to hide window in tray instead of quitting
+            // Intercept close button clicks on the main dashboard window to hide in tray;
+            // allow secondary windows (such as "projector") to close and unmount cleanly.
             .on_window_event(|window, event| {
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let _ = window.hide();
+                if window.label() == "main" {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
                 }
             })
             .run(tauri::generate_context!())

@@ -6,16 +6,18 @@ import { Button } from "../../ui/button/button";
 import { Stepper } from "../../ui/button/stepper";
 import { Progress } from "../../ui/display/progress";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { Language, TranslateFn } from "../../../hooks/useI18n";
 
 interface ColorMatchAdminControlsProps {
   boxes: ButtonBox[];
-  t: (key: any) => string;
-  language: "en" | "ru";
+  t: TranslateFn;
+  language: Language;
+  isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
 }
 
-function getColorName(hex: string, lang: "en" | "ru"): string {
+function getColorName(hex: string, lang: Language): string {
   const h = hex.toLowerCase();
   const names: Record<string, { en: string; ru: string }> = {
     "#ff0000": { en: "Red", ru: "Красный" },
@@ -35,6 +37,7 @@ export function ColorMatchAdminControls({
   boxes,
   t,
   language,
+  isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: ColorMatchAdminControlsProps) {
@@ -54,7 +57,7 @@ export function ColorMatchAdminControls({
     startRound,
     skipRound,
     resetRound
-  } = useColorMatchMode({ boxes });
+  } = useColorMatchMode({ boxes, isMasterPaused });
 
   const isRunning = roundStatus === RoundStatus.Active || (roundStatus === RoundStatus.Finished && currentRound > 0 && currentRound < roundsLimit);
   const isGameCompleted = roundStatus === RoundStatus.Finished && currentRound >= roundsLimit;

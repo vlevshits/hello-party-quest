@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { LanguageCode } from "../types/enums";
 
-export type Language = "en" | "ru";
+export type Language = `${LanguageCode}`;
 
 const translations = {
   en: {
@@ -337,10 +338,12 @@ const translations = {
     projectorZoom: "Zoom Level",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
-    presetFit: "Fit",
-    preset100: "100%",
-    presetFill: "Fill",
+    presetFit: "1.0× (Fit)",
+    preset100: "1.5× (Standard)",
+    presetNormal: "1.5× (Standard)",
+    presetFill: "2.0× (Large)",
     externalDisplayConnected: "External display connected",
+    externalDisplayDisconnected: "No external display",
     externalDisplayRequired: "External display required (USB-C / AirPlay)",
     connectExternalDisplayTooltip: "Connect an external display via USB-C or AirPlay to open the projector screen",
     projectorTitle: "Projector Screen",
@@ -566,6 +569,8 @@ const translations = {
     soundEventIncorrectDesc: "Wrong color, player mistake, temporary team lockout",
     soundEventFalseStart: "False Start / Penalty",
     soundEventFalseStartDesc: "Early press during red light or preparation phase",
+    soundEventRoundStart: "Round Start / GO Signal",
+    soundEventRoundStartDesc: "Green light GO cue in Fastest Finger & Elimination",
     soundEventRoundWin: "Round Victory / Win",
     soundEventRoundWinDesc: "Round winner celebration, grand prize and victory fanfare",
     soundEventExplosion: "Bomb Explosion / Mine",
@@ -580,7 +585,54 @@ const translations = {
     audioFormatsSupported: "Supported: MP3, WAV, OGG, M4A",
     reset: "Reset",
     resetSoundSettings: "Reset Sound Settings",
-    soundSettingsResetSuccess: "Sound settings reset to default"
+    soundSettingsResetSuccess: "Sound settings reset to default",
+    buttons: "Buttons",
+    switchLanguage: "Switch Language",
+    secondsAgo: "s ago",
+    wallpaperResolutionHint: "1920×1080 Full HD / 4K",
+    defaultProjectorTitle: "QUEST SPECTATOR",
+    unknownMode: "Unknown",
+    itemsCountSuffix: "items",
+    clearHotkey: "Clear",
+    newCategoryDefault: "New Category",
+    defaultSetMovies: "Movies & Cartoons",
+    defaultSetBirthday: "Party & Birthday",
+    defaultPicMovie1: "Cinema Clapperboard",
+    defaultPicMovie2: "Popcorn Bucket",
+    defaultPicMovie3: "Golden Award",
+    defaultPicBday1: "Birthday Cake",
+    defaultPicBday2: "Party Balloons",
+    defaultPicBday3: "Wrapped Gift",
+    finalizeStagePoints: "Award Stage Points",
+    stagePointsAwarded: "Stage Points Awarded",
+    clearStageResults: "Clear Stage",
+    logWelcome: "Welcome to Hello Party Quest!",
+    logReady: "Ready. Select USB Serial or Bluetooth LE to connect.",
+    logScanningBle: "Scanning for BLE devices...",
+    logDiscoveredBle: "Discovered BLE device(s):",
+    logNoBleFound: "No BLE devices found. Ensure the receiver hub is powered on.",
+    logBleScanFailed: "BLE scan failed:",
+    logScanningUsb: "Scanning USB serial ports...",
+    logDiscoveredUsb: "Discovered USB port(s):",
+    logNoUsbFound: "No USB serial ports detected.",
+    logUsbScanFailed: "Port scan failed:",
+    logReceiverDisconnected: "Receiver disconnected unexpectedly.",
+    logDisconnectedBle: "Disconnected from BLE device.",
+    logDisconnectedUsb: "Disconnected from USB serial port.",
+    logDisconnectError: "Disconnect error:",
+    logSelectBleFirst: "Please select a BLE device first.",
+    logSelectPortFirst: "Please select a USB port first.",
+    logConnectingBle: "Connecting via Bluetooth LE to",
+    logBleConnected: "BLE NUS connected! Listening for button events...",
+    logBleConnectFailed: "BLE connection failed:",
+    logOpeningPort: "Opening USB serial port",
+    logUsbConnected: "USB serial connected! Syncing paired boxes...",
+    logConnectFailed: "Connection failed:",
+    selectedCountSuffix: "selected",
+    movieCategoryEnPlaceholder: "e.g. Sci-Fi / Action",
+    movieCategoryRuPlaceholder: "e.g. Фантастика",
+    statusDisqualified: "DISQUALIFIED",
+    selectTemplate: "Select preset"
   },
 
 
@@ -918,10 +970,12 @@ const translations = {
     projectorZoom: "Масштаб",
     zoomIn: "Увеличить",
     zoomOut: "Уменьшить",
-    presetFit: "По размеру",
-    preset100: "100%",
-    presetFill: "Заполнить",
+    presetFit: "1.0× (По размеру)",
+    preset100: "1.5× (Стандарт)",
+    presetNormal: "1.5× (Стандарт)",
+    presetFill: "2.0× (Крупно)",
     externalDisplayConnected: "Внешний экран подключен",
+    externalDisplayDisconnected: "Внешний экран не подключен",
     externalDisplayRequired: "Требуется внешний экран (USB-C / AirPlay)",
     connectExternalDisplayTooltip: "Подключите внешний экран через USB-C или AirPlay, чтобы открыть экран проектора",
     projectorTitle: "Экран проектора",
@@ -1147,6 +1201,8 @@ const translations = {
     soundEventIncorrectDesc: "Ошибка в последовательности, промах по цвету, локаут",
     soundEventFalseStart: "Фальстарт / Дисквалификация",
     soundEventFalseStartDesc: "Нажатие на красный свет до сигнала СТАРТ",
+    soundEventRoundStart: "Старт раунда / Сигнал ГО",
+    soundEventRoundStartDesc: "Зеленый сигнал ГО в режимах реакции и выбывания",
     soundEventRoundWin: "Победа в раунде / Финал",
     soundEventRoundWinDesc: "Финальная победа в раунде, торжественные фанфары",
     soundEventExplosion: "Взрыв / Заминированная кнопка",
@@ -1161,24 +1217,80 @@ const translations = {
     audioFormatsSupported: "Форматы: MP3, WAV, OGG, M4A",
     reset: "Сбросить",
     resetSoundSettings: "Сбросить настройки звука",
-    soundSettingsResetSuccess: "Настройки звука сброшены"
+    soundSettingsResetSuccess: "Настройки звука сброшены",
+    buttons: "Пульты",
+    switchLanguage: "Сменить язык",
+    secondsAgo: "с назад",
+    wallpaperResolutionHint: "1920×1080 Full HD / 4K",
+    defaultProjectorTitle: "ЭКРАН КВЕСТА",
+    unknownMode: "Неизвестно",
+    itemsCountSuffix: "шт.",
+    clearHotkey: "Очистить",
+    newCategoryDefault: "Новая категория",
+    defaultSetMovies: "Кино и мультфильмы",
+    defaultSetBirthday: "Праздник и торт",
+    defaultPicMovie1: "Кинохлопушка",
+    defaultPicMovie2: "Попкорн",
+    defaultPicMovie3: "Золотая награда",
+    defaultPicBday1: "Праздничный торт",
+    defaultPicBday2: "Воздушные шары",
+    defaultPicBday3: "Подарок",
+    finalizeStagePoints: "Начислить очки этапа",
+    stagePointsAwarded: "Очки этапа начислены",
+    clearStageResults: "Очистить этап",
+    logWelcome: "Добро пожаловать в Hello Party Quest!",
+    logReady: "Готово. Выберите USB Serial или Bluetooth LE для подключения.",
+    logScanningBle: "Поиск BLE-устройств...",
+    logDiscoveredBle: "Найдено BLE-устройств:",
+    logNoBleFound: "BLE-устройства не найдены. Убедитесь, что приемник включен.",
+    logBleScanFailed: "Ошибка сканирования BLE:",
+    logScanningUsb: "Сканирование USB-портов...",
+    logDiscoveredUsb: "Найдено USB-портов:",
+    logNoUsbFound: "USB-порты не обнаружены.",
+    logUsbScanFailed: "Ошибка сканирования портов:",
+    logReceiverDisconnected: "Приемник неожиданно отключился.",
+    logDisconnectedBle: "Отключено от BLE-устройства.",
+    logDisconnectedUsb: "Отключено от USB-порта.",
+    logDisconnectError: "Ошибка отключения:",
+    logSelectBleFirst: "Сначала выберите BLE-устройство.",
+    logSelectPortFirst: "Сначала выберите USB-порт.",
+    logConnectingBle: "Подключение по Bluetooth LE к",
+    logBleConnected: "BLE NUS подключен! Ожидание событий кнопок...",
+    logBleConnectFailed: "Ошибка подключения BLE:",
+    logOpeningPort: "Открытие USB-порта",
+    logUsbConnected: "USB-порт подключен! Синхронизация пультов...",
+    logConnectFailed: "Ошибка подключения:",
+    selectedCountSuffix: "выбрано",
+    movieCategoryEnPlaceholder: "e.g. Sci-Fi / Action",
+    movieCategoryRuPlaceholder: "напр. Фантастика",
+    statusDisqualified: "ДИСКВАЛИФИКАЦИЯ",
+    selectTemplate: "Выберите пресет"
   }
 };
+
+export type TranslationKey = keyof typeof translations.en;
+export type TranslateFn = (key: TranslationKey) => string;
+
+export function getTranslation(lang: Language, key: TranslationKey): string {
+  return translations[lang][key] || translations.en[key] || key;
+}
+
+export function getCurrentLanguage(): Language {
+  const saved = localStorage.getItem("quest_hub_lang");
+  if (saved === LanguageCode.En || saved === LanguageCode.Ru) {
+    return saved;
+  }
+  return navigator.language.startsWith(LanguageCode.Ru) ? LanguageCode.Ru : LanguageCode.En;
+}
 
 
 
 export function useI18n() {
-  const [language, setLanguageState] = useState<Language>(() => {
-    const saved = localStorage.getItem("quest_hub_lang");
-    if (saved === "en" || saved === "ru") {
-      return saved;
-    }
-    return navigator.language.startsWith("ru") ? "ru" : "en";
-  });
+  const [language, setLanguageState] = useState<Language>(() => getCurrentLanguage());
 
   useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "quest_hub_lang" && (e.newValue === "en" || e.newValue === "ru")) {
+      if (e.key === "quest_hub_lang" && (e.newValue === LanguageCode.En || e.newValue === LanguageCode.Ru)) {
         setLanguageState(e.newValue);
       }
     };
@@ -1186,14 +1298,17 @@ export function useI18n() {
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
-  const setLanguage = (lang: Language) => {
+  const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     localStorage.setItem("quest_hub_lang", lang);
-  };
+  }, []);
 
-  const t = (key: keyof typeof translations.en): string => {
-    return translations[language][key] || translations["en"][key] || key;
-  };
+  const t = useCallback<TranslateFn>(
+    (key: TranslationKey): string => {
+      return translations[language][key] || translations[LanguageCode.En][key] || key;
+    },
+    [language]
+  );
 
   return {
     language,

@@ -1,11 +1,12 @@
 import { CheckCircle2, UserCheck } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { ButtonBox, RoundStatus, BoxEventStatus } from "../../../modes/types";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface PressAllPresenterViewProps {
   roundStatus: RoundStatus;
   boxes: ButtonBox[];
   timers: Record<number, number>;
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function PressAllPresenterView({
@@ -15,7 +16,12 @@ export function PressAllPresenterView({
   t,
 }: PressAllPresenterViewProps) {
   const totalPlayers = boxes.length;
-  const pressedPlayers = boxes.filter((b) => b.isLocked || b.lastEvent === "SUCCESS").length;
+  const isBoxPressed = (b: ButtonBox) =>
+    b.isLocked ||
+    b.lastEvent === BoxEventStatus.Success ||
+    b.lastEvent === BoxEventStatus.Pressed ||
+    (timers[b.id] !== undefined && timers[b.id] > 0);
+  const pressedPlayers = boxes.filter(isBoxPressed).length;
   const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
 
   if (roundStatus === RoundStatus.AllPressed) {
@@ -55,7 +61,7 @@ export function PressAllPresenterView({
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
         {boxes.map((box) => {
-          const pressed = box.isLocked || box.lastEvent === "SUCCESS";
+          const pressed = isBoxPressed(box);
           return (
             <div
               key={box.id}
@@ -63,9 +69,8 @@ export function PressAllPresenterView({
                 borderColor: pressed ? "rgba(16, 185, 129, 0.4)" : "rgba(39, 39, 42, 0.4)",
                 background: pressed ? "rgba(16, 185, 129, 0.04)" : "rgba(9, 9, 11, 0.6)",
               }}
-              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between ${
-                pressed ? "opacity-100" : "opacity-60"
-              }`}
+              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between ${pressed ? "opacity-100" : "opacity-60"
+                }`}
             >
               <div className="flex items-center gap-3">
                 <div
@@ -81,9 +86,8 @@ export function PressAllPresenterView({
                 <div className="flex flex-col">
                   <span className="text-xs font-bold text-zinc-300">{box.name}</span>
                   <span
-                    className={`text-[10px] mt-0.5 ${
-                      pressed ? "text-emerald-400" : "text-zinc-500"
-                    }`}
+                    className={`text-[10px] mt-0.5 ${pressed ? "text-emerald-400" : "text-zinc-500"
+                      }`}
                   >
                     {pressed ? t("statusPressed") : t("projectorWaitingLabel")}
                   </span>

@@ -5,7 +5,18 @@ import { GameFormat, ScoringMode } from "../types/enums";
 import { DEFAULT_ROSTER_TEMPLATES } from "../data/defaultRosters";
 import { getActivePaletteColors } from "../data/palettes";
 import { ButtonBox } from "../modes/types";
+import { DEFAULT_BOX_COLOR_HEX } from "../modes/config";
 import { serialReceiver } from "../services/serialReceiver";
+import { exportJsonFile } from "../lib/exportJson";
+import { validateImportedRostersPayload } from "../lib/jsonValidators";
+
+export interface StageTurnAttempt {
+  teamId: string;
+  rawScore: number;
+  sortMetric?: number;
+  lowerIsBetter?: boolean;
+  primaryMetric?: string;
+}
 
 export interface TeamManagerHook {
   // Tier 1: Roster Templates
@@ -32,7 +43,7 @@ export interface TeamManagerHook {
     teamId: string,
     scoreDelta: number,
     statsUpdate?: Partial<TeamStats>,
-    historyPayload?: any
+    historyPayload?: unknown
   ) => void;
 
   // Tier 3: Dynamic Box Assignments
@@ -66,6 +77,11 @@ export interface TeamManagerHook {
   applyStageRankingPoints: (
     entries: Array<{ teamId: string; rank?: number; rawScore?: number; primaryMetric?: string }>
   ) => void;
+  recordStageTurnResult: (attempt: StageTurnAttempt) => void;
+  finalizeStageRankings: () => void;
+  clearStageResults: () => void;
+  recordedStageTeamIds: string[];
+  stagePointsFinalized: boolean;
   getTeamForBox: (boxId: number) => Team | null;
   stageLeaderboard: StageLeaderboardEntry[];
   setStageLeaderboard: React.Dispatch<React.SetStateAction<StageLeaderboardEntry[]>>;
@@ -189,10 +205,11 @@ export function useTeamManager(): TeamManagerHook {
   // 5. Shared Turn Queue
   const [activeTeamTurnIndex, setActiveTeamTurnIndex] = useState<number>(0);
   const [stageLeaderboard, setStageLeaderboard] = useState<StageLeaderboardEntry[]>([]);
+  const [pendingStageMap, setPendingStageMap] = useState<Record<string, StageTurnAttempt>>({});
+  const [stagePointsFinalized, setStagePointsFinalized] = useState<boolean>(false);
 
   const applyStageRankingPoints = useCallback(
     (entries: Array<{ teamId: string; rank?: number; rawScore?: number; primaryMetric?: string }>) => {
-      // Sort entries if rank not explicitly provided
       const sorted = [...entries].sort((a, b) => {
         if (a.rank !== undefined && b.rank !== undefined) return a.rank - b.rank;
         return (b.rawScore || 0) - (a.rawScore || 0);
@@ -208,7 +225,7 @@ export function useTeamManager(): TeamManagerHook {
           rank,
           teamId: entry.teamId,
           teamName: team?.name || `Team ${rank}`,
-          teamColor: team?.color || "#38bdf8",
+          teamColor: team?.color || DEFAULT_BOX_COLOR_HEX,
           stageScore: addedScore,
           grandPrixPoints: gpPoints,
           totalScore: (team?.score || 0) + addedScore,
@@ -217,8 +234,8 @@ export function useTeamManager(): TeamManagerHook {
       });
 
       setStageLeaderboard(updatedLeaderboard);
+      setStagePointsFinalized(true);
 
-      // Apply scores to session teams
       setSessionTeamsState((prev) => {
         const next = prev.map((t) => {
           const lb = updatedLeaderboard.find((e) => e.teamId === t.id);
@@ -234,6 +251,75 @@ export function useTeamManager(): TeamManagerHook {
     },
     [sessionTeams, scoringMode, calculateGrandPrixPoints]
   );
+
+  const buildRankedEntriesFromAttempts = useCallback((attempts: StageTurnAttempt[]) => {
+    const sorted = [...attempts].sort((a, b) => {
+      const metricA = a.sortMetric ?? a.rawScore;
+      const metricB = b.sortMetric ?? b.rawScore;
+      return a.lowerIsBetter ? metricA - metricB : metricB - metricA;
+    });
+    return sorted.map((item, idx) => ({
+      teamId: item.teamId,
+      rank: idx + 1,
+      rawScore: item.rawScore,
+      primaryMetric: item.primaryMetric || `${item.rawScore} pts`,
+    }));
+  }, []);
+
+  const recordStageTurnResult = useCallback(
+    (attempt: StageTurnAttempt) => {
+      const baseMap = stagePointsFinalized ? {} : pendingStageMap;
+      const nextMap = { ...baseMap, [attempt.teamId]: attempt };
+      setPendingStageMap(nextMap);
+
+      const ranked = buildRankedEntriesFromAttempts(Object.values(nextMap));
+      if (sessionTeams.length > 0 && Object.keys(nextMap).length >= sessionTeams.length) {
+        applyStageRankingPoints(ranked);
+      } else {
+        setStagePointsFinalized(false);
+        const provisional: StageLeaderboardEntry[] = ranked.map((entry) => {
+          const gpPoints = calculateGrandPrixPoints(entry.rank);
+          const team = sessionTeams.find((t) => t.id === entry.teamId);
+          const stageScore = scoringMode === ScoringMode.GrandPrixTiers ? gpPoints : entry.rawScore;
+          return {
+            rank: entry.rank,
+            teamId: entry.teamId,
+            teamName: team?.name || `Team ${entry.rank}`,
+            teamColor: team?.color || DEFAULT_BOX_COLOR_HEX,
+            stageScore,
+            grandPrixPoints: gpPoints,
+            totalScore: (team?.score || 0) + stageScore,
+            primaryMetric: entry.primaryMetric,
+          };
+        });
+        setStageLeaderboard(provisional);
+      }
+    },
+    [
+      stagePointsFinalized,
+      pendingStageMap,
+      buildRankedEntriesFromAttempts,
+      sessionTeams,
+      applyStageRankingPoints,
+      calculateGrandPrixPoints,
+      scoringMode,
+    ]
+  );
+
+  const finalizeStageRankings = useCallback(() => {
+    if (stagePointsFinalized) return;
+    const attempts = Object.values(pendingStageMap);
+    if (attempts.length === 0) return;
+    applyStageRankingPoints(buildRankedEntriesFromAttempts(attempts));
+  }, [stagePointsFinalized, pendingStageMap, applyStageRankingPoints, buildRankedEntriesFromAttempts]);
+
+  const clearStageResults = useCallback(() => {
+    setPendingStageMap({});
+    setStageLeaderboard([]);
+    setStagePointsFinalized(false);
+  }, []);
+
+  const recordedStageTeamIds = useMemo(() => Object.keys(pendingStageMap), [pendingStageMap]);
 
 
   // Active Team computed
@@ -442,8 +528,8 @@ export function useTeamManager(): TeamManagerHook {
       history: {},
     }));
     saveSessionTeams(updated);
-    setStageLeaderboard([]);
-  }, [sessionTeams, saveSessionTeams]);
+    clearStageResults();
+  }, [sessionTeams, saveSessionTeams, clearStageResults]);
 
   const resetMatchSession = useCallback(
     (templateId?: string) => {
@@ -460,7 +546,7 @@ export function useTeamManager(): TeamManagerHook {
   );
 
   const recordTeamStats = useCallback(
-    (teamId: string, scoreDelta: number, statsUpdate?: Partial<TeamStats>, historyPayload?: any) => {
+    (teamId: string, scoreDelta: number, statsUpdate?: Partial<TeamStats>, historyPayload?: unknown) => {
       setSessionTeamsState((prev) => {
         const next = prev.map((t) => {
           if (t.id !== teamId) return t;
@@ -614,97 +700,82 @@ export function useTeamManager(): TeamManagerHook {
     };
     const jsonString = JSON.stringify(payload, null, 2);
     const fileName = `quest_hub_team_rosters_${Date.now()}.json`;
-
-    // Try web Blob download
-    const blob = new Blob([jsonString], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await exportJsonFile(fileName, jsonString);
   }, [rosterTemplates, activeTemplateId, sessionTeams]);
 
   const importRostersFromJson = useCallback(
     (jsonString: string): boolean => {
       try {
-        const parsed = JSON.parse(jsonString);
-        if (parsed && typeof parsed === "object") {
-          if (Array.isArray(parsed.templates) && parsed.templates.length > 0) {
-            saveRosterTemplates(parsed.templates);
-            if (parsed.activeSession?.teams && Array.isArray(parsed.activeSession.teams)) {
-              saveSessionTeams(parsed.activeSession.teams);
-              if (parsed.activeSession.templateId) {
-                setActiveTemplateId(parsed.activeSession.templateId);
-              }
-            }
-            return true;
-          } else if (Array.isArray(parsed) && parsed.length > 0) {
-            // Direct array of templates
-            saveRosterTemplates(parsed);
-            return true;
+        const validated = validateImportedRostersPayload(JSON.parse(jsonString));
+        if (!validated) return false;
+        saveRosterTemplates(validated.templates);
+        if (validated.activeSession) {
+          saveSessionTeams(validated.activeSession.teams);
+          if (validated.activeSession.templateId) {
+            setActiveTemplateId(validated.activeSession.templateId);
           }
         }
+        return true;
       } catch (e) {
         console.error("Failed to import rosters JSON:", e);
+        return false;
       }
-      return false;
     },
     [saveRosterTemplates, saveSessionTeams, setActiveTemplateId]
   );
 
-  return {
-    rosterTemplates,
-    activeTemplateId,
-    saveCurrentAsTemplate,
-    createRosterTemplate,
-    updateRosterTemplate,
-    deleteRosterTemplate,
-    loadRosterTemplate,
-    exportRostersToJson,
-    importRostersFromJson,
-
-    sessionTeams,
-    addSessionTeam,
-    updateSessionTeam,
-    removeSessionTeam,
-    updateTeamScore,
-    setTeamScore,
-    resetAllScores,
-    resetMatchSession,
-    recordTeamStats,
-
-    boxAssignments,
-    buzzToAssignTeamId,
-    setBuzzToAssignTeamId,
-    setConnectedBoxes,
-    setOnBoxColorChange,
-    assignBoxToTeam,
-    autoAssignBoxes,
-    clearBoxAssignments,
-    handleBoxPressedForAssignment,
-
-    activeTeamTurnIndex,
-    activeTeamTurnId,
-    activeTeam,
-    nextTeamTurn,
-    prevTeamTurn,
-    setTeamTurnIndex: setActiveTeamTurnIndex,
-    setTeamTurnById,
-
-    gameFormat,
-    setGameFormat,
-
-    scoringMode,
-    setScoringMode,
-    calculateGrandPrixPoints,
-    applyStageRankingPoints,
-
-    getTeamForBox,
-    stageLeaderboard,
-    setStageLeaderboard,
-  };
+  return useMemo(
+    () => ({
+      rosterTemplates,
+      activeTemplateId,
+      saveCurrentAsTemplate,
+      createRosterTemplate,
+      updateRosterTemplate,
+      deleteRosterTemplate,
+      loadRosterTemplate,
+      exportRostersToJson,
+      importRostersFromJson,
+      sessionTeams,
+      addSessionTeam,
+      updateSessionTeam,
+      removeSessionTeam,
+      updateTeamScore,
+      setTeamScore,
+      resetAllScores,
+      resetMatchSession,
+      recordTeamStats,
+      boxAssignments,
+      buzzToAssignTeamId,
+      setBuzzToAssignTeamId,
+      setConnectedBoxes,
+      setOnBoxColorChange,
+      assignBoxToTeam,
+      autoAssignBoxes,
+      clearBoxAssignments,
+      handleBoxPressedForAssignment,
+      activeTeamTurnIndex,
+      activeTeamTurnId,
+      activeTeam,
+      nextTeamTurn,
+      prevTeamTurn,
+      setTeamTurnIndex: setActiveTeamTurnIndex,
+      setTeamTurnById,
+      gameFormat,
+      setGameFormat,
+      scoringMode,
+      setScoringMode,
+      calculateGrandPrixPoints,
+      applyStageRankingPoints,
+      recordStageTurnResult,
+      finalizeStageRankings,
+      clearStageResults,
+      recordedStageTeamIds,
+      stagePointsFinalized,
+      getTeamForBox,
+      stageLeaderboard,
+      setStageLeaderboard,
+    }),
+    [rosterTemplates, activeTemplateId, saveCurrentAsTemplate, createRosterTemplate, updateRosterTemplate, deleteRosterTemplate, loadRosterTemplate, exportRostersToJson, importRostersFromJson, sessionTeams, addSessionTeam, updateSessionTeam, removeSessionTeam, updateTeamScore, setTeamScore, resetAllScores, resetMatchSession, recordTeamStats, boxAssignments, buzzToAssignTeamId, setConnectedBoxes, setOnBoxColorChange, assignBoxToTeam, autoAssignBoxes, clearBoxAssignments, handleBoxPressedForAssignment, activeTeamTurnIndex, activeTeamTurnId, activeTeam, nextTeamTurn, prevTeamTurn, setTeamTurnById, gameFormat, setGameFormat, scoringMode, setScoringMode, calculateGrandPrixPoints, applyStageRankingPoints, recordStageTurnResult, finalizeStageRankings, clearStageResults, recordedStageTeamIds, stagePointsFinalized, getTeamForBox, stageLeaderboard]
+  );
 }
 

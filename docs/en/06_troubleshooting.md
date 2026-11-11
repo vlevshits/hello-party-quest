@@ -30,27 +30,38 @@
 
 ---
 
-## 2. macOS Accessibility Permissions (Macro Keystrokes)
+## 2. macOS Accessibility Permissions & Mode 0 Macro Gating
 
 * **Symptom**: Physical button presses register in the UI, but external hotkeys (e.g., triggering PowerPoint slides or OBS macros) do not fire.
-* **Diagnostic Check**:
-  * macOS blocks synthetic keystroke injection via `enigo` unless the app is granted Accessibility permissions.
-  * In the Host console, check the top warning banner.
+* **Diagnostic Checks**:
+  1. **Check Active Game Mode**: By design, OS keystroke macros are gated strictly to **Mode 0 — Direct Emulation** (`OperatingMode.Simple`, via `set_macros_enabled(true)`). Switching to any game show mode (`1`–`10`), activating **Master Pause**, or entering **Buzz-to-Assign** disables OS macro injection so player buzzes never type stray characters into background apps.
+  2. **Check macOS Accessibility Trust**: macOS blocks synthetic keystroke injection via `enigo` unless the app is granted Accessibility permissions (check the top warning banner in the Host console).
 * **Resolution**:
-  1. Open **System Settings $\to$ Privacy & Security $\to$ Accessibility**.
-  2. Locate **Hello Party Quest** and toggle the permission switch **ON**.
-  3. Restart the application if prompt was not triggered automatically.
+  1. Switch to **Direct Emulation** mode in the left sidebar and verify Master Pause is off.
+  2. Open **System Settings $\to$ Privacy & Security $\to$ Accessibility**.
+  3. Locate **Hello Party Quest** and toggle the permission switch **ON**.
+  4. Restart the application if the prompt was not triggered automatically.
 
 ---
 
-## 3. Radio Link & ESP-NOW Diagnostics
+## 3. iPadOS External Projector Display (`UIWindowScene`) Diagnostics
 
-### 3.1. Button Box Presses Not Registering on Hub
+* **Symptom**: On iPad, the **Open Projector Screen** button in the sidebar is disabled and shows `"External display required (USB-C / AirPlay)"`, or the external TV mirrors the operator console instead of showing the clean spectator scoreboard.
+* **Root Causes & Solutions**:
+  1. **No External Display Scene Connected**: On iPadOS, `ExternalDisplayView` is strictly isolated to dedicated external `UIWindowScene` sessions (`UIWindowSceneSessionRoleExternalDisplayNonInteractive` -> `ExternalDisplaySceneDelegate`). There is intentionally **no** single-screen modal fallback on the built-in iPad display. Connect a USB-C / Thunderbolt / HDMI adapter or start **Screen Mirroring (AirPlay)** from iPadOS Control Center; `ExternalDisplayManager` will automatically detect the external screen, activate the projector `WKWebView`, and enable the sidebar status badge.
+  2. **Black Border / TV Overscan**: `ExternalDisplaySceneDelegate` sets `windowScene.screen.overscanCompensation = .none`. If the TV still crops or letterboxes the image, set your TV's aspect ratio to **Just Scan / 1:1 Pixel / Fit to Screen**, and adjust **Projector Zoom** (`1.0× Fit`, `1.5× Normal`, `2.0× Fill`) under **General Settings $\to$ Projector**.
+  3. **Custom Build Missing Scene Manifest**: If building after running `xcodegen`, verify `host-app/src-tauri/gen/apple/quest-hub_iOS/Info.plist` retains `UIApplicationSceneManifest` (`UIApplicationSupportsMultipleScenes = true`, `TaoSceneDelegate`, and `ExternalDisplaySceneDelegate`) and `main.mm` includes `QuestHubInstallAppDelegateHook()`.
+
+---
+
+## 4. Radio Link & ESP-NOW Diagnostics
+
+### 4.1. Button Box Presses Not Registering on Hub
 * **Symptom**: Pressing the arcade button causes the box LED to flash yellow for 1.5 seconds, then flash red (`STATE_FAILED`).
 * **Root Causes & Solutions**:
   1. **Wi-Fi Channel Mismatch**:
      * Both the Receiver Hub and Button Box **must be locked to Wi-Fi Channel 1**.
-     * Verify `esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE)` is present in both `initWiFi()` implementations.
+     * Verify `esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE)` is present in both Wi-Fi initialization routines (`firmware-receiver/src/espnow_transport.cpp` and `firmware-button-box/src/main.cpp`).
   2. **Receiver MAC Override**:
      * The button boxes send packets strictly to `DE:AD:BE:EF:32:01`.
      * Verify that the Receiver Hub successfully applied its custom MAC address on startup.
@@ -59,9 +70,9 @@
 
 ---
 
-## 4. Hardware Power & Deep Sleep Diagnostics
+## 5. Hardware Power & Deep Sleep Diagnostics
 
-### 4.1. Button Box Not Waking from Sleep
+### 5.1. Button Box Not Waking from Sleep
 * **Symptom**: After 10 minutes of inactivity, pressing the button does not turn the LEDs back on.
 * **Root Causes & Solutions**:
   1. **Pin Mapping Configuration**:
@@ -72,11 +83,11 @@
 
 ---
 
-## 5. Built-in Mock Test Mode (Headless Testing)
+## 6. Built-in Mock Test Mode (Headless Testing)
 
 To test the entire game suite, animations, sound engine, and projector display without physical hardware:
 
 1. Launch the Host Application on macOS or iPad.
-2. In the bottom-right or top settings toolbar, locate the **Mock Simulation / Emulate Button** panel.
-3. Click any simulated button card (e.g. `Box #1`) or press numeric keys `1`–`9` on your physical keyboard.
-4. The system executes `emulate_button_press(box_id)` in Rust, simulating a hardware click with zero hardware connected.
+2. In the top toolbar (`IpadToolbar`), toggle **Test Mode** ON to seed 4 virtual button boxes (`#1`–`#4`).
+3. Click the **Click** button on any simulated `ButtonCard` (`#1`–`#4`) in the Devices grid (or use keyboard shortcuts `1`–`9` in quiz modes when no text input is focused).
+4. In Tauri, `emulatePress` invokes `emulate_button_press(box_id)` in Rust (routing through `handle_serial_line`); in pure browser/Vite preview, it synthesizes the local state press directly.

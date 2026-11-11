@@ -8,8 +8,9 @@ import {
   Upload,
   Edit3,
   Check,
+  AlertCircle,
   FolderHeart,
-  ChevronDown
+  ChevronDown,
 } from "lucide-react";
 import {
   Dialog,
@@ -22,7 +23,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { MovieItem, MovieCategory, MovieList } from "../../modes/types";
+import { MovieItem, MovieCategory, MovieCategoryValue, MovieList, getBilingualText } from "../../modes/types";
+import { Language, TranslateFn } from "../../hooks/useI18n";
+
+export { getBilingualText } from "../../modes/types";
 
 interface MovieManagerModalProps {
   isOpen: boolean;
@@ -37,19 +41,8 @@ interface MovieManagerModalProps {
   onDeleteCustomList: (id: string) => void;
   onExportJson: () => void;
   onImportJson: (jsonString: string) => boolean;
-  t: (key: any) => string;
-  language: "en" | "ru";
-}
-
-export function getBilingualText(
-  enText: string | undefined,
-  ruText: string | undefined,
-  language: "en" | "ru" = "ru"
-): string {
-  if (language === "ru") {
-    return ruText || enText || "";
-  }
-  return enText || ruText || "";
+  t: TranslateFn;
+  language: Language;
 }
 
 export function MovieManagerModal({
@@ -66,13 +59,14 @@ export function MovieManagerModal({
   onExportJson,
   onImportJson,
   t,
-  language
+  language,
 }: MovieManagerModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<string>("movies");
   const [editingMovieId, setEditingMovieId] = useState<string | null>(null);
   const [editingListId, setEditingListId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
 
   // Form expansion visibility states
   const [isAddMovieOpen, setIsAddMovieOpen] = useState(false);
@@ -83,7 +77,7 @@ export function MovieManagerModal({
   const [titleRu, setTitleRu] = useState("");
   const [categoryEn, setCategoryEn] = useState("");
   const [categoryRu, setCategoryRu] = useState("");
-  const [mediaType, setMediaType] = useState<MovieCategory>("movie");
+  const [mediaType, setMediaType] = useState<MovieCategory>(MovieCategory.Movie);
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [emojisInput, setEmojisInput] = useState("");
   const [descEn, setDescEn] = useState("");
@@ -94,6 +88,11 @@ export function MovieManagerModal({
   const [listNameRu, setListNameRu] = useState("");
   const [selectedMovieIds, setSelectedMovieIds] = useState<string[]>([]);
 
+  const showFeedback = (text: string, isError = false) => {
+    setFeedback({ text, isError });
+    setTimeout(() => setFeedback(null), 3500);
+  };
+
   const resetMovieForm = () => {
     setEditingMovieId(null);
     setIsAddMovieOpen(false);
@@ -101,7 +100,7 @@ export function MovieManagerModal({
     setTitleRu("");
     setCategoryEn("");
     setCategoryRu("");
-    setMediaType("movie");
+    setMediaType(MovieCategory.Movie);
     setYear(new Date().getFullYear());
     setEmojisInput("");
     setDescEn("");
@@ -123,7 +122,13 @@ export function MovieManagerModal({
     setTitleRu(movie.title_ru || movie.title);
     setCategoryEn(movie.category || "");
     setCategoryRu(movie.category_ru || movie.category || "");
-    setMediaType(movie.type || "movie");
+    setMediaType(
+      movie.type === MovieCategory.Series
+        ? MovieCategory.Series
+        : movie.type === MovieCategory.Cartoon
+          ? MovieCategory.Cartoon
+          : MovieCategory.Movie
+    );
     setYear(movie.year || new Date().getFullYear());
     setEmojisInput((movie.emojis || []).join(" "));
     setDescEn(movie.description_en || "");
@@ -148,7 +153,7 @@ export function MovieManagerModal({
       .filter((s) => s.length > 0);
 
     const mainTitle = titleEn.trim() || titleRu.trim();
-    const mainCategory = categoryEn.trim() || categoryRu.trim() || "General";
+    const mainCategory = categoryEn.trim() || categoryRu.trim() || t("newCategoryDefault");
 
     if (editingMovieId) {
       onUpdateMovie({
@@ -162,7 +167,7 @@ export function MovieManagerModal({
         year: Number(year) || new Date().getFullYear(),
         emojis: emojiList,
         description_en: descEn.trim() || undefined,
-        description_ru: descRu.trim() || undefined
+        description_ru: descRu.trim() || undefined,
       });
     } else {
       onAddMovie({
@@ -175,7 +180,7 @@ export function MovieManagerModal({
         year: Number(year) || new Date().getFullYear(),
         emojis: emojiList,
         description_en: descEn.trim() || undefined,
-        description_ru: descRu.trim() || undefined
+        description_ru: descRu.trim() || undefined,
       });
     }
 
@@ -194,7 +199,7 @@ export function MovieManagerModal({
         id: editingListId,
         name,
         name_ru: nameRu,
-        movieIds: selectedMovieIds
+        movieIds: selectedMovieIds,
       });
     } else {
       onCreateCustomList(name, selectedMovieIds, nameRu);
@@ -219,13 +224,22 @@ export function MovieManagerModal({
       if (content) {
         const success = onImportJson(content);
         if (success) {
-          alert(t("importSuccess"));
+          showFeedback(t("importSuccess"), false);
         } else {
-          alert(t("importFailed"));
+          showFeedback(t("importFailed"), true);
         }
+      }
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
       }
     };
     reader.readAsText(file);
+  };
+
+  const getMediaTypeLabel = (type?: MovieCategoryValue) => {
+    if (type === MovieCategory.Series) return t("catSeries");
+    if (type === MovieCategory.Cartoon) return t("catCartoons");
+    return t("catMovies");
   };
 
   return (
@@ -233,7 +247,7 @@ export function MovieManagerModal({
       <DialogContent className="max-w-3xl max-h-[90vh] bg-zinc-950 border-border/80 p-6 flex flex-col overflow-hidden sm:rounded-3xl shadow-2xl">
         {/* Modal Header */}
         <DialogHeader className="pb-3 border-b border-border/60">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
                 <Film className="w-5 h-5" />
@@ -246,12 +260,29 @@ export function MovieManagerModal({
                   </Badge>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  {t("moviesDescription") || "Configure emoji movie lists and playlists for Guess Movie mode"}
+                  {t("moviesDescription")}
                 </DialogDescription>
               </div>
             </div>
 
             <div className="flex items-center gap-2 pr-6">
+              {feedback && (
+                <Badge
+                  variant="outline"
+                  className={`text-xs animate-in fade-in ${feedback.isError
+                      ? "bg-red-500/10 text-red-400 border-red-500/30"
+                      : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                    }`}
+                >
+                  {feedback.isError ? (
+                    <AlertCircle className="w-3 h-3 mr-1" />
+                  ) : (
+                    <Check className="w-3 h-3 mr-1" />
+                  )}
+                  {feedback.text}
+                </Badge>
+              )}
+
               <Button
                 variant="outline"
                 size="sm"
@@ -292,15 +323,15 @@ export function MovieManagerModal({
           }}
           className="flex-1 flex flex-col overflow-hidden pt-2"
         >
-          <TabsList className="self-start mb-3">
-            <TabsTrigger value="movies" className="gap-1.5 text-xs">
+          <TabsList className="self-start mb-3 h-auto p-1">
+            <TabsTrigger value="movies" className="min-h-11 gap-1.5 text-xs">
               <Film className="w-3.5 h-3.5" />
               <span>{t("moviesTab")}</span>
               <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
                 {movies.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="lists" className="gap-1.5 text-xs">
+            <TabsTrigger value="lists" className="min-h-11 gap-1.5 text-xs">
               <FolderHeart className="w-3.5 h-3.5" />
               <span>{t("listsTab")}</span>
               <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
@@ -342,6 +373,7 @@ export function MovieManagerModal({
                       placeholder={t("titleEnPlaceholder")}
                       value={titleEn}
                       onChange={(e) => setTitleEn(e.target.value)}
+                      className="min-h-11"
                     />
                   </div>
 
@@ -352,6 +384,7 @@ export function MovieManagerModal({
                       placeholder={t("titleRuPlaceholder")}
                       value={titleRu}
                       onChange={(e) => setTitleRu(e.target.value)}
+                      className="min-h-11"
                     />
                   </div>
 
@@ -361,11 +394,11 @@ export function MovieManagerModal({
                       <select
                         value={mediaType}
                         onChange={(e) => setMediaType(e.target.value as MovieCategory)}
-                        className="w-full h-9 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
+                        className="w-full min-h-11 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
                       >
-                        <option value="movie">{t("catMovies")}</option>
-                        <option value="series">{t("catSeries")}</option>
-                        <option value="cartoon">{t("catCartoons")}</option>
+                        <option value={MovieCategory.Movie}>{t("catMovies")}</option>
+                        <option value={MovieCategory.Series}>{t("catSeries")}</option>
+                        <option value={MovieCategory.Cartoon}>{t("catCartoons")}</option>
                       </select>
                       <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
@@ -376,18 +409,20 @@ export function MovieManagerModal({
                   <div className="flex flex-col">
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("categoryEn")}</label>
                     <Input
-                      placeholder="e.g. Sci-Fi / Action"
+                      placeholder={t("movieCategoryEnPlaceholder")}
                       value={categoryEn}
                       onChange={(e) => setCategoryEn(e.target.value)}
+                      className="min-h-11"
                     />
                   </div>
 
                   <div className="flex flex-col">
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("categoryRu")}</label>
                     <Input
-                      placeholder="напр. Фантастика"
+                      placeholder={t("movieCategoryRuPlaceholder")}
                       value={categoryRu}
                       onChange={(e) => setCategoryRu(e.target.value)}
+                      className="min-h-11"
                     />
                   </div>
 
@@ -395,10 +430,10 @@ export function MovieManagerModal({
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("releaseYear")}</label>
                     <Input
                       type="number"
-                      placeholder="e.g. 2010"
+                      placeholder={t("movieYearPlaceholder")}
                       value={year}
                       onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                      className="font-mono"
+                      className="font-mono min-h-11"
                     />
                   </div>
                 </div>
@@ -409,7 +444,7 @@ export function MovieManagerModal({
                     placeholder={t("movieEmojisPlaceholder")}
                     value={emojisInput}
                     onChange={(e) => setEmojisInput(e.target.value)}
-                    className="flex-1 font-mono text-sm"
+                    className="flex-1 font-mono text-sm min-h-11"
                   />
                   <Button
                     type="submit"
@@ -434,11 +469,10 @@ export function MovieManagerModal({
               {movies.map((m, idx) => (
                 <div
                   key={m.id}
-                  className={`flex items-center justify-between p-3 bg-card/40 border rounded-2xl transition-all backdrop-blur-sm ${
-                    editingMovieId === m.id
+                  className={`flex items-center justify-between p-3 bg-card/40 border rounded-2xl transition-all backdrop-blur-sm ${editingMovieId === m.id
                       ? "border-rose-500/60 bg-rose-500/5"
                       : "border-border/60 hover:border-border"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-mono text-muted-foreground w-7">#{idx + 1}</span>
@@ -449,7 +483,7 @@ export function MovieManagerModal({
                         </span>
                         <span className="text-[10px] text-muted-foreground font-mono">({m.year})</span>
                         <Badge variant="secondary" className="text-[10px] uppercase font-bold py-0 h-4">
-                          {m.type || 'movie'}
+                          {getMediaTypeLabel(m.type)}
                         </Badge>
                       </div>
 
@@ -468,7 +502,7 @@ export function MovieManagerModal({
                       variant="ghost"
                       size="icon"
                       onClick={() => handleEditMovieClick(m)}
-                      className="h-8 w-8 rounded-xl"
+                      className="rounded-xl"
                       title={t("editMovie")}
                     >
                       <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
@@ -477,7 +511,7 @@ export function MovieManagerModal({
                       variant="ghost"
                       size="icon"
                       onClick={() => onRemoveMovie(m.id)}
-                      className="h-8 w-8 rounded-xl hover:bg-destructive/10"
+                      className="rounded-xl hover:bg-destructive/10"
                       title={t("deleteMovie")}
                     >
                       <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
@@ -519,39 +553,40 @@ export function MovieManagerModal({
                     placeholder={t("listNamePlaceholder")}
                     value={listNameEn}
                     onChange={(e) => setListNameEn(e.target.value)}
+                    className="min-h-11"
                   />
                   <Input
                     required={!listNameEn}
                     placeholder={t("listNameRuPlaceholder")}
                     value={listNameRu}
                     onChange={(e) => setListNameRu(e.target.value)}
+                    className="min-h-11"
                   />
                 </div>
 
                 {/* Checkbox selector for movies */}
                 <div className="flex flex-col gap-1.5 mt-1">
                   <span className="text-[10px] text-muted-foreground font-sans font-semibold">
-                    {t("selectMoviesForList")} ({selectedMovieIds.length} selected):
+                    {t("selectMoviesForList")} ({selectedMovieIds.length} {t("selectedCountSuffix")}):
                   </span>
-                  <div className="max-h-36 overflow-y-auto bg-zinc-950 border border-border/80 rounded-xl p-2 space-y-1.5 custom-scrollbar">
+                  <div className="max-h-44 overflow-y-auto bg-zinc-950 border border-border/80 rounded-xl p-2 space-y-1.5 custom-scrollbar">
                     {movies.map((m) => {
                       const isChecked = selectedMovieIds.includes(m.id);
                       return (
                         <label
                           key={m.id}
                           onClick={() => toggleMovieInList(m.id)}
-                          className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-all ${
-                            isChecked
+                          className={`min-h-11 flex items-center justify-between px-3 py-1.5 rounded-xl border text-xs cursor-pointer transition-all ${isChecked
                               ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
                               : "bg-muted/20 border-border/40 text-muted-foreground hover:text-foreground"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center gap-2">
                             <input
                               type="checkbox"
                               checked={isChecked}
-                              onChange={() => {}}
-                              className="rounded border-border text-rose-500 focus:ring-rose-500"
+                              onChange={() => { }}
+                              className="w-4 h-4 rounded border-border text-rose-500 focus:ring-rose-500"
                             />
                             <span className="text-xs font-semibold text-zinc-200">
                               {getBilingualText(m.title_en || m.title, m.title_ru, language)}
@@ -588,11 +623,10 @@ export function MovieManagerModal({
               {customLists.map((list) => (
                 <div
                   key={list.id}
-                  className={`p-3.5 bg-card/40 border rounded-2xl flex items-center justify-between transition-all backdrop-blur-sm ${
-                    editingListId === list.id
+                  className={`p-3.5 bg-card/40 border rounded-2xl flex items-center justify-between transition-all backdrop-blur-sm ${editingListId === list.id
                       ? "border-rose-500/60 bg-rose-500/5"
                       : "border-border/60 hover:border-border"
-                  }`}
+                    }`}
                 >
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
@@ -611,7 +645,7 @@ export function MovieManagerModal({
                       variant="ghost"
                       size="icon"
                       onClick={() => handleEditListClick(list)}
-                      className="h-8 w-8 rounded-xl"
+                      className="rounded-xl"
                       title={t("editList")}
                     >
                       <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
@@ -620,7 +654,7 @@ export function MovieManagerModal({
                       variant="ghost"
                       size="icon"
                       onClick={() => onDeleteCustomList(list.id)}
-                      className="h-8 w-8 rounded-xl hover:bg-destructive/10"
+                      className="rounded-xl hover:bg-destructive/10"
                       title={t("deleteList")}
                     >
                       <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />

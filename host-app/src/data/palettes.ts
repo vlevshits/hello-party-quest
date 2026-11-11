@@ -1,7 +1,9 @@
+import { TranslationKey } from "../hooks/useI18n";
+
 export interface ColorPalettePreset {
   id: string; // "VIBRANT_NEON", "HIGH_CONTRAST", "RETRO_ARCADE", "off"
   name: string; // Default localized name
-  nameKey: string; // i18n translation key
+  nameKey: TranslationKey; // i18n translation key
   colors: string[]; // Maximum contrast HEX color tokens optimized for WS2812B through diffuser plastic
 }
 
@@ -114,7 +116,8 @@ export const COLOR_PALETTES = COLOR_PALETTE_PRESETS;
  * Normalizes legacy palette IDs to the distinct canonical preset IDs or 'off'.
  */
 export function normalizePaletteId(id: string | null | undefined): string {
-  if (!id || id === "off") return "off";
+  if (id === "off") return "off";
+  if (!id) return "VIBRANT_NEON";
   const lower = id.toLowerCase();
   if (lower === "neon" || lower === "vibrant_neon" || lower === "aurora" || lower === "aurora_night") {
     return "VIBRANT_NEON";
@@ -131,7 +134,7 @@ export function normalizePaletteId(id: string | null | undefined): string {
   if (lower === "mono_yellow" || lower === "yellow") return "MONO_YELLOW";
   if (lower === "mono_purple" || lower === "purple") return "MONO_PURPLE";
   if (lower === "mono_orange" || lower === "orange") return "MONO_ORANGE";
-  
+
   const found = COLOR_PALETTE_PRESETS.find((p) => p.id === id);
   return found ? found.id : "VIBRANT_NEON";
 }

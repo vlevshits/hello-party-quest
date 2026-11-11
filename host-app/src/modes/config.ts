@@ -1,9 +1,26 @@
 import { OperatingMode, ButtonAssignmentMode, GameFormat } from "../types/enums";
+import type { TranslateFn, TranslationKey } from "../hooks/useI18n";
+
+export const DEFAULT_BOX_COLOR_HEX = "#38bdf8";
+export const DEFAULT_SIMON_COLOR_HEX = "#8b5cf6";
+export const DEFAULT_FASTEST_FINGER_COLOR_HEX = "#eab308";
+export const DEFAULT_TARGET_COLOR_HEX = "#ef4444";
+export const DEFAULT_TEAM_COLOR_HEX = "#3b82f6";
+
+export function hexToRgb(hex: string, fallback = { r: 56, g: 189, b: 248 }): { r: number; g: number; b: number } {
+  const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!match) return fallback;
+  return {
+    r: parseInt(match[1], 16),
+    g: parseInt(match[2], 16),
+    b: parseInt(match[3], 16),
+  };
+}
 
 export interface ModeMetadata {
   id: OperatingMode;
-  nameKey: string;
-  descKey: string;
+  nameKey: TranslationKey;
+  descKey: TranslationKey;
   supportsTeamMode: boolean;
   supportsSoloMode: boolean;
   defaultFormat: GameFormat;
@@ -157,7 +174,7 @@ export interface ButtonDisplayLabelOptions {
   gameFormat: GameFormat;
   assignedTeam?: Team | null;
   hotkey?: string;
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function getAssignmentMode(mode: OperatingMode, format: GameFormat): ButtonAssignmentMode {

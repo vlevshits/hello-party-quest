@@ -2,7 +2,8 @@ import { PanelLeft, PanelLeftClose, Languages, FlaskConical, Radio, Wifi, Pause,
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
-import { Language } from "../hooks/useI18n";
+import { Language, TranslateFn } from "../hooks/useI18n";
+import { LanguageCode } from "../types/enums";
 
 interface IpadToolbarProps {
   isSidebarOpen: boolean;
@@ -15,7 +16,7 @@ interface IpadToolbarProps {
   onToggleMasterPause?: () => void;
   language: Language;
   onLanguageChange: (lang: Language) => void;
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function IpadToolbar({
@@ -41,7 +42,7 @@ export function IpadToolbar({
         }}
         className="bg-zinc-950/90 backdrop-blur-md border-b border-border/80 shrink-0 select-none z-30"
       >
-        <div className="h-14 px-4 flex items-center justify-between">
+        <div className="min-h-14 px-4 py-1.5 flex items-center justify-between gap-2">
           {/* Left section: Sidebar toggle & Title */}
           <div className="flex items-center gap-3">
             <Tooltip>
@@ -50,7 +51,7 @@ export function IpadToolbar({
                   variant="outline"
                   size="icon"
                   onClick={onToggleSidebar}
-                  className="h-9 w-9 bg-card/60 border-border/80"
+                  className="bg-card/60 border-border/80"
                 >
                   {isSidebarOpen ? (
                     <PanelLeftClose className="w-4 h-4 text-amber-400" />
@@ -79,7 +80,7 @@ export function IpadToolbar({
           {/* Right section: System Status & Controls */}
           <div className="flex items-center gap-2 sm:gap-3">
             {/* Connection status badge */}
-            <div className="h-8 px-2.5 rounded-xl border border-border/80 bg-card/60 flex items-center gap-2 text-xs font-mono backdrop-blur-sm">
+            <div className="min-h-11 px-3 rounded-xl border border-border/80 bg-card/60 flex items-center gap-2 text-xs font-mono backdrop-blur-sm">
               {isConnected ? (
                 <>
                   <Wifi className="w-3.5 h-3.5 text-emerald-400" />
@@ -113,11 +114,10 @@ export function IpadToolbar({
                     variant="outline"
                     size="sm"
                     onClick={onToggleMasterPause}
-                    className={`h-8 font-mono gap-1.5 transition-all ${
-                      isMasterPaused
+                    className={`font-mono gap-1.5 transition-all ${isMasterPaused
                         ? "bg-amber-500/20 border-amber-500/70 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.4)] hover:bg-amber-500/30 hover:text-amber-200"
                         : "bg-card/60 border-border/80 text-foreground hover:text-amber-400"
-                    }`}
+                      }`}
                   >
                     {isMasterPaused ? (
                       <>
@@ -149,11 +149,10 @@ export function IpadToolbar({
                   variant="outline"
                   size="sm"
                   onClick={() => onToggleTestMode(!isTestMode)}
-                  className={`h-8 font-mono gap-1.5 ${
-                    isTestMode
+                  className={`font-mono gap-1.5 ${isTestMode
                       ? "bg-purple-500/20 border-purple-500/60 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.3)] hover:bg-purple-500/30 hover:text-purple-200"
                       : "text-muted-foreground hover:text-foreground"
-                  }`}
+                    }`}
                 >
                   <FlaskConical className={`w-3.5 h-3.5 ${isTestMode ? "text-purple-400 animate-bounce" : "text-muted-foreground"}`} />
                   <span className="hidden md:inline text-[11px] font-sans font-medium">
@@ -172,15 +171,17 @@ export function IpadToolbar({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => onLanguageChange(language === "en" ? "ru" : "en")}
-                  className="h-8 font-mono gap-1.5 text-foreground"
+                  onClick={() =>
+                    onLanguageChange(language === LanguageCode.En ? LanguageCode.Ru : LanguageCode.En)
+                  }
+                  className="font-mono gap-1.5 text-foreground"
                 >
                   <Languages className="w-3.5 h-3.5 text-sky-400" />
                   <span className="font-bold text-[11px] uppercase">{language}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                Switch Language
+                {t("switchLanguage")}
               </TooltipContent>
             </Tooltip>
           </div>
@@ -189,4 +190,3 @@ export function IpadToolbar({
     </TooltipProvider>
   );
 }
-

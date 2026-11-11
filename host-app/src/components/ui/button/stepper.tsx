@@ -65,13 +65,13 @@ export function Stepper({
           type="button"
           onClick={handleDecrement}
           disabled={disabled || value <= min}
-          className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
-          aria-label="Decrement"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.96] transition-all cursor-pointer"
+          aria-label={label ? `${label} -` : "-"}
         >
-          <Minus className="w-3.5 h-3.5" />
+          <Minus className="w-4 h-4" />
         </button>
 
-        <span className={cn("flex-1 text-center font-mono text-xs font-bold px-1", valueClassName || (variant ? variantColors[variant] : "text-zinc-200"))}>
+        <span className={cn("flex-1 text-center font-mono text-xs font-bold px-1 tabular-nums", valueClassName || (variant ? variantColors[variant] : "text-zinc-200"))}>
           {value}
           {unit ? <span className="text-[10px] text-zinc-500 font-sans ml-1">{unit}</span> : ""}
         </span>
@@ -80,10 +80,10 @@ export function Stepper({
           type="button"
           onClick={handleIncrement}
           disabled={disabled || value >= max}
-          className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.05] active:scale-[0.95] transition-all cursor-pointer"
-          aria-label="Increment"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.96] transition-all cursor-pointer"
+          aria-label={label ? `${label} +` : "+"}
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-4 h-4" />
         </button>
       </div>
     </div>

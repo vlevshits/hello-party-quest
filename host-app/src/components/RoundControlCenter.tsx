@@ -1,5 +1,6 @@
+import { useCallback, useRef } from "react";
 import { AlertCircle } from "lucide-react";
-import { ButtonBox, OperatingMode, GameStateSync } from "../modes/types";
+import { ButtonBox, OperatingMode, GameStateSync, RoundStatus, RoundResult } from "../modes/types";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AdminControls as SimpleControls } from "./modes/simple/admin-controls";
@@ -13,15 +14,16 @@ import { AdminControls as WhackMoleControls } from "./modes/whackMole/admin-cont
 import { AdminControls as EliminationControls } from "./modes/elimination/admin-controls";
 import { AdminControls as GuessMovieControls } from "./modes/guessMovie/admin-controls";
 import { AdminControls as GuessPictureControls } from "./modes/guessPicture/admin-controls";
-
 import { TeamManagerHook } from "../hooks/useTeamManager";
 import { ButtonAssignmentMode } from "../types/enums";
+import { Language, TranslateFn } from "../hooks/useI18n";
 
 interface RoundControlCenterProps {
   mode: OperatingMode;
   boxes: ButtonBox[];
-  t: (key: any) => string;
-  language: "en" | "ru";
+  t: TranslateFn;
+  language: Language;
+  isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
   onResetPressed?: () => void;
@@ -32,47 +34,47 @@ interface RoundControlCenterProps {
 const MODE_ACCENT_STYLES: Record<OperatingMode, { border: string; glow: string }> = {
   [OperatingMode.Simple]: {
     border: "border-amber-500/30 hover:border-amber-500/50",
-    glow: "shadow-amber-950/20"
+    glow: "shadow-amber-950/20",
   },
   [OperatingMode.FirstWin]: {
     border: "border-green-500/30 hover:border-green-500/50",
-    glow: "shadow-green-950/20"
+    glow: "shadow-green-950/20",
   },
   [OperatingMode.PressAll]: {
     border: "border-sky-500/30 hover:border-sky-500/50",
-    glow: "shadow-sky-950/20"
+    glow: "shadow-sky-950/20",
   },
   [OperatingMode.ColorMatch]: {
     border: "border-pink-500/30 hover:border-pink-500/50",
-    glow: "shadow-pink-950/20"
+    glow: "shadow-pink-950/20",
   },
   [OperatingMode.Simon]: {
     border: "border-violet-500/30 hover:border-violet-500/50",
-    glow: "shadow-violet-950/20"
+    glow: "shadow-violet-950/20",
   },
   [OperatingMode.HotPotato]: {
     border: "border-orange-500/30 hover:border-orange-500/50",
-    glow: "shadow-orange-950/20"
+    glow: "shadow-orange-950/20",
   },
   [OperatingMode.FastestFinger]: {
     border: "border-yellow-500/30 hover:border-yellow-500/50",
-    glow: "shadow-yellow-950/20"
+    glow: "shadow-yellow-950/20",
   },
   [OperatingMode.WhackMole]: {
     border: "border-emerald-500/30 hover:border-emerald-500/50",
-    glow: "shadow-emerald-950/20"
+    glow: "shadow-emerald-950/20",
   },
   [OperatingMode.Elimination]: {
     border: "border-red-500/30 hover:border-red-500/50",
-    glow: "shadow-red-950/20"
+    glow: "shadow-red-950/20",
   },
   [OperatingMode.GuessMovie]: {
     border: "border-rose-500/30 hover:border-rose-500/50",
-    glow: "shadow-rose-950/20"
+    glow: "shadow-rose-950/20",
   },
   [OperatingMode.GuessPicture]: {
     border: "border-cyan-500/30 hover:border-cyan-500/50",
-    glow: "shadow-cyan-950/20"
+    glow: "shadow-cyan-950/20",
   },
 };
 
@@ -81,15 +83,126 @@ export function RoundControlCenter({
   boxes,
   t,
   language,
+  isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
   onResetPressed,
   teamManager,
+  assignmentMode,
 }: RoundControlCenterProps) {
   const accent = MODE_ACCENT_STYLES[mode] || MODE_ACCENT_STYLES[OperatingMode.Simple];
+  const lastRecordedTurnSignatureRef = useRef<string | null>(null);
+  const teamManagerRef = useRef(teamManager);
+  teamManagerRef.current = teamManager;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const handleModeStateChange = useCallback(
+    (state: GameStateSync) => {
+      onGameStateChange?.(state);
+
+      if (
+        state.roundStatus === RoundStatus.Idle ||
+        state.roundStatus === RoundStatus.Active ||
+        state.roundStatus === RoundStatus.Waiting
+      ) {
+        lastRecordedTurnSignatureRef.current = null;
+        return;
+      }
+
+      const tm = teamManagerRef.current;
+      const translate = tRef.current;
+
+      if (
+        assignmentMode !== ButtonAssignmentMode.SharedTeamRotation ||
+        !tm?.activeTeam
+      ) {
+        return;
+      }
+
+      const activeTeamId = tm.activeTeam.id;
+
+      if (mode === OperatingMode.PressAll && state.roundStatus === RoundStatus.AllPressed) {
+        const timerValues = Object.values(state.timers || {});
+        const maxMs = timerValues.length > 0 ? Math.max(...timerValues) : 0;
+        const sig = `pressAll:${activeTeamId}:${maxMs}`;
+        if (lastRecordedTurnSignatureRef.current !== sig) {
+          lastRecordedTurnSignatureRef.current = sig;
+          tm.recordStageTurnResult({
+            teamId: activeTeamId,
+            rawScore: 1,
+            sortMetric: maxMs,
+            lowerIsBetter: true,
+            primaryMetric: `${(maxMs / 1000).toFixed(2)}s`,
+          });
+        }
+      } else if (mode === OperatingMode.WhackMole && state.roundStatus === RoundStatus.Finished) {
+        const score = state.moleScore ?? 0;
+        const misses = state.moleMisses ?? 0;
+        const sig = `whackMole:${activeTeamId}:${score}:${misses}`;
+        if (lastRecordedTurnSignatureRef.current !== sig) {
+          lastRecordedTurnSignatureRef.current = sig;
+          tm.recordStageTurnResult({
+            teamId: activeTeamId,
+            rawScore: score,
+            sortMetric: score * 1000 - misses,
+            primaryMetric: `${score} ${translate("points")}`,
+          });
+        }
+      } else if (
+        mode === OperatingMode.ColorMatch &&
+        state.roundStatus === RoundStatus.Finished &&
+        (state.colorMatchCurrentRound ?? 0) >= (state.colorMatchRoundsLimit ?? 1)
+      ) {
+        const score = state.colorMatchScore ?? 0;
+        const limit = state.colorMatchRoundsLimit ?? 1;
+        const sig = `colorMatch:${activeTeamId}:${score}:${limit}`;
+        if (lastRecordedTurnSignatureRef.current !== sig) {
+          lastRecordedTurnSignatureRef.current = sig;
+          tm.recordStageTurnResult({
+            teamId: activeTeamId,
+            rawScore: score,
+            primaryMetric: `${score} / ${limit}`,
+          });
+        }
+      } else if (mode === OperatingMode.Simon && state.roundStatus === RoundStatus.Finished) {
+        const completed =
+          state.roundResult === RoundResult.Success
+            ? state.simonRound ?? 1
+            : Math.max(0, (state.simonRound ?? 1) - 1);
+        const sig = `simon:${activeTeamId}:${state.roundResult}:${completed}`;
+        if (lastRecordedTurnSignatureRef.current !== sig) {
+          lastRecordedTurnSignatureRef.current = sig;
+          tm.recordStageTurnResult({
+            teamId: activeTeamId,
+            rawScore: completed,
+            primaryMetric: `${translate("simonRoundLabel")} ${completed}`,
+          });
+        }
+      } else if (mode === OperatingMode.HotPotato && state.roundStatus === RoundStatus.Finished) {
+        const won = state.roundResult === RoundResult.Success ? 1 : 0;
+        const sig = `hotPotato:${activeTeamId}:${state.roundResult}`;
+        if (lastRecordedTurnSignatureRef.current !== sig) {
+          lastRecordedTurnSignatureRef.current = sig;
+          tm.recordStageTurnResult({
+            teamId: activeTeamId,
+            rawScore: won,
+            primaryMetric: won ? translate("statusSuccess") : translate("statusFailed"),
+          });
+        }
+      }
+    },
+    [assignmentMode, mode, onGameStateChange]
+  );
 
   return (
-    <section className={cn("mb-6 bg-card/40 border backdrop-blur-md rounded-3xl p-5 shadow-xl transition-all duration-300", accent.border, accent.glow)}>
+    <section
+      className={cn(
+        "mb-6 bg-card/40 border backdrop-blur-md rounded-3xl p-5 shadow-xl transition-all duration-300",
+        accent.border,
+        accent.glow
+      )}
+    >
       <div className="mb-3 flex items-center justify-between">
         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans">
           {t("roundControl")}
@@ -107,47 +220,91 @@ export function RoundControlCenter({
           boxes={boxes}
           t={t}
           onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={onGameStateChange}
+          onGameStateChange={handleModeStateChange}
           onResetPressed={onResetPressed}
         />
       )}
       {mode === OperatingMode.FirstWin && (
-        <FirstWinControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <FirstWinControls
+          boxes={boxes}
+          t={t}
+          isMasterPaused={isMasterPaused}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={handleModeStateChange}
+        />
       )}
       {mode === OperatingMode.PressAll && (
-        <PressAllControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <PressAllControls
+          boxes={boxes}
+          t={t}
+          isMasterPaused={isMasterPaused}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={handleModeStateChange}
+        />
       )}
       {mode === OperatingMode.ColorMatch && (
         <ColorMatchControls
           boxes={boxes}
           t={t}
           language={language}
+          isMasterPaused={isMasterPaused}
           onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={onGameStateChange}
+          onGameStateChange={handleModeStateChange}
         />
       )}
       {mode === OperatingMode.Simon && (
-        <SimonControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <SimonControls
+          boxes={boxes}
+          t={t}
+          isMasterPaused={isMasterPaused}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={handleModeStateChange}
+        />
       )}
       {mode === OperatingMode.HotPotato && (
-        <HotPotatoControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <HotPotatoControls
+          boxes={boxes}
+          t={t}
+          isMasterPaused={isMasterPaused}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={handleModeStateChange}
+        />
       )}
       {mode === OperatingMode.FastestFinger && (
-        <FastestFingerControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <FastestFingerControls
+          boxes={boxes}
+          t={t}
+          isMasterPaused={isMasterPaused}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={handleModeStateChange}
+        />
       )}
       {mode === OperatingMode.WhackMole && (
-        <WhackMoleControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <WhackMoleControls
+          boxes={boxes}
+          t={t}
+          isMasterPaused={isMasterPaused}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={handleModeStateChange}
+        />
       )}
       {mode === OperatingMode.Elimination && (
-        <EliminationControls boxes={boxes} t={t} onRoundActiveChange={onRoundActiveChange} onGameStateChange={onGameStateChange} />
+        <EliminationControls
+          boxes={boxes}
+          t={t}
+          isMasterPaused={isMasterPaused}
+          onRoundActiveChange={onRoundActiveChange}
+          onGameStateChange={handleModeStateChange}
+        />
       )}
       {mode === OperatingMode.GuessMovie && (
         <GuessMovieControls
           boxes={boxes}
           t={t}
           language={language}
+          isMasterPaused={isMasterPaused}
           onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={onGameStateChange}
+          onGameStateChange={handleModeStateChange}
           teamManager={teamManager}
         />
       )}
@@ -156,8 +313,9 @@ export function RoundControlCenter({
           boxes={boxes}
           t={t}
           language={language}
+          isMasterPaused={isMasterPaused}
           onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={onGameStateChange}
+          onGameStateChange={handleModeStateChange}
           teamManager={teamManager}
         />
       )}

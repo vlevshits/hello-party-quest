@@ -4,16 +4,26 @@ import { useHotPotatoMode } from "../../../modes/hotPotato";
 import { Button } from "../../ui/button/button";
 import { MonospaceReadout } from "../../ui/display/monospace-readout";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface HotPotatoAdminControlsProps {
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
+  isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
 }
 
-export function HotPotatoAdminControls({ boxes, t, onRoundActiveChange, onGameStateChange }: HotPotatoAdminControlsProps) {
-  const { roundStatus, hotBoxId, winnerId, roundResult, startRound, resetRound } = useHotPotatoMode({ boxes });
+export function HotPotatoAdminControls({
+  boxes,
+  t,
+  isMasterPaused = false,
+  onRoundActiveChange,
+  onGameStateChange,
+}: HotPotatoAdminControlsProps) {
+  const { roundStatus, hotBoxId, winnerId, roundResult, startRound, resetRound } = useHotPotatoMode(
+    { boxes, isMasterPaused }
+  );
   const isRunning = roundStatus === RoundStatus.Active;
 
   useEffect(() => {

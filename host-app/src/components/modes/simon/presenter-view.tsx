@@ -1,17 +1,18 @@
 import { CheckCircle2, XCircle, Target } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { ButtonBox, RoundStatus, RoundResult, RoundResultType, SimonPhase } from "../../../modes/types";
+import { Language, TranslateFn } from "../../../hooks/useI18n";
 
 interface SimonPresenterViewProps {
   roundStatus: RoundStatus;
-  roundResult: "SUCCESS" | "FAILED" | null;
+  roundResult: RoundResultType;
   simonSequence: number[];
   simonCurrentStep: number;
-  simonPhase: "idle" | "playback" | "player";
+  simonPhase: SimonPhase | `${SimonPhase}`;
   simonRound: number;
   boxes: ButtonBox[];
   boxColors?: Record<number, string>;
-  language?: "en" | "ru";
-  t: (key: any) => string;
+  language?: Language;
+  t: TranslateFn;
 }
 
 export function SimonPresenterView({
@@ -26,20 +27,18 @@ export function SimonPresenterView({
   t,
 }: SimonPresenterViewProps) {
   if (roundStatus === RoundStatus.Finished) {
-    const success = roundResult === "SUCCESS";
+    const success = roundResult === RoundResult.Success;
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">
         <div
-          className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${
-            success ? "bg-emerald-500 shadow-emerald-500/20" : "bg-red-500 shadow-red-500/20"
-          }`}
+          className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${success ? "bg-emerald-500 shadow-emerald-500/20" : "bg-red-500 shadow-red-500/20"
+            }`}
         >
           {success ? <CheckCircle2 className="w-16 h-16 text-zinc-950" /> : <XCircle className="w-16 h-16 text-zinc-950" />}
         </div>
         <h1
-          className={`text-4xl md:text-6xl font-black tracking-wide uppercase ${
-            success ? "text-emerald-400" : "text-red-400"
-          }`}
+          className={`text-4xl md:text-6xl font-black tracking-wide uppercase ${success ? "text-emerald-400" : "text-red-400"
+            }`}
         >
           {success ? t("statusSuccess") : t("statusFailed")}
         </h1>
@@ -51,7 +50,7 @@ export function SimonPresenterView({
   }
 
   if (roundStatus === RoundStatus.Active) {
-    const isPlayback = simonPhase === "playback";
+    const isPlayback = simonPhase === SimonPhase.Playback;
     const displayBoxes = boxes.length > 0 ? boxes : [1, 2, 3, 4].map(id => ({ id, color: "#8b5cf6" } as ButtonBox));
 
     return (
@@ -61,9 +60,8 @@ export function SimonPresenterView({
             {t("simonRoundLabel")} {simonRound}
           </span>
           <h2
-            className={`text-3xl font-black mt-2 tracking-wide uppercase ${
-              isPlayback ? "text-violet-400 animate-pulse" : "text-amber-400"
-            }`}
+            className={`text-3xl font-black mt-2 tracking-wide uppercase ${isPlayback ? "text-violet-400 animate-pulse" : "text-amber-400"
+              }`}
           >
             {isPlayback ? t("simonPlaybackLabel") : t("simonPlayerLabel")}
           </h2>
@@ -86,22 +84,21 @@ export function SimonPresenterView({
                       borderColor: isCompleted
                         ? "#10b981"
                         : isPlaybackCurrent
-                        ? stepColor
-                        : "rgba(63, 63, 70, 0.5)",
+                          ? stepColor
+                          : "rgba(63, 63, 70, 0.5)",
                       backgroundColor: isCompleted
                         ? "rgba(16, 185, 129, 0.15)"
                         : isPlaybackCurrent
-                        ? `${stepColor}30`
-                        : "rgba(9, 9, 11, 0.8)",
+                          ? `${stepColor}30`
+                          : "rgba(9, 9, 11, 0.8)",
                       boxShadow: isPlaybackCurrent
                         ? `0 0 20px ${stepColor}`
                         : isCompleted
-                        ? "0 0 12px rgba(16,185,129,0.3)"
-                        : "none",
+                          ? "0 0 12px rgba(16,185,129,0.3)"
+                          : "none",
                     }}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border font-mono text-xs transition-all duration-300 ${
-                      isPlaybackCurrent ? "scale-110 shadow-lg ring-2 ring-white/60" : ""
-                    }`}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border font-mono text-xs transition-all duration-300 ${isPlaybackCurrent ? "scale-110 shadow-lg ring-2 ring-white/60" : ""
+                      }`}
                   >
                     {isCompleted ? (
                       <>
@@ -165,9 +162,8 @@ export function SimonPresenterView({
                   boxShadow: isActivePlayback ? `0 0 30px ${bColor}, 0 0 60px ${bColor}80` : `0 0 10px ${bColor}20`,
                   borderColor: isActivePlayback ? "#ffffff" : `${bColor}80`,
                 }}
-                className={`w-16 h-16 rounded-2xl border-2 transition-all duration-300 flex items-center justify-center font-bold font-mono text-sm ${
-                  isActivePlayback ? "scale-110 shadow-2xl" : "opacity-80"
-                }`}
+                className={`w-16 h-16 rounded-2xl border-2 transition-all duration-300 flex items-center justify-center font-bold font-mono text-sm ${isActivePlayback ? "scale-110 shadow-2xl" : "opacity-80"
+                  }`}
               >
                 <span style={{ color: isActivePlayback ? "#ffffff" : bColor }}>
                   #{bId}

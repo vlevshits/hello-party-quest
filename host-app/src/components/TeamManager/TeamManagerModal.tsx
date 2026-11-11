@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { getActivePaletteColors } from "../../data/palettes";
 import { generateRandomTeamName } from "../../lib/nameGenerator";
-import { Language } from "../../hooks/useI18n";
+import { Language, TranslateFn } from "../../hooks/useI18n";
 import { ScoringMode, GameFormat } from "../../types/enums";
 
 interface TeamManagerModalProps {
@@ -36,7 +36,7 @@ interface TeamManagerModalProps {
   onClose: () => void;
   teamManager: TeamManagerHook;
   language: Language;
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function TeamManagerModal({
@@ -168,13 +168,13 @@ export function TeamManagerModal({
           )}
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="flex-1 flex flex-col min-h-0 mt-3">
-          <TabsList className="grid grid-cols-2 bg-zinc-900/60 p-1 rounded-2xl border border-zinc-800/80 shrink-0">
-            <TabsTrigger value="session" className="rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100">
+        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "session" | "templates")} className="flex-1 flex flex-col min-h-0 mt-3">
+          <TabsList className="grid grid-cols-2 bg-zinc-900/60 p-1 h-auto rounded-2xl border border-zinc-800/80 shrink-0">
+            <TabsTrigger value="session" className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100">
               <Users className="w-3.5 h-3.5 mr-1.5 text-sky-400" />
               {t("activeRoster")} ({teamManager.sessionTeams.length})
             </TabsTrigger>
-            <TabsTrigger value="templates" className="rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100">
+            <TabsTrigger value="templates" className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100">
               <FolderOpen className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
               {t("rosterTemplates")} ({teamManager.rosterTemplates.length})
             </TabsTrigger>
@@ -190,17 +190,16 @@ export function TeamManagerModal({
                   <span className="text-xs font-semibold text-zinc-300 whitespace-nowrap">
                     {t("gameFormat")}:
                   </span>
-                  <div className="flex items-center gap-1 bg-zinc-950 p-0.5 rounded-xl border border-zinc-800">
+                  <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                     <Button
                       type="button"
                       variant={teamManager.gameFormat === GameFormat.Team ? "secondary" : "ghost"}
                       size="sm"
                       onClick={() => teamManager.setGameFormat(GameFormat.Team)}
-                      className={`h-7 px-2.5 text-xs rounded-lg gap-1.5 ${
-                        teamManager.gameFormat === GameFormat.Team
+                      className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${teamManager.gameFormat === GameFormat.Team
                           ? "bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold"
                           : "text-zinc-400 hover:text-zinc-200"
-                      }`}
+                        }`}
                     >
                       <Users className="w-3.5 h-3.5 text-sky-400" />
                       {t("teamFormat")}
@@ -210,11 +209,10 @@ export function TeamManagerModal({
                       variant={teamManager.gameFormat === GameFormat.Solo ? "secondary" : "ghost"}
                       size="sm"
                       onClick={() => teamManager.setGameFormat(GameFormat.Solo)}
-                      className={`h-7 px-2.5 text-xs rounded-lg gap-1.5 ${
-                        teamManager.gameFormat === GameFormat.Solo
+                      className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${teamManager.gameFormat === GameFormat.Solo
                           ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
                           : "text-zinc-400 hover:text-zinc-200"
-                      }`}
+                        }`}
                     >
                       <User className="w-3.5 h-3.5 text-amber-400" />
                       {t("soloFormat")}
@@ -227,17 +225,16 @@ export function TeamManagerModal({
                   <span className="text-xs font-semibold text-zinc-300 whitespace-nowrap">
                     {t("scoringMode")}:
                   </span>
-                  <div className="flex items-center gap-1 bg-zinc-950 p-0.5 rounded-xl border border-zinc-800">
+                  <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                     <Button
                       type="button"
                       variant={teamManager.scoringMode === ScoringMode.Raw ? "secondary" : "ghost"}
                       size="sm"
                       onClick={() => teamManager.setScoringMode(ScoringMode.Raw)}
-                      className={`h-7 px-2.5 text-xs rounded-lg ${
-                        teamManager.scoringMode === ScoringMode.Raw
+                      className={`min-h-11 px-3 text-xs rounded-lg ${teamManager.scoringMode === ScoringMode.Raw
                           ? "bg-zinc-800 text-zinc-100 font-bold"
                           : "text-zinc-400 hover:text-zinc-200"
-                      }`}
+                        }`}
                     >
                       {t("scoringModeRaw")}
                     </Button>
@@ -246,11 +243,10 @@ export function TeamManagerModal({
                       variant={teamManager.scoringMode === ScoringMode.GrandPrixTiers ? "secondary" : "ghost"}
                       size="sm"
                       onClick={() => teamManager.setScoringMode(ScoringMode.GrandPrixTiers)}
-                      className={`h-7 px-2.5 text-xs rounded-lg ${
-                        teamManager.scoringMode === ScoringMode.GrandPrixTiers
+                      className={`min-h-11 px-3 text-xs rounded-lg ${teamManager.scoringMode === ScoringMode.GrandPrixTiers
                           ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
                           : "text-zinc-400 hover:text-zinc-200"
-                      }`}
+                        }`}
                     >
                       {t("scoringModeGrandPrix")}
                     </Button>
@@ -328,15 +324,14 @@ export function TeamManagerModal({
 
               {/* Color Swatches */}
               <div className="flex items-center gap-1.5 overflow-x-auto p-1 max-w-[240px] scrollbar-none">
-                {activePaletteColors.map((c) => (
+                {activePaletteColors.map((c, swatchIdx) => (
                   <button
-                    key={c}
+                    key={`${c}-${swatchIdx}`}
                     type="button"
                     onClick={() => setNewTeamColor(c)}
                     style={{ backgroundColor: c }}
-                    className={`w-5 h-5 rounded-full shrink-0 transition-transform cursor-pointer border ${
-                      newTeamColor === c ? "scale-110 border-white ring-2 ring-white/40" : "border-black/40 opacity-70 hover:opacity-100"
-                    }`}
+                    className={`w-5 h-5 rounded-full shrink-0 transition-transform cursor-pointer border ${newTeamColor === c ? "scale-110 border-white ring-2 ring-white/40" : "border-black/40 opacity-70 hover:opacity-100"
+                      }`}
                   />
                 ))}
               </div>
@@ -374,15 +369,14 @@ export function TeamManagerModal({
                             autoFocus
                           />
                           <div className="flex items-center gap-1">
-                            {activePaletteColors.slice(0, 8).map((c) => (
+                            {activePaletteColors.slice(0, 8).map((c, swatchIdx) => (
                               <button
-                                key={c}
+                                key={`${c}-${swatchIdx}`}
                                 type="button"
                                 onClick={() => setEditColorValue(c)}
                                 style={{ backgroundColor: c }}
-                                className={`w-5 h-5 rounded-full shrink-0 border ${
-                                  editColorValue === c ? "scale-110 border-white ring-1 ring-white" : "border-black/40"
-                                }`}
+                                className={`w-5 h-5 rounded-full shrink-0 border ${editColorValue === c ? "scale-110 border-white ring-1 ring-white" : "border-black/40"
+                                  }`}
                               />
                             ))}
                           </div>
@@ -569,11 +563,10 @@ export function TeamManagerModal({
                   return (
                     <div
                       key={template.id}
-                      className={`flex flex-col md:flex-row md:items-center justify-between p-3.5 rounded-2xl border transition-all gap-3 ${
-                        isCurrent
+                      className={`flex flex-col md:flex-row md:items-center justify-between p-3.5 rounded-2xl border transition-all gap-3 ${isCurrent
                           ? "bg-sky-950/20 border-sky-500/40 shadow-sm"
                           : "bg-zinc-900/30 border-zinc-800/60 hover:border-zinc-700/80"
-                      }`}
+                        }`}
                     >
                       <div className="flex flex-col gap-1.5 min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -582,7 +575,7 @@ export function TeamManagerModal({
                           </h4>
                           {isCurrent && (
                             <Badge className="bg-sky-500/20 text-sky-300 border-sky-500/30 text-[10px] py-0 px-1.5">
-                              Active
+                              {t("statusActive")}
                             </Badge>
                           )}
                           <span className="text-[11px] text-zinc-500 font-mono">
@@ -617,11 +610,10 @@ export function TeamManagerModal({
                             teamManager.loadRosterTemplate(template.id);
                             showNotification(t("templateLoadedSuccess"));
                           }}
-                          className={`h-8 px-3 text-xs font-semibold rounded-xl ${
-                            isCurrent
+                          className={`h-8 px-3 text-xs font-semibold rounded-xl ${isCurrent
                               ? "bg-zinc-800 text-sky-300 border border-sky-500/30"
                               : "bg-sky-600 hover:bg-sky-500 text-white"
-                          }`}
+                            }`}
                         >
                           <RefreshCw className="w-3 h-3 mr-1.5" />
                           {t("loadPreset")}

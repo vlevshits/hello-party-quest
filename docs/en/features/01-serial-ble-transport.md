@@ -43,25 +43,26 @@ Provides a unified bidirectional ASCII command and telemetry transport between t
 | :--- | :--- | :--- | :--- |
 | `quest_hub_connection_mode` | `localStorage` | `"serial" \| "ble"` (`"serial"` on Mac, `"ble"` on iOS) | Forced to `"ble"` when `is_ios` is `true`. |
 | `SERIAL_BAUD` | `serial.rs` / `main.h` | `115200` baud (8N1, `100 ms` read timeout) | `150 ms` settle delay on port reopen. |
-| `NUS_SERVICE_UUID` | `ble.rs` / `main.cpp` | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | RX Write `6e400002-...` (`WithoutResponse`), TX Notify `6e400003-...`. |
+| `NUS_SERVICE_UUID` | `ble.rs` / `ble_nus.cpp` | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | RX Write `6e400002-...` (`WithoutResponse`, `180`-byte chunks), TX Notify `6e400003-...` (`BLEDevice::setMTU(247)`). |
+| `BLE_WRITE_CHUNK_BYTES` | `ble.rs` | `180` bytes | Splits outgoing BLE writes below negotiated ATT MTU; Hub reassembles lines up to `128` bytes (`bleRxQueue` depth `16`). |
 
 ## 5. Technical Architecture
 ```mermaid
 flowchart LR
   UI["React Hooks & Modes"] -->|"serialReceiver.*"| Svc["SerialReceiverService"]
-  Svc -->|"send_serial_cmd / send_ble_cmd"| Tauri["Tauri Rust (serial.rs / ble.rs)"]
-  Tauri <-->|"115200 UART or BLE NUS"| Hub["ESP32 Receiver Hub"]
-  Hub -->|"ASCII \\n lines"| Parser["serial::handle_serial_line"]
+  Svc -->|"send_serial_cmd / send_ble_cmd (180B chunks)"| Tauri["Tauri Rust (serial.rs / ble.rs)"]
+  Tauri <-->|"115200 UART or BLE NUS (MTU 247)"| Hub["ESP32 Receiver Hub (FreeRTOS Queues)"]
+  Hub -->|"ASCII \\n lines (>= 4ms BLE TX pacing)"| Parser["serial::handle_serial_line"]
   Parser -->|"serial-rx & button-event"| Svc
 ```
-- **Shared Line Parser:** Both the `serialport` `BufReader` thread and the `btleplug` `notification_stream` (`tokio::select!` with a `1500 ms` `is_connected()` health check) feed lines into `serial::handle_serial_line`, emitting `serial-rx`, `button-event` (`{ box_id, status }`), and `serial-disconnected` Tauri events.
+- **Shared Line Parser & Session Isolation:** Both the `serialport` `BufReader` thread and the `btleplug 0.13` `notification_stream` (subscribed via `peripheral.subscribe(&tx_char)` *before* opening `peripheral.notifications()`, guarded by a per-session `stop_flag: Arc<AtomicBool>`, `8192`-byte RX buffer ceiling, and `1500 ms` `is_connected()` health check) feed lines into `serial::handle_serial_line`, emitting `serial-rx`, `button-event` (`{ box_id, status }`), and `serial-disconnected` Tauri events.
 
 ## 6. Localization
 - **Key Prefixes (`useI18n.ts`):** `usbSerial`, `bluetoothLe`, `usbReceiverPort`, `bleReceiverDevice`, `scanBleDevices`, `rescanUsbPorts`, `connectReceiver`, `disconnectDongle`, `receiverConnected`, `noPortsFound`, `noBleDevicesFound`.
 
 ## 7. Limitations & Edge Cases
-- **BLE Notification Delay & Unchunked RX Framing ([TD-006](../../technical-debt.md)):** The Receiver Hub sleeps `delay(10)` per BLE line and processes `MyRxCallbacks::onWrite` chunks without accumulating across packets until `\n`; single outgoing commands must stay below the ~185-byte iOS BLE ATT MTU.
-- **BLE Disconnect Lifecycle & Reconnect Races ([TD-009](../../technical-debt.md)):** `BleSession.task_handle.abort()` must always run before `peripheral.disconnect()` on CoreBluetooth, and concurrent connect/disconnect calls need serialized locking without `.unwrap()`.
+- **Single BLE Central Connection:** The ESP32 BLE stack stops advertising while a central is connected and resumes advertising `500 ms` after disconnect; connecting from a second host requires disconnecting the first host.
+- **Line Length Ceiling (`CMD_LINE_MAX_LEN = 128`):** The Receiver Hub discards malformed lines exceeding `127` ASCII bytes before `\n` on both USB UART and BLE NUS.
 
 ## 8. Acceptance Checklist
 - [ ] Scanning USB ports on macOS lists connected ESP32 UART bridges (`/dev/cu.usb*`) and connects at `115200` baud.

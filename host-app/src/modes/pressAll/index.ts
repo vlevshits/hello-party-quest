@@ -6,6 +6,7 @@ import { soundEngine } from "../../services/soundEngine";
 
 export interface PressAllModeOptions {
   boxes: ButtonBox[];
+  isMasterPaused?: boolean;
 }
 
 export interface PressAllModeState {
@@ -18,55 +19,77 @@ export interface PressAllModeState {
   resetRound: () => Promise<void>;
 }
 
-export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeState {
+export function usePressAllMode({ boxes, isMasterPaused = false }: PressAllModeOptions): PressAllModeState {
   const [roundStatus, setRoundStatus] = useState<RoundStatus>(RoundStatus.Idle);
   const [timers, setTimers] = useState<Record<number, number>>({});
   const [excludedBoxIds, setExcludedBoxIds] = useState<number[]>([]);
+
   const startTimeRef = useRef<number | null>(null);
+  const pausedAtRef = useRef<number | null>(null);
+  const roundStatusRef = useRef<RoundStatus>(RoundStatus.Idle);
+  const isMasterPausedRef = useRef<boolean>(isMasterPaused);
   const pressedBoxesRef = useRef<Set<number>>(new Set());
   const excludedBoxIdsRef = useRef<Set<number>>(new Set());
-
   const boxesRef = useRef(boxes);
+
+  useEffect(() => {
+    roundStatusRef.current = roundStatus;
+  }, [roundStatus]);
+
+  useEffect(() => {
+    if (isMasterPaused && !isMasterPausedRef.current) {
+      pausedAtRef.current = Date.now();
+    } else if (!isMasterPaused && isMasterPausedRef.current && pausedAtRef.current && startTimeRef.current) {
+      startTimeRef.current += Date.now() - pausedAtRef.current;
+      pausedAtRef.current = null;
+    }
+    isMasterPausedRef.current = isMasterPaused;
+  }, [isMasterPaused]);
+
   useEffect(() => {
     boxesRef.current = boxes;
 
-    // Check if offline/excluded change allows active round to finish
-    if (roundStatus === RoundStatus.Active && pressedBoxesRef.current.size > 0) {
+    if (roundStatusRef.current === RoundStatus.Active && pressedBoxesRef.current.size > 0) {
       const activeUnpressed = boxes.filter(
         (b) => !b.isOffline && !excludedBoxIdsRef.current.has(b.id) && !pressedBoxesRef.current.has(b.id)
       );
       if (activeUnpressed.length === 0) {
+        roundStatusRef.current = RoundStatus.AllPressed;
         soundEngine.playSfx(SoundEffectType.RoundWin);
         setRoundStatus(RoundStatus.AllPressed);
       }
     }
-  }, [boxes, roundStatus]);
+  }, [boxes]);
 
   const excludeBoxFromRound = useCallback((boxId: number) => {
-    setExcludedBoxIds((prev) => {
-      if (prev.includes(boxId)) return prev;
-      const next = [...prev, boxId];
-      excludedBoxIdsRef.current.add(boxId);
-      return next;
-    });
+    if (excludedBoxIdsRef.current.has(boxId)) return;
+    excludedBoxIdsRef.current.add(boxId);
+    setExcludedBoxIds((prev) => (prev.includes(boxId) ? prev : [...prev, boxId]));
 
-    if (roundStatus === RoundStatus.Active) {
+    if (roundStatusRef.current === RoundStatus.Active) {
       const activeUnpressed = boxesRef.current.filter(
-        (b) => b.id !== boxId && !b.isOffline && !excludedBoxIdsRef.current.has(b.id) && !pressedBoxesRef.current.has(b.id)
+        (b) =>
+          b.id !== boxId &&
+          !b.isOffline &&
+          !excludedBoxIdsRef.current.has(b.id) &&
+          !pressedBoxesRef.current.has(b.id)
       );
       if (activeUnpressed.length === 0 && pressedBoxesRef.current.size > 0) {
+        roundStatusRef.current = RoundStatus.AllPressed;
         soundEngine.playSfx(SoundEffectType.RoundWin);
         setRoundStatus(RoundStatus.AllPressed);
       }
     }
-  }, [roundStatus]);
+  }, []);
 
   const startRound = useCallback(async () => {
     setTimers({});
     pressedBoxesRef.current.clear();
-    setExcludedBoxIds([]);
     excludedBoxIdsRef.current.clear();
+    setExcludedBoxIds([]);
     startTimeRef.current = Date.now();
+    pausedAtRef.current = null;
+    roundStatusRef.current = RoundStatus.Active;
     setRoundStatus(RoundStatus.Active);
     await serialReceiver.unlockAll().catch(console.error);
   }, []);
@@ -74,18 +97,19 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
   const resetRound = useCallback(async () => {
     setTimers({});
     pressedBoxesRef.current.clear();
-    setExcludedBoxIds([]);
     excludedBoxIdsRef.current.clear();
+    setExcludedBoxIds([]);
     startTimeRef.current = null;
+    pausedAtRef.current = null;
+    roundStatusRef.current = RoundStatus.Idle;
     setRoundStatus(RoundStatus.Idle);
     await serialReceiver.unlockAll().catch(console.error);
   }, []);
 
-  // Live timer tick during active round
   useEffect(() => {
-    if (roundStatus !== RoundStatus.Active || !startTimeRef.current) return;
+    if (roundStatus !== RoundStatus.Active || isMasterPaused || !startTimeRef.current) return;
     const interval = setInterval(() => {
-      if (!startTimeRef.current) return;
+      if (!startTimeRef.current || isMasterPausedRef.current) return;
       const elapsed = Date.now() - startTimeRef.current;
       setTimers((prev) => {
         const next = { ...prev };
@@ -98,41 +122,43 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
       });
     }, 50);
     return () => clearInterval(interval);
-  }, [roundStatus]);
+  }, [roundStatus, isMasterPaused]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    serialReceiver.onButtonEvent((payload) => {
-      if (payload.status === BoxEventStatus.Pressed) {
-        setRoundStatus((prevStatus) => {
-          if (prevStatus === RoundStatus.Active) {
-            const pressTime = startTimeRef.current ? Date.now() - startTimeRef.current : 0;
-            pressedBoxesRef.current.add(payload.box_id);
-            setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
-            serialReceiver.lockBox(payload.box_id).catch(console.error);
+    serialReceiver
+      .onButtonEvent((payload) => {
+        if (payload.status !== BoxEventStatus.Pressed) return;
+        if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
+        if (pressedBoxesRef.current.has(payload.box_id) || excludedBoxIdsRef.current.has(payload.box_id)) {
+          return;
+        }
 
-            // Filter out offline and excluded boxes
-            const remainingUnpressed = boxesRef.current.filter(
-              (b) =>
-                b.id !== payload.box_id &&
-                !b.isOffline &&
-                !excludedBoxIdsRef.current.has(b.id) &&
-                !b.isLocked &&
-                !pressedBoxesRef.current.has(b.id)
-            );
-            if (remainingUnpressed.length === 0) {
-              soundEngine.playSfx(SoundEffectType.RoundWin);
-              return RoundStatus.AllPressed;
-            } else {
-              soundEngine.playSfx(SoundEffectType.Buzzer);
-            }
-          }
-          return prevStatus;
-        });
-      }
-    }).then((unsub) => {
-      unlisten = unsub;
-    });
+        const pressTime = startTimeRef.current ? Math.max(0, Date.now() - startTimeRef.current) : 0;
+        pressedBoxesRef.current.add(payload.box_id);
+        setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
+        serialReceiver.lockBox(payload.box_id).catch(console.error);
+
+        const remainingUnpressed = boxesRef.current.filter(
+          (b) =>
+            b.id !== payload.box_id &&
+            !b.isOffline &&
+            !excludedBoxIdsRef.current.has(b.id) &&
+            !b.isLocked &&
+            !pressedBoxesRef.current.has(b.id)
+        );
+
+        if (remainingUnpressed.length === 0) {
+          roundStatusRef.current = RoundStatus.AllPressed;
+          soundEngine.playSfx(SoundEffectType.RoundWin);
+          setRoundStatus(RoundStatus.AllPressed);
+        } else {
+          soundEngine.playSfx(SoundEffectType.Buzzer);
+        }
+      })
+      .then((unsub) => {
+        unlisten = unsub;
+      });
 
     return () => {
       if (unlisten) unlisten();
@@ -146,7 +172,6 @@ export function usePressAllMode({ boxes }: PressAllModeOptions): PressAllModeSta
     excludedBoxIds,
     excludeBoxFromRound,
     startRound,
-    resetRound
+    resetRound,
   };
 }
-

@@ -1,5 +1,6 @@
 import { Trophy, AlertTriangle, Radio, UserCheck, Target, Zap } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { TranslateFn } from "../../../hooks/useI18n";
 
 interface EliminationPresenterViewProps {
   roundStatus: RoundStatus;
@@ -8,7 +9,7 @@ interface EliminationPresenterViewProps {
   elimRound: number;
   elimWinnerId: number | null;
   boxes: ButtonBox[];
-  t: (key: any) => string;
+  t: TranslateFn;
 }
 
 export function EliminationPresenterView({
@@ -74,13 +75,12 @@ export function EliminationPresenterView({
               return (
                 <div
                   key={box.id}
-                  className={`flex justify-between items-center px-4 py-3 rounded-xl border text-xs font-bold ${
-                    isWinner
+                  className={`flex justify-between items-center px-4 py-3 rounded-xl border text-xs font-bold ${isWinner
                       ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-400"
                       : isElim
-                      ? "border-red-500/20 bg-red-500/5 text-red-500/50 line-through"
-                      : "border-zinc-800 text-zinc-300"
-                  }`}
+                        ? "border-red-500/20 bg-red-500/5 text-red-500/50 line-through"
+                        : "border-zinc-800 text-zinc-300"
+                    }`}
                 >
                   <span className="font-bold">{box.name}</span>
                   <span className="uppercase font-black tracking-wider">
@@ -131,13 +131,12 @@ export function EliminationPresenterView({
               return (
                 <div
                   key={box.id}
-                  className={`flex items-center justify-between px-4 py-3.5 rounded-xl border text-xs transition duration-200 ${
-                    isElim
+                  className={`flex items-center justify-between px-4 py-3.5 rounded-xl border text-xs transition duration-200 ${isElim
                       ? "border-red-500/10 bg-red-500/5 opacity-40 line-through text-red-400"
                       : hasPressed
-                      ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-300"
-                      : "border-zinc-800 bg-zinc-950/20 text-zinc-300"
-                  }`}
+                        ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-300"
+                        : "border-zinc-800 bg-zinc-950/20 text-zinc-300"
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
@@ -154,8 +153,8 @@ export function EliminationPresenterView({
                     {isElim
                       ? t("projectorEliminated")
                       : hasPressed
-                      ? t("projectorSafe")
-                      : t("projectorWaitingLabel")}
+                        ? t("projectorSafe")
+                        : t("projectorWaitingLabel")}
                   </span>
                 </div>
               );
@@ -183,11 +182,10 @@ export function EliminationPresenterView({
                 return (
                   <div
                     key={entry.id}
-                    className={`flex justify-between items-center px-4 py-3 rounded-xl border text-xs ${
-                      isSlowest && isAllPressed
+                    className={`flex justify-between items-center px-4 py-3 rounded-xl border text-xs ${isSlowest && isAllPressed
                         ? "border-red-500/40 bg-red-500/10 text-red-400 font-bold"
                         : "border-zinc-800 bg-zinc-950/40 text-zinc-300"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-black text-zinc-500">#{idx + 1}</span>
@@ -197,8 +195,8 @@ export function EliminationPresenterView({
                       {isFalseStart
                         ? t("ffDisqualifiedLabel")
                         : isSlowest && isAllPressed
-                        ? `${entry.ts} ms (${t("projectorSlowest")})`
-                        : `${entry.ts} ms`}
+                          ? `${entry.ts} ms (${t("projectorSlowest")})`
+                          : `${entry.ts} ms`}
                     </span>
                   </div>
                 );

@@ -1,9 +1,10 @@
 import { SoundEffectType, SoundPackId } from "./enums";
+import type { TranslationKey } from "../hooks/useI18n";
 
 export interface SoundPreset {
   id: SoundPackId;
-  nameKey: string;
-  descriptionKey: string;
+  nameKey: TranslationKey;
+  descriptionKey: TranslationKey;
   files?: Partial<Record<SoundEffectType, string>>;
 }
 
@@ -16,8 +17,8 @@ export interface SoundSettingsState {
 
 export interface SoundEventConfig {
   type: SoundEffectType;
-  nameKey: string;
-  descKey: string;
+  nameKey: TranslationKey;
+  descKey: TranslationKey;
 }
 
 export const SOUND_PRESETS: SoundPreset[] = [
@@ -68,6 +69,11 @@ export const SOUND_EVENTS: SoundEventConfig[] = [
     type: SoundEffectType.FalseStart,
     nameKey: "soundEventFalseStart",
     descKey: "soundEventFalseStartDesc",
+  },
+  {
+    type: SoundEffectType.RoundStart,
+    nameKey: "soundEventRoundStart",
+    descKey: "soundEventRoundStartDesc",
   },
   {
     type: SoundEffectType.RoundWin,

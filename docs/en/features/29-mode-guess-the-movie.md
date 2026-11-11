@@ -1,6 +1,6 @@
 # Mode 9: Guess the Movie
 
-> **Status:** Implemented · **Code:** `host-app/src/modes/guessMovie/index.ts`, `host-app/src/components/modes/guessMovie/`, `host-app/src/components/MovieManager/` · **Related:** [02 Gameplay Mechanics](../02_gameplay_mechanics.md), [05 Configuration](../05_configuration.md)
+> **Status:** Implemented · **Code:** `host-app/src/modes/guessMovie/index.ts`, `host-app/src/lib/quizHardwareSync.ts`, `host-app/src/components/modes/guessMovie/`, `host-app/src/components/MovieManager/` · **Related:** [02 Gameplay Mechanics](../02_gameplay_mechanics.md), [05 Configuration](../05_configuration.md)
 
 ## 1. Overview
 
@@ -10,7 +10,7 @@
 
 - **Operator Console (iPad / Mac):** Rose-accented `GuessMovieAdminControls` shows the secret answer (`title_en` / `title_ru`, year, genre, synopsis) exclusively to the host, alongside playlist/subset filters, `Total Rounds` (`1–50`), `Next Stage` clue escalation, `Correct` / `Incorrect` adjudication buttons when a team buzzes, `Skip` / `Next Movie`, and the `MovieManagerModal` library editor (CRUD, playlist builder, JSON import/export).
 - **Spectator Projector:** `GuessMoviePresenterView` renders even with `0` hardware boxes connected, displaying animated emoji cards (`3` → `4` → `5` emojis), current stage point value, team buzz banner (`BUZZED IN!`), lockout badges, and a full post-round summary card revealing all emojis, localized title, release year, genre, and synopsis on `MovieSuccess` / `MovieFailed`.
-- **Hardware & Audio Feedback:** Software-managed team buzz lockouts (`teams[id].isLockedOut`) with zero hardware `LOCK`/`SET_COLOR` traffic; Web Audio plays `SoundEffectType.Buzzer` on buzz, `SoundEffectType.Correct` on a right answer, and `SoundEffectType.Incorrect` on a wrong answer.
+- **Hardware & Audio Feedback:** Synchronizes physical WS2812 button states via `quizHardwareSync.ts`: eligible teams unlock in their team palette color (`UNLOCK` + `SET_COLOR`), buzzing fires `HIGHLIGHT_WINNER:<box_id>:<team_rgb>` (winner pulses while opponents soft-lock in dim red), locked-out teams hard-lock in red (`LOCK:<box_id>`), and round completion/reset issues `RESTORE_STANDBY`. Web Audio plays `SoundEffectType.Buzzer` on buzz, `SoundEffectType.Correct` on a right answer, and `SoundEffectType.Incorrect` on a wrong answer.
 
 ## 3. Rules & Behaviour
 
@@ -19,14 +19,14 @@
 
 | Stage (`GuessMovieStage`) | Emojis Shown on Projector | Points Awarded | Post-Answer Transition |
 | :---: | :---: | :---: | :--- |
-| `Stage1` (`1`) | First `3` emojis (`slice(0, 3)`) | **`+3` pts** | Correct → `MovieSuccess`; Wrong → `Stage2` |
-| `Stage2` (`2`) | First `4` emojis (`slice(0, 4)`) | **`+2` pts** | Correct → `MovieSuccess`; Wrong → `Stage3` |
-| `Stage3` (`3`) | First `5` emojis (`slice(0, 5)`) | **`+1` pt** | Correct → `MovieSuccess`; Wrong → `MovieFailed` |
+| `Stage1` (`1`) | First `3` emojis (`slice(0, 3)`) | **`+3` pts** | Correct → `MovieSuccess`; Wrong → lock team (advance to `Stage2` when all teams miss) |
+| `Stage2` (`2`) | First `4` emojis (`slice(0, 4)`) | **`+2` pts** | Correct → `MovieSuccess`; Wrong → lock team (advance to `Stage3` when all teams miss) |
+| `Stage3` (`3`) | First `5` emojis (`slice(0, 5)`) | **`+1` pt** | Correct → `MovieSuccess`; Wrong → lock team (`MovieFailed` when all teams miss) |
 
-- **Buzz & Lockout Mechanics (`GuessMovieStatus`):**
-  - No countdown answer timer is enforced while `status === GuessMovieStatus.Buzzed` (the `50 ms` elapsed stopwatch pauses during `Buzzed`).
-  - **Correct (`handleCorrect`):** Adds `stagePoints` to both mode `teams[activeTeamId]` and global `teamManager.updateTeamScore`, transitioning to `MovieSuccess`.
-  - **Incorrect (`handleIncorrect`):** If `currentStage < 3`, **immediately increments `currentStage`**, sets `isLockedOut = true` on the erring team (clearing previous stage lockouts), and returns to `Guessing`. On `Stage 3`, transitions immediately to `MovieFailed`.
+- **Buzz & Rebound Lockout Mechanics (`GuessMovieStatus`):**
+  - No automatic verbal countdown timer is enforced while `status === GuessMovieStatus.Buzzed` (the `50 ms` elapsed stopwatch pauses during `Buzzed` and during Master Pause).
+  - **Correct (`handleCorrect`):** Adds `stagePoints` (`+3 / +2 / +1`) to both mode `teams[activeTeamId]` and global `teamManager.updateTeamScore`, restores standby LEDs, and transitions to `MovieSuccess`.
+  - **Incorrect (`handleIncorrect`):** Sets `isLockedOut = true` on `activeTeamId` (preserving prior stage lockouts) and locks that team's physical box. If unlocked teams remain on the current stage, status returns to `Guessing` on the **same stage** so remaining teams can buzz. Once all teams have missed on the current stage, `currentStage` advances by `+1` and clears `isLockedOut` for the new clue stage (or transitions to `MovieFailed` after Stage 3).
 
 ## 4. Configuration & Persistence
 
@@ -49,8 +49,9 @@ stateDiagram-v2
     Idle --> Guessing: startMovieSession() [Stage 1: 3 emojis, +3 pts]
     Guessing --> Buzzed: Box PRESSED or KeyDown (!team.isLockedOut)
     Buzzed --> MovieSuccess: handleCorrect() [+3/+2/+1 pts -> teamManager]
-    Buzzed --> Guessing: handleIncorrect() & Stage < 3 [Stage + 1, lock erring team]
-    Buzzed --> MovieFailed: handleIncorrect() & Stage == 3
+    Buzzed --> Guessing: handleIncorrect() & unlocked teams remain [Same stage, lock erring team]
+    Buzzed --> Guessing: handleIncorrect() & all missed & Stage < 3 [Stage + 1, clear lockouts]
+    Buzzed --> MovieFailed: handleIncorrect() & all missed & Stage == 3
     Guessing --> Guessing: nextStage() (Stage < 3)
     Guessing --> MovieFailed: nextStage() (Stage == 3)
     MovieSuccess --> Guessing: nextMovie()
@@ -71,9 +72,8 @@ Defined in `host-app/src/hooks/useI18n.ts` alongside bilingual `MovieItem` field
 
 ## 7. Limitations & Edge Cases
 
-- **1-Stage Lockout Reset & Immediate Escalation (`TD-010`):** `handleIncorrect` advances `currentStage + 1` immediately (before other teams can guess on the current stage) and clears earlier teams' `isLockedOut` flags, unlocking a Stage 1 offender if another team misses in Stage 2.
-- **6th Emoji & `randomizeOrder` Handling:** Items with `6` emojis show at most `5` emojis during `Stage 3` (revealing all emojis only on the summary screen), and `startMovieSession` always shuffles the queue regardless of the `randomizeOrder` toggle.
-- **Unvalidated JSON Import (`TD-012`):** `importMoviesFromJson` parses arbitrary JSON arrays/objects without strict field schema validation.
+- **6th+ Emoji Reveal:** Items containing `6` or more emojis display `3 / 4 / 5` emojis across Stages `1`–`3` and reveal the full emoji sequence alongside metadata on the `MovieSuccess` / `MovieFailed` summary card.
+- **Import Validation Caps:** `importMoviesFromJson` enforces a `10 MB` file cap (`MAX_IMPORT_MOVIES = 2000`, `MAX_IMPORT_LISTS = 200`) and sanitizes string/emoji array fields, skipping malformed entries.
 
 ## 8. Acceptance Checklist
 

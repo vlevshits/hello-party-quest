@@ -30,15 +30,15 @@ All-Press Challenge (`OperatingMode.PressAll = 2`, UI: "All-Press Challenge" / "
    - Computes `remainingUnpressed` across `boxesRef.current` (`!b.isOffline && !excluded && !b.isLocked && !pressedBoxesRef.has(b.id)`).
    - If `remainingUnpressed.length === 0`, plays `SoundEffectType.RoundWin` and sets `roundStatus = RoundStatus.AllPressed`; otherwise plays `SoundEffectType.Buzzer`.
 3. **Mid-Round Exclusion / Offline Recovery:**
-   - Calling `excludeBoxFromRound(boxId)` sends `LOCK:<boxId>` and appends `boxId` to `excludedBoxIds`.
-   - A `useEffect` watching `[boxes, excludedBoxIds, roundStatus]` re-runs the remaining-box check whenever `pressedBoxesRef.current.size > 0`; if the last unpressed box goes `isOffline` or is excluded, the round immediately completes (`RoundStatus.AllPressed` + `SoundEffectType.RoundWin`).
+   - Calling `excludeBoxFromRound(boxId)` in `host-app/src/modes/pressAll/index.ts` appends `boxId` to `excludedBoxIds` and `excludedBoxIdsRef.current` in React state only (it does **not** send `LOCK:<boxId>` to hardware).
+   - Both `excludeBoxFromRound` and a `useEffect` watching `[boxes, roundStatus]` re-evaluate `activeUnpressed` whenever `pressedBoxesRef.current.size > 0`; if the last unpressed box goes `isOffline` or is excluded, the round immediately completes (`RoundStatus.AllPressed` + `SoundEffectType.RoundWin`).
 
 ## 4. Invariants & Business Rules
 
 - **FSM States:** `RoundStatus.Idle` -> `RoundStatus.Active` -> `RoundStatus.AllPressed` -> `RoundStatus.Idle` (or restarts `Active`).
-- **Minimum 1 Press Before Auto-Complete:** Excluding or disconnecting all boxes before anyone presses does not trigger `RoundStatus.AllPressed` because the recovery `useEffect` requires `pressedBoxesRef.current.size > 0`.
-- **Assignment Model:** `supportsTeamMode: true`, `supportsSoloMode: true`, `defaultFormat: GameFormat.Solo`. Strategy is `SoloIndividual` in Solo and `SharedTeamRotation` in Team (mounts `TeamTurnBanner` in `DeviceGrid`, auto-advancing the active team 3s after `RoundStatus.AllPressed` when `quest_hub_auto_advance_turns !== "false"`).
-- **Completion Time Metric:** `PressAllPresenterView` computes total synchronization time as `Math.max(...Object.values(timers))` formatted in seconds (`0.00s`).
+- **Minimum 1 Press Before Auto-Complete:** Excluding or disconnecting all boxes before anyone presses does not trigger `RoundStatus.AllPressed` because completion checks require `pressedBoxesRef.current.size > 0`.
+- **Assignment Model:** `supportsTeamMode: true`, `supportsSoloMode: true`, `defaultFormat: GameFormat.Solo`. Strategy is `SoloIndividual` in Solo and `SharedTeamRotation` in Team (`TeamTurnBanner` in `host-app/src/components/RoundControlCenter/TeamTurnBanner.tsx` defaults `quest_hub_auto_advance_turns` to `false` via `=== "true"`, auto-advancing 3s after `RoundStatus.AllPressed` only when enabled).
+- **Per-Box Split Times on Projector:** In `RoundStatus.AllPressed`, `PressAllPresenterView` (`host-app/src/components/modes/pressAll/presenter-view.tsx`) renders per-box split timers (`((timers[box.id] || 0) / 1000).toFixed(2) + "s"`) in a 2/3-column grid rather than a single aggregate `Math.max` total.
 
 ## 5. Decisions
 
@@ -47,12 +47,12 @@ All-Press Challenge (`OperatingMode.PressAll = 2`, UI: "All-Press Challenge" / "
 ## 6. Gotchas & Known Limitations
 
 - **Projector Progress Stuck at `0 / N` in Disconnected Test Mode:** `PressAllPresenterView` determines `pressed` via `b.isLocked || b.lastEvent === "SUCCESS"`. When no serial port is connected, `serialReceiver.lockBox` is a no-op so `b.isLocked` stays `false`, and Test Mode emits `PRESSED` (never `SUCCESS`), leaving the projector counter at `0 / N` until `AllPressed` completes.
-- **`excludedBoxIds` Not Synced to Projector:** `PressAllAdminControls` syncs `{ roundStatus, timers }` without `excludedBoxIds`, and `PressAllPresenterView` counts all `boxes.length` in its denominator (`pressedCount / totalCount`) instead of subtracting excluded/offline boxes.
-- **Missing `t("buttons")` Localization Key:** `PressAllAdminControls` renders `{activeBoxesCount} {t("buttons")}`, but `"buttons"` does not exist in `host-app/src/hooks/useI18n.ts`, displaying the raw English key `"buttons"` in both EN and RU.
-- **Physical Press on Excluded Box Not Ignored in Software:** If hardware `LOCK:<id>` is dropped or simulated in Test Mode, `handleEvent` in `usePressAllMode` does not check `excludedBoxIdsRef.current.includes(payload.box_id)` before recording the press.
+- **`PressAllPresenterView` Ignores Synced `excludedBoxIds`:** `PressAllAdminControls` passes `{ roundStatus, timers, excludedBoxIds }` in `onGameStateChange`, but `PressAllPresenterView` ignores `excludedBoxIds` and counts all `boxes.length` in `pressedPlayers / totalPlayers`.
+- **Missing `t("buttons")` Localization Key:** `PressAllAdminControls` renders `{t("buttons")}:`, which is absent from `host-app/src/hooks/useI18n.ts` ([`TD-013`](../../technical-debt.md)), displaying the raw key `"buttons"` in both EN and RU.
+- **Excluded Box Not Locked or Ignored on Press:** `excludeBoxFromRound` does not call `serialReceiver.lockBox(boxId)`, and `onButtonEvent` in `usePressAllMode` does not check `excludedBoxIdsRef.current.has(payload.box_id)` before recording a press.
 
 ## 7. Extension Points
 
-- **Syncing `pressedBoxIds` & `excludedBoxIds` via `GameStateSync`:** Including both arrays in `GameStateSync` fixes Test Mode projector progress and keeps the projector denominator accurate during mid-round exclusions.
+- **Filter `excludedBoxIds` & Sync `pressedBoxIds` in `PressAllPresenterView`:** Consuming `excludedBoxIds` (already in `GameStateSync`) and syncing `pressedBoxIds` fixes Test Mode progress and keeps the projector denominator accurate during mid-round exclusions.
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-11 (spec-writer memory notes sync)_

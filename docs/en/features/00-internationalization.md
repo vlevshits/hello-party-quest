@@ -25,16 +25,16 @@ Provides synchronous bilingual (**English** `"en"` and **Russian** `"ru"`) local
 | `quest_hub_lang` | `localStorage` | `"en" \| "ru"` | Auto (`navigator.language`) | Synced across desktop windows via `storage` event and to iPad/desktop projectors via `useProjectorSync`. |
 
 ## 5. Technical Architecture
-- **Dictionary Module:** `host-app/src/hooks/useI18n.ts` exports `type Language = "en" | "ru"`, `translations` (~575 keys per language), and the `useI18n()` hook returning `{ language, setLanguage, t }`.
-- **Cross-Window Sync:** Same-origin desktop windows listen to `window.addEventListener("storage", ...)`, while `useProjectorSync` (`src/hooks/useProjectorSync.ts`) embeds `language` inside every `STATE_SYNC` payload over `BroadcastChannel("quest-hub-sync")` and the iPadOS WebKit `projectorSync` bridge.
+- **Dictionary Module:** `host-app/src/hooks/useI18n.ts` exports `type Language = "en" | "ru"`, strict `type TranslationKey`, `type TranslateFn`, `translations` (~600 keys per language), and the `useI18n()` hook returning `{ language, setLanguage, t }`.
+- **Cross-Window Sync:** Same-origin desktop windows listen to `window.addEventListener("storage", ...)`, while `useProjectorSync` (`src/hooks/useProjectorSync.ts`) embeds `language` inside every `STATE_SYNC` payload over Tauri events, `BroadcastChannel("quest-hub-sync")`, and the iPadOS WebKit `projectorSync` bridge (`ExternalDisplayManager.swift`).
 
 ```mermaid
 flowchart LR
   Toolbar["IpadToolbar (EN/RU Toggle)"] -->|"setLanguage(next)"| Hook["useI18n()"]
   Hook -->|"localStorage.setItem"| LS["quest_hub_lang"]
-  LS -->|"window storage event"| DesktopProj["Desktop ProjectorView"]
+  LS -->|"window storage event"| DesktopProj["Desktop ProjectorApp"]
   Hook -->|"STATE_SYNC.language"| Sync["useProjectorSync"]
-  Sync -->|"BroadcastChannel / WKScriptMessage"| IosProj["iPad / Desktop ProjectorView"]
+  Sync -->|"Tauri / BroadcastChannel / WKScriptMessage"| IosProj["iPad External UIWindowScene / Desktop ProjectorApp"]
 ```
 
 ## 6. Localization
@@ -46,12 +46,11 @@ flowchart LR
 | Settings & Audio | `projector*`, `palette*`, `anim*`, `soundPreset*`, `soundEvent*` | `Breathing` / `Дыхание` |
 
 ## 7. Limitations & Edge Cases
-- **Weak `t` Prop Typing & Missing Keys ([TD-013](../../technical-debt.md)):** Several components type `t: (key: any) => string` instead of exporting a strict `TranslationKey` union. Consequently, `ProjectorView.tsx` calls `t("gamePausedTitle")` (defined key: `gamePaused`), `device-card-status.tsx` calls `t("statusLocked")` (defined key: `locked`), and `pressAll/admin-controls.tsx` calls `t("buttons")`, rendering raw key identifiers.
-- **Residual Raw Strings ([TD-013](../../technical-debt.md)):** A few tooltips/attributes (`title="Switch Language"` in `IpadToolbar.tsx`, `"Confirm Delete"` in `device-card-header.tsx`, `"✕ Close Projector"` in `ExternalDisplayManager.swift`) and built-in Russian roster/picture seed names (`defaultRosters.ts`, `guessPicture/index.ts`) bypass `useI18n.ts`.
-- **Dictionary File Size:** `useI18n.ts` (~1,203 lines) is an exempt static translation table; split by namespace if adding a third locale.
+- **Built-in Seed Names:** `DEFAULT_ROSTER_TEMPLATES` (`src/data/defaultRosters.ts`) and `DEFAULT_PICTURE_SETS` (`src/modes/guessPicture/index.ts`) seed initial default titles in Russian until regenerated or edited by the operator.
+- **Dictionary File Size:** `useI18n.ts` (~1,200+ lines) is an exempt static translation table; split by namespace if adding a third locale.
 
 ## 8. Acceptance Checklist
 - [ ] Launching with an empty `localStorage` selects `"ru"` when `navigator.language` starts with `"ru"` and `"en"` otherwise.
 - [ ] Clicking the language button in `IpadToolbar` toggles all operator labels between `EN` and `RU` and persists `quest_hub_lang`.
-- [ ] Changing language on the operator console updates an open `ProjectorView` (both macOS window and iPadOS external/modal screen) within one sync frame.
-- [ ] Every key present in `translations.en` exists in `translations.ru` with non-empty text.
+- [ ] Changing language on the operator console updates an open `ProjectorView` (both macOS window and iPadOS external `UIWindowScene` display) within one sync frame.
+- [ ] Every key present in `translations.en` exists in `translations.ru` with non-empty text and compile-time `TranslationKey` safety.

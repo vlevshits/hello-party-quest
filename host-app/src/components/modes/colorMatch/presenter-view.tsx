@@ -1,21 +1,22 @@
 import { CheckCircle2, XCircle, Target, Trophy } from "lucide-react";
-import { ButtonBox, RoundStatus } from "../../../modes/types";
+import { ButtonBox, RoundStatus, RoundResult, RoundResultType } from "../../../modes/types";
+import { Language, TranslateFn } from "../../../hooks/useI18n";
 
 interface ColorMatchPresenterViewProps {
   roundStatus: RoundStatus;
   targetBoxId: number | null;
   boxColors?: Record<number, string>;
-  roundResult: "SUCCESS" | "FAILED" | null;
+  roundResult: RoundResultType;
   boxes: ButtonBox[];
-  language: "en" | "ru";
-  t: (key: any) => string;
+  language: Language;
+  t: TranslateFn;
   currentRound?: number;
   roundsLimit?: number;
   score?: number;
   misses?: number;
 }
 
-function getColorName(hex: string, lang: "en" | "ru"): string {
+function getColorName(hex: string, lang: Language): string {
   const h = hex.toLowerCase();
   const names: Record<string, { en: string; ru: string }> = {
     "#ff0000": { en: "Red", ru: "Красный" },
@@ -79,7 +80,7 @@ export function ColorMatchPresenterView({
   }
 
   if (roundStatus === RoundStatus.Finished) {
-    const success = roundResult === "SUCCESS";
+    const success = roundResult === RoundResult.Success;
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">
         {currentRound > 0 && (
@@ -88,16 +89,14 @@ export function ColorMatchPresenterView({
           </span>
         )}
         <div
-          className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${
-            success ? "bg-emerald-500 shadow-emerald-500/20" : "bg-red-500 shadow-red-500/20"
-          }`}
+          className={`w-32 h-32 rounded-full flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 ${success ? "bg-emerald-500 shadow-emerald-500/20" : "bg-red-500 shadow-red-500/20"
+            }`}
         >
           {success ? <CheckCircle2 className="w-16 h-16 text-zinc-950" /> : <XCircle className="w-16 h-16 text-zinc-950" />}
         </div>
         <h1
-          className={`text-4xl md:text-6xl font-black tracking-wide uppercase ${
-            success ? "text-emerald-400" : "text-red-400"
-          }`}
+          className={`text-4xl md:text-6xl font-black tracking-wide uppercase ${success ? "text-emerald-400" : "text-red-400"
+            }`}
         >
           {success ? t("statusSuccess") : t("statusFailed")}
         </h1>

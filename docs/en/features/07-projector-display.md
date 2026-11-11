@@ -1,28 +1,35 @@
 # Projector Display
 
-> **Status:** Implemented · **Code:** `host-app/src/components/ProjectorView.tsx`, `host-app/src/hooks/useProjectorSync.ts`, `host-app/src-tauri/src/lib.rs`, `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift` · **Related:** [01 Architecture](../01_architecture.md), [04 Setup & Build](../04_setup_and_build.md)
+> **Status:** Implemented · **Code:** `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/components/ProjectorView.tsx`, `host-app/src/hooks/useProjectorSync.ts`, `host-app/src-tauri/src/lib.rs`, `host-app/src-tauri/gen/apple/quest-hub_iOS/Info.plist`, `host-app/src-tauri/gen/apple/Sources/quest-hub/{main.mm,ExternalDisplaySceneDelegate.swift,ExternalDisplayView.swift,ExternalDisplayManager.swift}` · **Related:** [01 Architecture](../01_architecture.md), [04 Setup & Build](../04_setup_and_build.md), [06 Troubleshooting](../06_troubleshooting.md)
 
 ## 1. Overview
-Spectator-only companion presentation view (`index.html?view=projector`) tailored for TVs, stage projectors, and AirPlay/HDMI displays. Renders live game mode state, team spotlights, custom event branding, background wallpapers, zoom scaling (`1.0x`–`3.0x`), and Master Pause overlays while keeping operator clues, movie answers, and hardware controls strictly hidden.
+Spectator-only companion presentation view (`index.html?view=projector`) tailored for TVs, stage projectors, USB-C/Thunderbolt/HDMI monitors, and AirPlay receivers. On **macOS/desktop**, Tauri opens a secondary `1024×768` `"projector"` `WebviewWindow`; on **iPadOS**, a dedicated multi-scene `UIWindowScene` pipeline (`ExternalDisplaySceneDelegate` + SwiftUI `ExternalDisplayView`) renders `<ProjectorApp />` strictly on external displays without ever covering the operator's built-in iPad screen.
 
 ## 2. User Experience
 - **Operator Console (iPad / Mac):**
-  - Clicking **Open Projector Screen** (`openProjector`) in `SidebarPortSection` opens or focuses the secondary `1024×768` `"projector"` window on macOS/desktop, or activates `ExternalDisplayManager` on iPadOS (driving a connected USB-C/HDMI/AirPlay `UIScreen`, or opening a full-screen modal preview with a `"✕ Close Projector"` button when no external display is attached).
-  - The **Projector** tab in `GeneralSettingsModal` adjusts zoom (`1.0x`–`3.0x` in `0.25x` steps plus `Fit 1.0x`, `100% 1.5x`, `Fill 2.0x` presets), edits the header title, toggles header/footer visibility, and uploads custom wallpapers.
-- **Spectator Projector:** Displays optional `ProjectorHeader` (event title, mode badge, active team spotlight), the centered `.projector-canvas` hosting the active mode's `PresenterView`, optional footer status bar, safe-area/overscan padding (`max(2rem, env(safe-area-inset-*))`), and a full-screen blur overlay when Master Pause is active.
-- **Hardware Feedback:** None directly; renders synchronized `boxes` state and round winners in real time.
+  - On **macOS/desktop**, clicking **Open Projector Screen** (`openProjector`) in `SidebarPortSection` opens or focuses the secondary `"projector"` `WebviewWindow` (which can be closed cleanly at any time without quitting or hiding the main operator window).
+  - On **iPadOS**, connecting a USB-C/Thunderbolt/HDMI display or starting AirPlay Screen Mirroring automatically spawns the external `UIWindowScene` and updates the sidebar indicator via `external_display_changed`. When no external display is connected (`!hasExternalDisplay`), the **Open Projector Screen** button is disabled and displays `externalDisplayRequired` (`"External display required (USB-C / AirPlay)"`) — there is intentionally **no** single-screen modal `UIViewController` fallback on the primary iPad display.
+  - The **Projector** tab (`ProjectorTab.tsx`) in `GeneralSettingsModal` adjusts root zoom (`1.0×`–`3.0×` in `0.25×` increments plus `Fit 1.0×`, `1.5× (Standard)`, and `Fill 2.0×` presets), edits the spectator header title, toggles header/footer visibility, and uploads custom wallpapers.
+- **Spectator Projector:** Mounts `<ProjectorApp />` → `<ProjectorView />` with optional `ProjectorHeader` (event title, mode badge, active team spotlight), the centered `.projector-canvas` hosting the active mode's `PresenterView`, optional status footer, edge-to-edge full-bleed framing (`overscanCompensation = .none`), and a full-screen blur overlay (`z-[120]`) during Master Pause.
+- **Hardware Feedback:** None directly; renders synchronized `boxes` state, slim trivia media state, and round winners in real time.
 
 ## 3. Rules & Behaviour
-- **Single-Bundle Query Routing:** `App.tsx` checks `new URLSearchParams(window.location.search).get("view") === "projector"`. When `true`, it renders `<ProjectorView />` exclusively without `IpadToolbar`, `Sidebar`, `Console`, or admin modals.
-- **Dual-Transport State Sync (`useProjectorSync`):**
-  - **Desktop (`BroadcastChannel`):** Host posts `{ type: "STATE_SYNC", state }` on `BroadcastChannel("quest-hub-sync")`; newly opened projector windows send `{ type: "REQUEST_SYNC" }` on mount for immediate hydration.
-  - **iPadOS (`WKScriptMessageHandler` + Base64 JS Bridge):** Because separate `WKWebView` instances on `file://` cannot share `BroadcastChannel`, the host caches `window.__PROJECTOR_LAST_STATE__` and posts JSON to `window.webkit.messageHandlers.projectorSync`. `ExternalDisplayManager.swift` base64-encodes the UTF-8 payload and evaluates JS on `externalWebView` to decode and dispatch `window.postMessage({ type: "STATE_SYNC", state }, "*")`.
-- **Hot-Plug Screen Detection (iPadOS):** `ExternalDisplayManager` observes `UIScreen.didConnectNotification` / `didDisconnectNotification`, attaching or tearing down the external `UIWindow` and dispatching `CustomEvent("external_display_changed", { detail: { connected } })` to update `SidebarPortSection`.
+- **Lazy Entrypoint Split (`App.tsx`):** `App.tsx` inspects `new URLSearchParams(window.location.search).get("view") === "projector"` before mounting hooks and lazy-loads `<ProjectorApp />` (`components/App/ProjectorApp.tsx`) vs `<OperatorApp />` (`components/App/OperatorApp.tsx`). `<ProjectorApp />` mounts **only** `useI18n` and `useProjectorSync` — zero serial/BLE, accessibility, or game-mode operator hooks run inside the projector WebView.
+- **Single Root `html` `font-size` Zoom Scaling:** `<ProjectorApp />` sets `document.documentElement.classList.add("projector-view")`, `data-view="projector"`, and `document.documentElement.style.fontSize = "${(projectorZoom || 2) * 100}%"` (`100%`–`300%`), resetting to `""` on unmount. `.projector-canvas` applies **no** CSS `transform: scale(...)`, eliminating double-zoom compounding.
+- **iPadOS Dedicated `UIWindowScene` Lifecycle (`gen/apple/`):**
+  1. **`Info.plist` (`UIApplicationSceneManifest`):** Sets `UIApplicationSupportsMultipleScenes = true`, mapping `UIWindowSceneSessionRoleApplication` (`"Default Configuration"`) to `TaoSceneDelegate` and `UIWindowSceneSessionRoleExternalDisplayNonInteractive` (`"External Display Configuration"`) to `ExternalDisplaySceneDelegate`.
+  2. **`main.mm` (`QuestHubInstallAppDelegateHook`):** Swizzles `UIApplication.setDelegate:` prior to `ffi::start_app()` to attach `application:configurationForConnectingSceneSession:options:` onto Tao's `AppDelegate`, routing external display scene sessions (`UIWindowSceneSessionRoleExternalDisplayNonInteractive` and `"UIWindowSceneSessionRoleExternalDisplay"`) to `ExternalDisplaySceneDelegate` and primary application scenes to `TaoSceneDelegate`.
+  3. **`ExternalDisplaySceneDelegate.swift`:** Verifies `isNonMainScreen(windowScene)` so it never attaches to the built-in iPad display, sets `windowScene.screen.overscanCompensation = .none`, hosts `ExternalDisplayView(manager: ExternalDisplayManager.shared)` inside a `UIHostingController` (`safeAreaRegions = []`) on a `NonInteractiveExternalWindow` (`canBecomeKey == false` so hardware keyboard focus stays on the operator iPad), and notifies `ExternalDisplayManager.shared` on connect, coordinate-space change, and disconnect.
+  4. **`ExternalDisplayView.swift`:** SwiftUI `ZStack` (`.ignoresSafeArea()`) wrapping `ProjectorWebViewRepresentable` (`UIViewRepresentable` over `WKWebView`), injecting `projector-view` class + `data-view="projector"` at `.atDocumentStart`, and loading `?view=projector` from the dev server or bundled `dist/index.html`.
+  5. **`ExternalDisplayManager.swift`:** `@MainActor @Observable` singleton tracking `isExternalDisplayConnected: Bool`, `externalScreenBounds: CGRect`, `activeUrlString`, and `lastStateJson`, marshaling C FFI calls (`open_ios_projector_view`, `is_external_screen_connected`) onto `DispatchQueue.main`, attaching `WeakScriptMessageHandler` (`projectorSync`, `requestProjectorSync`) to the operator `WKWebView` with retry, Base64-injecting `STATE_SYNC` frames into the external `WKWebView`, and dispatching `window.dispatchEvent(new CustomEvent('external_display_changed', { detail: { connected, width, height } }))`.
+- **Multi-Transport State Sync & Slim `GuessPictureSyncState` (`useProjectorSync.ts`):**
+  - Synchronizes state via Tauri `emit`/`listen("projector-sync")`, `BroadcastChannel("quest-hub-sync")`, `localStorage` `storage` events, and iOS `window.webkit.messageHandlers.projectorSync` / `requestProjectorSync`.
+  - Strips multi-megabyte `GuessPicture` base64 set libraries and `10 Hz` elapsed-time ticks from IPC payloads by sending slim `GuessPictureSyncState` (`currentPicture`, `currentItemIndex`, `totalCount`, `currentStage`, `revealMode`, `effectiveRevealMode`, category titles, `teams`, `stageStartedAt`, `pausedElapsedMs`).
 
 ## 4. Configuration & Persistence
 | `localStorage` Key | Type / Range | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `quest_hub_projector_zoom` | `float` (`1.0`–`3.0`, step `0.25`) | `2` (`2.0x`) | Presets: `Fit = 1.0`, `Normal = 1.5`, `Fill = 2.0`. |
+| `quest_hub_projector_zoom` | `float` (`1.0`–`3.0`, step `0.25`) | `2` (`2.0×`) | `ProjectorZoomPreset`: `Fit = 1.0`, `Normal = 1.5`, `Fill = 2.0`. |
 | `quest_hub_projector_title` | `string` | `"QUEST SPECTATOR"` | Shown in `ProjectorHeader`. |
 | `quest_hub_projector_bg` | `string \| null` (Data URI) | `null` | Optimized via `optimizeImageFile(file, 1920, 0.85)`. |
 | `quest_hub_projector_show_header` | `"true" \| "false"` | `"true"` | Toggles top `ProjectorHeader` bar. |
@@ -31,22 +38,23 @@ Spectator-only companion presentation view (`index.html?view=projector`) tailore
 ## 5. Technical Architecture
 ```mermaid
 flowchart LR
-  Host["Host App (isProjector=false)"] -->|"BroadcastChannel('quest-hub-sync')"| DeskProj["Desktop WebviewWindow ('projector')"]
-  Host -->|"webkit.messageHandlers.projectorSync"| Swift["ExternalDisplayManager.swift"]
-  Swift -->|"Base64 evaluateJavaScript -> postMessage"| IosProj["iPad External UIScreen / Modal WKWebView"]
+  Op["OperatorApp.tsx"] -->|"Tauri emit + BroadcastChannel"| DeskProj["Desktop WebviewWindow ('projector' -> ProjectorApp)"]
+  Op -->|"webkit.messageHandlers.projectorSync"| Mgr["@MainActor ExternalDisplayManager.swift"]
+  Scene["iPadOS UIWindowSceneSessionRoleExternalDisplayNonInteractive"] --> Del["ExternalDisplaySceneDelegate (overscanCompensation = .none)"]
+  Del --> View["ExternalDisplayView -> ProjectorWebViewRepresentable"]
+  Mgr -->|"Base64 evaluateJavaScript -> postMessage"| View
+  Mgr -->|"CustomEvent('external_display_changed')"| Op
 ```
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `openProjector*`, `projector*`, `presetFit`, `preset100`, `presetFill`, `externalDisplay*`, `awaitingConnections`, `gamePaused*`.
+- **Key Prefixes (`useI18n.ts`):** `openProjector*`, `projector*`, `presetFit`, `presetNormal`, `preset100`, `presetFill`, `externalDisplay*`, `awaitingConnections`, `gamePaused*`.
 
 ## 7. Limitations & Edge Cases
-- **Compounded `4.0x` Double-Zoom ([TD-005](../../technical-debt.md)):** In projector mode, `App.tsx` currently sets both root `font-size: ${projectorZoom * 100}%` and `.projector-canvas { transform: scale(var(--projector-scale)) }`, compounding `2.0x` zoom into `4.0x` on `rem`-sized elements.
-- **iOS Main-Thread UIKit & Hot-Plug Safety ([TD-009](../../technical-debt.md)):** `is_external_screen_connected()` accesses `UIScreen.screens` without `DispatchQueue.main`, and hot-plugging an external screen before tapping Open Projector needs `attachBridgeToMainWebView()`.
-- **Projector Mounts Operator Hooks ([TD-010](../../technical-debt.md)):** `App.tsx` runs `useSerialConnection`, `useButtonBox`, and `useAccessibilityPermission` before `if (isProjector)` instead of splitting `<ProjectorApp />` from `<OperatorApp />`.
-- **Missing Pause Key & Payload Size ([TD-013](../../technical-debt.md)):** `ProjectorView.tsx` calls `t("gamePausedTitle")` (defined key: `gamePaused`), the iOS modal button hardcodes `"✕ Close Projector"`, and `useProjectorSync` currently serializes full base64 `GuessPicture` sets on timer ticks.
+- **External Display Required on iPadOS:** Because single-screen modal preview on the built-in iPad display has been intentionally removed, viewing the projector output on iPadOS requires a physical USB-C/Thunderbolt/HDMI display, AirPlay receiver, or an Xcode Simulator external display window.
+- **`xcodegen` Regeneration Care:** Running `xcodegen generate` in `host-app/src-tauri/gen/apple/` must preserve `UIApplicationSceneManifest` in `Info.plist` and the `QuestHubInstallAppDelegateHook()` call in `main.mm`.
 
 ## 8. Acceptance Checklist
-- [ ] Clicking `Open Projector Screen` on macOS opens (or focuses) `index.html?view=projector` with zero operator controls visible.
-- [ ] On iPadOS, connecting a USB-C/HDMI or AirPlay display routes `ProjectorView` to the external `UIScreen`; without an external screen, it opens a dismissible full-screen modal preview.
-- [ ] Changing modes, pressing buttons, updating team scores, or toggling header/footer/wallpaper updates the projector view in real time.
-- [ ] Activating Master Pause immediately covers `ProjectorView` with the pause overlay until resumed.
+- [ ] Clicking `Open Projector Screen` on macOS opens (or focuses) `index.html?view=projector` (`<ProjectorApp />`) with zero operator controls or hardware polling hooks mounted, and closes cleanly when dismissed.
+- [ ] Connecting a USB-C/HDMI or AirPlay display on iPadOS automatically activates `ExternalDisplaySceneDelegate` + `ExternalDisplayView` full-bleed (`overscanCompensation = .none`) while keeping the built-in iPad screen strictly on `<OperatorApp />`; disconnecting disables the launcher with `externalDisplayRequired`.
+- [ ] Adjusting Projector Zoom (`1.0×`–`3.0×`) scales root `html` `font-size` linearly (`100%`–`300%`) without double-scaling `rem` elements.
+- [ ] Activating Master Pause immediately covers `ProjectorView` (including `FastestFinger` / `Elimination` overlays) with the `z-[120]` pause screen until resumed.

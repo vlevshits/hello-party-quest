@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, X, Trash2 } from "lucide-react";
 import { cn } from "../../../lib/utils";
 
 export interface KeybindingInputProps {
@@ -9,30 +9,77 @@ export interface KeybindingInputProps {
   saveText?: string;
   cancelText?: string;
   recordText?: string;
+  clearText?: string;
   className?: string;
+}
+
+const CANONICAL_SPECIAL_KEYS: Record<string, string> = {
+  " ": "SPACE",
+  Spacebar: "SPACE",
+  ArrowUp: "ARROWUP",
+  ArrowDown: "ARROWDOWN",
+  ArrowLeft: "ARROWLEFT",
+  ArrowRight: "ARROWRIGHT",
+  Enter: "ENTER",
+  Escape: "ESCAPE",
+  Tab: "TAB",
+  Backspace: "BACKSPACE",
+  Delete: "DELETE",
+};
+
+function normalizeKeyToken(e: React.KeyboardEvent): string | null {
+  if (e.code === "Space" || e.key === " ") {
+    return "SPACE";
+  }
+  const key = e.key;
+  if (key === "Meta" || key === "Control" || key === "Alt" || key === "Shift") {
+    return null;
+  }
+  const keyCodeMatch = /^Key([A-Z])$/.exec(e.code);
+  if (keyCodeMatch) {
+    return keyCodeMatch[1];
+  }
+  const digitCodeMatch = /^Digit([0-9])$/.exec(e.code);
+  if (digitCodeMatch) {
+    return digitCodeMatch[1];
+  }
+  if (CANONICAL_SPECIAL_KEYS[key]) {
+    return CANONICAL_SPECIAL_KEYS[key];
+  }
+  return key.toUpperCase();
 }
 
 export function KeybindingInput({
   value,
   onSave,
-  placeholder = "Press key...",
-  saveText = "Save",
-  cancelText = "Cancel",
-  recordText = "Record",
+  placeholder,
+  saveText,
+  cancelText,
+  recordText,
+  clearText,
   className,
 }: KeybindingInputProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingBuffer, setRecordingBuffer] = useState("");
+  const [hasCapturedKey, setHasCapturedKey] = useState(false);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     e.preventDefault();
 
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
       handleCancel();
       return;
     }
 
-    if (e.key === "Enter" && recordingBuffer) {
+    if (
+      e.key === "Enter" &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.shiftKey &&
+      hasCapturedKey &&
+      recordingBuffer
+    ) {
       handleSave();
       return;
     }
@@ -43,9 +90,10 @@ export function KeybindingInput({
     if (e.altKey) parts.push("Alt");
     if (e.shiftKey) parts.push("Shift");
 
-    const key = e.key;
-    if (key !== "Meta" && key !== "Control" && key !== "Alt" && key !== "Shift") {
-      parts.push(key.toUpperCase());
+    const normalizedKey = normalizeKeyToken(e);
+    if (normalizedKey) {
+      parts.push(normalizedKey);
+      setHasCapturedKey(true);
     }
 
     setRecordingBuffer(parts.join("+"));
@@ -55,17 +103,26 @@ export function KeybindingInput({
     if (recordingBuffer) {
       onSave(recordingBuffer);
     }
+    setHasCapturedKey(false);
     setIsRecording(false);
   };
 
   const handleCancel = () => {
     setRecordingBuffer("");
+    setHasCapturedKey(false);
+    setIsRecording(false);
+  };
+
+  const handleClear = () => {
+    onSave("");
+    setRecordingBuffer("");
+    setHasCapturedKey(false);
     setIsRecording(false);
   };
 
   if (isRecording) {
     return (
-      <div className={cn("flex items-center gap-1", className)}>
+      <div className={cn("flex items-center gap-1.5", className)}>
         <input
           type="text"
           placeholder={placeholder}
@@ -73,41 +130,51 @@ export function KeybindingInput({
           value={recordingBuffer}
           readOnly
           autoFocus
-          className="bg-zinc-950 border border-sky-500 rounded-lg p-1 text-[11px] w-24 text-center font-mono text-sky-400 focus:outline-none shadow-inner"
+          className="bg-zinc-950 border border-sky-500 rounded-xl px-2 min-h-11 text-[11px] w-28 text-center font-mono text-sky-400 focus:outline-none shadow-inner"
         />
         <button
           type="button"
           onClick={handleSave}
           title={saveText}
-          className="w-7 h-7 shrink-0 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/40 flex items-center justify-center transition-all hover:scale-[1.05] active:scale-[0.95] cursor-pointer"
+          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/40 flex items-center justify-center transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
         >
-          <Check className="w-3.5 h-3.5" />
+          <Check className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={handleCancel}
           title={cancelText}
-          className="w-7 h-7 shrink-0 rounded-lg bg-zinc-800 hover:bg-zinc-700/80 text-zinc-400 hover:text-zinc-200 border border-zinc-700 flex items-center justify-center transition-all hover:scale-[1.05] active:scale-[0.95] cursor-pointer"
+          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-zinc-800 hover:bg-zinc-700/80 text-zinc-400 hover:text-zinc-200 border border-zinc-700 flex items-center justify-center transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-4 h-4" />
         </button>
       </div>
     );
   }
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        setIsRecording(true);
-        setRecordingBuffer(value || "");
-      }}
-      className={cn(
-        "bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700 rounded-lg px-2.5 py-1 font-mono text-[11px] font-medium transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer",
-        className
+    <div className={cn("flex items-center gap-1.5", className)}>
+      <button
+        type="button"
+        onClick={() => {
+          setIsRecording(true);
+          setHasCapturedKey(false);
+          setRecordingBuffer("");
+        }}
+        className="min-h-11 bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700 rounded-xl px-3 font-mono text-[11px] font-medium transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+      >
+        {value || recordText}
+      </button>
+      {value && (
+        <button
+          type="button"
+          onClick={handleClear}
+          title={clearText}
+          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-zinc-900/80 hover:bg-red-500/15 text-zinc-500 hover:text-red-400 border border-zinc-800 hover:border-red-500/30 flex items-center justify-center transition-all cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
       )}
-    >
-      {value || recordText}
-    </button>
+    </div>
   );
 }
