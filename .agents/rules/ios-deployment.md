@@ -18,7 +18,7 @@ Build paths, deployment commands, CoreBluetooth lifecycle rules, and multi-webvi
 * **Target Physical Device UDID**: `3B22CF7A-6C0D-57FB-A276-E7E4995C6A87` (Valentin’s iPad Mini)
 * **Install Command**:
   ```bash
-  xcrun devicectl device install app --device "3B22CF7A-6C0D-57FB-A276-E7E4995C6A87" "/Users/levshitsvv/Library/Developer/Xcode/DerivedData/quest-hub-fptylcwrfaomobcmelrnrsmetjku/Build/Products/debug-iphoneos/Hello Party Quest.app"
+  xcrun devicectl device install app --device "3B22CF7A-6C0D-57FB-A276-E7E4995C6A87" "$HOME/Library/Developer/Xcode/DerivedData/quest-hub-fptylcwrfaomobcmelrnrsmetjku/Build/Products/debug-iphoneos/Hello Party Quest.app"
   ```
 * **Launch Command**:
   ```bash

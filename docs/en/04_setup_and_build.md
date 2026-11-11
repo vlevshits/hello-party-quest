@@ -1,7 +1,7 @@
 # Setup, Compilation & Build Guide
 
 > **Project**: Hello Party Quest (Quest Hub)  
-> **Version**: v0.1.5  
+> **Version**: v0.1.7  
 > **Target Platforms**: iPadOS (iOS 17+), macOS, ESP32-WROOM-32 (Hub), ESP32-C3 SuperMini (Remotes)
 
 ---
@@ -139,7 +139,7 @@ npx tauri ios dev "iPad Pro 13-inch (M5)"
    
    # Deploy and launch on target device using Apple devicectl
    xcrun devicectl device install app --device <TARGET_DEVICE_UDID> <PATH_TO_APP_BUNDLE>
-   xcrun devicectl device process launch --device <TARGET_DEVICE_UDID> pro.levshitsvv.hello-party-quest
+   xcrun devicectl device process launch --device <TARGET_DEVICE_UDID> com.levshitsvv.quest-hub
    ```
 
 ---

@@ -39,7 +39,7 @@ import { COLOR_PALETTES, normalizePaletteId } from "../../data/palettes";
 import { optimizeImageFile } from "../../lib/imageOptimizer";
 import { Language } from "../../hooks/useI18n";
 import { useSoundEffects } from "../../hooks/useSoundEffects";
-import { SoundEffectType, SoundPackId, ButtonAnimationMode } from "../../types/enums";
+import { SoundEffectType, SoundPackId, ButtonAnimationMode, ProjectorZoomPreset } from "../../types/enums";
 import { SOUND_PRESETS, SOUND_EVENTS } from "../../types/sound";
 
 const ANIMATION_MODES: Array<{
@@ -245,36 +245,68 @@ export function GeneralSettingsModal({
                   </p>
                 </div>
 
-                <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl p-0.5 shadow-inner">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() =>
-                      onProjectorZoomChange(Math.max(1, Number((projectorZoom - 0.25).toFixed(2))))
-                    }
-                    disabled={projectorZoom <= 1}
-                    className="h-8 w-8 rounded-lg text-zinc-300 hover:text-white"
-                    title={t("zoomOut")}
-                  >
-                    <Minus className="w-4 h-4" />
-                  </Button>
-                  <span className="font-mono text-sm font-bold text-sky-400 w-16 text-center select-none tabular-nums">
-                    {projectorZoom % 1 === 0 ? `${projectorZoom}.0x` : `${projectorZoom}x`}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() =>
-                      onProjectorZoomChange(Math.min(3, Number((projectorZoom + 0.25).toFixed(2))))
-                    }
-                    disabled={projectorZoom >= 3}
-                    className="h-8 w-8 rounded-lg text-zinc-300 hover:text-white"
-                    title={t("zoomIn")}
-                  >
-                    <Plus className="w-4 h-4" />
-                  </Button>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl p-0.5 shadow-inner">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onProjectorZoomChange(ProjectorZoomPreset.Fit)}
+                      className={`h-7 px-2.5 text-xs rounded-lg font-mono ${projectorZoom === ProjectorZoomPreset.Fit ? "bg-sky-500/20 text-sky-300 font-bold" : "text-zinc-400 hover:text-zinc-200"}`}
+                    >
+                      {t("presetFit")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onProjectorZoomChange(ProjectorZoomPreset.Normal)}
+                      className={`h-7 px-2.5 text-xs rounded-lg font-mono ${projectorZoom === ProjectorZoomPreset.Normal ? "bg-sky-500/20 text-sky-300 font-bold" : "text-zinc-400 hover:text-zinc-200"}`}
+                    >
+                      {t("preset100")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onProjectorZoomChange(ProjectorZoomPreset.Fill)}
+                      className={`h-7 px-2.5 text-xs rounded-lg font-mono ${projectorZoom === ProjectorZoomPreset.Fill ? "bg-sky-500/20 text-sky-300 font-bold" : "text-zinc-400 hover:text-zinc-200"}`}
+                    >
+                      {t("presetFill")}
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl p-0.5 shadow-inner">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() =>
+                        onProjectorZoomChange(Math.max(1, Number((projectorZoom - 0.25).toFixed(2))))
+                      }
+                      disabled={projectorZoom <= 1}
+                      className="h-8 w-8 rounded-lg text-zinc-300 hover:text-white"
+                      title={t("zoomOut")}
+                    >
+                      <Minus className="w-4 h-4" />
+                    </Button>
+                    <span className="font-mono text-sm font-bold text-sky-400 w-16 text-center select-none tabular-nums">
+                      {projectorZoom % 1 === 0 ? `${projectorZoom}.0x` : `${projectorZoom}x`}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() =>
+                        onProjectorZoomChange(Math.min(3, Number((projectorZoom + 0.25).toFixed(2))))
+                      }
+                      disabled={projectorZoom >= 3}
+                      className="h-8 w-8 rounded-lg text-zinc-300 hover:text-white"
+                      title={t("zoomIn")}
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
 

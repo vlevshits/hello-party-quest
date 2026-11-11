@@ -133,3 +133,13 @@ export enum ButtonAnimationMode {
   Pulse     = "PULSE"
 }
 
+export enum ProjectorZoomPreset {
+  Fit    = 1.0,
+  Normal = 1.5,
+  Fill   = 2.0
+}
+
+export enum ProjectorTauriEvent {
+  ExternalScreenChanged = "external-screen-changed"
+}
+

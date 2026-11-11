@@ -28,7 +28,7 @@ echo "📦 Building frontend assets (tsc && vite build)..."
 # 4. Build signed iOS package
 echo ""
 echo "🔨 Compiling signed iOS/iPad release (npx tauri ios build)..."
-(cd "$HOST_APP_DIR" && npx tauri ios build)
+(cd "$HOST_APP_DIR" && npx tauri ios build --ignore-version-mismatches)
 
 echo ""
 echo "=================================================="

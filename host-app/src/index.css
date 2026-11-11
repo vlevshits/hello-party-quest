@@ -141,3 +141,10 @@ html.projector-view,
 html[data-view="projector"] {
   font-size: 200%;
 }
+
+/* Projector presentation canvas center-anchored scaling */
+.projector-canvas {
+  transform-origin: center center;
+  transform: scale(var(--projector-scale, 1));
+  transition: transform 0.2s ease-out;
+}

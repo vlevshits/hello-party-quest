@@ -1,7 +1,7 @@
 # System Architecture & Technical Design
 
 > **Project**: Hello Party Quest (Quest Hub)  
-> **Version**: v0.1.5  
+> **Version**: v0.1.7  
 > **Target Platforms**: iPadOS (iOS 17+), macOS (12+), ESP32-WROOM-32 (Hub), ESP32-C3 SuperMini (Wireless Button Remotes)
 
 ---
@@ -13,11 +13,11 @@
 The system is organized into three distinct tiers:
 1. **Wireless Controller Tier (Peripherals)**: Battery-powered ESP32-C3 SuperMini remotes equipped with arcade buttons, addressable WS2812B RGB LED rings, and RTC deep sleep power management.
 2. **Hardware Gateway Tier (Receiver Hub)**: An ESP32-WROOM-32 microcontroller operating in Wi-Fi Station mode on locked Channel 1 (`DE:AD:BE:EF:32:01`). It bridges peer-to-peer **ESP-NOW** radio packets to the host via **USB Serial** (115200 Baud) or **Bluetooth Low Energy (BLE)** using the Nordic UART Service (NUS).
-3. **Host Application & Presentation Tier**: A cross-platform **Tauri v2** application (Rust backend + React 18 frontend) that handles game state machines, scoring, audio synthesis, multi-window projector mirroring, and OS hotkey macro injection.
+3. **Host Application & Presentation Tier**: A cross-platform **Tauri v2** application (Rust backend + React 19 frontend) that handles game state machines, scoring, audio synthesis, multi-window projector mirroring, and OS hotkey macro injection.
 
 ```mermaid
 flowchart TD
-    subgraph Presentation ["Host Presentation Layer (Tauri v2 + React 18)"]
+    subgraph Presentation ["Host Presentation Layer (Tauri v2 + React 19)"]
         AdminConsole["Host Control Center (iPad / Mac)"]
         ProjectorWindow["Spectator Projector Display (AirPlay / HDMI)"]
         SoundEngine["Web Audio Polyphonic Synthesizer"]
@@ -118,8 +118,8 @@ sequenceDiagram
     React->>Rust: send_serial_cmd("SET_COLOR:1:255,0,0\n")
     Rust->>Hub: Serial/BLE "SET_COLOR:1:255,0,0\n"
     Hub->>Hub: Updates NVS memory cache (r_1, g_1, b_1)
-    Hub->>Box: ESP-NOW receiver_packet_t (cmd: 1, r: 255, g: 0, b: 0, assigned_id: 1)
-    Box->>Box: FastLED updates frame buffer -> Solid Red Glow
+    Hub->>Box: ESP-NOW receiver_packet_t (cmd: 3 [UNLOCK], r: 255, g: 0, b: 0, assigned_id: 1, anim_mode: 0)
+    Box->>Box: FastLED updates frame buffer -> Red Breathing Glow
     React->>Rust: send_serial_cmd("UNLOCK_ALL\n")
     Rust->>Hub: Serial/BLE "UNLOCK_ALL\n"
     Hub->>Box: ESP-NOW receiver_packet_t (cmd: 3 [UNLOCK])
@@ -145,7 +145,7 @@ sequenceDiagram
   * Waking from GPIO immediately triggers the button press callback and transmits the upstream packet without requiring Wi-Fi association delays.
 * **Debouncing & FastLED Animation Engine**:
   * 50 ms debounce threshold for physical contacts.
-  * FastLED sine-wave breathing effect `beatsin8(15, 15, 110)` in `STATE_IDLE`.
+  * FastLED sine-wave breathing effect `beatsin8(16, 18, 100)` in `STATE_IDLE`.
 
 #### B. Receiver Hub Firmware (`firmware-receiver`)
 * **Radio Engine**: Wi-Fi Station mode locked to Channel 1 with hardware MAC `DE:AD:BE:EF:32:01`.
@@ -162,10 +162,10 @@ The native Rust layer provides high-performance asynchronous I/O and OS integrat
 
 | Module | Implementation | Description |
 | :--- | :--- | :--- |
-| [`serial.rs`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/src-tauri/src/serial.rs) | `serialport` crate | Manages USB serial connections at 115200 Baud on macOS. Spawns a dedicated OS thread with `BufReader` to parse lines ending in `\n` and dispatches `serial-rx` and `button-event` Tauri events. |
-| [`ble.rs`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/src-tauri/src/ble.rs) | `btleplug` crate | Handles cross-platform CoreBluetooth BLE communication on iPadOS and macOS. Scans for Nordic UART Service UUIDs, subscribes to TX notifications, and chunks outgoing RX commands. |
-| [`macros.rs`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/src-tauri/src/macros.rs) | `enigo` crate | Translates hardware button clicks into OS keystrokes/hotkeys (e.g., `Cmd+Space`, `F5`, `1-9`). Includes macOS Accessibility permission validation via `AXIsProcessTrusted()` to prevent crashes. |
-| [`lib.rs`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/src-tauri/src/lib.rs) | Tauri Runtime | Configures multi-window instances (`main` console and `projector` screen), system tray integration, and native file dialogs. |
+| [`serial.rs`](../../host-app/src-tauri/src/serial.rs) | `serialport` crate | Manages USB serial connections at 115200 Baud on macOS. Spawns a dedicated OS thread with `BufReader` to parse lines ending in `\n` and dispatches `serial-rx` and `button-event` Tauri events. |
+| [`ble.rs`](../../host-app/src-tauri/src/ble.rs) | `btleplug` crate | Handles cross-platform CoreBluetooth BLE communication on iPadOS and macOS. Scans for Nordic UART Service UUIDs, subscribes to TX notifications, and sends commands to the RX characteristic. |
+| [`macros.rs`](../../host-app/src-tauri/src/macros.rs) | `enigo` crate | Translates hardware button clicks into OS keystrokes/hotkeys (e.g., `Cmd+Space`, `F5`, `1-9`). Includes macOS Accessibility permission validation via `AXIsProcessTrusted()` to prevent crashes. |
+| [`lib.rs`](../../host-app/src-tauri/src/lib.rs) | Tauri Runtime | Configures multi-window instances (`main` console and `projector` screen), native iOS external display bridge via `ExternalDisplayManager.swift` (direct `UIWindow` breakout on `UIScreen` for USB-C/HDMI/AirPlay with iPad modal preview fallback), system tray integration, and native file dialogs. |
 
 ---
 

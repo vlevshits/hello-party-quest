@@ -1,0 +1,66 @@
+# Team Management — Implementation Memory
+
+**Docs:** [EN](../../en/features/05-team-management.md) · [RU](../../ru/features/05-team-management.md) ·
+**Chapters:** [02 Gameplay](../../en/02_gameplay_mechanics.md) · [05 Configuration](../../en/05_configuration.md) · **Status:** partial
+
+## 1. Summary
+Three-tier team and roster system in the React host app: persistent **Roster Templates** (`TeamRosterTemplate`), **Active Match Session** teams (`Team[]`) with cumulative scores and per-mode stats, and **Dynamic Box Assignments** (`boxId -> teamId`) with physical LED color sync and Buzz-to-Assign capture. Supports four `ButtonAssignmentMode` strategies derived from `(OperatingMode, GameFormat)` and two tournament `ScoringMode` options (`RAW` vs `GRAND_PRIX_TIERS`). Marked `partial` because `applyStageRankingPoints` and `recordTeamStats` are implemented in `useTeamManager` and rendered by `StageLeaderboardModal`, but no game mode currently invokes them automatically at stage end (only `GuessMovie` and `GuessPicture` call `updateTeamScore`).
+
+## 2. Code Map
+| Layer | Location | Key symbols / notes |
+| :--- | :--- | :--- |
+| Firmware | — | Receives `SET_COLOR:<id>:<r>,<g>,<b>` when boxes are assigned to teams |
+| Native (Rust/Swift) | — | Pure frontend state; JSON export uses browser `Blob` download |
+| Mode logic | `host-app/src/modes/config.ts` | `MODE_METADATA_CONFIG`, `getAssignmentMode`, `getButtonDisplayLabel` |
+| Hooks / services | `host-app/src/hooks/useTeamManager.ts` | `useTeamManager`, `TeamManagerHook` (templates, session, assignments, turn queue, Grand Prix math) |
+| Data / generators | `host-app/src/data/defaultRosters.ts`, `host-app/src/data/palettes.ts`, `host-app/src/lib/nameGenerator.ts` | `DEFAULT_ROSTER_TEMPLATES`, `PRESET_TEAM_COLORS`, `getActivePaletteColors`, `generateRandomTeamName` |
+| Components | `host-app/src/components/TeamManager/TeamManagerModal.tsx`, `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx`, `host-app/src/components/RoundControlCenter/TeamTurnBanner.tsx`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx` | Roster/template CRUD modal, 1:1 & Buzz-to-Assign toolbar, shared-rotation turn queue banner, tournament standings modal |
+| Enums / types | `host-app/src/types/enums.ts`, `host-app/src/types/team.ts` | `ButtonAssignmentMode`, `GameFormat`, `AssignmentStrategy`, `ScoringMode`, `Team`, `TeamRosterTemplate`, `StageLeaderboardEntry` |
+| i18n | `host-app/src/hooks/useI18n.ts` | `teams*`, `activeRoster`, `rosterTemplates`, `quick*Teams`, `autoAssign*`, `buzzToAssign*`, `scoringMode*`, `grandPrix*`, `nowPlaying`, `stageLeaderboard*` |
+| Persistence | `localStorage` | `quest_hub_roster_templates_v2`, `quest_hub_active_template_id_v2`, `quest_hub_session_teams_v2`, `quest_hub_box_assignments_v2`, `quest_hub_game_format_v2`, `quest_hub_scoring_mode_v2`, `quest_hub_auto_advance_turns` |
+| Tests | — | None yet |
+
+## 3. Key Flows
+
+### 3.1. Buzz-to-Assign Physical Binding
+1. Operator selects a target team in `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx` and clicks **Buzz to Assign** → `setBuzzToAssignTeamId(teamId)`.
+2. Player presses a physical button box (or clicks **Press** in Test Mode) → `host-app/src/hooks/useButtonBox.ts` invokes `onPhysicalPress(boxId)` (`App.tsx` → `teamManager.handleBoxPressedForAssignment(boxId)`).
+3. `handleBoxPressedForAssignment` calls `assignBoxToTeam(boxId, buzzToAssignTeamId)`, clears `buzzToAssignTeamId`, and returns `true` so `useButtonBox` consumes the press before game modes react.
+4. `assignBoxToTeam` enforces uniqueness, sends `serialReceiver.setHexColor(boxId, team.color)` to the hub, updates `boxes` idle color via `onBoxColorChangeRef`, runs smart last-pair auto-bind, and persists `quest_hub_box_assignments_v2`.
+
+### 3.2. Shared Rotation Turn Queue & Auto-Advance
+1. In `ButtonAssignmentMode.SharedTeamRotation` modes (`PressAll`, `ColorMatch`, `Simon`, `WhackMole` in `GameFormat.Team`), `host-app/src/components/DeviceGrid.tsx` mounts `TeamTurnBanner`.
+2. `activeTeam` is computed modulo `sessionTeams.length` from `activeTeamTurnIndex` and broadcast to `ProjectorHeader` via `useProjectorSync`.
+3. When `autoAdvanceTurns` (`quest_hub_auto_advance_turns`) is enabled and `roundStatus` transitions from `Active`/`Checking`/`Waiting` to `Finished`/`AllPressed` with `> 1` team, `TeamTurnBanner` starts a cancellable 3-second countdown, then calls `nextTeamTurn()` and `onResetRound()`.
+
+### 3.3. Sequential 1:1 Auto-Assign
+1. `autoAssignBoxes(boxes)` in `host-app/src/hooks/useTeamManager.ts` sorts connected `boxes` ascending by hardware `id`.
+2. Each `sortedBoxes[i]` for `i < sessionTeams.length` is bound to `sessionTeams[i].id` and receives `serialReceiver.setHexColor(box.id, team.color)`.
+
+## 4. Invariants & Business Rules
+- **Four assignment models** (`getAssignmentMode(mode, gameFormat)` in `host-app/src/modes/config.ts`):
+  - `ButtonAssignmentMode.DirectEmulation` — Mode 0 (`Simple`) in both formats; labels show custom `box.name` or `Button #N (hotkey)`.
+  - `ButtonAssignmentMode.DedicatedPerTeam` — `FirstWin`, `FastestFinger`, `Elimination` (in `Team` format), plus `GuessMovie` and `GuessPicture` (always `DedicatedPerTeam`, even if `gameFormat === GameFormat.Solo`). Labels show assigned `team.name` or `Unassigned`.
+  - `ButtonAssignmentMode.SharedTeamRotation` — `PressAll`, `ColorMatch`, `Simon`, `WhackMole` in `Team` format; boxes act as neutral sensors labeled `Button #N` while one `activeTeam` plays at a time.
+  - `ButtonAssignmentMode.SoloIndividual` — `HotPotato` (both formats) and `FirstWin`/`PressAll`/`ColorMatch`/`Simon`/`FastestFinger`/`WhackMole`/`Elimination` in `Solo` format; labels show `Player N`.
+- **1:1 unique team constraint:** `assignBoxToTeam(boxId, teamId)` strips `teamId` from any other `boxId` before binding.
+- **Smart last-pair auto-assignment:** Whenever `connectedBoxes.length > 1` and `sessionTeams.length > 1`, if assigning a box leaves **exactly 1 unassigned team and 1 unassigned box**, `assignBoxToTeam` automatically binds that final pair and pushes its LED color.
+- **Non-negative scores:** `updateTeamScore`, `setTeamScore`, `recordTeamStats`, and `applyStageRankingPoints` clamp team scores with `Math.max(0, ...)`.
+- **Grand Prix tier table:** `calculateGrandPrixPoints(rank)` awards `100` (1st), `60` (2nd), `30` (3rd), and `10` (4th+).
+- **Random team name uniqueness:** `generateRandomTeamName(lang, existingNames)` in `host-app/src/lib/nameGenerator.ts` splits existing two-word names and filters out already-used plural adjectives and plural animals before falling back to the full pool.
+
+## 5. Decisions
+- **Ref bridge between `useButtonBox` and `useTeamManager`:** `App.tsx` wires `teamManager.setConnectedBoxes` and `teamManager.setOnBoxColorChange` via refs inside `useTeamManager` to avoid circular hook initialization while allowing Buzz-to-Assign to intercept raw presses before mode listeners run (see [`decisions.md`](../decisions.md)).
+- **Palette-driven new team colors:** `addSessionTeam` and `createRosterTemplate` pull colors from `getActivePaletteColors(localStorage.getItem("quest_hub_selected_palette"))` so newly created teams match physical WS2812B diffuser presets.
+
+## 6. Gotchas & Known Limitations
+- **Unwired Grand Prix & stage stats pipeline:** `applyStageRankingPoints` and `recordTeamStats` in `host-app/src/hooks/useTeamManager.ts` have zero callers across `host-app/src/modes/*`. Shared-rotation and arcade modes (`WhackMole`, `ColorMatch`, `Simon`, `PressAll`, `FastestFinger`, `Elimination`, `FirstWin`) do not automatically credit `sessionTeams` or populate `stageLeaderboard` when a round finishes; operators adjust scores manually in `TeamManagerModal`, except in `GuessMovie` and `GuessPicture` which call `updateTeamScore` (see [`gotchas.md`](../gotchas.md)).
+- **Russian-only built-in roster names & doc drift:** `DEFAULT_ROSTER_TEMPLATES` in `host-app/src/data/defaultRosters.ts` hardcodes Russian names (`Стандартный квиз (4 команды)`, `Синие Тигры`, etc.) regardless of UI language, and differs completely from the English table in `docs/en/05_configuration.md`.
+- **Web Blob roster export vs Tauri:** `exportRostersToJson` uses `<a download>` `Blob` URLs instead of Tauri `save_json_file`, which silently fails or opens in-place in some WKWebView configurations.
+- **`AssignmentStrategy` enum unused at runtime:** Defined in `host-app/src/types/enums.ts` and `BoxAssignmentState`, but `useTeamManager` stores `Record<number, string>` directly.
+
+## 7. Extension Points
+- **Wire mode completion into `applyStageRankingPoints` / `recordTeamStats`:** Pass `teamManager` into shared-rotation and dedicated mode `AdminControls` (like `GuessMovie` / `GuessPicture` already do in `RoundControlCenter.tsx`) to record per-turn metrics and award Grand Prix / raw points automatically.
+- **Localize default templates:** Add `nameKey` or per-language defaults in `host-app/src/data/defaultRosters.ts` and sync `docs/en/05_configuration.md` + `docs/ru/05_configuration.md`.
+
+_Last curated: 2026-11-11 (memory bank bootstrap)_

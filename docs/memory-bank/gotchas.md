@@ -1,0 +1,91 @@
+# Gotchas, Pitfalls & Non-Obvious Invariants (`GOT-NNN`)
+
+Verified against current source code with exact `file:line` citations and cross-linked to [docs/technical-debt.md](../technical-debt.md) (`TD-001`..`TD-015`) and [docs/reviews/2026-11-11-full-codebase-review.md](../reviews/2026-11-11-full-codebase-review.md). Never renumber entries; strike resolved items (`~~GOT-00X~~ — fixed in <commit>`).
+
+---
+
+### GOT-001: `saveHotkey` Invokes `"set_hotkey"` Mismatch & Rust Fires Enigo Keystrokes in All 11 Modes ([`TD-003`](../technical-debt.md))
+- **Where:** `host-app/src/hooks/useButtonBox.ts:389` vs `host-app/src-tauri/src/serial.rs:174`, `host-app/src-tauri/src/serial.rs:206-237`, `host-app/src-tauri/src/lib.rs:138`
+- **Pitfall:** `useButtonBox.saveHotkey` calls `invoke("set_hotkey", { boxId, hotkey })`, whereas Rust registers `update_hotkey_map`, rejecting every custom hotkey save. Worse, `handle_serial_line` (`serial.rs:206-237`) unconditionally fires `macros::trigger_macro` (falling back to digits `'0'..'9'` for unmapped boxes `0..9`) on every physical press across **all 11 modes** instead of gating to `OperatingMode.Simple`.
+
+### GOT-002: Locked Boxes Force Solid Red `(255,0,0)` on Hardware & `LOCK`/`UNLOCK`/`SET_ANIM` Overwrite NVS Standby Colors ([`TD-001`](../technical-debt.md))
+- **Where:** `firmware-receiver/src/main.cpp:510-535`, `firmware-receiver/src/main.cpp:689-721`, `firmware-receiver/src/main.cpp:978-989`, `firmware-button-box/src/main.cpp:261-275`, `firmware-button-box/src/main.cpp:308-311`
+- **Pitfall:** `sendConfigToBox` on the hub only ever transmits `packet.command = 2` (`LOCK`) or `3` (`UNLOCK`). On the button box, `command == 2` skips updating `ledR`/`ledG`/`ledB`/`animMode` and renders solid red `CRGB(255, 0, 0)` whenever `isLocked` is true — turning locked boxes bright red during `PROBE` (`0,0,0`), `SOLO_ACTIVE` (`0,0,0`), `PAUSE_ALL` (`60,45,10` amber), and `HIGHLIGHT_WINNER`. In addition, calling `LOCK`/`UNLOCK`/`SET_ANIM` after a temporary stage override calls `saveDevice(idx)`, overwriting persistent standby RGB in NVS.
+
+### GOT-003: macOS `enigo` Crashes (`SIGTRAP` / `SIGABRT`) Without Raw Carbon Keycodes & `AXIsProcessTrusted()`
+- **Where:** `host-app/src-tauri/src/macros.rs:15-60`, `host-app/src-tauri/src/serial.rs:220-237`, `host-app/src-tauri/src/serial.rs:255-263`
+- **Pitfall:** Calling `enigo::Key::Layout(char)` from background threads (`serialport` reader thread or Tokio BLE task) invokes macOS `TISCopyCurrentKeyboardInputSource` off the main queue and crashes with `SIGTRAP`/`EXC_BREAKPOINT`. `char_to_key` maps ASCII `[a-z0-9]` to raw Carbon keycodes (`Key::Raw`), and `trigger_macro` must remain gated by `has_accessibility_permission()` (`AXIsProcessTrusted()`).
+
+### GOT-004: BLE & Serial Reconnect Races + `task_handle.abort()` Requirement ([`TD-009`](../technical-debt.md))
+- **Where:** `host-app/src-tauri/src/ble.rs:88-99`, `host-app/src-tauri/src/ble.rs:147-215`, `host-app/src-tauri/src/ble.rs:227-233`, `host-app/src-tauri/src/serial.rs:60`, `host-app/src-tauri/src/serial.rs:97-121`
+- **Pitfall:** Disconnecting CoreBluetooth (`btleplug`) without `s.task_handle.abort()` leaks the `CBPeripheral` notification stream. In addition, `connect_ble_device` spawns its notification listener (`ble.rs:147`) and async `subscribe()` (`:149`) *before* storing `Some(BleSession)` (`:207`) and without awaiting prior `p.disconnect()` (`:91-93`), risking missed `LIST_DEVICES` responses or premature listener exit; similarly, `serial.rs:97-120` checks shared `state.port` instead of a per-session stop flag across a synchronous `150 ms` sleep (`:60`).
+
+### GOT-005: iOS `ExternalDisplayManager` Main-Thread UIKit, Hot-Plug Bridge & `WeakScriptMessageHandler` ([`TD-009`](../technical-debt.md))
+- **Where:** `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift:4-15`, `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift:28-30`, `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift:58-63`, `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift:92-99`, `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift:273-284`, `host-app/src/hooks/useProjectorSync.ts:99-115`
+- **Pitfall:** `WKUserContentController` retains handlers and throws if `projectorSync`/`requestProjectorSync` are registered twice (`WeakScriptMessageHandler` + remove-before-add required), and iOS `file://` `WKWebView`s require the WebKit `postMessage` bridge alongside `BroadcastChannel`. Note also `quest_hub_has_external_display()` (`:28-30`) currently reads `UIScreen` off the main thread, `screenDidConnect` (`:58-63`) omits `attachBridgeToMainWebView()`, and assigning `UIButton.Configuration.plain()` at `:283` clobbers prior button title/colors.
+
+### GOT-006: Unsynchronized RTOS Callbacks, BLE `delay(10)`, Unbuffered RX `onWrite` (> 20 B) & 500 ms Wake Delay ([`TD-006`](../technical-debt.md), [`TD-008`](../technical-debt.md))
+- **Where:** `firmware-receiver/src/main.cpp:27-35`, `firmware-receiver/src/main.cpp:62-81`, `firmware-receiver/src/main.cpp:290`, `firmware-receiver/src/main.cpp:329-369`, `firmware-button-box/src/main.cpp:39`, `host-app/src-tauri/src/ble.rs:244-249`
+- **Pitfall:** On the hub, `onDataRecv` (Wi-Fi Core 0), `MyRxCallbacks::onWrite` (BLE task), and `loop()` (Core 1) mutate `registry[]` and NVS without locks, while `broadcastOutput` blocks `delay(10)` per BLE line. Furthermore, `BLEDevice::setMTU(247)` is never called (`:290`) and `MyRxCallbacks::onWrite` (`:62-81`) uses a local `inputBuffer` without waiting for `\n`, splitting BLE commands > 20 bytes on default 23-byte MTU. On the button box, `setup()` runs an unconditional `delay(500)` (`firmware-button-box/src/main.cpp:39`) even on `ESP_SLEEP_WAKEUP_GPIO` button wake-ups.
+
+### GOT-007: First Unconfigured Button Box Receives `box_id = 0` ([`TD-002`](../technical-debt.md))
+- **Where:** `firmware-button-box/include/main.h:9-12`, `firmware-button-box/src/main.cpp:14`, `firmware-button-box/src/main.cpp:297`, `firmware-button-box/src/main.cpp:444`, `firmware-receiver/src/main.cpp:912-918`
+- **Pitfall:** Factory-new boxes boot with `boxId = 0` (`BOX_HARDWARE_ID` in `main.h:12` is unused). Against an empty hub registry, `registerDevice(mac, 0)` sees `findDeviceIndex(0) == -1` (`false`) and assigns `assigned_id = 0`, which the box ignores (`packet.assigned_id != 0` at `firmware-button-box/src/main.cpp:297`) while the hub persists `BOX_ID:0`. Also `goToSleep()` has a stale `GPIO 9` comment at `firmware-button-box/src/main.cpp:444` (`BUTTON_PIN` is `GPIO 3`).
+
+### GOT-008: `UNREGISTER` Exhausts `registry[10]` Slots & Leaks the 20-Peer ESP-NOW Hardware Table ([`TD-007`](../technical-debt.md))
+- **Where:** `firmware-receiver/src/main.cpp:837-858`, `firmware-receiver/src/main.cpp:873-884`, `firmware-receiver/src/main.cpp:921`, `firmware-receiver/src/main.cpp:969-976`
+- **Pitfall:** `UNREGISTER:<id>` sets `registry[idx].active = false` without compacting `registry[]` or reusing inactive slots in `registerDevice()` (`deviceCount < MAX_DEVICES` at `:921`), leaves orphan `r_`/`g_`/`b_`/`lock_` NVS keys, and never calls `esp_now_del_peer()` (exhausting ESP-IDF's 20-peer table after repeated re-pairings).
+
+### GOT-009: Physical `"Identify Button"` (`onProbe`) UI Control Is Gated by `isTestMode`
+- **Where:** `host-app/src/components/DeviceCard.tsx:186-201`
+- **Pitfall:** Although `probeBox` / `PROBE:<box_id>` is a real hardware strobe command on `serialReceiver` and `firmware-receiver`, `DeviceCard` renders `probeButton` inside `{isTestMode && onProbe && (...)}`, hiding physical probing unless Test Mode is toggled on.
+
+### GOT-010: Desktop Window Close Hides All Windows to System Tray & Tray Quit Calls `std::process::exit(0)`
+- **Where:** `host-app/src-tauri/src/lib.rs:61-64`, `host-app/src-tauri/src/lib.rs:199`, `host-app/src-tauri/src/lib.rs:224-229`
+- **Pitfall:** `on_window_event` intercepts `CloseRequested` on **every** desktop window (`main` and `projector`), calling `api.prevent_close()` and `window.hide()`, while tray `"quit"` calls `std::process::exit(0)` (`:199`) instead of `app.exit(0)`, skipping BLE/serial/Enigo cleanup.
+
+### GOT-011: Loose `t: (key: any) => string` Typing Hides Missing i18n Keys & Raw Russian Defaults ([`TD-013`](../technical-debt.md))
+- **Where:** `host-app/src/components/ProjectorView.tsx:152`, `host-app/src/components/DeviceCard/device-card-status.tsx:59`, `host-app/src/modes/guessPicture/index.ts:40-92`, `host-app/src/modes/guessPicture/index.ts:527`, `host-app/src/hooks/useI18n.ts:79`, `host-app/src/hooks/useI18n.ts:504`
+- **Pitfall:** Typing `t: (key: any) => string` across 36 prop interfaces masks `t("gamePausedTitle")` in `ProjectorView` (actual key: `gamePaused`) and `t("statusLocked")` in `DeviceCardStatus` (actual key: `locked`), rendering raw key names. `GuessPicture` also seeds hardcoded Russian category/item names (`"Знаменитости"`, `"Животные"`, `"Новая категория"`) regardless of active locale.
+
+### GOT-012: Xcode DerivedData `debug-iphoneos` vs `release-iphoneos` & Hardcoded Node Path in `project.yml`
+- **Where:** `.agents/skills/release-ipad/SKILL.md:114-117`, `host-app/src-tauri/gen/apple/project.yml:98`
+- **Pitfall:** `npx tauri ios run` outputs to `DerivedData/.../Build/Products/debug-iphoneos/`, whereas `npx tauri ios build` outputs to `release-iphoneos/` — always check bundle `mtime` before `devicectl` install. Also `project.yml:98` prepends `$HOME/.nvm/versions/node/v24.14.0/bin` in Xcode's `Build Rust Code` phase.
+
+### GOT-013: `GuessPicture` Never Calls `savePictureSets()` on Edits & Duplicate `useEffect` Overwrites `activeItems` ([`TD-004`](../technical-debt.md))
+- **Where:** `host-app/src/modes/guessPicture/index.ts:221-236`, `host-app/src/modes/guessPicture/index.ts:441-448`, `host-app/src/modes/guessPicture/index.ts:632-641`, `host-app/src/services/pictureStorage.ts:72`, `host-app/src/services/pictureStorage.ts:81`, `host-app/src/services/pictureStorage.ts:88`
+- **Pitfall:** `savePictureSets` (`pictureStorage.ts:88`) is never imported or called after initial seed/migration in `loadPictureSets`, so custom categories, uploaded photos, `zoomPoint` edits, and JSON imports vanish on reload. Moreover, a second `useEffect` at `guessPicture/index.ts:226-236` immediately overwrites `rebuildActiveItems()` (`:221-223`), wiping out `secondarySetId`, `randomizeOrder`, and `totalRounds`; stage auto-advance on all-team miss (`:441-445`) leaves `isLockedOut: true`; and `<a download>` + immediate `URL.revokeObjectURL` (`:632-641`, also `host-app/src/hooks/useTeamManager.ts:619-627`) fails in WKWebView.
+
+### GOT-014: Compounded `4.0x` Projector Double-Zoom, Operator Hooks in Projector & 10 Hz Base64 Sync ([`TD-005`](../technical-debt.md), [`TD-010`](../technical-debt.md), [`TD-013`](../technical-debt.md))
+- **Where:** `host-app/src/App.tsx:45-102`, `host-app/src/App.tsx:163-175`, `host-app/src/App.tsx:286-302`, `host-app/src/components/ProjectorView.tsx:185-187`, `host-app/src/index.css:140-150`, `host-app/src/modes/guessPicture/index.ts:286-288`, `host-app/src/modes/guessPicture/index.ts:676-695`
+- **Pitfall:** Uncommitted projector zoom code applies **both** root `fontSize = "${(projectorZoom || 2) * 100}%"` (`App.tsx:167`) and `.projector-canvas` `transform: scale(var(--projector-scale, 1))` (`ProjectorView.tsx:186`, `index.css:148`), compounding default `2.0x` zoom into `4.0x` (`TD-005`). In addition, `App()` mounts `useSerialConnection` (triggering BLE scans), `useButtonBox`, and `useAccessibilityPermission` before `if (isProjector)` (`App.tsx:286`, `TD-010`), and `GuessPicture` serializes full base64 `sets` over `useProjectorSync` every 100 ms (`guessPicture/index.ts:676-695`, `TD-013`).
+
+### GOT-015: React 19 Batched `setMoleScore` Breaks `WhackMole` Score Limit + Impure `setState` Updaters ([`TD-010`](../technical-debt.md))
+- **Where:** `host-app/src/modes/whackMole/index.ts:179-203`, `host-app/src/modes/firstWin/index.ts:70-120`, `host-app/src/modes/pressAll/index.ts:107-157`, `host-app/src/modes/hotPotato/index.ts:71-108`, `host-app/src/modes/fastestFinger/index.ts:192-216`, `host-app/src/modes/elimination/index.ts:227-315`
+- **Pitfall:** In `whackMole/index.ts:179-196`, `let reachedLimit = false` is mutated inside `setMoleScore((prev) => ...)` (`:180-186`) and read synchronously on `:196`. Because React 19 batches updates inside async Tauri `"button-event"` callbacks after `useButtonBox` enqueues `setBoxes`, `setMoleScore`'s updater is deferred until render — leaving `reachedLimit === false` on `:196` so `moleScoreLimit` never terminates the round. All 6 modes listed also fire `serialReceiver` commands and `soundEngine.playSfx` inside `setRoundStatus` updaters.
+
+### GOT-016: `Elimination` Plays `FalseStart` Siren on Valid Green `GO` & Silent on Real False Starts ([`TD-010`](../technical-debt.md))
+- **Where:** `host-app/src/modes/elimination/index.ts:186`, `host-app/src/modes/elimination/index.ts:233-255`
+- **Pitfall:** When the countdown finishes and transitions to `RoundStatus.Active` (green `GO` signal), `elimination/index.ts:186` plays `SoundEffectType.FalseStart`, whereas actual early presses during `RoundStatus.Waiting` (`:233-255`) record the `999999` ms penalty silently with no SFX.
+
+### GOT-017: `GuessMovie` Premature `isLockedOut` Reset, Stopwatch Interval Thrashing & Dark LEDs on Mode Switch ([`TD-010`](../technical-debt.md))
+- **Where:** `host-app/src/modes/guessMovie/index.ts:373-382`, `host-app/src/modes/guessMovie/index.ts:514-524`, `host-app/src/modes/guessPicture/index.ts:279-296`, `host-app/src/App.tsx:264-283`
+- **Pitfall:** `GuessMovie.handleIncorrect` (`guessMovie/index.ts:514-524`) resets `isLockedOut: false` on all other teams whenever advancing stages (`currentStage < 3`), unlocking teams that already missed on Stage 1. Both trivia modes also include `elapsedTimeMs` in their stopwatch `useEffect` dependencies (`guessMovie/index.ts:382`, `guessPicture/index.ts:296`), recreating `setInterval` every tick. Finally, `App.handleModeChange` (`App.tsx:264-283`) omits `serialReceiver.restoreStandby()`, leaving boxes dark `(0,0,0)` when leaving `WhackMole`, `ColorMatch`, or `Simon`.
+
+### GOT-018: `SoundEngine` `audioBufferCache` Key Mismatch, Disconnected `lfoGain` & `previewGain` Leak ([`TD-011`](../technical-debt.md))
+- **Where:** `host-app/src/services/soundEngine.ts:141`, `host-app/src/services/soundEngine.ts:148`, `host-app/src/services/soundEngine.ts:204-207`, `host-app/src/services/soundEngine.ts:228-234`, `host-app/src/services/soundEngine.ts:899-908`
+- **Pitfall:** `playCustomAudioBuffer` keys `this.audioBufferCache` by the full base64 `dataUri` string (`:228`, `:233`), whereas `setCustomFile` (`:141`) and `removeCustomFile` (`:148`) call `this.audioBufferCache.delete(type)` with `SoundEffectType` — so replaced PCM `AudioBuffer`s never evict. Also `synthCartoonFun` connects `lfo` directly to `osc.frequency` bypassing `lfoGain` (`:899-908`), `previewSfx` leaves `previewGain` connected to `ctx.destination` (`:204-207`), and `soundEngine.ts` (`1,018` lines) exceeds the 800-line ceiling (`TD-011`).
+
+### GOT-019: Arrow-Key & Space Token Mismatch Between `keybinding-input.tsx` and `macros.rs` ([`TD-003`](../technical-debt.md))
+- **Where:** `host-app/src/components/ui/input/keybinding-input.tsx:46-51` vs `host-app/src-tauri/src/macros.rs:65`, `host-app/src-tauri/src/macros.rs:120-132`
+- **Pitfall:** `KeybindingInput` records `e.key.toUpperCase()`, emitting `"ARROWUP"`, `"ARROWDOWN"`, `"ARROWLEFT"`, `"ARROWRIGHT"`, and `" "` (for Space), whereas `parse_special_key` in `macros.rs:120-132` only recognizes `"up"`/`"uparrow"`, `"down"`/`"downarrow"`, `"left"`/`"leftarrow"`, `"right"`/`"rightarrow"`, and `"space"`. Arrow-key bindings recorded in UI are silently ignored in Rust, and `trigger_macro` constructs a fresh `Enigo::new()` per press (`macros.rs:65`).
+
+### GOT-020: `applyStageRankingPoints` & `GrandPrixTiers` Scoring Are Unwired Across All Modes
+- **Where:** `host-app/src/hooks/useTeamManager.ts:66`, `host-app/src/hooks/useTeamManager.ts:182-236`, `host-app/src/components/RoundControlCenter/TeamTurnBanner.tsx:147`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx:28-35`
+- **Pitfall:** `useTeamManager` implements `calculateGrandPrixPoints` (`+100/+60/+30/+10` at `:182-187`) and `applyStageRankingPoints` (`:193-236`), which is the sole caller of `setStageLeaderboard` (`:219`). Because no game mode or UI control ever calls `applyStageRankingPoints`, `stageLeaderboard` remains `[]`, `TeamTurnBanner`'s `hasScoreRecorded` badge (`:147`) stays `false`, and `ScoringMode.GrandPrixTiers` never awards tier points.
+
+### GOT-021: Disabled Tauri CSP (`"csp": null`), Unvalidated JSON Imports, Legacy Doc Constants & Zero Automated Tests ([`TD-012`](../technical-debt.md), [`TD-014`](../technical-debt.md), [`TD-015`](../technical-debt.md))
+- **Where:** `host-app/src-tauri/tauri.conf.json:21`, `host-app/src/modes/guessPicture/index.ts:646-654`, `host-app/src/modes/guessMovie/index.ts:310-330`, `host-app/package.json:6-12`
+- **Pitfall:** `tauri.conf.json:21` sets `"csp": null` while JSON pack importers accept unvalidated `imageUrl` schemes (`TD-012`); `host-app/package.json:6-12` has no Vitest or Playwright test runner configured yet (`TD-015`); and `docs/en/01_architecture.md`..`docs/en/06_troubleshooting.md` (+ `docs/ru/` pairs) still contain pre-`0.1.7` discrepancies (`25/18/15` GP points, `150/100/50` trivia points, `Tiles` reveal mode, auto-timed Simon, 5-byte `ConfigPacket`) tracked under `TD-014`.
+
+_Last curated: 2026-11-11 (post-bootstrap consolidation & full-codebase audit)_

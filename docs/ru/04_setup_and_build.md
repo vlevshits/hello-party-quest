@@ -1,7 +1,7 @@
 # Руководство по сборке, установке и прошивке (Setup & Build Guide)
 
 > **Проект**: Hello Party Quest (Quest Hub)  
-> **Версия экосистемы**: v0.1.5  
+> **Версия экосистемы**: v0.1.7  
 > **Целевые платформы**: iPadOS (iOS 17+), macOS, ESP32-WROOM-32 (Хаб), ESP32-C3 SuperMini (Пульты)
 
 ---
@@ -139,7 +139,7 @@ npx tauri ios dev "iPad Pro 13-inch (M5)"
    
    # Установка и запуск на устройстве через Apple devicectl
    xcrun devicectl device install app --device <UDID_УСТРОЙСТВА> <ПУТЬ_К_APP_BUNDLE>
-   xcrun devicectl device process launch --device <UDID_УСТРОЙСТВА> pro.levshitsvv.hello-party-quest
+   xcrun devicectl device process launch --device <UDID_УСТРОЙСТВА> com.levshitsvv.quest-hub
    ```
 
 ---

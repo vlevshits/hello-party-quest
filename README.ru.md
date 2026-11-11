@@ -2,7 +2,7 @@
 
 [![Сайт](https://img.shields.io/badge/Website-hello--party--quest.levshitsvv.pro-gold?style=flat&logo=safari)](https://hello-party-quest.levshitsvv.pro/)
 [![Архитектура](https://img.shields.io/badge/Docs-Architecture-blue?style=flat)](https://hello-party-quest.levshitsvv.pro/architecture.html)
-[![Language](https://img.shields.io/badge/Язык-Русский%20%7C%20English-green?style=flat)](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/README.md)
+[![Language](https://img.shields.io/badge/Язык-Русский%20%7C%20English-green?style=flat)](README.md)
 [![Политика конфиденциальности](https://img.shields.io/badge/Privacy-Policy-green?style=flat)](https://hello-party-quest.levshitsvv.pro/privacy.html)
 [![Поддержка](https://img.shields.io/badge/Support-Help%20Center-cyan?style=flat)](https://hello-party-quest.levshitsvv.pro/support.html)
 
@@ -11,7 +11,7 @@
 Система использует автономный **ESP32 Хаб-приемник**, подключаемый по BLE / USB Serial, связывающийся по радиопротоколу **ESP-NOW** напрямую с беспроводными **ESP32-C3 пультами игроков**.
 
 🌐 **Официальный сайт и портал**: [https://hello-party-quest.levshitsvv.pro/](https://hello-party-quest.levshitsvv.pro/)  
-🇬🇧 **English Documentation**: [`README.md`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/README.md)
+🇬🇧 **English Documentation**: [`README.md`](README.md)
 
 ---
 
@@ -21,12 +21,13 @@
 
 | Раздел | Документация на русском | English Documentation | Ключевые темы |
 | :---: | :--- | :--- | :--- |
-| **01** | [**Архитектура системы**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/01_architecture.md) | [**System Architecture**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/01_architecture.md) | Трехуровневая топология, бэкенд на Rust, IPC Tauri, полифония Web Audio. |
-| **02** | [**Игровые механики**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/02_gameplay_mechanics.md) | [**Gameplay Mechanics**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/02_gameplay_mechanics.md) | 11 игровых режимов, конечный автомат (FSM), система очков Grand Prix. |
-| **03** | [**Протокол связи**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/03_serial_protocol.md) | [**Serial & Radio Protocol**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/03_serial_protocol.md) | Бинарные структуры ESP-NOW, Nordic UART Service (NUS), опкоды команд. |
-| **04** | [**Сборка и прошивка**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/04_setup_and_build.md) | [**Setup & Compilation**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/04_setup_and_build.md) | Прошивка в PlatformIO, сборка Tauri v2, установка на iPad через `devicectl`. |
-| **05** | [**Конфигурация и профили**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/05_configuration.md) | [**Configuration & Tuning**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/05_configuration.md) | Баланс игр, пресеты командных ростеров, звуковые паки, тайминги. |
-| **06** | [**Диагностика неполадок**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/06_troubleshooting.md) | [**Troubleshooting**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/06_troubleshooting.md) | Поиск BLE, права Accessibility в macOS, фиксация каналов ESP-NOW. |
+| **01** | [**Архитектура системы**](docs/ru/01_architecture.md) | [**System Architecture**](docs/en/01_architecture.md) | Трехуровневая топология, бэкенд на Rust, IPC Tauri, полифония Web Audio. |
+| **02** | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | 11 игровых режимов, конечный автомат (FSM), система очков Grand Prix. |
+| **03** | [**Протокол связи**](docs/ru/03_serial_protocol.md) | [**Serial & Radio Protocol**](docs/en/03_serial_protocol.md) | Бинарные структуры ESP-NOW, Nordic UART Service (NUS), опкоды команд. |
+| **04** | [**Сборка и прошивка**](docs/ru/04_setup_and_build.md) | [**Setup & Compilation**](docs/en/04_setup_and_build.md) | Прошивка в PlatformIO, сборка Tauri v2, установка на iPad через `devicectl`. |
+| **05** | [**Конфигурация и профили**](docs/ru/05_configuration.md) | [**Configuration & Tuning**](docs/en/05_configuration.md) | Баланс игр, пресеты командных ростеров, звуковые паки, тайминги. |
+| **06** | [**Диагностика неполадок**](docs/ru/06_troubleshooting.md) | [**Troubleshooting**](docs/en/06_troubleshooting.md) | Поиск BLE, права Accessibility в macOS, фиксация каналов ESP-NOW. |
+| **Фичи** | [**Спецификации функций**](docs/ru/features/README.md) | [**Feature Specifications**](docs/en/features/README.md) | Пофункциональные спецификации (`00`–`11` платформа, `20`–`30` игровые режимы). |
 
 ---
 
@@ -44,7 +45,7 @@
 | **7** | **Поймай крота** | `SHARED_TEAM_ROTATION` | Аркадная игра: нажатие случайно загорающихся кнопок по комнате. |
 | **8** | **На выбывание** | `DEDICATED_PER_TEAM` | Королевская битва: самый медленный участник выбывает каждый раунд. |
 | **9** | **Угадай фильм** | `DEDICATED_PER_TEAM` | 3-стадийная викторина по эмодзи с подсказками и блокировками команд. |
-| **10** | **Угадай картинку** | `DEDICATED_PER_TEAM` | Визуальная викторина с постепенным проявлением (Зум, Размытие, Тайлы). |
+| **10** | **Угадай картинку** | `DEDICATED_PER_TEAM` | Визуальная викторина с постепенным проявлением (Зум, Размытие, Случайный). |
 
 ---
 

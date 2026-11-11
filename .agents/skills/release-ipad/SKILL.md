@@ -33,6 +33,14 @@ You can run the end-to-end release pipeline with the helper script:
 
 If running manually or inspecting each stage, follow these sequential steps:
 
+### Step 2.0: Pre-Flight Checks
+```bash
+cd host-app && npm run build && cd ..          # tsc + vite must be clean
+cd host-app/src-tauri && cargo check && cd ../..
+./scripts/check-memory-bank.sh                 # memory bank links must resolve
+```
+After the release, record the new version in `docs/memory-bank/active-context.md` (via `memory-bank-curator`, or as a trivial one-line edit).
+
 ### Step 2.1: Synchronize Version Bumps
 Version numbers must stay strictly synchronized across all 6 configuration files:
 1. `host-app/package.json` (`"version": "X.Y.Z"`)
@@ -83,13 +91,13 @@ Upon completion of `npx tauri ios build`, the following artifacts are generated:
 ## 4. Physical iPad Deployment (iPad Mini)
 
 * **Target Physical Device UDID**: `3B22CF7A-6C0D-57FB-A276-E7E4995C6A87` (Valentin’s iPad Mini)
-* **DerivedData Path**: `/Users/levshitsvv/Library/Developer/Xcode/DerivedData/quest-hub-fptylcwrfaomobcmelrnrsmetjku/Build/Products/release-iphoneos/Hello Party Quest.app`
+* **DerivedData Path**: `~/Library/Developer/Xcode/DerivedData/quest-hub-fptylcwrfaomobcmelrnrsmetjku/Build/Products/release-iphoneos/Hello Party Quest.app`
 
 ### Install Release Build:
 ```bash
 xcrun devicectl device install app \
   --device "3B22CF7A-6C0D-57FB-A276-E7E4995C6A87" \
-  "/Users/levshitsvv/Library/Developer/Xcode/DerivedData/quest-hub-fptylcwrfaomobcmelrnrsmetjku/Build/Products/release-iphoneos/Hello Party Quest.app"
+  "$HOME/Library/Developer/Xcode/DerivedData/quest-hub-fptylcwrfaomobcmelrnrsmetjku/Build/Products/release-iphoneos/Hello Party Quest.app"
 ```
 
 ### Launch Process on Device:
@@ -110,4 +118,4 @@ xcrun devicectl device process launch \
 2. **Never Ignore Type Errors**:
    - Do not invoke `npx tauri ios build` if `npm run build` (`tsc && vite build`) reports compilation or unused variable errors.
 3. **CoreBluetooth & WebView Rule**:
-   - Ensure native Swift and webview listeners stay synchronized per [.agents/rules/ios-deployment.md](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/.agents/rules/ios-deployment.md).
+   - Ensure native Swift and webview listeners stay synchronized per [`../../rules/ios-deployment.md`](../../rules/ios-deployment.md).

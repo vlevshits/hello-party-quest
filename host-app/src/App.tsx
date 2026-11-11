@@ -165,10 +165,12 @@ function App() {
       document.documentElement.classList.add("projector-view");
       document.documentElement.setAttribute("data-view", "projector");
       document.documentElement.style.fontSize = `${(projectorZoom || 2) * 100}%`;
+      document.documentElement.style.setProperty("--projector-scale", `${projectorZoom || 1}`);
     } else {
       document.documentElement.classList.remove("projector-view");
       document.documentElement.removeAttribute("data-view");
       document.documentElement.style.fontSize = "";
+      document.documentElement.style.removeProperty("--projector-scale");
     }
   }, [isProjector, projectorZoom]);
 
@@ -289,6 +291,7 @@ function App() {
         language={language}
         t={t}
         isConnected={connection.isConnected}
+        projectorZoom={projectorZoom}
         projectorTitle={projectorTitle}
         projectorBgImage={projectorBgImage}
         projectorShowHeader={projectorShowHeader}

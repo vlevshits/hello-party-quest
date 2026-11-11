@@ -228,8 +228,6 @@ export function SidebarPortSection({
         <Button
           variant="secondary"
           onClick={handleOpenProjector}
-          disabled={isIos && !hasExternalDisplay}
-          title={isIos && !hasExternalDisplay ? t("connectExternalDisplayTooltip") : undefined}
           className="w-full whitespace-nowrap gap-2 bg-card/60 border border-border/80 hover:text-sky-300 rounded-xl"
         >
           <Tv className="w-3.5 h-3.5 text-sky-400" />

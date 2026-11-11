@@ -1,7 +1,7 @@
 # Serial & Wireless Communication Protocol Specification
 
 > **Project**: Hello Party Quest (Quest Hub)  
-> **Version**: v0.1.5  
+> **Version**: v0.1.7  
 > **Transports**: USB Serial (115200 Baud), BLE (Nordic UART Service), ESP-NOW (2.4 GHz Radio)
 
 ---
@@ -68,7 +68,7 @@ Total Size: **6 Bytes** (`__attribute__((packed))`).
 
 ```c
 typedef struct __attribute__((packed)) {
-    uint8_t command;     // Command opcode: 1=SET_COLOR, 2=LOCK, 3=UNLOCK, 4=CONFIRM_SUCCESS
+    uint8_t command;     // Command opcode: 1=SET_COLOR, 2=LOCK, 3=UNLOCK, 4=CONFIRM_SUCCESS (5=SET_CONFIG on Box)
     uint8_t r;           // Red color channel (0–255)
     uint8_t g;           // Green color channel (0–255)
     uint8_t b;           // Blue color channel (0–255)
@@ -79,19 +79,19 @@ typedef struct __attribute__((packed)) {
 
 #### Field Breakdown:
 * **`command` (Byte 0)**:
-  * `1` (`SET_COLOR`): Update local LED RGB target values and animation mode in remote RTC memory.
-  * `2` (`LOCK`): Set `isLocked = true`; switch LED animation to solid red.
-  * `3` (`UNLOCK`): Set `isLocked = false`; restore active animation using RGB channels.
-  * `4` (`CONFIRM_SUCCESS`): Acknowledge winning press; trigger green high-intensity pulse.
+  * `1` (`SET_COLOR`) / `5` (`SET_CONFIG`): Supported on `firmware-button-box` to update RGB target values and `anim_mode`. *(Note: `firmware-receiver`'s `sendConfigToBox()` always transmits `2` when locked or `3` when unlocked.)*
+  * `2` (`LOCK`): Set `isLocked = true`; switch LED state to solid red (`STATE_LOCKED`).
+  * `3` (`UNLOCK`): Set `isLocked = false`; apply `r, g, b` and `anim_mode` (flashing green `STATE_SUCCEEDED` if acknowledging a press).
+  * `4` (`CONFIRM_SUCCESS`): Acknowledge winning press; clear lock and trigger 1s green pulse (`STATE_SUCCEEDED`).
 * **`r`, `g`, `b` (Bytes 1–3)**: 8-bit RGB color components.
 * **`assigned_id` (Byte 4)**: The authoritative box ID assigned by the Hub's NVS registry.
 * **`anim_mode` (Byte 5)**:
-  * `0` (`BREATHING`): Smooth sine brightness wave between fresh color and dark tone.
+  * `0` (`BREATHING`): Smooth sine brightness wave (`beatsin8(16, 18, 100)`).
   * `1` (`STILL`): Constant solid illumination at fixed brightness.
-  * `2` (`CIRCLE`): 4-LED sequential rotating chaser around the 32-LED circular ring.
+  * `2` (`CIRCLE`): 6-LED sequential orbital comet around the 32-LED circular ring.
   * `3` (`RAINBOW`): Continuous chromatic HSV rainbow wave rotation.
-  * `4` (`SPARKLE`): Glistening shimmer with random LEDs flaring to white over base color.
-  * `5` (`PULSE`): Fast rhythmic heartbeat strobe pulse.
+  * `4` (`SPARKLE`): Dimmed base hue with random LEDs flaring to pure white.
+  * `5` (`PULSE`): Double lub-dub heartbeat pulse (`1000 ms` period).
 
 ---
 
@@ -101,30 +101,30 @@ All commands and events exchanged between the Host application and the Receiver 
 
 ### 3.1. Outgoing Commands (Host $\to$ Receiver Hub)
 
-| Command / Opcode | Direction | Description | Payload Format | Expected Hub Response |
+| Command / Opcode | Direction | Description | Payload Format | Actual Hub Response |
 | :--- | :---: | :--- | :--- | :--- |
-| `SET_COLOR` | Host $\to$ Hub | Sets RGB backlight color (and optional animation) for a specific box | `SET_COLOR:<box_id>:<r>,<g>,<b>[:<anim>]\n` | `BOX_ID:<id>:COLOR:<r>,<g>,<b>\n` |
-| `CONFIG_BOX` | Host $\to$ Hub | Atomic configuration of RGB color and animation mode for a box | `CONFIG_BOX:<box_id>:<r>,<g>,<b>:<anim>\n` | `BOX_ID:<id>:COLOR:<r>,<g>,<b>\n` |
-| `CONFIG_ALL` | Host $\to$ Hub | Atomic broadcast configuration of RGB color and animation to all boxes | `CONFIG_ALL:<r>,<g>,<b>:<anim>\n` | `BOX_ID:<id>:COLOR:...` for all boxes |
-| `SET_ANIM` | Host $\to$ Hub | Updates LED animation mode for a specific box | `SET_ANIM:<box_id>:<anim>\n` | `SYSTEM_MSG:Box <id> anim set to <anim>\n` |
-| `SET_ANIM_ALL` | Host $\to$ Hub | Updates LED animation mode across all paired boxes | `SET_ANIM_ALL:<anim>\n` | `SYSTEM_MSG:All boxes anim set to <anim>\n` |
+| `SET_COLOR` | Host $\to$ Hub | Sets RGB backlight color (and optional animation) for a box | `SET_COLOR:<box_id>:<r>,<g>,<b>[:<anim>]\n` | `BOX_ID:<id>:COLOR:<r>,<g>,<b>\n` + `BOX_ID:<id>:ANIM:<name>\n` |
+| `CONFIG_BOX` | Host $\to$ Hub | Atomic configuration of RGB, animation, and optional lock state | `CONFIG_BOX:<box_id>:<r>,<g>,<b>:<anim>[:<lock>]\n` | `BOX_ID:<id>:COLOR:...`, `ANIM:<name>`, `STATUS:<LOCKED\|IDLE>` |
+| `CONFIG_ALL` | Host $\to$ Hub | Broadcasts RGB, animation, and optional lock state to active boxes | `CONFIG_ALL:<r>,<g>,<b>:<anim>[:<lock>]\n` | `BOX_ID:<id>:COLOR:...`, `ANIM:<name>`, `STATUS:...` per box |
+| `SET_ANIM` | Host $\to$ Hub | Updates LED animation mode for a specific box | `SET_ANIM:<box_id>:<anim>\n` | `BOX_ID:<id>:ANIM:<name>\n` |
+| `SET_ANIM_ALL` | Host $\to$ Hub | Updates LED animation mode across all active boxes | `SET_ANIM_ALL:<anim>\n` | `BOX_ID:<id>:ANIM:<name>\n` for each active box |
 | `LOCK` | Host $\to$ Hub | Locks physical button input on a specific box ID | `LOCK:<box_id>\n` | `BOX_ID:<id>:STATUS:LOCKED\n` |
 | `LOCK_ALL` | Host $\to$ Hub | Locks all active paired button boxes | `LOCK_ALL\n` | `BOX_ID:<id>:STATUS:LOCKED\n` for each box |
 | `LOCK_OTHERS` | Host $\to$ Hub | Locks all active boxes except the specified ID | `LOCK_OTHERS:<except_id>\n` | `BOX_ID:<id>:STATUS:LOCKED\n` for others |
 | `UNLOCK` | Host $\to$ Hub | Unlocks physical button input on a specific box ID | `UNLOCK:<box_id>\n` | `BOX_ID:<id>:STATUS:IDLE\n` |
 | `UNLOCK_ALL` | Host $\to$ Hub | Unlocks all active paired button boxes | `UNLOCK_ALL\n` | `BOX_ID:<id>:STATUS:IDLE\n` for each box |
-| `PAUSE_ALL` | Host $\to$ Hub | Master pause: locks all boxes and dims LEDs (RGB: 30,30,30, STILL) | `PAUSE_ALL\n` | `SYSTEM_MSG:PAUSE_ALL executed\n` |
-| `RESUME_ALL` | Host $\to$ Hub | Master resume: unlocks all boxes and restores configured palette & anim | `RESUME_ALL\n` | `SYSTEM_MSG:RESUME_ALL executed\n` |
-| `STAGE_READY` | Host $\to$ Hub | Pre-round staging: locks all boxes with dim orange standby LEDs | `STAGE_READY\n` | `SYSTEM_MSG:STAGE_READY executed\n` |
-| `STAGE_GO` | Host $\to$ Hub | Round start: unlocks all boxes with vibrant green prompt LEDs | `STAGE_GO\n` | `SYSTEM_MSG:STAGE_GO executed\n` |
-| `RESTORE_STANDBY` | Host $\to$ Hub | Post-round reset: restores all boxes to saved palette colors and unlocked state | `RESTORE_STANDBY\n` | `SYSTEM_MSG:RESTORE_STANDBY executed\n` |
-| `HIGHLIGHT_WINNER` | Host $\to$ Hub | Spotlights winning box with bright pulse, locking and dimming all other boxes | `HIGHLIGHT_WINNER:<box_id>\n` | `SYSTEM_MSG:HIGHLIGHT_WINNER for box <id>\n` |
-| `SOLO_ACTIVE` | Host $\to$ Hub | Spotlights a single active target (e.g., WhackMole) while dimming others | `SOLO_ACTIVE:<box_id>:<r>,<g>,<b>:<anim>\n` | `SYSTEM_MSG:SOLO_ACTIVE for box <id>\n` |
-| `PROBE` | Host $\to$ Hub | Identifies physical button: turns off all other boxes and strobes target in bright white | `PROBE:<box_id>\n` | `SYSTEM_MSG:PROBE started for box <id>\n` |
-| `UNPROBE` | Host $\to$ Hub | Cancels probe mode and restores normal colors/states to all boxes | `UNPROBE\n` | `SYSTEM_MSG:PROBE ended\n` |
-| `UNREGISTER` | Host $\to$ Hub | Erases specific box MAC from Hub NVS registry | `UNREGISTER:<box_id>\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` |
-| `LIST_DEVICES` | Host $\to$ Hub | Requests status, color & animation dump of all paired boxes | `LIST_DEVICES\n` | Multiple `BOX_ID:...` and `ANIM:...` lines |
-| `RESET_ALL` | Host $\to$ Hub | Clears entire NVS registry and drops all boxes | `RESET_ALL\n` | `SYSTEM_MSG:All devices reset...` |
+| `PAUSE_ALL` | Host $\to$ Hub | Master pause: backs up state, locks all boxes in standby amber `(60,45,10)` `STILL` | `PAUSE_ALL\n` | `BOX_ID:<id>:STATUS:LOCKED\n` + `SYSTEM_MSG:PAUSE_ALL_ACTIVE\n` |
+| `RESUME_ALL` | Host $\to$ Hub | Master resume: restores backed-up states (or unlocks active boxes) | `RESUME_ALL\n` | `SYSTEM_MSG:RESUME_ALL_COMPLETE\n` |
+| `STAGE_READY` | Host $\to$ Hub | Pre-round staging: **unlocks** all boxes in red `(255,0,0)` `PULSE` for false-start detection | `STAGE_READY[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:STATUS:IDLE`, `COLOR`, `ANIM:PULSE` + `SYSTEM_MSG:STAGE_READY_ACTIVE\n` |
+| `STAGE_GO` | Host $\to$ Hub | Round start: unlocks all boxes in vibrant green `(0,255,0)` `CIRCLE` | `STAGE_GO[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:STATUS:IDLE`, `COLOR`, `ANIM:CIRCLE` + `SYSTEM_MSG:STAGE_GO_ACTIVE\n` |
+| `RESTORE_STANDBY` | Host $\to$ Hub | Post-round reset: restores NVS palette colors & animation unlocked | `RESTORE_STANDBY\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:STANDBY_RESTORED\n` |
+| `HIGHLIGHT_WINNER` | Host $\to$ Hub | Unlocks winner in `(0,255,0)` `PULSE`, locks others in dim red `(50,0,0)` `STILL` | `HIGHLIGHT_WINNER:<box_id>[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:WINNER_HIGHLIGHTED:<id>\n` |
+| `SOLO_ACTIVE` | Host $\to$ Hub | Unlocks one target box with RGB/anim while locking/blacking out `(0,0,0)` others | `SOLO_ACTIVE:<box_id>:<r>,<g>,<b>:<anim>\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:SOLO_ACTIVE:<id>\n` |
+| `PROBE` | Host $\to$ Hub | Identifies physical button: unlocks target in white `(255,255,255)` `CIRCLE`, locks/dims others | `PROBE:<box_id>\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:PROBE_ACTIVE:<id>\n` |
+| `UNPROBE` | Host $\to$ Hub | Cancels probe mode and restores backed-up states to all boxes | `UNPROBE\n` | `SYSTEM_MSG:PROBE_RESTORED\n` |
+| `UNREGISTER` | Host $\to$ Hub | Marks box inactive and removes its NVS keys (`act_`, `mac_`, `anim_`) | `UNREGISTER:<box_id>\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` + `SYSTEM_MSG:Unregistered Box ID <id>\n` |
+| `LIST_DEVICES` | Host $\to$ Hub | Requests status, color & animation dump of all active boxes | `LIST_DEVICES\n` | `BOX_ID:<id>:STATUS/COLOR/ANIM` lines (or `No active devices...`) |
+| `RESET_ALL` / `CLEAR_DEVICES` | Host $\to$ Hub | Unregisters all active boxes and clears entire `receiver-hub` NVS namespace | `RESET_ALL\n` or `CLEAR_DEVICES\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` + `SYSTEM_MSG:All devices reset...` |
 
 ---
 
@@ -133,8 +133,10 @@ All commands and events exchanged between the Host application and the Receiver 
 | Event Opcode | Direction | Description | Example Payload Line | Host Action / Reactive Effect |
 | :--- | :---: | :--- | :--- | :--- |
 | `BOX_ID...STATUS` | Hub $\to$ Host | Button state transition event | `BOX_ID:1:STATUS:PRESSED\n` | Dispatches `button-event`, evaluates game FSM, triggers audio |
-| `BOX_ID...COLOR` | Hub $\to$ Host | Confirms box color setting | `BOX_ID:1:COLOR:0,128,255\n` | Updates frontend UI color indicator |
-| `SYSTEM_MSG` | Hub $\to$ Host | Diagnostic, logging, or heartbeat info | `SYSTEM_MSG:WiFi MAC set...\n` | Emits to host debug console; updates ping timestamp |
+| `BOX_ID...COLOR` | Hub $\to$ Host | Confirms box RGB color setting | `BOX_ID:1:COLOR:0,128,255\n` | Updates frontend UI color indicator |
+| `BOX_ID...ANIM` | Hub $\to$ Host | Confirms box LED animation mode | `BOX_ID:1:ANIM:BREATHING\n` | Updates per-box animation state in `useButtonBox` |
+| `BOX_ID...CONNECTED` | Hub $\to$ Host | Signals newly booted or reconnected (>8s) box | `BOX_ID:1:CONNECTED\n` | Triggers auto-sync (`CONFIG_BOX`) with active session palette |
+| `SYSTEM_MSG` | Hub $\to$ Host | Diagnostic, stage ACK, or heartbeat info | `SYSTEM_MSG:STAGE_READY_ACTIVE\n` | Emits to host console; updates ping timestamp |
 
 #### Possible Status Enum Values:
 * `IDLE`: Device is online, unlocked, and waiting for user interaction.
@@ -156,10 +158,11 @@ All commands and events exchanged between the Host application and the Receiver 
 ESP-NOW TX (2 Bytes): 00 00  (box_id: 0, status: 0 [ANNOUNCE])
   └─> Receiver Hub matches MAC [34:85:18:90:AB:CD] -> Assigns Box ID 1
 Receiver Hub Serial TX:
-  SYSTEM_MSG:[NEW DEVICE] Box ID:1 | MAC:34:85:18:90:AB:CD | Lock:NO\n
   BOX_ID:1:STATUS:IDLE\n
   BOX_ID:1:COLOR:0,128,255\n
-ESP-NOW RX (5 Bytes): 03 00 80 FF 01  (cmd: 3 [UNLOCK], r: 0, g: 128, b: 255, assigned_id: 1)
+  BOX_ID:1:ANIM:BREATHING\n
+  SYSTEM_MSG:[NEW DEVICE] Box ID:1 | MAC:34:85:18:90:AB:CD | Lock:NO\n
+ESP-NOW RX (6 Bytes): 03 00 80 FF 01 00  (cmd: 3 [UNLOCK], r:0, g:128, b:255, id:1, anim:0)
 ```
 
 ### 4.2. Button Press in Buzzer Duel Mode
@@ -175,8 +178,8 @@ Host App Serial TX:
 Receiver Hub Serial TX:
   BOX_ID:2:STATUS:LOCKED\n
   BOX_ID:3:STATUS:LOCKED\n
-ESP-NOW RX on Box #2 (5 Bytes): 02 00 80 FF 02  (cmd: 2 [LOCK], r:0, g:128, b:255, id: 2)
-ESP-NOW RX on Box #3 (5 Bytes): 02 00 80 FF 03  (cmd: 2 [LOCK], r:0, g:128, b:255, id: 3)
+ESP-NOW RX on Box #2 (6 Bytes): 02 00 80 FF 02 00  (cmd: 2 [LOCK], r:0, g:128, b:255, id:2, anim:0)
+ESP-NOW RX on Box #3 (6 Bytes): 02 00 80 FF 03 00  (cmd: 2 [LOCK], r:0, g:128, b:255, id:3, anim:0)
 ```
 
 ### 4.3. Color Match Target Assignment
@@ -187,9 +190,11 @@ Host App Serial TX:
   SET_COLOR:2:59,130,246\n   (Set Box 2 to Blue #3b82f6)
 Receiver Hub Serial TX:
   BOX_ID:1:COLOR:239,68,68\n
+  BOX_ID:1:ANIM:BREATHING\n
   BOX_ID:2:COLOR:59,130,246\n
-ESP-NOW RX on Box #1 (5 Bytes): 01 EF 44 44 01  (cmd: 1 [SET_COLOR], r:239, g:68, b:68, id: 1)
-ESP-NOW RX on Box #2 (5 Bytes): 01 3B 82 F6 02  (cmd: 1 [SET_COLOR], r:59, g:130, b:246, id: 2)
+  BOX_ID:2:ANIM:BREATHING\n
+ESP-NOW RX on Box #1 (6 Bytes): 03 EF 44 44 01 00  (cmd: 3 [UNLOCK], r:239, g:68, b:68, id:1, anim:0)
+ESP-NOW RX on Box #2 (6 Bytes): 03 3B 82 F6 02 00  (cmd: 3 [UNLOCK], r:59, g:130, b:246, id:2, anim:0)
 ```
 
 ---
@@ -203,7 +208,7 @@ ESP-NOW RX on Box #2 (5 Bytes): 01 3B 82 F6 02  (cmd: 1 [SET_COLOR], r:59, g:130
    * The host parser in `handle_serial_line` strictly validates line structure with colon token counting (`split(':').len() == 4`).
    * Malformed or partial strings caused by hot-plugging are safely ignored without crashing the parser.
 3. **ESP-NOW Send Ack Failures**:
-   * In `firmware-button-box`, `onDataSent` tracks acknowledgment statuses. 3 consecutive failed transmissions trigger `connectionEstablished = false`, switching FastLED to a warning pulse.
+   * In `firmware-button-box`, `onDataSent` monitors delivery acknowledgments: if a button press packet fails MAC ACK (or receives no Hub response within `1500 ms`), `STATE_PRESSED` transitions to `STATE_FAILED` (1000 ms red flash). Three missed keepalive ACKs set `connectionEstablished = false` internally without changing the idle LED animation.
 4. **Session Connect Auto-Synchronization**:
    * When a button box boots up or reconnects after being offline (> 8s), the Receiver Hub broadcasts `BOX_ID:<id>:STATUS:IDLE` and `BOX_ID:<id>:CONNECTED`.
    * The host app automatically resets/configures newly connected buttons (`CONFIG_BOX`) to the current session's active palette color and animation mode, eliminating stale NVS or previous session states.

@@ -20,6 +20,7 @@ interface ProjectorViewProps {
   language: "en" | "ru";
   t: (key: any) => string;
   isConnected: boolean;
+  projectorZoom?: number;
   projectorTitle?: string;
   projectorBgImage?: string | null;
   projectorShowHeader?: boolean;
@@ -76,6 +77,7 @@ export function ProjectorView(props: ProjectorViewProps) {
     language,
     t,
     isConnected,
+    projectorZoom = 1,
     projectorTitle = "QUEST SPECTATOR",
     projectorBgImage = null,
     projectorShowHeader = true,
@@ -179,7 +181,10 @@ export function ProjectorView(props: ProjectorViewProps) {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col justify-center items-center relative z-10 py-6">
+      <main
+        className="projector-canvas flex-1 flex flex-col justify-center items-center relative z-10 py-6 w-full"
+        style={{ ["--projector-scale" as any]: projectorZoom || 1 }}
+      >
         {mode === OperatingMode.GuessMovie ? (
           <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} language={language} t={t} />
         ) : mode === OperatingMode.GuessPicture ? (

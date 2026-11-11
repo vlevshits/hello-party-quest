@@ -1,7 +1,7 @@
 # Gameplay Mechanics & Game Modes Specification
 
 > **Project**: Hello Party Quest (Quest Hub)  
-> **Version**: v0.1.5  
+> **Version**: v0.1.7  
 > **Platforms**: iPadOS (iOS 17+), macOS, ESP32-WROOM-32 (Hub), ESP32-C3 SuperMini (Button Boxes)
 
 ---
@@ -81,7 +81,7 @@ stateDiagram-v2
 | **7** | `OperatingMode.WhackMole` | **Whack-a-Mole** | `SHARED_TEAM_ROTATION` / `SOLO` | ✔️ | Tap the randomly illuminated box before timeout | 10 Hits / 60s |
 | **8** | `OperatingMode.Elimination` | **Elimination** | `DEDICATED_PER_TEAM` / `SOLO` | ✔️ | Battle Royale: slowest player eliminated each round | Last Surviving Player |
 | **9** | `OperatingMode.GuessMovie` | **Guess the Movie** | `DEDICATED_PER_TEAM` | ✔️ | 3-stage emoji quiz with progressive clues & lockouts | 10 Rounds (1–50) |
-| **10** | `OperatingMode.GuessPicture` | **Guess the Picture** | `DEDICATED_PER_TEAM` | ✔️ | Progressive visual reveal (Zoom, Blur, Tiles) | 10 Rounds (1–50) |
+| **10** | `OperatingMode.GuessPicture` | **Guess the Picture** | `DEDICATED_PER_TEAM` | ✔️ | Progressive visual reveal (Zoom, Blur, Random) | 10 Rounds (1–50) |
 
 ---
 
@@ -162,13 +162,13 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 * **Mechanics**:
   1. **Playback Phase (`SimonPhase.Playback`)**:
      - The engine generates a random sequence of button IDs (e.g., `1 -> 3 -> 2`).
-     - All physical inputs are hardware-locked.
-     - Buttons illuminate sequentially with corresponding synthesized musical pitch frequencies (`playSimonTone`).
+     - All physical inputs are hardware-locked (`LOCK_ALL`).
+     - Playback is **operator-stepped**: step 1 illuminates its target button with a synthesized musical pitch (`playSimonTone`), and the host clicks **Next Step** (`simonAdvance`) to step through the sequence before clicking **Start Player Turn** (`startPlayerPhase`).
   2. **Player Phase (`SimonPhase.Player`)**:
-     - Hardware unlocks. The player must press buttons in exact sequence from memory.
+     - Hardware unlocks (`UNLOCK_ALL`). The player must press buttons in exact sequence from memory.
      - Correct button: musical tone plays, advances step index.
      - Full sequence completed: +1 round progression, sequence length increases by +1 (`simonGrowSteps`).
-     - Wrong button: red flash on error box, `SoundEffectType.Incorrect`, round terminates (`RoundResult.Failed`).
+     - Wrong button: 600ms red flash on error box, `SoundEffectType.Incorrect`, round terminates (`RoundResult.Failed`).
 
 ---
 
@@ -188,35 +188,35 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 * **Objective**: Strict reaction trial with false-start detection and multi-round championship standings.
 * **Mechanics**:
   1. **Waiting Phase (`FastestFingerPhase.Waiting`)**:
-     - Boxes illuminate **RED** ("Get Ready...").
-     - Any press during this phase triggers immediate round disqualification (`ffDisqualified`) and hardware lock.
+     - Boxes illuminate **RED** (`RGB(255, 0, 0)`) while remaining **unlocked** (`UNLOCK:<id>`, matching `STAGE_READY` unlocked red `PULSE` semantics) so premature presses are transmitted to the host.
+     - Any press during this phase triggers immediate single-round disqualification (`ffDisqualified`), `SoundEffectType.FalseStart`, and hardware lock (`LOCK:<id>`).
   2. **GO Phase (`FastestFingerPhase.Active`)**:
-     - After a random jitter of **1.5 to 5.0 seconds**, boxes turn **GREEN**, projector flashes **"GO!"**, and precision 30ms tickers start.
+     - After a random jitter of **1.5 to 5.0 seconds**, non-disqualified boxes turn **GREEN** (`RGB(0, 255, 0)`), projector flashes **"GO!"**, and precision 30ms tickers start.
   3. **Scoring**:
      - Fastest responder earns +1 win and records their reaction time in milliseconds (`bestReactions`).
-     - Subsequent presses record individual split times.
+     - Remaining eligible boxes stay unlocked to record individual split times before `LOCK_ALL` fires.
 
 ---
 
 ### Mode 7: Whack-a-Mole (`OperatingMode.WhackMole = 7`)
 * **Objective**: High-energy physical reaction game across the room.
 * **Mechanics**:
-  1. **Spawn**: One random unpressed box illuminates in vibrant orange-green.
+  1. **Spawn**: All boxes turn off (`RGB(0, 0, 0)`) unlocked; after a random **0.5 to 5.0 second** delay (`500–5000 ms`), one random unlocked box illuminates in vibrant **orange** (`RGB(255, 100, 0)`).
   2. **Whack**:
      - Player must strike the active box before `moleInterval` (default 2.0s) expires.
-     - Hit: +1 point (`moleScore`), brief green flash, next mole spawns immediately.
-     - Miss (Timeout): +1 miss (`moleMisses`), mole moves to another box.
-  3. **Win Condition**: Reaching `moleScoreLimit` (default 10) or session timer reaching 0.
+     - Hit: +1 point (`moleScore`), 300ms green flash (`RGB(0, 255, 0)`), followed by a random **0.5–5.0s** delay before the next mole spawns.
+     - Miss (Timeout): +1 miss (`moleMisses`), box goes dark, and the next mole is scheduled after **0.5–5.0s**.
+  3. **Win Condition**: Reaching `moleScoreLimit` (default 10) or session timer (`moleTimeLimit`, default 60s) reaching 0.
 
 ---
 
 ### Mode 8: Elimination (`OperatingMode.Elimination = 8`)
 * **Objective**: Battle Royale tournament where the slowest player is eliminated every round.
 * **Mechanics**:
-  1. All active survivors start in Waiting (Red) -> Active (Green).
-  2. All players press their buttons; precision split times are captured.
-  3. The player with the highest reaction time is eliminated (`elimEliminatedIds`), their box is locked in red.
-  4. Rounds repeat until exactly 1 player remains, crowned as the Champion.
+  1. All active survivors start unlocked in Waiting (**Red** `255, 0, 0`, `1.5–5.0s` random hold; early press assigns a `999999 ms` false-start penalty and locks the box) -> Active (**Green** `0, 255, 0`).
+  2. All players press their buttons; precision 30ms split times are captured.
+  3. The player with the highest reaction time is eliminated (`elimEliminatedIds`), and their box is locked in red.
+  4. Rounds repeat until exactly 1 player remains, crowned as the Champion (`elimWinnerId`).
 
 ---
 
@@ -224,24 +224,27 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 * **Objective**: 3-stage multimedia quiz guessing films, series, and animations from emoji clues.
 * **Stage & Point Matrix**:
 
-| Stage | Emoji Count | Clues Provided | Points Awarded |
+| Stage | Emoji Count | Clues Shown During Stage | Points Awarded |
 | :-: | :-: | :--- | :-: |
-| **Stage 1** | First 3 Emojis | No additional hints | **150 Points** (or 3 GP) |
-| **Stage 2** | First 4 Emojis | No additional hints | **100 Points** (or 2 GP) |
-| **Stage 3** | All 5+ Emojis | Year, Category/Genre, Full Synopsis | **50 Points** (or 1 GP) |
+| **Stage 1** | First 3 Emojis | Emoji clues only | **`+3 Points`** |
+| **Stage 2** | First 4 Emojis | Emoji clues only | **`+2 Points`** |
+| **Stage 3** | First 5 Emojis | Emoji clues only (Full emojis, Title, Year, Genre & Synopsis shown on summary) | **`+1 Point`** |
 
-* **Lockout Rule**:
-  - The first team to buzz gets 10 seconds to answer.
-  - Correct: Points awarded, full movie poster and title revealed on projector.
-  - Incorrect: Team receives a **Lockout** for the remainder of this movie; stage advances to Stage 2/3, remaining teams continue.
+* **Buzz & Lockout Rule**:
+  - When an unlocked team buzzes (via Button Box or keyboard shortcut), the game enters `GuessMovieStatus.Buzzed` with **no countdown timer** (the stopwatch pauses until the host adjudicates).
+  - **Correct**: `+3 / +2 / +1` points awarded to `teamManager`, and the full movie summary card (all emojis, localized title, year, genre, synopsis) reveals on the projector (`MovieSuccess`).
+  - **Incorrect**: On Stages 1–2, **immediately advances to the next stage** (`currentStage + 1`) and locks out the erring team for one stage; on Stage 3, ends the round (`MovieFailed`).
 
 ---
 
 ### Mode 10: Guess the Picture (`OperatingMode.GuessPicture = 10`)
-* **Objective**: Visual deduction game with progressive image reveals.
+* **Objective**: Visual deduction game with progressive 3-stage image reveals (`+3 / +2 / +1` points).
 * **Reveal Effects (`PictureRevealMode`)**:
-  * **Zoom**: Stage 1 zooms deeply into focal point (`zoomPoint: {x, y}`), Stage 2 zooms to 50%, Stage 3 shows full image.
-  * **Blur**: Stage 1 applies `blur(32px)`, Stage 2 applies `blur(16px)`, Stage 3 renders crystal clear `blur(0px)`.
+  * **Zoom (`zoom`)**: Stage 1 zooms to `scale(8.5)` around `zoomPoint` (default `50% 50%`), Stage 2 to `scale(4.8)`, Stage 3 to `scale(2.2)`, and `scale(1.0)` full frame on round completion.
+  * **Blur (`blur`)**: Stage 1 applies `blur(45px)` + `scale(1.05)`, Stage 2 applies `blur(24px)` + `scale(1.05)`, Stage 3 applies `blur(10px)` + `scale(1.05)`, and `blur(0px)` crisp image on round completion.
+  * **Random (`random`)**: Alternates deterministically between `Zoom` (even picture index) and `Blur` (odd picture index).
+* **Buzz & Lockout Rule**:
+  * No answer countdown timer is enforced on buzz. A wrong answer locks out the erring team (`isLockedOut = true`) while keeping the **current stage** active if other unlocked teams remain, advancing to the next stage only when all teams miss.
 
 ---
 
@@ -253,19 +256,17 @@ The engine supports two distinct tournament scoring models (`ScoringMode`):
 
 1. **Raw Points Mode (`ScoringMode.Raw`)**:
    $$\text{Total Score} = \sum \text{Round Points}$$
-   * Trivia modes (Guess Movie / Guess Picture): 150 / 100 / 50 pts per stage.
-   * Arcade modes (Whack-a-Mole / Color Match): 1 pt per hit.
+   * Trivia modes (Guess Movie / Guess Picture): **3 / 2 / 1 pts** per stage.
+   * Arcade modes (Whack-a-Mole / Color Match / Fastest Finger): **1 pt** per hit or round win.
 
 2. **Grand Prix Tier Scoring (`ScoringMode.GrandPrixTiers`)**:
-   In multi-team tournaments, round finish rankings translate to Formula 1-style championship points:
+   In multi-team tournaments, stage finish rankings award normalized `GRAND_PRIX_POINTS` (`[100, 60, 30, 10]`):
    $$\text{Points}(\text{Rank}) = \begin{cases} 
-   25, & \text{Rank } 1 \\
-   18, & \text{Rank } 2 \\
-   15, & \text{Rank } 3 \\
-   12, & \text{Rank } 4 \\
-   10, & \text{Rank } 5 \\
-   8, & \text{Rank } 6 \\
-   0, & \text{Rank } \ge 7
+   100, & \text{Rank } 1 \\
+   60, & \text{Rank } 2 \\
+   30, & \text{Rank } 3 \\
+   10, & \text{Rank } 4 \\
+   0, & \text{Rank } \ge 5
    \end{cases}$$
 
 ---
@@ -278,12 +279,12 @@ Each wireless button box features a 32-LED circular WS2812B NeoPixel ring beneat
 
 | Mode ID | Enum Name | Animation Style | Visual Dynamics & Frequency | Use Case |
 | :-: | :--- | :--- | :--- | :--- |
-| **0** | `BREATHING` | **Breathing** | Smooth sine brightness oscillation ($0.4\times$ to $1.0\times$) at 0.5 Hz | Default ambient state; soft, organic pulsing |
+| **0** | `BREATHING` | **Breathing** | Smooth sine brightness oscillation (`beatsin8(16, 18, 100)`, 16 BPM) | Default ambient state; soft, organic pulsing |
 | **1** | `STILL` | **Still (Solid)** | Fixed constant brightness without intensity variation | Minimal distraction; steady stage presence |
-| **2** | `CIRCLE` | **Circle Chaser** | 4-LED sequential rotating chaser around 32-LED ring (~2.5 rev/sec) | Dynamic waiting cue; rotating arcade countdown |
+| **2** | `CIRCLE` | **Circle Chaser** | 6-LED sequential orbital comet around 32-LED ring (~1 rev/sec) | Dynamic waiting cue; `STAGE_GO` & `PROBE` |
 | **3** | `RAINBOW` | **Rainbow Flow** | Continuous chromatic HSV spectrum wave rolling around perimeter | Celebration, party attract loops, idle showcase |
 | **4** | `SPARKLE` | **Sparkle Twinkle** | Subtle shimmer with pseudo-random LEDs flaring to white over base hue | High-stakes tension, mystery rounds, cosmic vibes |
-| **5** | `PULSE` | **Pulse (Heartbeat)**| Double-strobe rhythmic heartbeat pulse (80 BPM) | Fast countdowns, hurry-up phases, panic rounds |
+| **5** | `PULSE` | **Pulse (Heartbeat)**| Double lub-dub rhythmic heartbeat pulse (`1000 ms` period / 60 BPM) | `STAGE_READY`, `HIGHLIGHT_WINNER`, hurry-up phases |
 
 ### 6.2. Monochromatic Team Palettes
 

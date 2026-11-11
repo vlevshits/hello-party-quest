@@ -1,7 +1,7 @@
 # Diagnostics & Troubleshooting Guide
 
 > **Project**: Hello Party Quest (Quest Hub)  
-> **Version**: v0.1.5  
+> **Version**: v0.1.7  
 > **Target Audience**: Developers, Hardware Engineers, Live Event Operators
 
 ---

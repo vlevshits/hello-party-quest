@@ -1,7 +1,7 @@
 # Архитектура системы и технический дизайн (System Architecture)
 
 > **Проект**: Hello Party Quest (Quest Hub)  
-> **Версия экосистемы**: v0.1.5  
+> **Версия экосистемы**: v0.1.7  
 > **Целевые платформы**: iPadOS (iOS 17+), macOS (12+), ESP32-WROOM-32 (Хаб-приемник), ESP32-C3 SuperMini (Беспроводные пульты)
 
 ---
@@ -13,11 +13,11 @@
 Архитектура системы разделена на три ключевых звена:
 1. **Уровень беспроводных контроллеров (Пульты-клиенты)**: Автономные устройства на базе ESP32-C3 SuperMini с аркадными кнопками, адресными кольцами WS2812B RGB (32 светодиода) и энергосбережением через глубокий сон (Deep Sleep) с пробуждением по прерыванию.
 2. **Уровень аппаратного шлюза (Хаб-приемник)**: Микроконтроллер ESP32-WROOM-32, работающий в режиме Wi-Fi Station на зафиксированном 1-м канале (`DE:AD:BE:EF:32:01`). Он транслирует радиопакеты **ESP-NOW** в хост-систему через **USB Serial** (115200 бод) или **Bluetooth Low Energy (BLE)** по протоколу Nordic UART Service (NUS).
-3. **Уровень хост-приложения и презентации**: Кроссплатформенное приложение на **Tauri v2** (Rust-бэкенд + React 18 фронтенд), управляющее конечными автоматами игр, подсчетом очков, процедурным звуковым синтезом, окном проектора для зрителей и эмуляцией горячих клавиш ОС.
+3. **Уровень хост-приложения и презентации**: Кроссплатформенное приложение на **Tauri v2** (Rust-бэкенд + React 19 фронтенд), управляющее конечными автоматами игр, подсчетом очков, процедурным звуковым синтезом, окном проектора для зрителей и эмуляцией горячих клавиш ОС.
 
 ```mermaid
 flowchart TD
-    subgraph Presentation ["Уровень представления (Tauri v2 + React 18)"]
+    subgraph Presentation ["Уровень представления (Tauri v2 + React 19)"]
         AdminConsole["Панель ведущего (iPad / Mac)"]
         ProjectorWindow["Экран проектора (AirPlay / HDMI)"]
         SoundEngine["Полифонический синтезатор Web Audio"]
@@ -116,8 +116,8 @@ sequenceDiagram
     React->>Rust: send_serial_cmd("SET_COLOR:1:255,0,0\n")
     Rust->>Hub: Serial/BLE "SET_COLOR:1:255,0,0\n"
     Hub->>Hub: Обновление кэша NVS (r_1, g_1, b_1)
-    Hub->>Box: ESP-NOW receiver_packet_t (cmd: 1, r: 255, g: 0, b: 0, assigned_id: 1)
-    Box->>Box: FastLED обновляет буфер кадра -> Постоянный красный цвет
+    Hub->>Box: ESP-NOW receiver_packet_t (cmd: 3 [UNLOCK], r: 255, g: 0, b: 0, assigned_id: 1, anim_mode: 0)
+    Box->>Box: FastLED обновляет буфер кадра -> Красное дыхание
     React->>Rust: send_serial_cmd("UNLOCK_ALL\n")
     Rust->>Hub: Serial/BLE "UNLOCK_ALL\n"
     Hub->>Box: ESP-NOW receiver_packet_t (cmd: 3 [UNLOCK])
@@ -143,7 +143,7 @@ sequenceDiagram
   * Пробуждение по нажатию кнопки немедленно отправляет пакет нажатия без задержек на подключение к сети.
 * **Антидребезг и анимации FastLED**:
   * Аппаратный порог антидребезга: 50 мс.
-  * Эффект дыхания синусоидой `beatsin8(15, 15, 110)` в состоянии ожидания `STATE_IDLE`.
+  * Эффект дыхания синусоидой `beatsin8(16, 18, 100)` в состоянии ожидания `STATE_IDLE`.
 
 #### Б. Прошивка хаба-приемника (`firmware-receiver`)
 * **Радиомодуль**: Режим Wi-Fi Station, фиксированный Канал 1, MAC-адрес `DE:AD:BE:EF:32:01`.
@@ -158,10 +158,10 @@ sequenceDiagram
 
 | Модуль | Стек | Описание |
 | :--- | :--- | :--- |
-| [`serial.rs`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/src-tauri/src/serial.rs) | Крейт `serialport` | Обеспечивает связь по USB Serial (115200 бод) на macOS. Запускает поток с `BufReader` для построчного парсинга `\n` и отправки событий `serial-rx` и `button-event`. |
-| [`ble.rs`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/src-tauri/src/ble.rs) | Крейт `btleplug` | Кроссплатформенный стек CoreBluetooth для iPadOS и macOS. Сканирует устройства с сервисом NUS, слушает уведомления TX и отправляет команды в характеристику RX. |
-| [`macros.rs`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/src-tauri/src/macros.rs) | Крейт `enigo` | Эмулирует нажатия клавиш ОС (напр. `Cmd+Space`, `F5`, `1-9`). Содержит проверку прав Универсального доступа macOS через `AXIsProcessTrusted()`. |
-| [`lib.rs`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/host-app/src-tauri/src/lib.rs) | Рантайм Tauri | Управляет мульти-оконной структурой (`main` консоль и `projector` проектор), системным треем и диалогами сохранения файлов. |
+| [`serial.rs`](../../host-app/src-tauri/src/serial.rs) | Крейт `serialport` | Обеспечивает связь по USB Serial (115200 бод) на macOS. Запускает поток с `BufReader` для построчного парсинга `\n` и отправки событий `serial-rx` и `button-event`. |
+| [`ble.rs`](../../host-app/src-tauri/src/ble.rs) | Крейт `btleplug` | Кроссплатформенный стек CoreBluetooth для iPadOS и macOS. Сканирует устройства с сервисом NUS, слушает уведомления TX и отправляет команды в характеристику RX. |
+| [`macros.rs`](../../host-app/src-tauri/src/macros.rs) | Крейт `enigo` | Эмулирует нажатия клавиш ОС (напр. `Cmd+Space`, `F5`, `1-9`). Содержит проверку прав Универсального доступа macOS через `AXIsProcessTrusted()`. |
+| [`lib.rs`](../../host-app/src-tauri/src/lib.rs) | Рантайм Tauri | Управляет мульти-оконной структурой (`main` консоль и `projector` проектор), нативным мостом внешнего экрана iOS через `ExternalDisplayManager.swift` (прямой вывод независимого `UIWindow` на `UIScreen` для USB-C/HDMI/AirPlay с модальным превью на iPad в качестве фолбэка), системным треем и диалогами сохранения файлов. |
 
 ---
 

@@ -2,7 +2,7 @@
 
 [![Website](https://img.shields.io/badge/Website-hello--party--quest.levshitsvv.pro-gold?style=flat&logo=safari)](https://hello-party-quest.levshitsvv.pro/)
 [![Architecture](https://img.shields.io/badge/Docs-Architecture-blue?style=flat)](https://hello-party-quest.levshitsvv.pro/architecture.html)
-[![Language](https://img.shields.io/badge/Language-English%20%7C%20Русский-green?style=flat)](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/README.ru.md)
+[![Language](https://img.shields.io/badge/Language-English%20%7C%20Русский-green?style=flat)](README.ru.md)
 [![Privacy Policy](https://img.shields.io/badge/Privacy-Policy-green?style=flat)](https://hello-party-quest.levshitsvv.pro/privacy.html)
 [![Support](https://img.shields.io/badge/Support-Help%20Center-cyan?style=flat)](https://hello-party-quest.levshitsvv.pro/support.html)
 
@@ -11,7 +11,7 @@
 It uses a dedicated wireless **ESP32 Receiver Hub** connected via BLE / USB Serial to bypass local Wi-Fi router latency, communicating over **ESP-NOW** directly with battery-powered **ESP32-C3 Wireless Button Boxes**.
 
 🌐 **Official Website & Documentation**: [https://hello-party-quest.levshitsvv.pro/](https://hello-party-quest.levshitsvv.pro/)  
-🇷🇺 **Русская версия документации**: [`README.ru.md`](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/README.ru.md)
+🇷🇺 **Русская версия документации**: [`README.ru.md`](README.ru.md)
 
 ---
 
@@ -21,12 +21,13 @@ Comprehensive, production-grade technical documentation is fully synchronized ac
 
 | Chapter | English Documentation | Russian Documentation | Key Topics Covered |
 | :---: | :--- | :--- | :--- |
-| **01** | [**System Architecture**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/01_architecture.md) | [**Архитектура системы**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/01_architecture.md) | Three-tier hardware topology, Rust backend, Tauri IPC, Web Audio polyphony. |
-| **02** | [**Gameplay Mechanics**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/02_gameplay_mechanics.md) | [**Игровые механики**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/02_gameplay_mechanics.md) | 11 Game modes, Finite State Machine (FSM), Grand Prix scoring, lockouts. |
-| **03** | [**Serial & Radio Protocol**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/03_serial_protocol.md) | [**Протокол связи**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/03_serial_protocol.md) | ESP-NOW C packed structs, Nordic UART Service (NUS), command opcodes. |
-| **04** | [**Setup & Compilation**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/04_setup_and_build.md) | [**Сборка и прошивка**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/04_setup_and_build.md) | PlatformIO flashing, Tauri v2 build, physical iPad `devicectl` deployment. |
-| **05** | [**Configuration & Tuning**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/05_configuration.md) | [**Конфигурация и профили**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/05_configuration.md) | Game balance tables, team roster presets, audio sound packs, hardware timers. |
-| **06** | [**Troubleshooting**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/en/06_troubleshooting.md) | [**Диагностика неполадок**](file:///Users/levshitsvv/Projects/SmartThings/InteractiveButton/docs/ru/06_troubleshooting.md) | BLE discovery, macOS Accessibility permissions, ESP-NOW channel lockouts. |
+| **01** | [**System Architecture**](docs/en/01_architecture.md) | [**Архитектура системы**](docs/ru/01_architecture.md) | Three-tier hardware topology, Rust backend, Tauri IPC, Web Audio polyphony. |
+| **02** | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | 11 Game modes, Finite State Machine (FSM), Grand Prix scoring, lockouts. |
+| **03** | [**Serial & Radio Protocol**](docs/en/03_serial_protocol.md) | [**Протокол связи**](docs/ru/03_serial_protocol.md) | ESP-NOW C packed structs, Nordic UART Service (NUS), command opcodes. |
+| **04** | [**Setup & Compilation**](docs/en/04_setup_and_build.md) | [**Сборка и прошивка**](docs/ru/04_setup_and_build.md) | PlatformIO flashing, Tauri v2 build, physical iPad `devicectl` deployment. |
+| **05** | [**Configuration & Tuning**](docs/en/05_configuration.md) | [**Конфигурация и профили**](docs/ru/05_configuration.md) | Game balance tables, team roster presets, audio sound packs, hardware timers. |
+| **06** | [**Troubleshooting**](docs/en/06_troubleshooting.md) | [**Диагностика неполадок**](docs/ru/06_troubleshooting.md) | BLE discovery, macOS Accessibility permissions, ESP-NOW channel lockouts. |
+| **Features** | [**Feature Specifications**](docs/en/features/README.md) | [**Спецификации функций**](docs/ru/features/README.md) | Per-feature specifications (`00`–`11` platform, `20`–`30` game modes). |
 
 ---
 
@@ -44,7 +45,7 @@ Comprehensive, production-grade technical documentation is fully synchronized ac
 | **7** | **Whack-a-Mole** | `SHARED_TEAM_ROTATION` | High-energy physical reaction game tapping randomly lit boxes across the room. |
 | **8** | **Elimination** | `DEDICATED_PER_TEAM` | Battle Royale tournament where the slowest responder is eliminated each round. |
 | **9** | **Guess the Movie** | `DEDICATED_PER_TEAM` | 3-stage multimedia emoji quiz with progressive clues and team lockouts. |
-| **10** | **Guess the Picture** | `DEDICATED_PER_TEAM` | Visual deduction game with progressive reveals (Zoom, Blur, Tiles). |
+| **10** | **Guess the Picture** | `DEDICATED_PER_TEAM` | Visual deduction game with progressive reveals (Zoom, Blur, Random). |
 
 ---
 

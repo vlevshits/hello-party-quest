@@ -1,7 +1,7 @@
 # Спецификация протоколов Serial, BLE и ESP-NOW (Protocol Specification)
 
 > **Проект**: Hello Party Quest (Quest Hub)  
-> **Версия экосистемы**: v0.1.5  
+> **Версия экосистемы**: v0.1.7  
 > **Транспорты**: USB Serial (115200 бод), BLE (Nordic UART Service), ESP-NOW (2.4 ГГц радио)
 
 ---
@@ -68,7 +68,7 @@ typedef struct __attribute__((packed)) {
 
 ```c
 typedef struct __attribute__((packed)) {
-    uint8_t command;     // Команда: 1=SET_COLOR, 2=LOCK, 3=UNLOCK, 4=CONFIRM_SUCCESS
+    uint8_t command;     // Команда: 1=SET_COLOR, 2=LOCK, 3=UNLOCK, 4=CONFIRM_SUCCESS (5=SET_CONFIG на пульте)
     uint8_t r;           // Красный канал RGB (0–255)
     uint8_t g;           // Зеленый канал RGB (0–255)
     uint8_t b;           // Синий канал RGB (0–255)
@@ -79,19 +79,19 @@ typedef struct __attribute__((packed)) {
 
 #### Описание полей:
 * **`command` (Байт 0)**:
-  * `1` (`SET_COLOR`): Обновить целевой цвет подсветки и режим анимации в памяти RTC.
-  * `2` (`LOCK`): Установить `isLocked = true`; включить красный свет блокировки.
-  * `3` (`UNLOCK`): Установить `isLocked = false`; восстановить активную анимацию палитры.
-  * `4` (`CONFIRM_SUCCESS`): Подтвердить победное нажатие; запустить яркую зеленую вспышку.
+  * `1` (`SET_COLOR`) / `5` (`SET_CONFIG`): Поддерживаются на `firmware-button-box` для обновления RGB и `anim_mode`. *(Примечание: `sendConfigToBox()` на `firmware-receiver` всегда передает `2` при блокировке или `3` при разблокировке.)*
+  * `2` (`LOCK`): Установить `isLocked = true`; переключить пульт в сплошной красный свет (`STATE_LOCKED`).
+  * `3` (`UNLOCK`): Установить `isLocked = false`; применить `r, g, b` и `anim_mode` (включая зеленую вспышку `STATE_SUCCEEDED` при подтверждении нажатия).
+  * `4` (`CONFIRM_SUCCESS`): Подтвердить победное нажатие; снять блокировку и запустить 1-секундную зеленую вспышку (`STATE_SUCCEEDED`).
 * **`r`, `g`, `b` (Байты 1–3)**: Компоненты цвета подсветки (0–255).
 * **`assigned_id` (Байт 4)**: Авторитетный идентификатор устройства из реестра NVS хаба.
 * **`anim_mode` (Байт 5)**:
-  * `0` (`BREATHING`): Плавная синусоидальная пульсация яркости между чистым цветом и полумраком.
+  * `0` (`BREATHING`): Плавная синусоидальная пульсация яркости (`beatsin8(16, 18, 100)`).
   * `1` (`STILL`): Статичное постоянное свечение на фиксированном уровне яркости.
-  * `2` (`CIRCLE`): Бегущий по кругу световой шлейф из 4 диодов по 32-пиксельному кольцу.
+  * `2` (`CIRCLE`): Бегущая по кругу комета из 6 диодов по 32-пиксельному кольцу.
   * `3` (`RAINBOW`): Непрерывное вращение спектральной радужной волны HSV.
-  * `4` (`SPARKLE`): Мерцающее искрение со случайными белыми вспышками поверх базового цвета.
-  * `5` (`PULSE`): Быстрый ритмичный пульс сердечного ритма.
+  * `4` (`SPARKLE`): Приглушенный базовый тон со случайными белыми вспышками.
+  * `5` (`PULSE`): Двойной ритмичный пульс сердцебиения (`1000 мс` период).
 
 ---
 
@@ -101,30 +101,30 @@ typedef struct __attribute__((packed)) {
 
 ### 3.1. Команды от хоста к хабу (Host $\to$ Receiver Hub)
 
-| Команда / Опкод | Направление | Описание | Формат данных | Ожидаемый ответ хаба |
+| Команда / Опкод | Направление | Описание | Формат данных | Фактический ответ хаба |
 | :--- | :---: | :--- | :--- | :--- |
-| `SET_COLOR` | Хост $\to$ Хаб | Устанавливает цвет RGB (и опционально анимацию) для пульта | `SET_COLOR:<box_id>:<r>,<g>,<b>[:<anim>]\n` | `BOX_ID:<id>:COLOR:<r>,<g>,<b>\n` |
-| `CONFIG_BOX` | Хост $\to$ Хаб | Атомарная настройка RGB-цвета и режима анимации для пульта | `CONFIG_BOX:<box_id>:<r>,<g>,<b>:<anim>\n` | `BOX_ID:<id>:COLOR:<r>,<g>,<b>\n` |
-| `CONFIG_ALL` | Хост $\to$ Хаб | Атомарная широковещательная настройка цвета и анимации всех пультов | `CONFIG_ALL:<r>,<g>,<b>:<anim>\n` | `BOX_ID:<id>:COLOR:...` для всех |
-| `SET_ANIM` | Хост $\to$ Хаб | Устанавливает режим анимации для конкретного пульта | `SET_ANIM:<box_id>:<anim>\n` | `SYSTEM_MSG:Box <id> anim set to <anim>\n` |
-| `SET_ANIM_ALL` | Хост $\to$ Хаб | Устанавливает режим анимации для всех спаренных пультов | `SET_ANIM_ALL:<anim>\n` | `SYSTEM_MSG:All boxes anim set to <anim>\n` |
+| `SET_COLOR` | Хост $\to$ Хаб | Устанавливает цвет RGB (и опционально анимацию) для пульта | `SET_COLOR:<box_id>:<r>,<g>,<b>[:<anim>]\n` | `BOX_ID:<id>:COLOR:<r>,<g>,<b>\n` + `BOX_ID:<id>:ANIM:<name>\n` |
+| `CONFIG_BOX` | Хост $\to$ Хаб | Атомарная настройка RGB, анимации и опционально блокировки | `CONFIG_BOX:<box_id>:<r>,<g>,<b>:<anim>[:<lock>]\n` | `BOX_ID:<id>:COLOR:...`, `ANIM:<name>`, `STATUS:<LOCKED\|IDLE>` |
+| `CONFIG_ALL` | Хост $\to$ Хаб | Широковещательная настройка RGB, анимации и блокировки активных пультов | `CONFIG_ALL:<r>,<g>,<b>:<anim>[:<lock>]\n` | `BOX_ID:<id>:COLOR:...`, `ANIM:<name>`, `STATUS:...` для каждого |
+| `SET_ANIM` | Хост $\to$ Хаб | Устанавливает режим анимации для конкретного пульта | `SET_ANIM:<box_id>:<anim>\n` | `BOX_ID:<id>:ANIM:<name>\n` |
+| `SET_ANIM_ALL` | Хост $\to$ Хаб | Устанавливает режим анимации для всех активных пультов | `SET_ANIM_ALL:<anim>\n` | `BOX_ID:<id>:ANIM:<name>\n` для каждого пульта |
 | `LOCK` | Хост $\to$ Хаб | Блокирует кнопку конкретного пульта | `LOCK:<box_id>\n` | `BOX_ID:<id>:STATUS:LOCKED\n` |
 | `LOCK_ALL` | Хост $\to$ Хаб | Блокирует все активные подключенные пульты | `LOCK_ALL\n` | `BOX_ID:<id>:STATUS:LOCKED\n` для каждого |
 | `LOCK_OTHERS` | Хост $\to$ Хаб | Блокирует все пульты, кроме указанного ID | `LOCK_OTHERS:<except_id>\n` | `BOX_ID:<id>:STATUS:LOCKED\n` для остальных |
 | `UNLOCK` | Хост $\to$ Хаб | Разблокирует конкретный пульт | `UNLOCK:<box_id>\n` | `BOX_ID:<id>:STATUS:IDLE\n` |
 | `UNLOCK_ALL` | Хост $\to$ Хаб | Разблокирует все активные подключенные пульты | `UNLOCK_ALL\n` | `BOX_ID:<id>:STATUS:IDLE\n` для каждого |
-| `PAUSE_ALL` | Хост $\to$ Хаб | Мастер-пауза: блокирует все пульты и приглушает свет (RGB: 30,30,30, STILL) | `PAUSE_ALL\n` | `SYSTEM_MSG:PAUSE_ALL executed\n` |
-| `RESUME_ALL` | Хост $\to$ Хаб | Снятие паузы: разблокирует пульты и восстанавливает цвет и анимацию | `RESUME_ALL\n` | `SYSTEM_MSG:RESUME_ALL executed\n` |
-| `STAGE_READY` | Хост $\to$ Хаб | Подготовка к раунду: блокирует пульты с тусклой оранжевой подсветкой | `STAGE_READY\n` | `SYSTEM_MSG:STAGE_READY executed\n` |
-| `STAGE_GO` | Хост $\to$ Хаб | Старт раунда: разблокирует пульты с яркой зеленой подсветкой | `STAGE_GO\n` | `SYSTEM_MSG:STAGE_GO executed\n` |
-| `RESTORE_STANDBY` | Хост $\to$ Хаб | Окончание раунда: возвращает пульты в исходный рабочий цвет и статус | `RESTORE_STANDBY\n` | `SYSTEM_MSG:RESTORE_STANDBY executed\n` |
-| `HIGHLIGHT_WINNER` | Хост $\to$ Хаб | Подсвечивает победителя ярким пульсом, блокируя и приглушая остальных | `HIGHLIGHT_WINNER:<box_id>\n` | `SYSTEM_MSG:HIGHLIGHT_WINNER for box <id>\n` |
-| `SOLO_ACTIVE` | Хост $\to$ Хаб | Подсвечивает активную цель (напр., WhackMole), приглушая остальные | `SOLO_ACTIVE:<box_id>:<r>,<g>,<b>:<anim>\n` | `SYSTEM_MSG:SOLO_ACTIVE for box <id>\n` |
-| `PROBE` | Хост $\to$ Хаб | Идентификация кнопки: выключает остальные пульты и стробирует выбранный белым светом | `PROBE:<box_id>\n` | `SYSTEM_MSG:PROBE started for box <id>\n` |
-| `UNPROBE` | Хост $\to$ Хаб | Завершение идентификации с возвратом исходного состояния пультов | `UNPROBE\n` | `SYSTEM_MSG:PROBE ended\n` |
-| `UNREGISTER` | Хост $\to$ Хаб | Удаляет пульт из реестра энергонезависимой памяти NVS | `UNREGISTER:<box_id>\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` |
-| `LIST_DEVICES` | Хост $\to$ Хаб | Запрашивает дамп статусов, цветов и анимаций всех пультов | `LIST_DEVICES\n` | Серия строк `BOX_ID:...` и `ANIM:...` |
-| `RESET_ALL` | Хост $\to$ Хаб | Полностью очищает реестр NVS и сбрасывает пульты | `RESET_ALL\n` | `SYSTEM_MSG:All devices reset...` |
+| `PAUSE_ALL` | Хост $\to$ Хаб | Мастер-пауза: сохраняет состояние, блокирует пульты в янтарном `(60,45,10)` `STILL` | `PAUSE_ALL\n` | `BOX_ID:<id>:STATUS:LOCKED\n` + `SYSTEM_MSG:PAUSE_ALL_ACTIVE\n` |
+| `RESUME_ALL` | Хост $\to$ Хаб | Снятие паузы: восстанавливает сохраненные состояния (или разблокирует пульты) | `RESUME_ALL\n` | `SYSTEM_MSG:RESUME_ALL_COMPLETE\n` |
+| `STAGE_READY` | Хост $\to$ Хаб | Подготовка к раунду: **разблокирует** пульты в красном `(255,0,0)` `PULSE` для детекции фальстарта | `STAGE_READY[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:STATUS:IDLE`, `COLOR`, `ANIM:PULSE` + `SYSTEM_MSG:STAGE_READY_ACTIVE\n` |
+| `STAGE_GO` | Хост $\to$ Хаб | Старт раунда: разблокирует пульты в ярко-зеленом `(0,255,0)` `CIRCLE` | `STAGE_GO[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:STATUS:IDLE`, `COLOR`, `ANIM:CIRCLE` + `SYSTEM_MSG:STAGE_GO_ACTIVE\n` |
+| `RESTORE_STANDBY` | Хост $\to$ Хаб | Окончание раунда: восстанавливает цвета и анимации из NVS в разблокированном состоянии | `RESTORE_STANDBY\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:STANDBY_RESTORED\n` |
+| `HIGHLIGHT_WINNER` | Хост $\to$ Хаб | Разблокирует победителя в `(0,255,0)` `PULSE`, блокирует остальных в `(50,0,0)` `STILL` | `HIGHLIGHT_WINNER:<box_id>[:<r>,<g>,<b>]\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:WINNER_HIGHLIGHTED:<id>\n` |
+| `SOLO_ACTIVE` | Хост $\to$ Хаб | Разблокирует один целевой пульт, блокируя и гася `(0,0,0)` остальные | `SOLO_ACTIVE:<box_id>:<r>,<g>,<b>:<anim>\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:SOLO_ACTIVE:<id>\n` |
+| `PROBE` | Хост $\to$ Хаб | Идентификация: разблокирует цель в белом `(255,255,255)` `CIRCLE`, блокирует и гасит остальные | `PROBE:<box_id>\n` | `BOX_ID:<id>:...` + `SYSTEM_MSG:PROBE_ACTIVE:<id>\n` |
+| `UNPROBE` | Хост $\to$ Хаб | Завершение идентификации с возвратом сохраненных состояний | `UNPROBE\n` | `SYSTEM_MSG:PROBE_RESTORED\n` |
+| `UNREGISTER` | Хост $\to$ Хаб | Деактивирует пульт и удаляет его ключи NVS (`act_`, `mac_`, `anim_`) | `UNREGISTER:<box_id>\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` + `SYSTEM_MSG:Unregistered Box ID <id>\n` |
+| `LIST_DEVICES` | Хост $\to$ Хаб | Запрашивает дамп статусов, цветов и анимаций активных пультов | `LIST_DEVICES\n` | Строки `BOX_ID:<id>:STATUS/COLOR/ANIM` (или `No active devices...`) |
+| `RESET_ALL` / `CLEAR_DEVICES` | Хост $\to$ Хаб | Сбрасывает регистрацию всех пультов и очищает NVS `receiver-hub` | `RESET_ALL\n` или `CLEAR_DEVICES\n` | `BOX_ID:<id>:STATUS:UNREGISTERED\n` + `SYSTEM_MSG:All devices reset...` |
 
 ---
 
@@ -133,8 +133,10 @@ typedef struct __attribute__((packed)) {
 | Опкод события | Направление | Описание | Пример строки | Реакция в хост-приложении |
 | :--- | :---: | :--- | :--- | :--- |
 | `BOX_ID...STATUS` | Хаб $\to$ Хост | Изменение статуса кнопки пульта | `BOX_ID:1:STATUS:PRESSED\n` | Эмит `button-event`, запуск FSM, воспроизведение звука |
-| `BOX_ID...COLOR` | Хаб $\to$ Хост | Подтверждение цвета подсветки | `BOX_ID:1:COLOR:0,128,255\n` | Обновление цветового индикатора в UI |
-| `SYSTEM_MSG` | Хаб $\to$ Хост | Диагностика, логи или пинг хаба | `SYSTEM_MSG:WiFi MAC set...\n` | Вывод в консоль; обновление таймштампа пинга |
+| `BOX_ID...COLOR` | Хаб $\to$ Хост | Подтверждение цвета подсветки RGB | `BOX_ID:1:COLOR:0,128,255\n` | Обновление цветового индикатора в UI |
+| `BOX_ID...ANIM` | Хаб $\to$ Хост | Подтверждение режима анимации пульта | `BOX_ID:1:ANIM:BREATHING\n` | Обновление состояния анимации в `useButtonBox` |
+| `BOX_ID...CONNECTED` | Хаб $\to$ Хост | Сигнал включения или переподключения (>8с) пульта | `BOX_ID:1:CONNECTED\n` | Автосинхронизация (`CONFIG_BOX`) с палитрой сессии |
+| `SYSTEM_MSG` | Хаб $\to$ Хост | Диагностика, подтверждения стадий или пинг | `SYSTEM_MSG:STAGE_READY_ACTIVE\n` | Вывод в консоль; обновление таймштампа пинга |
 
 #### Возможные значения статусов:
 * `IDLE`: Пульт в сети, разблокирован и готов к нажатию.
@@ -156,10 +158,11 @@ typedef struct __attribute__((packed)) {
 ESP-NOW TX (2 байта): 00 00  (box_id: 0, status: 0 [ANNOUNCE])
   └─> Хаб находит совпадение по MAC [34:85:18:90:AB:CD] -> Назначает ID 1
 Вывод хаба в Serial:
-  SYSTEM_MSG:[NEW DEVICE] Box ID:1 | MAC:34:85:18:90:AB:CD | Lock:NO\n
   BOX_ID:1:STATUS:IDLE\n
   BOX_ID:1:COLOR:0,128,255\n
-ESP-NOW RX на пульте (5 байт): 03 00 80 FF 01  (cmd: 3 [UNLOCK], r: 0, g: 128, b: 255, assigned_id: 1)
+  BOX_ID:1:ANIM:BREATHING\n
+  SYSTEM_MSG:[NEW DEVICE] Box ID:1 | MAC:34:85:18:90:AB:CD | Lock:NO\n
+ESP-NOW RX на пульте (6 байт): 03 00 80 FF 01 00  (cmd: 3 [UNLOCK], r:0, g:128, b:255, id:1, anim:0)
 ```
 
 ### 4.2. Нажатие кнопки в режиме «Дуэль кнопок»
@@ -175,8 +178,23 @@ ESP-NOW TX (2 байта): 01 01  (box_id: 1, status: 1 [PRESSED])
 Вывод хаба в Serial:
   BOX_ID:2:STATUS:LOCKED\n
   BOX_ID:3:STATUS:LOCKED\n
-ESP-NOW RX на Пульте #2 (5 байт): 02 00 80 FF 02  (cmd: 2 [LOCK], r:0, g:128, b:255, id: 2)
-ESP-NOW RX на Пульте #3 (5 байт): 02 00 80 FF 03  (cmd: 2 [LOCK], r:0, g:128, b:255, id: 3)
+ESP-NOW RX на Пульте #2 (6 байт): 02 00 80 FF 02 00  (cmd: 2 [LOCK], r:0, g:128, b:255, id:2, anim:0)
+ESP-NOW RX на Пульте #3 (6 байт): 02 00 80 FF 03 00  (cmd: 2 [LOCK], r:0, g:128, b:255, id:3, anim:0)
+```
+
+### 4.3. Назначение цветов в режиме «Угадай цвет»
+
+```text
+Команда хоста в Serial:
+  SET_COLOR:1:239,68,68\n    (Пульт 1 -> Красный #ef4444)
+  SET_COLOR:2:59,130,246\n   (Пульт 2 -> Синий #3b82f6)
+Вывод хаба в Serial:
+  BOX_ID:1:COLOR:239,68,68\n
+  BOX_ID:1:ANIM:BREATHING\n
+  BOX_ID:2:COLOR:59,130,246\n
+  BOX_ID:2:ANIM:BREATHING\n
+ESP-NOW RX на Пульте #1 (6 байт): 03 EF 44 44 01 00  (cmd: 3 [UNLOCK], r:239, g:68, b:68, id:1, anim:0)
+ESP-NOW RX на Пульте #2 (6 байт): 03 3B 82 F6 02 00  (cmd: 3 [UNLOCK], r:59, g:130, b:246, id:2, anim:0)
 ```
 
 ---
@@ -187,9 +205,10 @@ ESP-NOW RX на Пульте #3 (5 байт): 02 00 80 FF 03  (cmd: 2 [LOCK], r:
    * Хаб каждые **3000 мс** транслирует в порт строку `SYSTEM_MSG:Receiver hub is active and listening...`.
    * Хост отслеживает `lastPingTime = Date.now()`. Если данных нет более 5000 мс, UI выставляет статус `ОФЛАЙН / РАССИНХРОНИЗАЦИЯ`.
 2. **Защита от поврежденных пакетов**:
-   * Парсер `handle_serial_line` в Rust строго проверяет количество двоеточий (`split(':').len() == 4`). Неполные строки игнорируются без сбоя рантайма.
+   * Парсер `handle_serial_line` в Rust строго проверяет количество двоеточий (`split(':').len() == 4`).
+   * Неполные или искаженные строки при горячем подключении безопасно игнорируются без сбоя рантайма.
 3. **Обработка сбоев доставки ESP-NOW**:
-   * Функция `onDataSent` в `firmware-button-box` отслеживает статус доставки. 3 последовательных сбоя приводят к `connectionEstablished = false`, переводя светодиоды в режим аварийного мерцания.
+   * Функция `onDataSent` в `firmware-button-box` отслеживает статус доставки: при сбое MAC ACK нажатия кнопки (или отсутствии ответа хаба за `1500 мс`) `STATE_PRESSED` переходит в `STATE_FAILED` (красная вспышка на 1000 мс). Три пропущенных Keepalive-ответа переводят флаг `connectionEstablished = false` без изменения фоновой LED-анимации.
 4. **Автосинхронизация при первом подключении в сессии**:
    * При включении пульта или повторном выходе на связь после офлайна (> 8 с) хаб-приемник передает `BOX_ID:<id>:STATUS:IDLE` и `BOX_ID:<id>:CONNECTED`.
    * Хост-приложение мгновенно перезаписывает устаревшую конфигурацию пульта из памяти NVS или прошлых сессий (`CONFIG_BOX`), выставляя активный цвет палитры сессии и текущий режим анимации.
