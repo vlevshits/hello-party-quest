@@ -62,149 +62,129 @@ export function DeviceCardHeader({
   const isDedicated = assignmentMode === ButtonAssignmentMode.DedicatedPerTeam;
 
   return (
-    <GlassCardHeader className={isBuzzToAssignTarget ? "border-amber-500/50 bg-amber-500/5" : undefined}>
-      <div className="flex flex-col gap-1.5 flex-1 min-w-0 pr-2">
-        {/* Title row with Ordinal Number & Edit button */}
-        <div className="flex items-center gap-2 min-w-0">
-          {/* Ordinal Badge synchronized with assigned team color */}
-          <Badge
-            variant="outline"
-            className={`px-2 py-0.5 rounded-lg font-mono font-bold text-xs shrink-0 shadow-sm transition-all ${!assignedTeam?.color ? "text-sky-400 border-border/80" : ""
-              }`}
-            style={
-              assignedTeam?.color
-                ? {
-                  color: assignedTeam.color,
-                  borderColor: `${assignedTeam.color}66`,
-                  backgroundColor: `${assignedTeam.color}15`,
-                }
-                : undefined
-            }
-            title={`${t("ordinalPrefix")}${ordinal}`}
-          >
-            {t("ordinalPrefix")}
-            {ordinal}
-          </Badge>
-
-          {isDedicated ? (
-            /* DEDICATED PER TEAM: Team Selector Dropdown */
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <Select
-                wrapperClassName="flex-1 min-w-0"
-                value={assignedTeam?.id || ""}
-                aria-label={t("unassignedBox")}
-                onChange={(e) => {
-                  const newTeamId = e.target.value || null;
-                  if (onAssignTeam) {
-                    onAssignTeam(boxId, newTeamId);
+    <GlassCardHeader
+      className={`${isDedicated ? "flex-col items-stretch gap-2.5" : ""} ${
+        isBuzzToAssignTarget ? "border-amber-500/50 bg-amber-500/5" : ""
+      }`.trim()}
+    >
+      <div className="flex items-center justify-between gap-2 w-full min-w-0">
+        <div className="flex flex-col gap-1 flex-1 min-w-0">
+          {/* Title row with Ordinal Number & Edit button */}
+          <div className="flex items-center gap-2 min-w-0">
+            {/* Ordinal Badge synchronized with assigned team color */}
+            <Badge
+              variant="outline"
+              className={`px-2 py-0.5 rounded-lg font-mono font-bold text-xs shrink-0 shadow-sm transition-all ${!assignedTeam?.color ? "text-sky-400 border-border/80" : ""
+                }`}
+              style={
+                assignedTeam?.color
+                  ? {
+                    color: assignedTeam.color,
+                    borderColor: `${assignedTeam.color}66`,
+                    backgroundColor: `${assignedTeam.color}15`,
                   }
-                  if (newTeamId) {
-                    const matchedTeam = sessionTeams.find((team) => team.id === newTeamId);
-                    if (matchedTeam && onColorChange) {
-                      onColorChange(boxId, matchedTeam.color);
-                    }
-                  }
-                }}
-                className={`text-xs font-bold truncate ${assignedTeam
-                    ? "bg-zinc-900/90 text-zinc-100 border-zinc-700 shadow-sm"
-                    : "bg-zinc-950/70 text-zinc-500 border-dashed border-zinc-800"
-                  }`}
-                style={{
-                  borderColor: assignedTeam ? `${assignedTeam.color}80` : undefined,
-                }}
-              >
-                <option value="">-- {t("unassignedBox")} --</option>
-                {sessionTeams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </Select>
+                  : undefined
+              }
+              title={`${t("ordinalPrefix")}${ordinal}`}
+            >
+              {t("ordinalPrefix")}
+              {ordinal}
+            </Badge>
 
-              {assignedTeam && (
-                <div
-                  className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm transition-all"
-                  style={{
-                    backgroundColor: assignedTeam.color,
-                    boxShadow: `0 0 8px ${assignedTeam.color}80`,
+            {isDedicated ? (
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                {assignedTeam && (
+                  <div
+                    className="w-3 h-3 rounded-full border border-white/30 shrink-0 shadow-sm transition-all"
+                    style={{
+                      backgroundColor: assignedTeam.color,
+                      boxShadow: `0 0 8px ${assignedTeam.color}80`,
+                    }}
+                    title={assignedTeam.name}
+                  />
+                )}
+                <span className="text-[11px] font-mono text-muted-foreground truncate">
+                  {t("receiverId")} <span className="text-zinc-300 font-bold">{boxId}</span>
+                </span>
+              </div>
+            ) : isEditing ? (
+              /* Editing Custom Box Name */
+              <form onSubmit={handleSaveName} className="flex items-center gap-1 min-w-0 flex-1">
+                <Input
+                  type="text"
+                  value={editValue}
+                  onChange={(e) => setEditValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") handleCancelName();
                   }}
-                  title={assignedTeam.name}
+                  autoFocus
+                  className="min-h-11 px-2.5 py-1 text-xs font-semibold rounded-xl"
                 />
-              )}
-            </div>
-          ) : isEditing ? (
-            /* Editing Custom Box Name */
-            <form onSubmit={handleSaveName} className="flex items-center gap-1 min-w-0 flex-1">
-              <Input
-                type="text"
-                value={editValue}
-                onChange={(e) => setEditValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") handleCancelName();
-                }}
-                autoFocus
-                className="min-h-11 px-2.5 py-1 text-xs font-semibold rounded-xl"
-              />
-              <Button
-                type="submit"
-                variant="secondary"
-                size="icon"
-                className="shrink-0 text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20"
-                title={t("saveName")}
-              >
-                <Check className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleCancelName}
-                className="shrink-0"
-                title={t("cancelEdit")}
-              >
-                <X className="w-3.5 h-3.5" />
-              </Button>
-            </form>
-          ) : (
-            /* Neutral Hardware Button Name (SHARED / SOLO) */
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <h3 className="font-semibold text-zinc-200 text-sm truncate" title={displayName}>
-                {displayName}
-              </h3>
-              {onRenameBox && assignmentMode === ButtonAssignmentMode.DirectEmulation && (
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  size="icon"
+                  className="shrink-0 text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20"
+                  title={t("saveName")}
+                  aria-label={t("saveName")}
+                >
+                  <Check className="w-3.5 h-3.5" />
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => {
-                    setEditValue(displayName);
-                    setIsEditing(true);
-                  }}
-                  className="text-muted-foreground hover:text-sky-400"
-                  title={t("editName")}
+                  onClick={handleCancelName}
+                  className="shrink-0"
+                  title={t("cancelEdit")}
+                  aria-label={t("cancelEdit")}
                 >
-                  <Pencil className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" />
                 </Button>
-              )}
-              {assignedColor && (
-                <div
-                  className="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0 shadow-sm animate-in zoom-in duration-200"
-                  style={{ backgroundColor: assignedColor, boxShadow: `0 0 8px ${assignedColor}` }}
-                  title={`${t("roundColor")}: ${assignedColor}`}
-                />
-              )}
+              </form>
+            ) : (
+              /* Neutral Hardware Button Name (SHARED / SOLO) */
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <h3 className="font-semibold text-zinc-200 text-sm truncate" title={displayName}>
+                  {displayName}
+                </h3>
+                {onRenameBox && assignmentMode === ButtonAssignmentMode.DirectEmulation && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => {
+                      setEditValue(displayName);
+                      setIsEditing(true);
+                    }}
+                    className="text-muted-foreground hover:text-sky-400"
+                    title={t("editName")}
+                    aria-label={t("editName")}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+                {assignedColor && (
+                  <div
+                    className="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0 shadow-sm animate-in zoom-in duration-200"
+                    style={{ backgroundColor: assignedColor, boxShadow: `0 0 8px ${assignedColor}` }}
+                    title={`${t("roundColor")}: ${assignedColor}`}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Subtitle row with Receiver Hardware ID (non-dedicated modes) */}
+          {!isDedicated && (
+            <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+              <span className="flex items-center gap-1">
+                <span>{t("receiverId")}</span>
+                <span className="text-zinc-400 font-bold">{boxId}</span>
+              </span>
             </div>
           )}
         </div>
-
-        {/* Subtitle row with Receiver Hardware ID */}
-        <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
-          <span className="flex items-center gap-1">
-            <span>{t("receiverId")}</span>
-            <span className="text-zinc-400 font-bold">{boxId}</span>
-          </span>
-        </div>
-      </div>
 
       {/* Badges & Action Buttons */}
       <div className="flex items-center gap-1.5 shrink-0">
@@ -245,11 +225,47 @@ export function DeviceCardHeader({
             onClick={() => setShowConfirm(true)}
             className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
             title={t("deleteDevice")}
+            aria-label={t("deleteDevice")}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </Button>
         )}
       </div>
+      </div>
+
+      {isDedicated && (
+        <Select
+          wrapperClassName="w-full"
+          value={assignedTeam?.id || ""}
+          aria-label={t("unassignedBox")}
+          onChange={(e) => {
+            const newTeamId = e.target.value || null;
+            if (onAssignTeam) {
+              onAssignTeam(boxId, newTeamId);
+            }
+            if (newTeamId) {
+              const matchedTeam = sessionTeams.find((team) => team.id === newTeamId);
+              if (matchedTeam && onColorChange) {
+                onColorChange(boxId, matchedTeam.color);
+              }
+            }
+          }}
+          className={`text-xs font-bold rounded-xl ${assignedTeam
+              ? "bg-zinc-900/90 text-zinc-100 border-zinc-700 shadow-sm"
+              : "bg-zinc-950/70 text-zinc-500 border-dashed border-zinc-800"
+            }`}
+          style={{
+            borderColor: assignedTeam ? `${assignedTeam.color}80` : undefined,
+          }}
+        >
+          <option value="">-- {t("unassignedBox")} --</option>
+          {sessionTeams.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
+            </option>
+          ))}
+        </Select>
+      )}
     </GlassCardHeader>
   );
 }

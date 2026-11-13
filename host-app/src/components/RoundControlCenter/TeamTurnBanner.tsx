@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { ChevronLeft, ChevronRight, Trophy, Users, Timer, X, CheckCircle2 } from "lucide-react";
-import { Button, Badge, Switch } from "@/components/ui";
+import { Button, Badge, Switch, Select } from "@/components/ui";
 import { RoundStatus } from "../../modes/types";
 import { StorageKey } from "../../types/enums";
 import { useT } from "../../contexts/I18nContext";
@@ -80,24 +80,18 @@ export function TeamTurnBanner({
     setCountdown(null);
   }, []);
 
-  const carouselRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!carouselRef.current) return;
-    const activeBtn = carouselRef.current.querySelector<HTMLElement>('[data-active="true"]');
-    if (activeBtn) {
-      activeBtn.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-        inline: "center",
-      });
-    }
-  }, [activeTeamTurnIndex]);
-
   if (sessionTeams.length === 0 || !activeTeam) return null;
 
+  const teamOptions = sessionTeams.map((team, idx) => {
+    const hasScoreRecorded = recordedStageTeamIds.includes(team.id);
+    return {
+      value: String(idx),
+      label: `${idx + 1}. ${team.name} (${team.score})${hasScoreRecorded ? " ✓" : ""}`,
+    };
+  });
+
   return (
-    <div className="mb-4 bg-zinc-900/50 border border-zinc-800/90 backdrop-blur-md rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5 shadow-xl transition-all duration-300">
+    <div className="mb-4 bg-zinc-900/50 border border-zinc-800/90 backdrop-blur-md rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3.5 shadow-xl transition-all duration-300">
       {/* Left: Active Team Turn Highlight */}
       <div className="flex items-center gap-3 shrink-0">
         <div
@@ -134,45 +128,20 @@ export function TeamTurnBanner({
         </div>
       </div>
 
-      {/* Center: Turn Queue Carousel Indicator */}
-      <div
-        ref={carouselRef}
-        className="flex items-center gap-2 overflow-x-auto py-1.5 px-1 min-w-0 flex-1 scrollbar-none"
-      >
-        {sessionTeams.map((team, idx) => {
-          const isActive = idx === activeTeamTurnIndex;
-          const hasScoreRecorded = recordedStageTeamIds.includes(team.id);
+      {/* Right: Team Queue Dropdown, Auto-Advance Switch, Controls & Stage Leaderboard */}
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        {sessionTeams.length > 1 && (
+          <Select
+            aria-label={t("nowPlaying")}
+            value={String(activeTeamTurnIndex)}
+            onChange={(e) => setTeamTurnIndex(Number(e.target.value))}
+            options={teamOptions}
+            wrapperClassName="w-auto min-w-[180px] sm:min-w-[210px] max-w-[280px]"
+            className="bg-zinc-950/80 font-medium text-zinc-100"
+            style={{ borderColor: `${activeTeam.color}70` }}
+          />
+        )}
 
-          return (
-            <Button
-              key={team.id}
-              type="button"
-              variant="ghost"
-              data-active={isActive ? "true" : "false"}
-              onClick={() => setTeamTurnIndex(idx)}
-              className={`min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 border ${isActive
-                ? "bg-zinc-800 text-zinc-100 shadow-md ring-1 ring-white/20"
-                : "bg-zinc-950/60 text-zinc-400 border-zinc-800/80 hover:border-zinc-700 hover:text-zinc-300"
-                }`}
-              style={{
-                borderColor: isActive ? activeTeam.color : undefined,
-              }}
-            >
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: team.color }}
-              />
-              <span className="whitespace-nowrap font-medium">{team.name}</span>
-              {hasScoreRecorded && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              )}
-            </Button>
-          );
-        })}
-      </div>
-
-      {/* Right: Auto-Advance Switch, Controls & Stage Leaderboard */}
-      <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end md:self-center">
         {countdown !== null && (
           <div className="flex items-center gap-1.5 min-h-11 px-3 py-1 bg-amber-500/20 border border-amber-500/50 rounded-xl text-amber-300 text-xs font-mono animate-pulse shadow-md">
             <Timer className="w-3.5 h-3.5 text-amber-400 animate-spin" />
@@ -186,6 +155,7 @@ export function TeamTurnBanner({
               onClick={cancelCountdown}
               className="min-h-9 min-w-9 h-9 w-9 p-0 hover:bg-amber-500/30 text-amber-200 rounded-lg ml-1"
               title={t("cancelAutoAdvance")}
+              aria-label={t("cancelAutoAdvance")}
             >
               <X className="w-3.5 h-3.5" />
             </Button>
@@ -208,6 +178,7 @@ export function TeamTurnBanner({
           disabled={sessionTeams.length <= 1}
           className="rounded-xl border-zinc-800 hover:text-sky-300 disabled:opacity-30"
           title={t("prevTeam")}
+          aria-label={t("prevTeam")}
         >
           <ChevronLeft className="w-4 h-4" />
         </Button>
@@ -220,6 +191,7 @@ export function TeamTurnBanner({
           disabled={sessionTeams.length <= 1}
           className="rounded-xl border-zinc-800 hover:text-sky-300 disabled:opacity-30"
           title={t("nextTeam")}
+          aria-label={t("nextTeam")}
         >
           <ChevronRight className="w-4 h-4" />
         </Button>

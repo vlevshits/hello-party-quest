@@ -52,7 +52,7 @@ export function ModeHeader({
   className,
 }: ModeHeaderProps) {
   return (
-    <div className={cn("flex items-center justify-between gap-3 flex-wrap", className)}>
+    <div className={cn("min-h-11 flex items-center justify-between gap-3 flex-wrap", className)}>
       <div className="flex flex-col gap-1 min-w-0">
         <div className="flex items-center gap-2.5">
           <div className={modeHeaderIconVariants({ tone })}>{icon}</div>

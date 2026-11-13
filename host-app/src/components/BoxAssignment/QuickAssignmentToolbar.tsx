@@ -46,15 +46,15 @@ export function QuickAssignmentToolbar({
   };
 
   return (
-    <div className="mb-4 bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-md rounded-2xl p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 shadow-lg transition-all duration-300">
+    <div className="mb-4 bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-md rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 shadow-lg transition-all duration-300">
       {/* Left: Title & Assignment Summary */}
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-8 h-8 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+        <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
           <Radio className="w-4 h-4 animate-pulse" />
         </div>
-        <div className="flex flex-col min-w-0">
+        <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-zinc-200 shrink-0">
+            <span className="text-xs font-bold text-zinc-100 shrink-0">
               {t("quickAssignment")}
             </span>
             <Badge
@@ -70,14 +70,14 @@ export function QuickAssignmentToolbar({
               {assignedCount} / {boxes.length}
             </Badge>
           </div>
-          <span className="text-[11px] text-zinc-400 truncate font-sans">
+          <span className="text-[11px] leading-snug text-zinc-400 font-sans">
             {t("autoAssignDesc")}
           </span>
         </div>
       </div>
 
       {/* Right: Actions */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
         {/* Buzz-to-Assign Active Mode Banner */}
         {buzzToAssignTeamId && activeBuzzTeam ? (
           <div className="flex items-center gap-2 bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-1 animate-pulse">
@@ -97,21 +97,23 @@ export function QuickAssignmentToolbar({
               size="icon"
               onClick={handleCancelBuzz}
               className="text-amber-400 hover:text-white rounded-xl ml-1"
+              aria-label={t("cancel")}
+              title={t("cancel")}
             >
               <X className="w-3.5 h-3.5" />
             </Button>
           </div>
         ) : (
           <>
-            {/* Buzz-to-Assign Selector & Button */}
+            {/* Buzz-to-Assign Segmented Selector & Button */}
             {sessionTeams.length > 0 && (
-              <div className="flex items-center gap-1.5 bg-zinc-950/60 p-1 rounded-xl border border-zinc-800">
+              <div className="inline-flex items-stretch rounded-xl border border-zinc-800 bg-zinc-950/70 overflow-hidden shrink-0">
                 <Select
-                  wrapperClassName="w-auto min-w-[130px] max-w-[200px]"
+                  wrapperClassName="w-auto min-w-[140px] max-w-[210px]"
                   value={selectedBuzzTeamId}
                   onChange={(e) => setSelectedBuzzTeamId(e.target.value)}
                   aria-label={t("buzzToAssign")}
-                  className="text-[11px] font-semibold bg-zinc-900 border-none text-zinc-200 pl-2.5 truncate"
+                  className="text-xs font-semibold bg-transparent border-0 border-r border-zinc-800 rounded-none text-zinc-200 pl-3 pr-8 focus:ring-inset"
                   options={sessionTeams.map((team) => ({
                     value: team.id,
                     label: team.name,
@@ -122,7 +124,7 @@ export function QuickAssignmentToolbar({
                   variant="ghost"
                   size="sm"
                   onClick={handleStartBuzzToAssign}
-                  className="px-3 text-xs text-zinc-300 hover:text-amber-300 hover:bg-amber-500/10 rounded-xl font-semibold gap-1"
+                  className="px-3.5 text-xs text-zinc-200 hover:text-amber-300 hover:bg-amber-500/10 rounded-none font-semibold gap-1.5 shrink-0"
                   title={t("buzzToAssign")}
                 >
                   <Radio className="w-3.5 h-3.5 text-amber-400" />
@@ -138,7 +140,7 @@ export function QuickAssignmentToolbar({
               size="sm"
               onClick={() => autoAssignBoxes(boxes)}
               disabled={boxes.length === 0 || sessionTeams.length === 0}
-              className="px-3 text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded-xl"
+              className="px-3.5 text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded-xl shrink-0"
             >
               <Zap className="w-3.5 h-3.5 mr-1.5 text-sky-400" />
               {t("autoAssign")}
@@ -151,10 +153,10 @@ export function QuickAssignmentToolbar({
                 variant="ghost"
                 size="sm"
                 onClick={clearBoxAssignments}
-                className="px-2.5 text-xs text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
+                className="px-3 text-xs text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl shrink-0"
                 title={t("clearAssignments")}
               >
-                <Trash2 className="w-3.5 h-3.5 mr-1" />
+                <Trash2 className="w-3.5 h-3.5 mr-1.5" />
                 {t("clearAssignments")}
               </Button>
             )}
