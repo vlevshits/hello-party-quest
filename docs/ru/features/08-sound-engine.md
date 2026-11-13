@@ -50,7 +50,7 @@ flowchart LR
 ```
 
 ## 6. Локализация
-- **Префиксы ключей (`useI18n.ts`):** `soundSettingsTab`, `audioSettings*`, `soundPreset*`, `masterVolume*`, `muteAudio`, `soundEvent*`, `playPreview`, `uploadAudioFile`, `removeCustomAudio`, `resetSoundSettings`.
+- **Префиксы ключей (`src/i18n/`):** `soundSettingsTab`, `audioSettings*`, `soundPreset*`, `masterVolume*`, `muteAudio`, `soundEvent*`, `playPreview`, `uploadAudioFile`, `removeCustomAudio`, `resetSoundSettings`.
 
 ## 7. Ограничения и крайние случаи
 - **Размер модуля и утечка кэша `AudioBuffer` ([TD-011](../../technical-debt.md)):** Файл `soundEngine.ts` насчитывает `1 018` строк (выше потолка в 800 строк), индексирует `audioBufferCache` по строке `dataUri`, а удаляет по ключу `SoundEffectType` (оставляя старые буферы в памяти до `resetToDefaults()`), содержит неподключенный `lfoGain` и не отключает одноразовые узлы `previewGain`.

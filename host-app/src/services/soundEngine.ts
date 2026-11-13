@@ -304,7 +304,7 @@ class SoundEngine {
       const ctx = this.ensureContext();
       if (!ctx || !this.masterGain) return;
 
-      const freq = PENTATONIC_SCALE[Math.abs(boxIndex - 1) % PENTATONIC_SCALE.length];
+      const freq = PENTATONIC_SCALE[Math.abs(boxIndex - 1) % PENTATONIC_SCALE.length] ?? 261.63;
 
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();

@@ -59,7 +59,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-Defined in `host-app/src/hooks/useI18n.ts`:
+Defined in `host-app/src/i18n/`:
 
 | Key | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |

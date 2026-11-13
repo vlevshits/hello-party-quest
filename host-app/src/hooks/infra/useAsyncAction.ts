@@ -37,11 +37,10 @@ export function useAsyncAction<A extends unknown[], R>(
           setError(err);
         }
         const currentOpts = optsRef.current;
-        if (currentOpts?.onError) {
-          currentOpts.onError(err);
-        } else {
+        if (currentOpts?.errorMessage || !currentOpts?.onError) {
           console.error(currentOpts?.errorMessage ?? "[useAsyncAction] Action failed:", err);
         }
+        currentOpts?.onError?.(err);
         return undefined;
       } finally {
         if (mountedRef.current) {

@@ -42,9 +42,10 @@ export async function syncHardwareOnTeamBuzz(
 ): Promise<void> {
   if (isMasterPaused) return;
   const targetBoxIds = getBoxIdsForTeam(teamId, boxes, teamManager);
-  if (targetBoxIds.length > 0) {
+  const firstBoxId = targetBoxIds[0];
+  if (firstBoxId !== undefined) {
     const { r, g, b } = hexToRgb(teamColor || DEFAULT_BOX_COLOR_HEX);
-    await serialReceiver.highlightWinner(targetBoxIds[0], r, g, b).catch(console.error);
+    await serialReceiver.highlightWinner(firstBoxId, r, g, b).catch(console.error);
   } else {
     await serialReceiver.lockAll().catch(console.error);
   }

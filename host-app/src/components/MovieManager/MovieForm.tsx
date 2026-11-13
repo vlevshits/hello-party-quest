@@ -1,4 +1,4 @@
-import { Dispatch, FormEvent } from "react";
+import { Dispatch, FormEvent, useId } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { useI18n } from "@/hooks/useI18n";
@@ -13,6 +13,11 @@ interface MovieFormProps {
 
 export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
   const { t } = useI18n();
+  const titleEnId = useId();
+  const titleRuId = useId();
+  const categoryEnId = useId();
+  const categoryRuId = useId();
+  const yearId = useId();
 
   return (
     <form
@@ -28,10 +33,14 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="flex flex-col">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+          <label
+            htmlFor={titleEnId}
+            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+          >
             {t("titleEn")}
           </label>
           <Input
+            id={titleEnId}
             required={!state.titleRu}
             placeholder={t("titleEnPlaceholder")}
             value={state.titleEn}
@@ -43,10 +52,14 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         </div>
 
         <div className="flex flex-col">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+          <label
+            htmlFor={titleRuId}
+            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+          >
             {t("titleRu")}
           </label>
           <Input
+            id={titleRuId}
             required={!state.titleEn}
             placeholder={t("titleRuPlaceholder")}
             value={state.titleRu}
@@ -75,10 +88,14 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="flex flex-col">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+          <label
+            htmlFor={categoryEnId}
+            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+          >
             {t("categoryEn")}
           </label>
           <Input
+            id={categoryEnId}
             placeholder={t("movieCategoryEnPlaceholder")}
             value={state.categoryEn}
             onChange={(e) =>
@@ -89,10 +106,14 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         </div>
 
         <div className="flex flex-col">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+          <label
+            htmlFor={categoryRuId}
+            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+          >
             {t("categoryRu")}
           </label>
           <Input
+            id={categoryRuId}
             placeholder={t("movieCategoryRuPlaceholder")}
             value={state.categoryRu}
             onChange={(e) =>
@@ -103,10 +124,14 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         </div>
 
         <div className="flex flex-col">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+          <label
+            htmlFor={yearId}
+            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+          >
             {t("releaseYear")}
           </label>
           <Input
+            id={yearId}
             type="number"
             placeholder={t("movieYearPlaceholder")}
             value={state.year}
@@ -119,6 +144,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
       <div className="flex gap-2 items-center mt-1">
         <Input
           required
+          aria-label={t("movieEmojisPlaceholder")}
           placeholder={t("movieEmojisPlaceholder")}
           value={state.emojisInput}
           onChange={(e) =>

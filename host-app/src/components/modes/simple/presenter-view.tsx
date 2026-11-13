@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Zap } from "lucide-react";
 import { ButtonBox, BoxEventStatus } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
@@ -6,7 +7,7 @@ interface SimplePresenterViewProps {
   boxes: ButtonBox[];
 }
 
-export function SimplePresenterView({ boxes }: SimplePresenterViewProps) {
+export const SimplePresenterView = memo(function SimplePresenterView({ boxes }: SimplePresenterViewProps) {
   const t = useT();
   return (
     <div className="w-full max-w-6xl grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 animate-in fade-in duration-300">
@@ -45,6 +46,6 @@ export function SimplePresenterView({ boxes }: SimplePresenterViewProps) {
       })}
     </div>
   );
-}
+});
 
 export { SimplePresenterView as PresenterView };

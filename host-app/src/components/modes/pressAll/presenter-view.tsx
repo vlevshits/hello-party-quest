@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { CheckCircle2, UserCheck } from "lucide-react";
 import { ButtonBox, RoundStatus, BoxEventStatus } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
@@ -8,7 +9,7 @@ interface PressAllPresenterViewProps {
   timers: Record<number, number>;
 }
 
-export function PressAllPresenterView({
+export const PressAllPresenterView = memo(function PressAllPresenterView({
   roundStatus,
   boxes,
   timers,
@@ -19,7 +20,7 @@ export function PressAllPresenterView({
     b.isLocked ||
     b.lastEvent === BoxEventStatus.Success ||
     b.lastEvent === BoxEventStatus.Pressed ||
-    (timers[b.id] !== undefined && timers[b.id] > 0);
+    (timers[b.id] ?? 0) > 0;
   const pressedPlayers = boxes.filter(isBoxPressed).length;
   const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
 
@@ -101,6 +102,6 @@ export function PressAllPresenterView({
       </div>
     </div>
   );
-}
+});
 
 export { PressAllPresenterView as PresenterView };

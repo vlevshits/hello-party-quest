@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { CheckCircle2, XCircle, Target, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus, RoundResult, RoundResultType } from "../../../modes/types";
 import { Language, useI18n } from "../../../hooks/useI18n";
@@ -30,7 +31,7 @@ function getColorName(hex: string, lang: Language): string {
   return names[h]?.[lang] || names[h]?.en || hex;
 }
 
-export function ColorMatchPresenterView({
+export const ColorMatchPresenterView = memo(function ColorMatchPresenterView({
   roundStatus,
   targetBoxId,
   boxColors = {},
@@ -140,6 +141,6 @@ export function ColorMatchPresenterView({
       </h2>
     </div>
   );
-}
+});
 
 export { ColorMatchPresenterView as PresenterView };

@@ -9,6 +9,13 @@ const jsxA11yWarnRules = Object.fromEntries(
   ])
 );
 
+const jsxA11yErrorRules = Object.fromEntries(
+  Object.entries(jsxA11y.flatConfigs.recommended.rules ?? {}).map(([rule, setting]) => [
+    rule,
+    Array.isArray(setting) ? ["error", ...setting.slice(1)] : "error",
+  ])
+);
+
 export default [
   {
     ignores: ["dist/**", "node_modules/**", "src-tauri/**"],
@@ -89,6 +96,21 @@ export default [
           ],
         },
       ],
+    },
+  },
+  {
+    files: [
+      "src/components/IpadToolbar.tsx",
+      "src/components/ModeSelector.tsx",
+      "src/components/PictureManager/**/*.{ts,tsx}",
+      "src/components/MovieManager/**/*.{ts,tsx}",
+      "src/components/ui/primitives/{switch,dialog,sheet}.tsx",
+      "src/components/ui/composite/toast.tsx",
+      "src/components/ui/layout/bento-grid.tsx",
+    ],
+    rules: {
+      ...jsxA11yErrorRules,
+      "jsx-a11y/label-has-for": ["error", { required: { some: ["nesting", "id"] } }],
     },
   },
   {

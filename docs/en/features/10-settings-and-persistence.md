@@ -10,7 +10,7 @@ Centralized configuration dialog (`GeneralSettingsModal` + modular `ProjectorTab
   1. **Projector (`ProjectorTab.tsx`):** Zoom stepper (`1.0×`–`3.0×`, `0.25×` step) + quick presets (`Fit 1.0×`, `1.5× (Standard)`, `Fill 2.0×`), custom spectator title input, `Show Header` / `Show Footer` switches, and wallpaper upload (downscaled client-side to `1920 px` JPEG `0.85`).
   2. **Button Backlights (`LightingTab.tsx`):** 6 `ButtonAnimationMode` tiles (`Breathing`, `Solid Glow`, `Circle Orbit`, `Rainbow Flow`, `Sparkle Twinkle`, `Heartbeat Pulse`) and 10 `COLOR_PALETTE_PRESETS` (including `Turn Off LEDs` / `"off"`).
   3. **Audio & Sound FX (`AudioTab.tsx`):** Master volume, mute switch, 5 `SoundPackId` cards, and **8 per-event preview/custom upload rows** (`SoundEffectType`).
-- **Spectator Projector:** Receives updated zoom, title, header/footer toggles, and optimized wallpaper immediately via `useProjectorSync`.
+- **Spectator Projector:** Receives updated zoom, title, header/footer toggles, and optimized wallpaper immediately via `useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`).
 - **Hardware Feedback:** Changing backlight settings broadcasts `SET_ANIM_ALL:<anim>` (`selectAnimationMode`) or per-box `SET_COLOR:<id>:<r>,<g>,<b>[:<anim>]` (`selectPalette`) to connected Button Boxes and persists in Hub NVS.
 
 ## 3. Rules & Behaviour
@@ -46,7 +46,7 @@ flowchart TD
 ```
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `appearanceSettingsTitle`, `projectorSettingsTab`, `backlightSettingsTab`, `soundSettingsTab`, `buttonAnimationTitle`, `globalColorPalette`, `turnOffLeds`.
+- **Key Prefixes (`src/i18n/`):** `appearanceSettingsTitle`, `projectorSettingsTab`, `backlightSettingsTab`, `soundSettingsTab`, `buttonAnimationTitle`, `globalColorPalette`, `turnOffLeds`.
 
 ## 7. Limitations & Edge Cases
 - **iOS JSON Export Fallback:** `save_json_file` in `src-tauri/src/lib.rs` opens a native `rfd::AsyncFileDialog` on desktop and returns `Ok(false)` on iOS, where `exportJsonFile` falls back to Web Share / `<a download>` Blob export.

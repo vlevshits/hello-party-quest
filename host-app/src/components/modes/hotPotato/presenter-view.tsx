@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Trophy, Flame, CheckCircle2 } from "lucide-react";
 import { ButtonBox, RoundStatus, RoundResult, RoundResultType, BoxEventStatus } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
@@ -10,7 +11,7 @@ interface HotPotatoPresenterViewProps {
   boxes: ButtonBox[];
 }
 
-export function HotPotatoPresenterView({
+export const HotPotatoPresenterView = memo(function HotPotatoPresenterView({
   roundStatus,
   hotBoxId,
   roundResult,
@@ -98,6 +99,6 @@ export function HotPotatoPresenterView({
       </h2>
     </div>
   );
-}
+});
 
 export { HotPotatoPresenterView as PresenterView };

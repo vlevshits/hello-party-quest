@@ -34,7 +34,7 @@
 ## 5. Technical Architecture
 
 - **Core Hook & Views:** `useEliminationMode` (`host-app/src/modes/elimination/index.ts`), `MODE_CONFIGS[OperatingMode.Elimination]` (`host-app/src/modes/config.ts`), `EliminationAdminControls` (`admin-controls.tsx`), and `EliminationPresenterView` (`presenter-view.tsx`).
-- **Projector Sync Payload (`useProjectorSync`):** Streams `roundStatus`, `ffPhase`, `elimRound`, `elimPressTimestamps`, `elimEliminatedIds`, `elimWinnerId`, and `timers` to `ProjectorView`.
+- **Projector Sync Payload (`useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`)):** Streams `roundStatus`, `ffPhase`, `elimRound`, `elimPressTimestamps`, `elimEliminatedIds`, `elimWinnerId`, and `timers` to `ProjectorView`.
 - **Tauri IPC & Events:** Consumes `button-event` (`BoxEventStatus.Pressed`) via `serialReceiver.onButtonEvent` and issues per-box lock/color commands via `send_serial_cmd` / `send_ble_cmd`.
 - **Serial Commands Used:** `SET_COLOR:<id>:255,0,0`, `SET_COLOR:<id>:0,255,0`, `LOCK:<id>`, `UNLOCK:<id>`, `UNLOCK_ALL`.
 
@@ -52,7 +52,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-Defined in `host-app/src/hooks/useI18n.ts` under the `modeElimination*`, `elim*`, and `projector*` keys:
+Defined in `host-app/src/i18n/` under the `modeElimination*`, `elim*`, and `projector*` keys:
 
 | Key | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |

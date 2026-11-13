@@ -94,7 +94,7 @@ export function useTeamForm() {
     const name = state.newTeamName.trim() || generateRandomTeamName(language);
     addSessionTeam(name, state.newTeamColor);
     const nextIdx = (activePaletteColors.indexOf(state.newTeamColor) + 1) % activePaletteColors.length;
-    dispatch({ type: "RESET_NEW_TEAM", nextColor: activePaletteColors[nextIdx] });
+    dispatch({ type: "RESET_NEW_TEAM", nextColor: activePaletteColors[nextIdx] ?? state.newTeamColor });
   };
 
   const handleGenerateRandomName = () => {
@@ -113,7 +113,7 @@ export function useTeamForm() {
       `${count} ${t("teamsCount")}`,
       generated.map((name, idx) => ({
         name,
-        color: activePaletteColors[idx % activePaletteColors.length],
+        color: activePaletteColors[idx % activePaletteColors.length] ?? state.newTeamColor,
       }))
     );
     showNotification(t("templateSavedSuccess"));

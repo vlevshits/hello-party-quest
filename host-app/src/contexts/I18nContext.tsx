@@ -52,3 +52,7 @@ export function useI18nContext(): I18nContextValue {
 export function useT(): TranslateFn {
   return useI18nContext().t;
 }
+
+export function useOptionalT(): TranslateFn | null {
+  return useContext(I18nContext)?.t ?? null;
+}

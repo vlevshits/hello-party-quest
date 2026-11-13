@@ -42,7 +42,7 @@ flowchart TD
 ```
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `questHub`, `appSubtitle`, `toggleSidebar`, `pauseGame`, `resumeGame`, `testMode`, `liveSerialConsole`, `verboseLogs`, `clearLogs`.
+- **Key Prefixes (`src/i18n/`):** `questHub`, `appSubtitle`, `toggleSidebar`, `pauseGame`, `resumeGame`, `testMode`, `liveSerialConsole`, `verboseLogs`, `clearLogs`.
 
 ## 7. Limitations & Edge Cases
 - **Compact Default Desktop Window (`800×600`):** With `Sidebar` (`320 px`) open, the initial `800 px` desktop window leaves `480 px` for `DeviceGrid` until resized.

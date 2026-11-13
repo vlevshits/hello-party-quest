@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { CheckCircle2, XCircle, Target } from "lucide-react";
 import { ButtonBox, RoundStatus, RoundResult, RoundResultType, SimonPhase } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
@@ -13,7 +14,7 @@ interface SimonPresenterViewProps {
   boxColors?: Record<number, string>;
 }
 
-export function SimonPresenterView({
+export const SimonPresenterView = memo(function SimonPresenterView({
   roundStatus,
   roundResult,
   simonSequence,
@@ -184,6 +185,6 @@ export function SimonPresenterView({
       </h2>
     </div>
   );
-}
+});
 
 export { SimonPresenterView as PresenterView };

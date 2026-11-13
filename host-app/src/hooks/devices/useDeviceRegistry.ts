@@ -1,9 +1,12 @@
 import { RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
 import { getColorForBoxIndex } from "../../data/palettes";
 import { readStorage } from "../../lib/storage";
 import { BoxEventStatus, ButtonBox, OperatingMode } from "../../modes/types";
 import { isValidBoxId, serialReceiver } from "../../services/serialReceiver";
 import { ButtonAnimationMode, StorageKey } from "../../types/enums";
+import { useAsyncAction } from "../infra/useAsyncAction";
 import { useButtonEvent } from "../infra/useButtonEvent";
 import { useLatest } from "../infra/useLatest";
 import { usePersistentState } from "../infra/usePersistentState";
@@ -31,6 +34,8 @@ export function useDeviceRegistry({
   selectedPaletteIdRef,
   selectedAnimationModeRef,
 }: DeviceRegistryOptions) {
+  const t = useT();
+  const { toast } = useToast();
   const [customNames, setCustomNames] = usePersistentState(
     StorageKey.BoxCustomNames,
     CUSTOM_NAMES_CODEC
@@ -139,15 +144,15 @@ export function useDeviceRegistry({
         if (disposed) return;
         const now = Date.now();
         if (rawLine.includes(":CONNECTED")) {
-          const boxId = parseInt(rawLine.split(":")[1], 10);
+          const boxId = parseInt(rawLine.split(":")[1] ?? "", 10);
           if (isValidBoxId(boxId)) {
             const currentBoxes = boxesRef.current;
             const existingIndex = currentBoxes.findIndex((b) => b.id === boxId);
             const ordinalIndex = existingIndex >= 0 ? existingIndex : currentBoxes.length;
-            const targetColor =
-              existingIndex >= 0
-                ? currentBoxes[existingIndex].color
-                : getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
+            const existingBox = existingIndex >= 0 ? currentBoxes[existingIndex] : undefined;
+            const targetColor = existingBox
+              ? existingBox.color
+              : getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
             serialReceiver
               .configBoxHex(boxId, targetColor, selectedAnimationModeRef.current, false)
               .catch((err) => console.error(`Failed to re-sync box ${boxId} on connect:`, err));
@@ -156,7 +161,7 @@ export function useDeviceRegistry({
             );
           }
         } else if (rawLine.startsWith("BOX_ID:")) {
-          const boxId = parseInt(rawLine.split(":")[1], 10);
+          const boxId = parseInt(rawLine.split(":")[1] ?? "", 10);
           if (isValidBoxId(boxId)) {
             setBoxes((prev) =>
               prev.map((b) => (b.id === boxId ? { ...b, lastSeen: now, isOffline: false } : b))
@@ -209,12 +214,12 @@ export function useDeviceRegistry({
     [setCustomNames]
   );
 
-  const toggleLock = useCallback(async (boxId: number) => {
-    const box = boxesRef.current.find((b) => b.id === boxId);
-    if (!box) return;
+  const { run: toggleLock } = useAsyncAction(
+    async (boxId: number) => {
+      const box = boxesRef.current.find((b) => b.id === boxId);
+      if (!box) return;
 
-    const newLock = !box.isLocked;
-    try {
+      const newLock = !box.isLocked;
       if (newLock) {
         await serialReceiver.lockBox(boxId);
       } else {
@@ -223,27 +228,38 @@ export function useDeviceRegistry({
       setBoxes((prev) =>
         prev.map((b) => (b.id === boxId ? { ...b, isLocked: newLock } : b))
       );
-    } catch (e: unknown) {
-      console.error(`Failed to toggle lock for box ${boxId}:`, e);
-    }
-  }, [boxesRef]);
-
-  const unregisterDevice = useCallback(
-    async (boxId: number) => {
-      try {
-        await serialReceiver.unregisterBox(boxId);
-        setCustomNames((prev) => {
-          if (!(boxId in prev)) return prev;
-          const next = { ...prev };
-          delete next[boxId];
-          return next;
-        });
-        setBoxes((prev) => prev.filter((b) => b.id !== boxId));
-      } catch (e: unknown) {
-        console.error(`Failed to unregister device ${boxId}:`, e);
-      }
     },
-    [setCustomNames]
+    {
+      errorMessage: "Failed to toggle lock for box:",
+      onError: () => toast.error(t("errorHardwareCommand")),
+    }
+  );
+
+  const { run: unregisterDevice } = useAsyncAction(
+    async (boxId: number) => {
+      await serialReceiver.unregisterBox(boxId);
+      setCustomNames((prev) => {
+        if (!(boxId in prev)) return prev;
+        const next = { ...prev };
+        delete next[boxId];
+        return next;
+      });
+      setBoxes((prev) => prev.filter((b) => b.id !== boxId));
+    },
+    {
+      errorMessage: "Failed to unregister device:",
+      onError: () => toast.error(t("errorHardwareCommand")),
+    }
+  );
+
+  const { run: sendUnlockAll } = useAsyncAction(
+    async () => {
+      await serialReceiver.unlockAll();
+    },
+    {
+      errorMessage: "Failed to unlock all boxes:",
+      onError: () => toast.error(t("errorHardwareCommand")),
+    }
   );
 
   const clearAllPressedStates = useCallback(async () => {
@@ -254,15 +270,21 @@ export function useDeviceRegistry({
         isLocked: false,
       }))
     );
-    await serialReceiver.unlockAll().catch(console.error);
-  }, []);
+    await sendUnlockAll();
+  }, [sendUnlockAll]);
 
-  const resetAllDevices = useCallback(async () => {
-    sessionSyncedBoxesRef.current.clear();
-    await serialReceiver.resetAllDevices();
-    setCustomNames({});
-    setBoxes([]);
-  }, [setCustomNames]);
+  const { run: resetAllDevices } = useAsyncAction(
+    async () => {
+      sessionSyncedBoxesRef.current.clear();
+      await serialReceiver.resetAllDevices();
+      setCustomNames({});
+      setBoxes([]);
+    },
+    {
+      errorMessage: "Failed to reset all devices:",
+      onError: () => toast.error(t("errorHardwareCommand")),
+    }
+  );
 
   const toggleSimulatedDisconnect = useCallback((boxId: number) => {
     setBoxes((prev) =>

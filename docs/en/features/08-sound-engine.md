@@ -51,7 +51,7 @@ flowchart LR
 ```
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `soundSettingsTab`, `audioSettings*`, `soundPreset*`, `masterVolume*`, `muteAudio`, `soundEvent*`, `playPreview`, `uploadAudioFile`, `removeCustomAudio`, `resetSoundSettings`.
+- **Key Prefixes (`src/i18n/`):** `soundSettingsTab`, `audioSettings*`, `soundPreset*`, `masterVolume*`, `muteAudio`, `soundEvent*`, `playPreview`, `uploadAudioFile`, `removeCustomAudio`, `resetSoundSettings`.
 
 ## 7. Limitations & Edge Cases
 - **Host-Routed Audio Output:** Audio is synthesized inside `<OperatorApp />` rather than `<ProjectorApp />` so iPadOS AirPlay / HDMI audio routing follows the system audio output route selected in iPadOS Control Center or macOS Sound settings.

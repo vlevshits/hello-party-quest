@@ -86,6 +86,7 @@ describe("useProjectorBroadcaster & useProjectorReceiver", () => {
 
     expect(MockBroadcastChannel.createdCount).toBe(1);
     const channel = MockBroadcastChannel.instances[0];
+    if (!channel) throw new Error("expected MockBroadcastChannel instance");
     expect(channel.name).toBe(SYNC_CHANNEL_NAME);
     expect(channel.closed).toBe(false);
 
@@ -111,6 +112,7 @@ describe("useProjectorBroadcaster & useProjectorReceiver", () => {
     );
 
     const channel = MockBroadcastChannel.instances[0];
+    if (!channel) throw new Error("expected MockBroadcastChannel instance");
     // Leading edge sends immediately
     expect(channel.postedMessages).toHaveLength(1);
     expect(channel.postedMessages[0]).toEqual({
@@ -159,6 +161,7 @@ describe("useProjectorBroadcaster & useProjectorReceiver", () => {
     rerender({ payload: p2 });
 
     const broadcasterChannel = MockBroadcastChannel.instances[0];
+    if (!broadcasterChannel) throw new Error("expected MockBroadcastChannel instance");
     const peerChannel = new MockBroadcastChannel(SYNC_CHANNEL_NAME);
     const received: unknown[] = [];
     peerChannel.onmessage = (e) => {
@@ -286,6 +289,7 @@ describe("useProjectorBroadcaster & useProjectorReceiver", () => {
     renderHook(() => useProjectorBroadcaster(payload));
 
     const channel = MockBroadcastChannel.instances[0];
+    if (!channel) throw new Error("expected MockBroadcastChannel instance");
     expect(channel.postedMessages[0]).toEqual({
       type: SyncMessageType.StateSync,
       state: expect.objectContaining({

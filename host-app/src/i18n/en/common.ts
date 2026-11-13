@@ -99,4 +99,12 @@ export const enCommon = {
   errorRetry: "Retry",
   errorResetMode: "Reset mode",
   toastClose: "Dismiss notification",
+  errorHardwareCommand: "Failed to send command to button box.",
+  errorConnectionAction: "Connection action failed. Check receiver and try again.",
+  errorImageOptimize: "Failed to process image file.",
+  errorSoundUpload: "Failed to upload custom sound.",
+  errorSoundRemove: "Failed to remove custom sound.",
+  errorOpenProjector: "Failed to open projector window.",
+  errorSaveHotkey: "Failed to save hotkey mapping.",
+  errorOpenSettings: "Failed to open system accessibility settings.",
 } as const;

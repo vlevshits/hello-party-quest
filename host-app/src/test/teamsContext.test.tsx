@@ -2,6 +2,7 @@ import React, { memo } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { I18nProvider } from "@/contexts/I18nContext";
+import { ToastProvider } from "@/contexts/ToastContext";
 import { SettingsProvider } from "@/contexts/SettingsContext";
 import { ConnectionProvider } from "@/contexts/ConnectionContext";
 import { DevicesProvider } from "@/contexts/DevicesContext";
@@ -19,13 +20,15 @@ import { GameFormat, ScoringMode } from "@/types/enums";
 function TestProviders({ children }: { children: React.ReactNode }) {
   return (
     <I18nProvider>
-      <SettingsProvider>
-        <ConnectionProvider>
-          <DevicesProvider>
-            <TeamsProvider>{children}</TeamsProvider>
-          </DevicesProvider>
-        </ConnectionProvider>
-      </SettingsProvider>
+      <ToastProvider>
+        <SettingsProvider>
+          <ConnectionProvider>
+            <DevicesProvider>
+              <TeamsProvider>{children}</TeamsProvider>
+            </DevicesProvider>
+          </ConnectionProvider>
+        </SettingsProvider>
+      </ToastProvider>
     </I18nProvider>
   );
 }
@@ -36,7 +39,7 @@ describe("TeamsContext", () => {
   });
 
   it("throws when hooks are called outside TeamsProvider", () => {
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     function OutsideState() {
       useTeamsState();

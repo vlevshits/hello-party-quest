@@ -1,6 +1,6 @@
 # Управление командами
 
-> **Статус:** Частично · **Код:** `host-app/src/hooks/useTeamManager.ts`, `host-app/src/modes/config.ts`, `host-app/src/components/TeamManager/TeamManagerModal.tsx`, `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx` · **Связанные главы:** [02 Механики игры](../02_gameplay_mechanics.md), [05 Конфигурация](../05_configuration.md)
+> **Статус:** Реализовано · **Код:** `host-app/src/hooks/useTeamManager.ts`, `host-app/src/hooks/teams/`, `host-app/src/contexts/TeamsContext.tsx`, `host-app/src/modes/config.ts`, `host-app/src/components/TeamManager/`, `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx`, `host-app/src/components/RoundControlCenter/` · **Связанные главы:** [02 Механики игры](../02_gameplay_mechanics.md), [05 Конфигурация](../05_configuration.md)
 
 ## 1. Обзор
 Трехуровневая турнирная подсистема, управляющая сохраняемыми **шаблонами составов**, активными командами матча (`sessionTeams: Team[]`) с накопительным счетом и **динамической привязкой пультов** (`boxId -> teamId`) с синхронизацией цветов WS2812, интерактивной **привязкой нажатием** (`Buzz-to-Assign`) и очередью ходов. Статус `Частично` отражает то, что функции `applyStageRankingPoints` и `recordTeamStats` реализованы в `useTeamManager` и отображаются в `StageLeaderboardModal`, но автоматическое начисление очков по итогам раунда пока подключено только в `GuessMovie` и `GuessPicture`.
@@ -47,7 +47,7 @@ flowchart LR
 ```
 
 ## 6. Локализация
-- **Префиксы ключей (`useI18n.ts`):** `teams*`, `teamGame`, `singleGame`, `activeRoster`, `rosterTemplates`, `regenerateNames`, `autoAssign*`, `buzzToAssign*`, `scoringMode*`, `grandPrix*`, `nowPlaying`, `stageLeaderboard*`.
+- **Префиксы ключей (`src/i18n/`):** `teams*`, `teamGame`, `singleGame`, `activeRoster`, `rosterTemplates`, `regenerateNames`, `autoAssign*`, `buzzToAssign*`, `scoringMode*`, `grandPrix*`, `nowPlaying`, `stageLeaderboard*`.
 
 ## 7. Ограничения и крайние случаи
 - **Ручное начисление очков вне викторин ([TD-014](../../technical-debt.md)):** В `RoundControlCenter.tsx` объект `teamManager` сейчас передается только в `GuessMovie` и `GuessPicture`; в аркадных и эстафетных режимах очки редактируются вручную в `TeamManagerModal` до подключения `applyStageRankingPoints`.

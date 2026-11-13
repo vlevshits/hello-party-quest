@@ -57,7 +57,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-| Key (`useI18n.ts`) | English (`en`) | Russian (`ru`) |
+| Key (`src/i18n/`) | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |
 | `modeHotPotato` | Hot Potato | Горячая картошка |
 | `modeHotPotatoDesc` | Avoid pressing the secretly "hot" box. Safe presses survive, hot press loses! | Не нажимай "горячую" кнопку! Остальные нажми — и ты в безопасности! |

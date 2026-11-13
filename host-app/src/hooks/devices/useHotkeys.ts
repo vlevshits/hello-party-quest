@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
+import { useAsyncAction } from "../infra/useAsyncAction";
 import { isTauriRuntime } from "../../services/serialReceiver";
 
 const DEFAULT_HOTKEYS: Record<number, string> = {
@@ -15,6 +18,8 @@ const DEFAULT_HOTKEYS: Record<number, string> = {
 };
 
 export function useHotkeys() {
+  const t = useT();
+  const { toast } = useToast();
   const [hotkeys, setHotkeys] = useState<Record<number, string>>(DEFAULT_HOTKEYS);
 
   const loadHotkeys = useCallback(async () => {
@@ -33,16 +38,18 @@ export function useHotkeys() {
     loadHotkeys();
   }, [loadHotkeys]);
 
-  const saveHotkey = useCallback(async (boxId: number, hotkey: string) => {
-    try {
+  const { run: saveHotkey } = useAsyncAction(
+    async (boxId: number, hotkey: string) => {
       if (isTauriRuntime()) {
         await invoke("set_hotkey", { boxId, hotkey });
       }
       setHotkeys((prev) => ({ ...prev, [boxId]: hotkey }));
-    } catch (e: unknown) {
-      console.error("Failed to save hotkey:", e);
+    },
+    {
+      errorMessage: "Failed to save hotkey:",
+      onError: () => toast.error(t("errorSaveHotkey")),
     }
-  }, []);
+  );
 
   return {
     hotkeys,

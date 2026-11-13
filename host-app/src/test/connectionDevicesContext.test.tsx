@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@/contexts/I18nContext";
+import { ToastProvider } from "@/contexts/ToastContext";
 import {
   SettingsProvider,
   useLightingActions,
@@ -28,7 +29,7 @@ describe("ConnectionContext", () => {
   });
 
   it("throws when hooks are called outside ConnectionProvider", () => {
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     function OutsideStateConsumer() {
       useConnectionState();
@@ -74,9 +75,11 @@ describe("ConnectionContext", () => {
 
     render(
       <I18nProvider>
-        <ConnectionProvider>
-          <Consumer />
-        </ConnectionProvider>
+        <ToastProvider>
+          <ConnectionProvider>
+            <Consumer />
+          </ConnectionProvider>
+        </ToastProvider>
       </I18nProvider>
     );
 
@@ -103,7 +106,7 @@ describe("DevicesContext", () => {
   });
 
   it("throws when hooks are called outside DevicesProvider", () => {
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     function OutsideStateConsumer() {
       useDevicesState();
@@ -199,11 +202,13 @@ describe("DevicesContext", () => {
 
     render(
       <I18nProvider>
-        <SettingsProvider>
-          <DevicesProvider>
-            <Consumer />
-          </DevicesProvider>
-        </SettingsProvider>
+        <ToastProvider>
+          <SettingsProvider>
+            <DevicesProvider>
+              <Consumer />
+            </DevicesProvider>
+          </SettingsProvider>
+        </ToastProvider>
       </I18nProvider>
     );
 

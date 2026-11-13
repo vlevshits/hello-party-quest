@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Timer, AlertTriangle, Trophy, XCircle, Medal } from "lucide-react";
 import { ButtonBox, FastestFingerPhase } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
@@ -15,7 +16,7 @@ interface FastestFingerPresenterViewProps {
   bestReactions?: Record<number, number>;
 }
 
-export function FastestFingerPresenterView({
+export const FastestFingerPresenterView = memo(function FastestFingerPresenterView({
   ffPhase,
   ffDisqualified,
   ffReactionMs,
@@ -331,6 +332,6 @@ export function FastestFingerPresenterView({
       </span>
     </div>
   );
-}
+});
 
 export { FastestFingerPresenterView as PresenterView };

@@ -110,8 +110,9 @@ export function useFastestFingerMode({
 
       for (const b of currentBoxes) {
         if (!disq.includes(b.id)) {
-          if (stopped[b.id] !== undefined) {
-            newTimers[b.id] = stopped[b.id];
+          const stoppedMs = stopped[b.id];
+          if (stoppedMs !== undefined) {
+            newTimers[b.id] = stoppedMs;
           } else {
             newTimers[b.id] = Math.max(0, now - ffGoStartRef.current);
           }
@@ -264,8 +265,7 @@ export function useFastestFingerMode({
 
       setBestReactions((prev) => ({
         ...prev,
-        [payload.box_id]:
-          prev[payload.box_id] !== undefined ? Math.min(prev[payload.box_id], elapsed) : elapsed,
+        [payload.box_id]: Math.min(prev[payload.box_id] ?? Infinity, elapsed),
       }));
 
       if (winnerIdRef.current === null) {

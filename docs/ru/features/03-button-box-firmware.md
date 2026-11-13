@@ -42,7 +42,7 @@ stateDiagram-v2
 ```
 
 ## 6. Локализация
-- Встроенная C++-прошивка не содержит текстового интерфейса; режимы анимации сопоставлены с ключами `animBreathing`, `animStill`, `animCircle`, `animRainbow`, `animSparkle` и `animPulse` в `host-app/src/hooks/useI18n.ts`.
+- Встроенная C++-прошивка не содержит текстового интерфейса; режимы анимации сопоставлены с ключами `animBreathing`, `animStill`, `animCircle`, `animRainbow`, `animSparkle` и `animPulse` в `host-app/src/i18n/`.
 
 ## 7. Ограничения и крайние случаи
 - **Команда `LOCK` игнорирует пользовательский RGB и анимацию ([TD-001](../../technical-debt.md)):** При `command == 2` (`LOCK`) поля `r, g, b, anim_mode` не применяются, а `handleLEDAnimation()` при `isLocked == true` всегда рисует сплошной красный `(255,0,0)` вместо черного или янтарного цвета паузы.

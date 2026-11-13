@@ -1,10 +1,13 @@
 import { Dispatch, SetStateAction, useCallback } from "react";
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
 import { DEFAULT_PALETTE_ID, PALETTE_OFF_ID } from "../../constants";
 import { getActivePalette, normalizePaletteId } from "../../data/palettes";
 import { enumCodec, readStorage, StorageCodec } from "../../lib/storage";
 import { ButtonBox } from "../../modes/types";
 import { serialReceiver } from "../../services/serialReceiver";
 import { ButtonAnimationMode, StorageKey } from "../../types/enums";
+import { useAsyncAction } from "../infra/useAsyncAction";
 import { useLatest } from "../infra/useLatest";
 import { usePersistentState } from "../infra/usePersistentState";
 
@@ -19,6 +22,8 @@ const ANIMATION_CODEC = enumCodec(
 );
 
 export function useStandbyLighting() {
+  const t = useT();
+  const { toast } = useToast();
   const [selectedPaletteId, setSelectedPaletteId] = usePersistentState(
     StorageKey.SelectedPalette,
     PALETTE_CODEC
@@ -32,6 +37,16 @@ export function useStandbyLighting() {
   const selectedPaletteIdRef = useLatest(selectedPaletteId);
   const selectedAnimationModeRef = useLatest(selectedAnimationMode);
 
+  const { run: runHardwareLighting } = useAsyncAction(
+    async (fn: () => Promise<unknown>) => {
+      await fn();
+    },
+    {
+      errorMessage: "Failed to apply standby lighting:",
+      onError: () => toast.error(t("errorHardwareCommand")),
+    }
+  );
+
   const applyBoxColor = useCallback(
     async (
       boxId: number,
@@ -39,8 +54,8 @@ export function useStandbyLighting() {
       currentBoxes: ButtonBox[],
       setBoxes: Dispatch<SetStateAction<ButtonBox[]>>
     ) => {
-      try {
-        const targetBox = currentBoxes.find((b) => b.id === boxId);
+      const targetBox = currentBoxes.find((b) => b.id === boxId);
+      await runHardwareLighting(async () => {
         await serialReceiver.configBoxHex(
           boxId,
           hexColor,
@@ -50,11 +65,9 @@ export function useStandbyLighting() {
         setBoxes((prev) =>
           prev.map((box) => (box.id === boxId ? { ...box, color: hexColor } : box))
         );
-      } catch (e: unknown) {
-        console.error(`Failed to set color for box ${boxId}:`, e);
-      }
+      });
     },
-    [selectedAnimationModeRef]
+    [selectedAnimationModeRef, runHardwareLighting]
   );
 
   const applyPalette = useCallback(
@@ -67,51 +80,47 @@ export function useStandbyLighting() {
       setSelectedPaletteId(canonicalId);
 
       if (canonicalId === PALETTE_OFF_ID) {
-        serialReceiver
-          .configAllHex("#000000", selectedAnimationModeRef.current)
-          .catch(console.error);
+        runHardwareLighting(() =>
+          serialReceiver.configAllHex("#000000", selectedAnimationModeRef.current)
+        );
         setBoxes((prev) => prev.map((box) => ({ ...box, color: "#000000" })));
         return;
       }
 
       const palette = getActivePalette(canonicalId);
       currentBoxes.forEach((box, index) => {
-        const color = palette.colors[index % palette.colors.length];
-        serialReceiver
-          .configBoxHex(box.id, color, selectedAnimationModeRef.current, box.isLocked)
-          .catch(console.error);
+        const color = palette.colors[index % palette.colors.length] ?? "#000000";
+        runHardwareLighting(() =>
+          serialReceiver.configBoxHex(box.id, color, selectedAnimationModeRef.current, box.isLocked)
+        );
       });
       setBoxes((prev) =>
         prev.map((box, index) => ({
           ...box,
-          color: palette.colors[index % palette.colors.length],
+          color: palette.colors[index % palette.colors.length] ?? "#000000",
         }))
       );
     },
-    [setSelectedPaletteId, selectedAnimationModeRef]
+    [setSelectedPaletteId, selectedAnimationModeRef, runHardwareLighting]
   );
 
   const selectAnimationMode = useCallback(
     async (animMode: ButtonAnimationMode) => {
       setSelectedAnimationMode(animMode);
-      try {
-        await serialReceiver.setAnimationAll(animMode);
-      } catch (e) {
-        console.error("Failed to broadcast animation mode:", e);
-      }
+      await runHardwareLighting(() => serialReceiver.setAnimationAll(animMode));
     },
-    [setSelectedAnimationMode]
+    [setSelectedAnimationMode, runHardwareLighting]
   );
 
   const turnOffStandby = useCallback(
     async (setBoxes: Dispatch<SetStateAction<ButtonBox[]>>) => {
       setSelectedPaletteId(PALETTE_OFF_ID);
-      serialReceiver
-        .configAllHex("#000000", selectedAnimationModeRef.current)
-        .catch(console.error);
+      runHardwareLighting(() =>
+        serialReceiver.configAllHex("#000000", selectedAnimationModeRef.current)
+      );
       setBoxes((prev) => prev.map((box) => ({ ...box, color: "#000000" })));
     },
-    [setSelectedPaletteId, selectedAnimationModeRef]
+    [setSelectedPaletteId, selectedAnimationModeRef, runHardwareLighting]
   );
 
   const reapplyStandby = useCallback(

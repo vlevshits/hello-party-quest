@@ -180,7 +180,12 @@ export function useGuessPictureMode({
         items = [...items];
         for (let i = items.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [items[i], items[j]] = [items[j], items[i]];
+          const itemI = items[i];
+          const itemJ = items[j];
+          if (itemI && itemJ) {
+            items[i] = itemJ;
+            items[j] = itemI;
+          }
         }
       }
 
@@ -195,12 +200,13 @@ export function useGuessPictureMode({
 
   // Keep primarySetId / secondarySetId aligned when sets change (e.g., after import or deletion)
   useEffect(() => {
-    if (sets.length === 0) return;
+    const firstSet = sets[0];
+    if (!firstSet) return;
     if (!sets.some((s) => s.id === primarySetId)) {
-      setPrimarySetIdState(sets[0].id);
+      setPrimarySetIdState(firstSet.id);
     }
     if (!sets.some((s) => s.id === secondarySetId)) {
-      setSecondarySetIdState((sets[1] || sets[0]).id);
+      setSecondarySetIdState((sets[1] ?? firstSet).id);
     }
   }, [sets, primarySetId, secondarySetId]);
 
@@ -274,9 +280,9 @@ export function useGuessPictureMode({
 
   const unlockAllTeamsMap = useCallback((source: Record<string, Team>, resetScores = false) => {
     const next: Record<string, Team> = {};
-    Object.keys(source).forEach((id) => {
+    Object.entries(source).forEach(([id, team]) => {
       next[id] = {
-        ...source[id],
+        ...team,
         ...(resetScores ? { score: 0 } : {}),
         isLockedOut: false,
       };
@@ -432,10 +438,10 @@ export function useGuessPictureMode({
     const failedTeamId = activeTeamId;
 
     const nextWithFailedLocked: Record<string, Team> = {};
-    Object.keys(teamsRef.current).forEach((id) => {
+    Object.entries(teamsRef.current).forEach(([id, team]) => {
       nextWithFailedLocked[id] = {
-        ...teamsRef.current[id],
-        isLockedOut: id === failedTeamId ? true : teamsRef.current[id].isLockedOut,
+        ...team,
+        isLockedOut: id === failedTeamId ? true : team.isLockedOut,
       };
     });
 

@@ -40,7 +40,7 @@ flowchart LR
 ```
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `accessibilityTitle`, `accessibilityDesc`, `grantPermission`, `macroAction`, `pressHotkey`, `recordKey`, `save`.
+- **Key Prefixes (`src/i18n/`):** `accessibilityTitle`, `accessibilityDesc`, `grantPermission`, `macroAction`, `pressHotkey`, `recordKey`, `save`.
 
 ## 7. Limitations & Edge Cases
 - **Session-Scoped Custom Hotkeys:** Custom per-box hotkey edits (`set_hotkey`) live in Rust `AppState.hotkeys` and React state for the active app session and reset to default `"1"`–`"9"` / `"0"` bindings when quitting the app.

@@ -38,7 +38,7 @@ flowchart LR
 ```
 
 ## 6. Локализация
-- **Префиксы ключей (`useI18n.ts`):** `accessibilityTitle`, `accessibilityDesc`, `grantPermission`, `macroAction`, `pressHotkey`, `recordKey`, `save`.
+- **Префиксы ключей (`src/i18n/`):** `accessibilityTitle`, `accessibilityDesc`, `grantPermission`, `macroAction`, `pressHotkey`, `recordKey`, `save`.
 
 ## 7. Ограничения и крайние случаи
 - **Несовпадение IPC-команды `set_hotkey` и отправка клавиш во всех режимах ([TD-003](../../technical-debt.md)):**

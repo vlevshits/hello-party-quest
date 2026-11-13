@@ -53,7 +53,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-| Key (`useI18n.ts`) | English (`en`) | Russian (`ru`) |
+| Key (`src/i18n/`) | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |
 | `modePressAll` | All-Press Challenge | Нажатие всех |
 | `modePressAllDesc` | Each button must press once to lock. Reset when all finish. | Каждый пульт нажимается один раз и блокируется. |

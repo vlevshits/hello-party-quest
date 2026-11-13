@@ -42,7 +42,7 @@ flowchart TD
 ```
 
 ## 6. Локализация
-- **Префиксы ключей (`useI18n.ts`):** `questHub`, `appSubtitle`, `toggleSidebar`, `pauseGame`, `resumeGame`, `testMode`, `liveSerialConsole`, `verboseLogs`, `clearLogs`.
+- **Префиксы ключей (`src/i18n/`):** `questHub`, `appSubtitle`, `toggleSidebar`, `pauseGame`, `resumeGame`, `testMode`, `liveSerialConsole`, `verboseLogs`, `clearLogs`.
 
 ## 7. Ограничения и крайние случаи
 - **Инициализация хуков оператора в окне проектора ([TD-010](../../technical-debt.md)):** Поскольку ветка `if (isProjector)` в `App.tsx` расположена *после* вызовов `useSerialConnection`, `useTeamManager`, `useButtonBox` и `useAccessibilityPermission`, окно проектора также монтирует эти фоновые хуки.

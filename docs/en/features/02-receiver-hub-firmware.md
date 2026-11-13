@@ -52,7 +52,7 @@ sequenceDiagram
 ```
 
 ## 6. Localization
-- Firmware emits English/ASCII protocol tokens (`BOX_ID`, `STATUS`, `COLOR`, `ANIM`, `CONNECTED`, `SYSTEM_MSG`); the host app localizes device cards and connection badges via `receiverConnected`, `activeNodes`, and `resetDevices` in `useI18n.ts`.
+- Firmware emits English/ASCII protocol tokens (`BOX_ID`, `STATUS`, `COLOR`, `ANIM`, `CONNECTED`, `SYSTEM_MSG`); the host app localizes device cards and connection badges via `receiverConnected`, `activeNodes`, and `resetDevices` in `src/i18n/`.
 
 ## 7. Limitations & Edge Cases
 - **10-Box Registry Ceiling:** `MAX_DEVICES = 10` matches ESP-NOW encrypted/unencrypted peer budgets alongside BLE coexistence; an 11th unique box receives `SYSTEM_MSG:ERROR:Max devices (10) reached` until an unused box is unregistered (`UNREGISTER:<id>` or `RESET_ALL`).

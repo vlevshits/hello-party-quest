@@ -36,11 +36,11 @@ function normalizeKeyToken(e: React.KeyboardEvent): string | null {
     return null;
   }
   const keyCodeMatch = /^Key([A-Z])$/.exec(e.code);
-  if (keyCodeMatch) {
+  if (keyCodeMatch?.[1]) {
     return keyCodeMatch[1];
   }
   const digitCodeMatch = /^Digit([0-9])$/.exec(e.code);
-  if (digitCodeMatch) {
+  if (digitCodeMatch?.[1]) {
     return digitCodeMatch[1];
   }
   if (CANONICAL_SPECIAL_KEYS[key]) {

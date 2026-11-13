@@ -1,8 +1,10 @@
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 import { Minus, Plus, Upload, Trash2, Image as ImageIcon } from "lucide-react";
 import { Button, Input, Switch, SegmentedControl, SettingsRow } from "@/components/ui";
 import { optimizeImageFile } from "../../../lib/imageOptimizer";
 import { useT } from "../../../contexts/I18nContext";
+import { useToast } from "../../../contexts/ToastContext";
+import { useAsyncAction } from "../../../hooks/infra/useAsyncAction";
 import {
   useProjectorSettingsContext,
   useSettingsActions,
@@ -15,6 +17,7 @@ interface ProjectorTabProps {
 
 export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
   const t = useT();
+  const { toast } = useToast();
   const {
     zoom: projectorZoom,
     title: projectorTitle,
@@ -29,24 +32,26 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
     setProjectorShowHeader: onProjectorShowHeaderChange,
     setProjectorShowFooter: onProjectorShowFooterChange,
   } = useSettingsActions();
-  const [isUploadingBg, setIsUploadingBg] = useState<boolean>(false);
   const bgFileInputRef = useRef<HTMLInputElement>(null);
+
+  const { run: uploadBgImage, isPending: isUploadingBg } = useAsyncAction(
+    async (file: File) => {
+      const optimizedUrl = await optimizeImageFile(file, 1920, 0.85);
+      onProjectorBgImageChange(optimizedUrl);
+      onShowNotification(t("statusSuccess"));
+    },
+    {
+      errorMessage: "Failed to optimize background image:",
+      onError: () => toast.error(t("errorImageOptimize")),
+    }
+  );
 
   const handleBgFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setIsUploadingBg(true);
-    try {
-      const optimizedUrl = await optimizeImageFile(file, 1920, 0.85);
-      onProjectorBgImageChange(optimizedUrl);
-      onShowNotification(t("statusSuccess"));
-    } catch (err) {
-      console.error("Failed to optimize background image:", err);
-    } finally {
-      setIsUploadingBg(false);
-      if (bgFileInputRef.current) {
-        bgFileInputRef.current.value = "";
-      }
+    await uploadBgImage(file);
+    if (bgFileInputRef.current) {
+      bgFileInputRef.current.value = "";
     }
   };
 
@@ -125,7 +130,11 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
         title={t("projectorShowHeader")}
         description={t("projectorShowHeaderDesc")}
         control={
-          <Switch checked={projectorShowHeader} onCheckedChange={onProjectorShowHeaderChange} />
+          <Switch
+            checked={projectorShowHeader}
+            onCheckedChange={onProjectorShowHeaderChange}
+            aria-label={t("projectorShowHeader")}
+          />
         }
       />
 
@@ -134,7 +143,11 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
         title={t("projectorShowFooter")}
         description={t("projectorShowFooterDesc")}
         control={
-          <Switch checked={projectorShowFooter} onCheckedChange={onProjectorShowFooterChange} />
+          <Switch
+            checked={projectorShowFooter}
+            onCheckedChange={onProjectorShowFooterChange}
+            aria-label={t("projectorShowFooter")}
+          />
         }
       />
 

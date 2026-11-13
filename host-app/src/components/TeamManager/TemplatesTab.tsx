@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
-import { Badge, Button, Input, TabsContent } from "@/components/ui";
-import { TeamManagerTabId } from "@/types/enums";
+import { Badge, Button, ConfirmDialog, Input, TabsContent } from "@/components/ui";
+import { ConfirmVariant, TeamManagerTabId } from "@/types/enums";
 import { useTeamsActions, useTeamsState } from "@/contexts/TeamsContext";
 import { useI18n } from "@/hooks/useI18n";
 import type { useTeamForm } from "./useTeamForm";
@@ -15,6 +16,10 @@ export function TemplatesTab({ form, onClose }: TemplatesTabProps) {
   const { rosterTemplates, activeTemplateId } = useTeamsState();
   const { loadRosterTemplate, deleteRosterTemplate, exportRostersToJson } = useTeamsActions();
   const { fileInputRef, showNotification, handleQuickPreset, handleFileInputChange } = form;
+  const [pendingDeleteTemplate, setPendingDeleteTemplate] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
 
   return (
     <TabsContent
@@ -125,7 +130,10 @@ export function TemplatesTab({ form, onClose }: TemplatesTabProps) {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    onClick={() => deleteRosterTemplate(template.id)}
+                    aria-label={`${t("deleteTemplate")} ${template.name}`}
+                    onClick={() =>
+                      setPendingDeleteTemplate({ id: template.id, name: template.name })
+                    }
                     className="h-8 w-8 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -178,6 +186,27 @@ export function TemplatesTab({ form, onClose }: TemplatesTabProps) {
           {t("close")}
         </Button>
       </div>
+
+      <ConfirmDialog
+        isOpen={pendingDeleteTemplate !== null}
+        onClose={() => setPendingDeleteTemplate(null)}
+        onConfirm={() => {
+          if (pendingDeleteTemplate) {
+            deleteRosterTemplate(pendingDeleteTemplate.id);
+            setPendingDeleteTemplate(null);
+          }
+        }}
+        title={t("deleteTemplate")}
+        description={
+          pendingDeleteTemplate
+            ? `${pendingDeleteTemplate.name}: ${t("deleteTemplateConfirm")}`
+            : t("deleteTemplateConfirm")
+        }
+        confirmLabel={t("deleteTemplate")}
+        cancelLabel={t("cancel")}
+        closeLabel={t("close")}
+        variant={ConfirmVariant.Danger}
+      />
     </TabsContent>
   );
 }

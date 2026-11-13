@@ -99,4 +99,12 @@ export const ruCommon = {
   errorRetry: "Повторить",
   errorResetMode: "Сбросить режим",
   toastClose: "Закрыть уведомление",
+  errorHardwareCommand: "Не удалось отправить команду на пульт.",
+  errorConnectionAction: "Ошибка подключения. Проверьте приемник и повторите попытку.",
+  errorImageOptimize: "Не удалось обработать изображение.",
+  errorSoundUpload: "Не удалось загрузить пользовательский звук.",
+  errorSoundRemove: "Не удалось удалить пользовательский звук.",
+  errorOpenProjector: "Не удалось открыть окно проектора.",
+  errorSaveHotkey: "Не удалось сохранить горячую клавишу.",
+  errorOpenSettings: "Не удалось открыть системные настройки доступа.",
 } as const;

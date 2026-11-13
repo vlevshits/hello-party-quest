@@ -40,7 +40,7 @@ export function useHotPotatoMode({
     const list = boxesRef.current.filter((b) => !b.isOffline);
     const activeBoxIds = list.length > 0 ? list.map((b) => b.id) : [1];
     const randomIndex = Math.floor(Math.random() * activeBoxIds.length);
-    const selectedHotId = activeBoxIds[randomIndex];
+    const selectedHotId = activeBoxIds[randomIndex] ?? 1;
 
     hotBoxIdRef.current = selectedHotId;
     pressedSafeBoxIdsRef.current.clear();

@@ -1,7 +1,8 @@
-import { Dispatch, FormEvent } from "react";
+import { Dispatch, FormEvent, useState } from "react";
 import { Check, Edit3, FolderHeart, Plus, Trash2 } from "lucide-react";
-import { Button, Input, TabsContent } from "@/components/ui";
+import { Button, ConfirmDialog, Input, TabsContent } from "@/components/ui";
 import { useT } from "@/contexts/I18nContext";
+import { ConfirmVariant } from "@/types/enums";
 import type { PictureSet } from "@/modes/types";
 import type { PictureManagerFormAction, PictureManagerFormState } from "./usePictureManagerForm";
 
@@ -15,6 +16,7 @@ interface SetsTabProps {
 
 export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTabProps) {
   const t = useT();
+  const [pendingDeleteSet, setPendingDeleteSet] = useState<PictureSet | null>(null);
 
   return (
     <TabsContent value="categories" className="flex-1 flex flex-col overflow-hidden m-0">
@@ -91,6 +93,7 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
                 size="icon"
                 onClick={() => dispatch({ type: "EDIT_CATEGORY", category: set })}
                 className="rounded-xl"
+                aria-label={t("editCategory")}
                 title={t("editCategory")}
               >
                 <Edit3 className="w-4 h-4 text-muted-foreground hover:text-cyan-400" />
@@ -99,8 +102,9 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => onDeleteSet(set.id)}
+                  onClick={() => setPendingDeleteSet(set)}
                   className="rounded-xl hover:bg-destructive/10"
+                  aria-label={t("deleteCategory")}
                   title={t("deleteCategory")}
                 >
                   <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
@@ -110,6 +114,27 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        isOpen={pendingDeleteSet !== null}
+        onClose={() => setPendingDeleteSet(null)}
+        onConfirm={() => {
+          if (pendingDeleteSet) {
+            onDeleteSet(pendingDeleteSet.id);
+            setPendingDeleteSet(null);
+          }
+        }}
+        title={t("deleteCategory")}
+        description={
+          pendingDeleteSet
+            ? `${pendingDeleteSet.name}: ${t("deleteCategoryConfirm")}`
+            : t("deleteCategoryConfirm")
+        }
+        confirmLabel={t("deleteCategory")}
+        cancelLabel={t("cancel")}
+        closeLabel={t("close")}
+        variant={ConfirmVariant.Danger}
+      />
     </TabsContent>
   );
 }

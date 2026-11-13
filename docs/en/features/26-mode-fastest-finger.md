@@ -35,7 +35,7 @@ Standby hardware colors are restored from each `ButtonBox.color` via `SET_COLOR`
 ## 5. Technical Architecture
 
 - **Core Hook & Views:** `useFastestFingerMode` (`host-app/src/modes/fastestFinger/index.ts`), `MODE_CONFIGS[OperatingMode.FastestFinger]` (`host-app/src/modes/config.ts`), `FastestFingerAdminControls` (`admin-controls.tsx`), and `FastestFingerPresenterView` (`presenter-view.tsx`).
-- **Projector Sync Payload (`useProjectorSync`):** Streams `roundStatus`, `ffPhase`, `winnerId`, `ffReactionMs`, `ffDisqualified`, `timers`, `scores`, `bestReactions`, `currentRound`, and `roundsLimit` over `BroadcastChannel` (desktop) or `ExternalDisplayManager` (`WKScriptMessageHandler` on iPadOS).
+- **Projector Sync Payload (`useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`)):** Streams `roundStatus`, `ffPhase`, `winnerId`, `ffReactionMs`, `ffDisqualified`, `timers`, `scores`, `bestReactions`, `currentRound`, and `roundsLimit` over `BroadcastChannel` (desktop) or `ExternalDisplayManager` (`WKScriptMessageHandler` on iPadOS).
 - **Tauri IPC & Events:** Subscribes to `button-event` (`BoxEventStatus.Pressed`) via `serialReceiver.onButtonEvent` and sends Serial/BLE commands via `send_serial_cmd` / `send_ble_cmd`.
 - **Serial Commands Used:** `SET_COLOR:<id>:255,0,0`, `SET_COLOR:<id>:0,255,0`, `UNLOCK:<id>`, `LOCK:<id>`, `LOCK_ALL`, `UNLOCK_ALL`.
 
@@ -53,7 +53,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-Defined in `host-app/src/hooks/useI18n.ts` under the `modeFastestFinger*` and `ff*` keys:
+Defined in `host-app/src/i18n/` under the `modeFastestFinger*` and `ff*` keys:
 
 | Key | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |

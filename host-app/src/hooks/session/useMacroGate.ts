@@ -28,12 +28,14 @@ export function useMacroGate({
       mode === OperatingMode.Simple &&
       !isMasterPaused &&
       !buzzToAssignTeamId;
+    // best-effort: OS macro gate sync on mode/pause change
     invoke<void>("set_macros_enabled", { enabled }).catch(() => {});
   }, [mode, isMasterPaused, buzzToAssignTeamId]);
 
   useEffect(() => {
     return () => {
       if (isTauriRuntime()) {
+        // best-effort: disable OS macros on unmount cleanup
         invoke<void>("set_macros_enabled", { enabled: false }).catch(() => {});
       }
     };

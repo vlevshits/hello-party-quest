@@ -1,4 +1,7 @@
 import { useCallback, useRef, useState } from "react";
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
+import { useAsyncAction } from "../infra/useAsyncAction";
 import { readStorage, writeStorage } from "../../lib/storage";
 import { ButtonBox } from "../../modes/types";
 import { serialReceiver } from "../../services/serialReceiver";
@@ -27,10 +30,22 @@ function loadInitialBoxAssignments(): Record<number, string> {
 }
 
 export function useBoxAssignments(sessionTeams: Team[]) {
+  const t = useT();
+  const { toast } = useToast();
   const [boxAssignments, setBoxAssignmentsState] = useState<Record<number, string>>(
     loadInitialBoxAssignments
   );
   const [buzzToAssignTeamId, setBuzzToAssignTeamId] = useState<string | null>(null);
+
+  const { run: sendBoxHexColor } = useAsyncAction(
+    async (boxId: number, color: string) => {
+      await serialReceiver.setHexColor(boxId, color);
+    },
+    {
+      errorMessage: "Failed to sync team color to button box:",
+      onError: () => toast.error(t("errorHardwareCommand")),
+    }
+  );
 
   const connectedBoxesRef = useRef<ButtonBox[]>([]);
   const setConnectedBoxes = useCallback((boxes: ButtonBox[]) => {
@@ -65,13 +80,13 @@ export function useBoxAssignments(sessionTeams: Team[]) {
       );
 
       for (const update of colorUpdates) {
-        serialReceiver.setHexColor(update.boxId, update.color).catch(console.error);
+        sendBoxHexColor(update.boxId, update.color);
         onBoxColorChangeRef.current?.(update.boxId, update.color);
       }
 
       saveBoxAssignments(nextAssignments);
     },
-    [boxAssignments, sessionTeams, saveBoxAssignments]
+    [boxAssignments, sessionTeams, saveBoxAssignments, sendBoxHexColor]
   );
 
   const autoAssignBoxes = useCallback(
@@ -79,13 +94,13 @@ export function useBoxAssignments(sessionTeams: Team[]) {
       const { nextAssignments, colorUpdates } = resolveAutoAssignBoxes(boxes, sessionTeams);
 
       for (const update of colorUpdates) {
-        await serialReceiver.setHexColor(update.boxId, update.color).catch(console.error);
+        await sendBoxHexColor(update.boxId, update.color);
         onBoxColorChangeRef.current?.(update.boxId, update.color);
       }
 
       saveBoxAssignments(nextAssignments);
     },
-    [sessionTeams, saveBoxAssignments]
+    [sessionTeams, saveBoxAssignments, sendBoxHexColor]
   );
 
   const clearBoxAssignments = useCallback(() => {

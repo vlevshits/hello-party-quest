@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { Trophy } from "lucide-react";
 import { I18nProvider } from "@/contexts/I18nContext";
+import { ToastProvider } from "@/contexts/ToastContext";
 import { SettingsProvider } from "@/contexts/SettingsContext";
 import { ConnectionProvider } from "@/contexts/ConnectionContext";
 import { DevicesProvider } from "@/contexts/DevicesContext";
@@ -22,15 +23,17 @@ import { RoundStatus } from "@/types/enums";
 function ModeTestProviders({ children }: { children: React.ReactNode }) {
   return (
     <I18nProvider>
-      <SettingsProvider>
-        <ConnectionProvider>
-          <DevicesProvider>
-            <TeamsProvider>
-              <GameSessionProvider>{children}</GameSessionProvider>
-            </TeamsProvider>
-          </DevicesProvider>
-        </ConnectionProvider>
-      </SettingsProvider>
+      <ToastProvider>
+        <SettingsProvider>
+          <ConnectionProvider>
+            <DevicesProvider>
+              <TeamsProvider>
+                <GameSessionProvider>{children}</GameSessionProvider>
+              </TeamsProvider>
+            </DevicesProvider>
+          </ConnectionProvider>
+        </SettingsProvider>
+      </ToastProvider>
     </I18nProvider>
   );
 }

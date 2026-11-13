@@ -1,6 +1,6 @@
 # Реестр устройств и тестовый режим
 
-> **Статус:** Реализовано · **Код:** `host-app/src/hooks/useButtonBox.ts`, `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/DeviceCard.tsx`, `host-app/src/data/palettes.ts` · **Связанные главы:** [01 Архитектура](../01_architecture.md), [05 Конфигурация](../05_configuration.md), [06 Диагностика](../06_troubleshooting.md)
+> **Статус:** Реализовано · **Код:** `host-app/src/hooks/useButtonBox.ts`, `host-app/src/hooks/devices/`, `host-app/src/contexts/DevicesContext.tsx`, `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/DeviceCard.tsx`, `host-app/src/data/palettes.ts` · **Связанные главы:** [01 Архитектура](../01_architecture.md), [05 Конфигурация](../05_configuration.md), [06 Диагностика](../06_troubleshooting.md)
 
 ## 1. Обзор
 Управляет реестром беспроводных кнопочных пультов на стороне хоста (`boxes: ButtonBox[]`), отображает адаптивную 3-колоночную Bento-сетку `DeviceGrid` с карточками `DeviceCard`, автоматически синхронизирует глобальные цветовые палитры и анимации WS2812 с новыми и переподключающимися пультами, поддерживает 6-секундный аппаратный поиск кнопки (`PROBE`) и предоставляет автономный **Тестовый режим** (`isTestMode`) с 4 виртуальными пультами без физического железа.
@@ -10,7 +10,7 @@
   - **Пустое состояние:** При `boxes.length === 0` отображается экран ожидания с подсказкой нажать любую физическую кнопку для радиосопряжения (или включить Тестовый режим).
   - **Карточки пультов (`DeviceCard`):** Каждая карточка содержит порядковый номер (`№1..№N`), аппаратный ID, поле переименования или выбора команды, кнопку блокировки/разблокировки, индикатор статуса (`IDLE` / `PRESSED` / `LOCKED` / `DISQUALIFIED`), время последнего сигнала или реакции, выбор цвета `ColorPicker` и поле `KeybindingInput`.
   - **Тестовый режим (`IpadToolbar`):** Переключатель с иконкой колбы (`Тестовый режим`) создает 4 виртуальных пульта (`Button #1`–`Button #4`) и открывает на карточках кнопки `Нажать` (`emulateClick`) и `Найти кнопку` (`probeButton`).
-- **Экран проектора для зрителей:** Отражает актуальный массив `boxes` (цвета, блокировки, подсветку победителя и время реакции) через `useProjectorSync`.
+- **Экран проектора для зрителей:** Отражает актуальный массив `boxes` (цвета, блокировки, подсветку победителя и время реакции) через `useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`).
 - **Аппаратная индикация:** При обнаружении или переподключении пульта отправляется `CONFIG_BOX:<id>:<r>,<g>,<b>:<anim>[:<lock>]`; нажатие `Найти кнопку` отправляет `PROBE:<id>` (белый `CIRCLE` на целевом пульте и гашение остальных) на `6000 мс`.
 
 ## 3. Правила и поведение
@@ -41,12 +41,10 @@ flowchart TD
 ```
 
 ## 6. Локализация
-- **Префиксы ключей (`useI18n.ts`):** `interactiveDevices`, `activeNodes`, `awaitingConnections`, `noBoxesRegistered`, `resetDevices`, `testMode`, `emulateClick`, `probeButton`, `probingActive`, `boxHardwareId`, `idleColor`, `palette*`, `anim*`.
+- **Префиксы ключей (`src/i18n/`):** `interactiveDevices`, `activeNodes`, `awaitingConnections`, `noBoxesRegistered`, `resetDevices`, `testMode`, `emulateClick`, `probeButton`, `probingActive`, `boxHardwareId`, `idleColor`, `palette*`, `anim*`.
 
 ## 7. Ограничения и крайние случаи
-- **Кнопка `Найти кнопку` скрыта вне Тестового режима ([TD-013](../../technical-debt.md)):** В `DeviceCard.tsx` кнопка `probeButton` сейчас рендерится внутри условия `{isTestMode && onProbe && (...)}`, поэтому аппаратный строб `PROBE:<id>` не виден без включения Тестового режима.
-- **Несовпадение имени IPC-команды горячих клавиш ([TD-003](../../technical-debt.md)):** `useButtonBox.saveHotkey` вызывает `"set_hotkey"` вместо `"update_hotkey_map"`, из-за чего пользовательские клавиши на карточках не сохраняются.
-- **Отсутствующий ключ статуса блокировки ([TD-013](../../technical-debt.md)):** `device-card-status.tsx` вызывает `t("statusLocked")` вместо `t("locked")`, а пользовательские имена пультов (`renameBox`) живут только в памяти текущей сессии.
+- **Кнопка `Найти кнопку` скрыта вне Тестового режима ([TD-013](../../technical-debt.md)):** В `DeviceCard.tsx` кнопка `probeButton` рендерится внутри условия для Тестового режима. Пользовательские имена пультов (`renameBox`) сохраняются между перезагрузками и в Тестовом режиме через `quest_hub_box_custom_names` (`StorageKey.BoxCustomNames`).
 
 ## 8. Чек-лист приемки
 - [ ] Включение `Тестового режима` без подключенного оборудования сразу добавляет 4 цветных виртуальных пульта (`№1`–`№4`).

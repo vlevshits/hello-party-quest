@@ -34,7 +34,7 @@
 ## 5. Техническая архитектура
 
 - **Ключевые модули и компоненты:** `useEliminationMode` (`host-app/src/modes/elimination/index.ts`), `MODE_CONFIGS[OperatingMode.Elimination]` (`host-app/src/modes/config.ts`), `EliminationAdminControls` (`admin-controls.tsx`) и `EliminationPresenterView` (`presenter-view.tsx`).
-- **Синхронизация проектора (`useProjectorSync`):** Передает в `ProjectorView` поля `roundStatus`, `ffPhase`, `elimRound`, `elimPressTimestamps`, `elimEliminatedIds`, `elimWinnerId` и `timers`.
+- **Синхронизация проектора (`useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`)):** Передает в `ProjectorView` поля `roundStatus`, `ffPhase`, `elimRound`, `elimPressTimestamps`, `elimEliminatedIds`, `elimWinnerId` и `timers`.
 - **Tauri IPC и события:** Подписывается на `button-event` (`BoxEventStatus.Pressed`) через `serialReceiver.onButtonEvent` и управляет блокировками/цветом пультов через `send_serial_cmd` / `send_ble_cmd`.
 - **Используемые Serial-команды:** `SET_COLOR:<id>:255,0,0`, `SET_COLOR:<id>:0,255,0`, `LOCK:<id>`, `UNLOCK:<id>`, `UNLOCK_ALL`.
 
@@ -52,7 +52,7 @@ stateDiagram-v2
 
 ## 6. Локализация
 
-Ключи определены в `host-app/src/hooks/useI18n.ts` с префиксами `modeElimination*`, `elim*` и `projector*`:
+Ключи определены в `host-app/src/i18n/` с префиксами `modeElimination*`, `elim*` и `projector*`:
 
 | Ключ | English (`en`) | Русский (`ru`) |
 | :--- | :--- | :--- |

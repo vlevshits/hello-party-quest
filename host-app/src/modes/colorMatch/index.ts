@@ -87,16 +87,18 @@ export function useColorMatchMode({
     }
 
     for (let i = 0; i < list.length; i++) {
-      const color = shuffled[i % shuffled.length];
-      newBoxColors[list[i].id] = color;
+      const box = list[i];
+      if (!box) continue;
+      const color = shuffled[i % shuffled.length] ?? DEFAULT_TARGET_COLOR_HEX;
+      newBoxColors[box.id] = color;
       if (!isMasterPausedRef.current) {
-        await serialReceiver.setHexColor(list[i].id, color).catch(console.error);
+        await serialReceiver.setHexColor(box.id, color).catch(console.error);
       }
     }
 
     setBoxColors(newBoxColors);
     const boxIds = Object.keys(newBoxColors).map(Number);
-    const randomTarget = boxIds[Math.floor(Math.random() * boxIds.length)];
+    const randomTarget = boxIds[Math.floor(Math.random() * boxIds.length)] ?? null;
     setTargetBoxId(randomTarget);
   }, []);
 

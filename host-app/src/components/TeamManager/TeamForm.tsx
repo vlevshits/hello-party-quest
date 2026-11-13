@@ -32,6 +32,7 @@ export function TeamForm({
       <div className="flex items-center gap-2 flex-1 min-w-[200px]">
         <Input
           type="text"
+          aria-label={t("teamName")}
           placeholder={t("teamName")}
           value={newTeamName}
           onChange={(e) => onNameChange(e.target.value)}
@@ -42,6 +43,7 @@ export function TeamForm({
           variant="outline"
           size="icon"
           onClick={onGenerateRandomName}
+          aria-label={t("generateRandomTeamName")}
           title={t("generateRandomTeamName")}
           className="h-9 w-9 shrink-0 rounded-xl border-zinc-700/60 hover:text-sky-400"
         >
@@ -56,6 +58,8 @@ export function TeamForm({
             type="button"
             variant="ghost"
             size="icon"
+            aria-label={`${t("teamColor")} ${c}`}
+            aria-pressed={newTeamColor === c}
             onClick={() => onColorChange(c)}
             className="min-h-11 min-w-11 p-0 rounded-full hover:bg-zinc-800/40 shrink-0"
           >

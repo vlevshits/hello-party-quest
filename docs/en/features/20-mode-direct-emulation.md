@@ -52,7 +52,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-| Key (`useI18n.ts`) | English (`en`) | Russian (`ru`) |
+| Key (`src/i18n/`) | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |
 | `modeSimple` | Direct Emulation | Прямая эмуляция |
 | `modeSimpleDesc` | Macros trigger instantly. No automatic lockout. | Макросы срабатывают сразу. Автоблокировки нет. |

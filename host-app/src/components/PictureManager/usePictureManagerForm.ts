@@ -1,6 +1,8 @@
 import { ChangeEvent, FormEvent, useReducer, useRef } from "react";
+import { useAsyncAction } from "@/hooks/infra/useAsyncAction";
 import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
 import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
 import { optimizeImageFile, optimizeImageFiles } from "@/lib/imageOptimizer";
 import { MovieCategory, PictureItem, PictureSet } from "@/modes/types";
 
@@ -152,6 +154,7 @@ export function usePictureManagerForm({
   onImportJson,
 }: UsePictureManagerFormParams) {
   const t = useT();
+  const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addImageFileInputRef = useRef<HTMLInputElement>(null);
   const defaultSetId = sets[0]?.id || "";
@@ -161,19 +164,46 @@ export function usePictureManagerForm({
     isError?: boolean;
   }>(3500);
 
+  const { run: runSingleImageOptimize } = useAsyncAction(
+    async (file: File) => {
+      dispatch({ type: "SET_OPTIMIZING", isOptimizing: true });
+      const optimizedDataUrl = await optimizeImageFile(file);
+      dispatch({ type: "SET_PREVIEW_URL", url: optimizedDataUrl });
+    },
+    {
+      errorMessage: "Failed to optimize single image:",
+      onError: () => toast.error(t("errorImageOptimize")),
+    }
+  );
+
+  const { run: runBulkImageOptimize } = useAsyncAction(
+    async (files: FileList, destSetId: string) => {
+      dispatch({ type: "SET_OPTIMIZING", isOptimizing: true, progress: { processed: 0, total: files.length } });
+      const optimizedResults = await optimizeImageFiles(files, (processed, total) => {
+        dispatch({ type: "SET_OPTIMIZING", isOptimizing: true, progress: { processed, total } });
+      });
+      if (onAddPictures) {
+        onAddPictures(destSetId, optimizedResults);
+      } else {
+        optimizedResults.forEach((item) => onAddPicture(destSetId, item.imageUrl, item.title));
+      }
+    },
+    {
+      errorMessage: "Failed to optimize batch images:",
+      onError: () => toast.error(t("errorImageOptimize")),
+    }
+  );
+
   const handleSingleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     const file = files[0];
+    if (!file) return;
     if (!state.pictureTitle.trim()) {
       dispatch({ type: "SET_PICTURE_TITLE", title: file.name.replace(/\.[^/.]+$/, "").trim() });
     }
     try {
-      dispatch({ type: "SET_OPTIMIZING", isOptimizing: true });
-      const optimizedDataUrl = await optimizeImageFile(file);
-      dispatch({ type: "SET_PREVIEW_URL", url: optimizedDataUrl });
-    } catch (err) {
-      console.error("Failed to optimize single image:", err);
+      await runSingleImageOptimize(file);
     } finally {
       dispatch({ type: "SET_OPTIMIZING", isOptimizing: false });
       if (addImageFileInputRef.current) addImageFileInputRef.current.value = "";
@@ -185,17 +215,7 @@ export function usePictureManagerForm({
     const destSetId = state.targetSetId || defaultSetId;
     if (!files || files.length === 0 || !destSetId) return;
     try {
-      dispatch({ type: "SET_OPTIMIZING", isOptimizing: true, progress: { processed: 0, total: files.length } });
-      const optimizedResults = await optimizeImageFiles(files, (processed, total) => {
-        dispatch({ type: "SET_OPTIMIZING", isOptimizing: true, progress: { processed, total } });
-      });
-      if (onAddPictures) {
-        onAddPictures(destSetId, optimizedResults);
-      } else {
-        optimizedResults.forEach((item) => onAddPicture(destSetId, item.imageUrl, item.title));
-      }
-    } catch (err) {
-      console.error("Failed to optimize batch images:", err);
+      await runBulkImageOptimize(files, destSetId);
     } finally {
       dispatch({ type: "SET_OPTIMIZING", isOptimizing: false, progress: null });
       if (addImageFileInputRef.current) addImageFileInputRef.current.value = "";
@@ -242,6 +262,11 @@ export function usePictureManagerForm({
           isError: !success,
         });
       }
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+    reader.onerror = () => {
+      console.error("Failed to read pictures import file:", reader.error);
+      toast.error(t("importPicturesFailed"));
       if (fileInputRef.current) fileInputRef.current.value = "";
     };
     reader.readAsText(file);

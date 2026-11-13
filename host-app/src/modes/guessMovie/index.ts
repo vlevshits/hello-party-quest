@@ -211,7 +211,12 @@ export function useGuessMovieMode({
       if (randomize) {
         for (let i = filtered.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+          const itemI = filtered[i];
+          const itemJ = filtered[j];
+          if (itemI && itemJ) {
+            filtered[i] = itemJ;
+            filtered[j] = itemI;
+          }
         }
       }
 
@@ -222,9 +227,9 @@ export function useGuessMovieMode({
 
   const unlockAllTeamsMap = useCallback((source: Record<string, Team>, resetScores = false) => {
     const next: Record<string, Team> = {};
-    Object.keys(source).forEach((id) => {
+    Object.entries(source).forEach(([id, team]) => {
       next[id] = {
-        ...source[id],
+        ...team,
         ...(resetScores ? { score: 0 } : {}),
         isLockedOut: false,
       };
@@ -489,10 +494,10 @@ export function useGuessMovieMode({
     const failedTeamId = activeTeamId;
 
     const nextWithFailedLocked: Record<string, Team> = {};
-    Object.keys(teamsRef.current).forEach((id) => {
+    Object.entries(teamsRef.current).forEach(([id, team]) => {
       nextWithFailedLocked[id] = {
-        ...teamsRef.current[id],
-        isLockedOut: id === failedTeamId ? true : teamsRef.current[id].isLockedOut,
+        ...team,
+        isLockedOut: id === failedTeamId ? true : team.isLockedOut,
       };
     });
 

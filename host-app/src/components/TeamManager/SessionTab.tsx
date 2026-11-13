@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { FolderOpen, RotateCcw, Save, User, Users } from "lucide-react";
-import { Button, Input, Select, TabsContent } from "@/components/ui";
-import { GameFormat, ScoringMode, TeamManagerTabId } from "@/types/enums";
+import { Button, ConfirmDialog, Input, Select, TabsContent } from "@/components/ui";
+import { ConfirmVariant, GameFormat, ScoringMode, TeamManagerTabId } from "@/types/enums";
 import { useTeamsActions, useTeamsState } from "@/contexts/TeamsContext";
 import { useI18n } from "@/hooks/useI18n";
 import { TeamForm } from "./TeamForm";
@@ -36,6 +37,17 @@ export function SessionTab({ form }: SessionTabProps) {
     handleSaveEditTeam,
   } = form;
 
+  const [pendingConfirm, setPendingConfirm] = useState<
+    { type: "resetScores" } | { type: "removeTeam"; teamId: string; teamName: string } | null
+  >(null);
+  const templateInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (state.showSaveTemplateForm) {
+      templateInputRef.current?.focus();
+    }
+  }, [state.showSaveTemplateForm]);
+
   return (
     <TabsContent
       value={TeamManagerTabId.Session}
@@ -52,6 +64,7 @@ export function SessionTab({ form }: SessionTabProps) {
                 type="button"
                 variant={gameFormat === GameFormat.Team ? "secondary" : "ghost"}
                 size="sm"
+                aria-pressed={gameFormat === GameFormat.Team}
                 onClick={() => setGameFormat(GameFormat.Team)}
                 className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${
                   gameFormat === GameFormat.Team
@@ -66,6 +79,7 @@ export function SessionTab({ form }: SessionTabProps) {
                 type="button"
                 variant={gameFormat === GameFormat.Solo ? "secondary" : "ghost"}
                 size="sm"
+                aria-pressed={gameFormat === GameFormat.Solo}
                 onClick={() => setGameFormat(GameFormat.Solo)}
                 className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${
                   gameFormat === GameFormat.Solo
@@ -88,6 +102,7 @@ export function SessionTab({ form }: SessionTabProps) {
                 type="button"
                 variant={scoringMode === ScoringMode.Raw ? "secondary" : "ghost"}
                 size="sm"
+                aria-pressed={scoringMode === ScoringMode.Raw}
                 onClick={() => setScoringMode(ScoringMode.Raw)}
                 className={`min-h-11 px-3 text-xs rounded-lg ${
                   scoringMode === ScoringMode.Raw
@@ -101,6 +116,7 @@ export function SessionTab({ form }: SessionTabProps) {
                 type="button"
                 variant={scoringMode === ScoringMode.GrandPrixTiers ? "secondary" : "ghost"}
                 size="sm"
+                aria-pressed={scoringMode === ScoringMode.GrandPrixTiers}
                 onClick={() => setScoringMode(ScoringMode.GrandPrixTiers)}
                 className={`min-h-11 px-3 text-xs rounded-lg ${
                   scoringMode === ScoringMode.GrandPrixTiers
@@ -190,7 +206,9 @@ export function SessionTab({ form }: SessionTabProps) {
               onEditNameChange={(name) => dispatch({ type: "SET_EDIT_NAME", name })}
               onEditColorChange={(color) => dispatch({ type: "SET_EDIT_COLOR", color })}
               onUpdateScore={(delta) => updateTeamScore(team.id, delta)}
-              onRemove={() => removeSessionTeam(team.id)}
+              onRemove={() =>
+                setPendingConfirm({ type: "removeTeam", teamId: team.id, teamName: team.name })
+              }
             />
           ))
         )}
@@ -201,12 +219,13 @@ export function SessionTab({ form }: SessionTabProps) {
           {state.showSaveTemplateForm ? (
             <form onSubmit={handleSaveCurrentAsTemplate} className="flex items-center gap-1.5">
               <Input
+                ref={templateInputRef}
                 type="text"
+                aria-label={t("presetName")}
                 placeholder={t("presetName")}
                 value={state.saveTemplateName}
                 onChange={(e) => dispatch({ type: "SET_SAVE_TEMPLATE_NAME", name: e.target.value })}
                 className="h-8 text-xs w-48 bg-zinc-900 border-zinc-700 rounded-xl"
-                autoFocus
               />
               <Button
                 type="submit"
@@ -246,7 +265,7 @@ export function SessionTab({ form }: SessionTabProps) {
             type="button"
             variant="outline"
             size="sm"
-            onClick={resetAllScores}
+            onClick={() => setPendingConfirm({ type: "resetScores" })}
             className="h-8 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/40 rounded-xl"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
@@ -254,6 +273,34 @@ export function SessionTab({ form }: SessionTabProps) {
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={pendingConfirm !== null}
+        onClose={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          if (!pendingConfirm) return;
+          if (pendingConfirm.type === "resetScores") {
+            resetAllScores();
+          } else {
+            removeSessionTeam(pendingConfirm.teamId);
+          }
+          setPendingConfirm(null);
+        }}
+        title={pendingConfirm?.type === "resetScores" ? t("resetScores") : t("deleteTeam")}
+        description={
+          pendingConfirm?.type === "resetScores"
+            ? t("resetScoresConfirm")
+            : pendingConfirm
+              ? `${pendingConfirm.teamName}: ${t("deleteTeamConfirm")}`
+              : t("deleteTeamConfirm")
+        }
+        confirmLabel={
+          pendingConfirm?.type === "resetScores" ? t("resetScores") : t("deleteTeam")
+        }
+        cancelLabel={t("cancel")}
+        closeLabel={t("close")}
+        variant={ConfirmVariant.Danger}
+      />
     </TabsContent>
   );
 }

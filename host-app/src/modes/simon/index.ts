@@ -52,7 +52,7 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
     );
     const initialColors: Record<number, string> = {};
     boxes.forEach((box, i) => {
-      initialColors[box.id] = paletteColors[i % paletteColors.length];
+      initialColors[box.id] = paletteColors[i % paletteColors.length] ?? DEFAULT_SIMON_COLOR_HEX;
     });
     return initialColors;
   });
@@ -73,7 +73,7 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
     );
     const newBoxColors: Record<number, string> = {};
     list.forEach((b, i) => {
-      const assignedColor = paletteColors[i % paletteColors.length];
+      const assignedColor = paletteColors[i % paletteColors.length] ?? DEFAULT_SIMON_COLOR_HEX;
       newBoxColors[b.id] = assignedColor;
       if (!isMasterPausedRef.current) {
         serialReceiver.setHexColor(b.id, assignedColor).catch(console.error);
@@ -105,7 +105,7 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
 
     const newBoxColors: Record<number, string> = {};
     activeBoxIds.forEach((bId, i) => {
-      newBoxColors[bId] = paletteColors[i % paletteColors.length];
+      newBoxColors[bId] = paletteColors[i % paletteColors.length] ?? DEFAULT_SIMON_COLOR_HEX;
     });
     setBoxColors(newBoxColors);
     await applyColorsToHardware(newBoxColors);
@@ -116,13 +116,13 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
     if (newRound === 1 || simonSequenceRef.current.length === 0) {
       for (let i = 0; i < targetLength; i++) {
         const pickId = activeBoxIds[Math.floor(Math.random() * activeBoxIds.length)];
-        seq.push(pickId);
+        if (pickId !== undefined) seq.push(pickId);
       }
     } else {
       seq = [...simonSequenceRef.current];
       while (seq.length < targetLength) {
         const pickId = activeBoxIds[Math.floor(Math.random() * activeBoxIds.length)];
-        seq.push(pickId);
+        if (pickId !== undefined) seq.push(pickId);
       }
     }
 
@@ -137,10 +137,11 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
     roundStatusRef.current = RoundStatus.Active;
 
     await serialReceiver.lockAll().catch(console.error);
-    if (seq.length > 0 && !isMasterPausedRef.current) {
-      const stepColor = newBoxColors[seq[0]] || paletteColors[0] || DEFAULT_SIMON_COLOR_HEX;
-      await serialReceiver.setHexColor(seq[0], stepColor).catch(console.error);
-      soundEngine.playSimonTone(seq[0]);
+    const firstStepId = seq[0];
+    if (firstStepId !== undefined && !isMasterPausedRef.current) {
+      const stepColor = newBoxColors[firstStepId] || paletteColors[0] || DEFAULT_SIMON_COLOR_HEX;
+      await serialReceiver.setHexColor(firstStepId, stepColor).catch(console.error);
+      soundEngine.playSimonTone(firstStepId);
     }
   }, [simonRound, roundResult, simonGrowSteps, simonStartSteps, applyColorsToHardware]);
 
@@ -162,9 +163,11 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
         setSimonCurrentStep(nextStep);
         simonCurrentStepRef.current = nextStep;
         const boxId = simonSequence[nextStep];
-        const stepColor = boxColorsRef.current[boxId] || DEFAULT_SIMON_COLOR_HEX;
-        await serialReceiver.setHexColor(boxId, stepColor).catch(console.error);
-        soundEngine.playSimonTone(boxId);
+        if (boxId !== undefined) {
+          const stepColor = boxColorsRef.current[boxId] || DEFAULT_SIMON_COLOR_HEX;
+          await serialReceiver.setHexColor(boxId, stepColor).catch(console.error);
+          soundEngine.playSimonTone(boxId);
+        }
       } else {
         await startPlayerPhase();
       }

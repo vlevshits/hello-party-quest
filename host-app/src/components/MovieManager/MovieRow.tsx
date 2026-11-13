@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Edit3, Trash2 } from "lucide-react";
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, ConfirmDialog } from "@/components/ui";
 import { useI18n } from "@/hooks/useI18n";
+import { ConfirmVariant } from "@/types/enums";
 import { MovieCategory, MovieCategoryValue, MovieItem, getBilingualText } from "@/modes/types";
 
 interface MovieRowProps {
@@ -13,6 +15,8 @@ interface MovieRowProps {
 
 export function MovieRow({ movie, index, isEditing, onEdit, onRemove }: MovieRowProps) {
   const { language, t } = useI18n();
+  const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
+  const localizedTitle = getBilingualText(movie.title_en || movie.title, movie.title_ru, language);
 
   const getMediaTypeLabel = (type?: MovieCategoryValue) => {
     if (type === MovieCategory.Series) return t("catSeries");
@@ -58,6 +62,7 @@ export function MovieRow({ movie, index, isEditing, onEdit, onRemove }: MovieRow
           size="icon"
           onClick={() => onEdit(movie)}
           className="rounded-xl"
+          aria-label={t("editMovie")}
           title={t("editMovie")}
         >
           <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
@@ -65,13 +70,29 @@ export function MovieRow({ movie, index, isEditing, onEdit, onRemove }: MovieRow
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => onRemove(movie.id)}
+          onClick={() => setIsConfirmDeleteOpen(true)}
           className="rounded-xl hover:bg-destructive/10"
+          aria-label={t("deleteMovie")}
           title={t("deleteMovie")}
         >
           <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
         </Button>
       </div>
+
+      <ConfirmDialog
+        isOpen={isConfirmDeleteOpen}
+        onClose={() => setIsConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          setIsConfirmDeleteOpen(false);
+          onRemove(movie.id);
+        }}
+        title={t("deleteMovie")}
+        description={`${localizedTitle}: ${t("deleteMovieConfirm")}`}
+        confirmLabel={t("deleteMovie")}
+        cancelLabel={t("cancel")}
+        closeLabel={t("close")}
+        variant={ConfirmVariant.Danger}
+      />
     </div>
   );
 }

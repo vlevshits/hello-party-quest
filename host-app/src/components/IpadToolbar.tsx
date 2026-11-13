@@ -34,6 +34,8 @@ export function IpadToolbar() {
                 <Button
                   variant="outline"
                   size="icon"
+                  aria-label={t("toggleSidebar")}
+                  aria-expanded={isSidebarOpen}
                   onClick={onToggleSidebar}
                   className="bg-card/60 border-border/80"
                 >
@@ -97,6 +99,8 @@ export function IpadToolbar() {
                   <Button
                     variant="outline"
                     size="sm"
+                    aria-label={isMasterPaused ? t("resumeGame") : t("pauseGame")}
+                    aria-pressed={isMasterPaused}
                     onClick={onToggleMasterPause}
                     className={`font-mono gap-1.5 transition-all ${isMasterPaused
                         ? "bg-amber-500/20 border-amber-500/70 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.4)] hover:bg-amber-500/30 hover:text-amber-200"
@@ -132,6 +136,8 @@ export function IpadToolbar() {
                 <Button
                   variant="outline"
                   size="sm"
+                  aria-label={t("testMode")}
+                  aria-pressed={isTestMode}
                   onClick={() => onToggleTestMode(!isTestMode)}
                   className={`font-mono gap-1.5 ${isTestMode
                       ? "bg-purple-500/20 border-purple-500/60 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.3)] hover:bg-purple-500/30 hover:text-purple-200"
@@ -155,6 +161,7 @@ export function IpadToolbar() {
                 <Button
                   variant="outline"
                   size="sm"
+                  aria-label={t("switchLanguage")}
                   onClick={() =>
                     setLanguage(language === LanguageCode.En ? LanguageCode.Ru : LanguageCode.En)
                   }

@@ -1,9 +1,14 @@
 import { useState, useEffect, useCallback } from "react";
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
 import { SoundEffectType, SoundPackId } from "../types/enums";
 import { SoundSettingsState } from "../types/sound";
 import { soundEngine } from "../services/soundEngine";
+import { useAsyncAction } from "./infra/useAsyncAction";
 
 export function useSoundEffects() {
+  const t = useT();
+  const { toast } = useToast();
   const [soundSettings, setSoundSettings] = useState<SoundSettingsState>(() =>
     soundEngine.getSettings()
   );
@@ -16,12 +21,26 @@ export function useSoundEffects() {
   }, []);
 
   const playSfx = useCallback((type: SoundEffectType, customUrl?: string) => {
-    soundEngine.playSfx(type, customUrl).catch(console.error);
+    // best-effort: browser autoplay policy may reject SFX playback
+    soundEngine.playSfx(type, customUrl).catch(() => { });
   }, []);
 
-  const previewSfx = useCallback((type: SoundEffectType, customUrl?: string) => {
-    soundEngine.previewSfx(type, customUrl).catch(console.error);
-  }, []);
+  const { run: runPreviewSfx } = useAsyncAction(
+    async (type: SoundEffectType, customUrl?: string) => {
+      await soundEngine.previewSfx(type, customUrl);
+    },
+    {
+      errorMessage: "Failed to preview sound effect:",
+      onError: () => toast.error(t("errorSoundUpload")),
+    }
+  );
+
+  const previewSfx = useCallback(
+    (type: SoundEffectType, customUrl?: string) => {
+      void runPreviewSfx(type, customUrl);
+    },
+    [runPreviewSfx]
+  );
 
   const playSimonTone = useCallback((boxIndex: number, durationSec?: number) => {
     soundEngine.playSimonTone(boxIndex, durationSec);
@@ -43,30 +62,46 @@ export function useSoundEffects() {
     soundEngine.setPreset(presetId);
   }, []);
 
-  const uploadCustomSound = useCallback(
+  const { run: runUploadCustomSound } = useAsyncAction(
     async (type: SoundEffectType, file: File): Promise<boolean> => {
-      try {
-        const reader = new FileReader();
-        return await new Promise<boolean>((resolve) => {
-          reader.onload = async () => {
+      const reader = new FileReader();
+      return await new Promise<boolean>((resolve, reject) => {
+        reader.onload = async () => {
+          try {
             const dataUri = reader.result as string;
             await soundEngine.setCustomFile(type, dataUri);
             resolve(true);
-          };
-          reader.onerror = () => resolve(false);
-          reader.readAsDataURL(file);
-        });
-      } catch (err) {
-        console.error("Failed to upload custom audio file:", err);
-        return false;
-      }
+          } catch (err) {
+            reject(err);
+          }
+        };
+        reader.onerror = () => reject(reader.error ?? new Error("Failed to read audio file"));
+        reader.readAsDataURL(file);
+      });
     },
-    []
+    {
+      errorMessage: "Failed to upload custom audio file:",
+      onError: () => toast.error(t("errorSoundUpload")),
+    }
   );
 
-  const removeCustomSound = useCallback(async (type: SoundEffectType) => {
-    await soundEngine.removeCustomFile(type);
-  }, []);
+  const uploadCustomSound = useCallback(
+    async (type: SoundEffectType, file: File): Promise<boolean> => {
+      const result = await runUploadCustomSound(type, file);
+      return Boolean(result);
+    },
+    [runUploadCustomSound]
+  );
+
+  const { run: removeCustomSound } = useAsyncAction(
+    async (type: SoundEffectType) => {
+      await soundEngine.removeCustomFile(type);
+    },
+    {
+      errorMessage: "Failed to remove custom audio file:",
+      onError: () => toast.error(t("errorSoundRemove")),
+    }
+  );
 
   const resetSoundSettings = useCallback(async () => {
     await soundEngine.resetToDefaults();

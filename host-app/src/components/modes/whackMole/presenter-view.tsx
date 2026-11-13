@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Target, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
@@ -13,7 +14,7 @@ interface WhackMolePresenterViewProps {
   boxes: ButtonBox[];
 }
 
-export function WhackMolePresenterView({
+export const WhackMolePresenterView = memo(function WhackMolePresenterView({
   roundStatus,
   moleBoxId,
   moleScore,
@@ -127,6 +128,6 @@ export function WhackMolePresenterView({
       </h2>
     </div>
   );
-}
+});
 
 export { WhackMolePresenterView as PresenterView };

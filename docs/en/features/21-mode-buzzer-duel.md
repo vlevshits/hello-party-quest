@@ -51,7 +51,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-| Key (`useI18n.ts`) | English (`en`) | Russian (`ru`) |
+| Key (`src/i18n/`) | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |
 | `modeFirstWin` | Buzzer Duel | Дуэль кнопок |
 | `modeFirstWinDesc` | First press locks out all other buttons. | Первое нажатие блокирует все остальные пульты. |

@@ -1,6 +1,6 @@
 # Projector Display
 
-> **Status:** Implemented · **Code:** `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/components/ProjectorView.tsx`, `host-app/src/hooks/useProjectorSync.ts`, `host-app/src-tauri/src/lib.rs`, `host-app/src-tauri/gen/apple/quest-hub_iOS/Info.plist`, `host-app/src-tauri/gen/apple/Sources/quest-hub/{main.mm,ExternalDisplaySceneDelegate.swift,ExternalDisplayView.swift,ExternalDisplayManager.swift}` · **Related:** [01 Architecture](../01_architecture.md), [04 Setup & Build](../04_setup_and_build.md), [06 Troubleshooting](../06_troubleshooting.md)
+> **Status:** Implemented · **Code:** `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/components/ProjectorView.tsx`, `host-app/src/hooks/projector/{syncChannel,useProjectorBroadcaster,useProjectorReceiver}.ts`, `host-app/src-tauri/src/lib.rs`, `host-app/src-tauri/gen/apple/quest-hub_iOS/Info.plist`, `host-app/src-tauri/gen/apple/Sources/quest-hub/{main.mm,ExternalDisplaySceneDelegate.swift,ExternalDisplayView.swift,ExternalDisplayManager.swift}` · **Related:** [01 Architecture](../01_architecture.md), [04 Setup & Build](../04_setup_and_build.md), [06 Troubleshooting](../06_troubleshooting.md)
 
 ## 1. Overview
 Spectator-only companion presentation view (`index.html?view=projector`) tailored for TVs, stage projectors, USB-C/Thunderbolt/HDMI monitors, and AirPlay receivers. On **macOS/desktop**, Tauri opens a secondary `1024×768` `"projector"` `WebviewWindow`; on **iPadOS**, a dedicated multi-scene `UIWindowScene` pipeline (`ExternalDisplaySceneDelegate` + SwiftUI `ExternalDisplayView`) renders `<ProjectorApp />` strictly on external displays without ever covering the operator's built-in iPad screen.
@@ -14,7 +14,7 @@ Spectator-only companion presentation view (`index.html?view=projector`) tailore
 - **Hardware Feedback:** None directly; renders synchronized `boxes` state, slim trivia media state, and round winners in real time.
 
 ## 3. Rules & Behaviour
-- **Lazy Entrypoint Split (`App.tsx`):** `App.tsx` inspects `new URLSearchParams(window.location.search).get("view") === "projector"` before mounting hooks and lazy-loads `<ProjectorApp />` (`components/App/ProjectorApp.tsx`) vs `<OperatorApp />` (`components/App/OperatorApp.tsx`). `<ProjectorApp />` mounts **only** `useI18n` and `useProjectorSync` — zero serial/BLE, accessibility, or game-mode operator hooks run inside the projector WebView.
+- **Lazy Entrypoint Split (`App.tsx`):** `App.tsx` inspects `isProjectorView()` (`src/lib/appView.ts`, checking `new URLSearchParams(window.location.search).get("view") === "projector"`) before mounting hooks and lazy-loads `<ProjectorApp />` (`components/App/ProjectorApp.tsx`) vs `<OperatorApp />` (`components/App/OperatorApp.tsx`). `<ProjectorApp />` mounts **only** `SettingsProvider`, `useI18n`, and `useProjectorReceiver` — zero serial/BLE, accessibility, or game-mode operator hooks run inside the projector WebView.
 - **Single Root `html` `font-size` Zoom Scaling:** `<ProjectorApp />` sets `document.documentElement.classList.add("projector-view")`, `data-view="projector"`, and `document.documentElement.style.fontSize = "${(projectorZoom || 2) * 100}%"` (`100%`–`300%`), resetting to `""` on unmount. `.projector-canvas` applies **no** CSS `transform: scale(...)`, eliminating double-zoom compounding.
 - **iPadOS Dedicated `UIWindowScene` Lifecycle (`gen/apple/`):**
   1. **`Info.plist` (`UIApplicationSceneManifest`):** Sets `UIApplicationSupportsMultipleScenes = true`, mapping `UIWindowSceneSessionRoleApplication` (`"Default Configuration"`) to `TaoSceneDelegate` and `UIWindowSceneSessionRoleExternalDisplayNonInteractive` (`"External Display Configuration"`) to `ExternalDisplaySceneDelegate`.
@@ -22,8 +22,8 @@ Spectator-only companion presentation view (`index.html?view=projector`) tailore
   3. **`ExternalDisplaySceneDelegate.swift`:** Verifies `isNonMainScreen(windowScene)` so it never attaches to the built-in iPad display, sets `windowScene.screen.overscanCompensation = .none`, hosts `ExternalDisplayView(manager: ExternalDisplayManager.shared)` inside a `UIHostingController` (`safeAreaRegions = []`) on a `NonInteractiveExternalWindow` (`canBecomeKey == false` so hardware keyboard focus stays on the operator iPad), and notifies `ExternalDisplayManager.shared` on connect, coordinate-space change, and disconnect.
   4. **`ExternalDisplayView.swift`:** SwiftUI `ZStack` (`.ignoresSafeArea()`) wrapping `ProjectorWebViewRepresentable` (`UIViewRepresentable` over `WKWebView`), injecting `projector-view` class + `data-view="projector"` at `.atDocumentStart`, and loading `?view=projector` from the dev server or bundled `dist/index.html`.
   5. **`ExternalDisplayManager.swift`:** `@MainActor @Observable` singleton tracking `isExternalDisplayConnected: Bool`, `externalScreenBounds: CGRect`, `activeUrlString`, and `lastStateJson`, marshaling C FFI calls (`open_ios_projector_view`, `is_external_screen_connected`) onto `DispatchQueue.main`, attaching `WeakScriptMessageHandler` (`projectorSync`, `requestProjectorSync`) to the operator `WKWebView` with retry, Base64-injecting `STATE_SYNC` frames into the external `WKWebView`, and dispatching `window.dispatchEvent(new CustomEvent('external_display_changed', { detail: { connected, width, height } }))`.
-- **Multi-Transport State Sync & Slim `GuessPictureSyncState` (`useProjectorSync.ts`):**
-  - Synchronizes state via Tauri `emit`/`listen("projector-sync")`, `BroadcastChannel("quest-hub-sync")`, `localStorage` `storage` events, and iOS `window.webkit.messageHandlers.projectorSync` / `requestProjectorSync`.
+- **Multi-Transport State Sync & Slim `GuessPictureSyncState` (`src/hooks/projector/`):**
+  - `useProjectorBroadcaster` (`ProjectorSyncBridge` in `OperatorApp.tsx`) and `useProjectorReceiver` (`ProjectorApp.tsx`) synchronize versioned `GameStateSync` (`v: 2`) payloads via Tauri `emit`/`listen("projector-sync")`, a single long-lived `BroadcastChannel("quest-hub-sync")` (`<= 10 Hz` / `100 ms` trailing throttle), `localStorage` `storage` events, and iOS `window.webkit.messageHandlers.projectorSync` / `requestProjectorSync`, validated by `parseStateSyncMessage` (`syncChannel.ts`).
   - Strips multi-megabyte `GuessPicture` base64 set libraries and `10 Hz` elapsed-time ticks from IPC payloads by sending slim `GuessPictureSyncState` (`currentPicture`, `currentItemIndex`, `totalCount`, `currentStage`, `revealMode`, `effectiveRevealMode`, category titles, `teams`, `stageStartedAt`, `pausedElapsedMs`).
 
 ## 4. Configuration & Persistence
@@ -47,7 +47,7 @@ flowchart LR
 ```
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `openProjector*`, `projector*`, `presetFit`, `presetNormal`, `preset100`, `presetFill`, `externalDisplay*`, `awaitingConnections`, `gamePaused*`.
+- **Key Prefixes (`src/i18n/`):** `openProjector*`, `projector*`, `presetFit`, `presetNormal`, `preset100`, `presetFill`, `externalDisplay*`, `awaitingConnections`, `gamePaused*`.
 
 ## 7. Limitations & Edge Cases
 - **External Display Required on iPadOS:** Because single-screen modal preview on the built-in iPad display has been intentionally removed, viewing the projector output on iPadOS requires a physical USB-C/Thunderbolt/HDMI display, AirPlay receiver, or an Xcode Simulator external display window.

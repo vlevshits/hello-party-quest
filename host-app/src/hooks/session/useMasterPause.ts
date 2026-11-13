@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
+import { useAsyncAction } from "../infra/useAsyncAction";
 import { useEventCallback } from "../infra/useEventCallback";
 import { serialReceiver } from "../../services/serialReceiver";
 
@@ -11,7 +14,23 @@ export function useMasterPause({
   isConnected,
   isTestMode,
 }: UseMasterPauseOptions) {
+  const t = useT();
+  const { toast } = useToast();
   const [isMasterPaused, setIsMasterPaused] = useState<boolean>(false);
+
+  const { run: sendMasterPause } = useAsyncAction(
+    async (paused: boolean) => {
+      if (paused) {
+        await serialReceiver.pauseAll();
+      } else {
+        await serialReceiver.resumeAll();
+      }
+    },
+    {
+      errorMessage: "Failed to toggle master pause:",
+      onError: () => toast.error(t("errorHardwareCommand")),
+    }
+  );
 
   // Reset master pause state if hardware receiver disconnects
   useEffect(() => {
@@ -23,11 +42,7 @@ export function useMasterPause({
   const toggleMasterPause = useEventCallback(async () => {
     const next = !isMasterPaused;
     setIsMasterPaused(next);
-    if (next) {
-      serialReceiver.pauseAll().catch(console.error);
-    } else {
-      serialReceiver.resumeAll().catch(console.error);
-    }
+    await sendMasterPause(next);
   });
 
   return {

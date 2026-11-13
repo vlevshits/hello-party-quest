@@ -20,7 +20,7 @@ export const DEFAULT_MOVIE_LISTS: MovieList[] = [
     name: "Sci-Fi & Future Worlds",
     name_ru: "Фантастика и Космос",
     description: "Futuristic sagas, space travel, and cyberpunk thrillers.",
-    movieIds: ["m-3", "m-4", "m-5", "m-8", "m-9", "m-10", "m-14", "m-16", "m-17", "m-21", "m-36", "m-41", "s-3", "s-10", "s-12", "s-20"]
+    movieIds: ["m-3", "m-4", "m-5", "m-8", "m-9", "m-10", "m-14", "m-16", "m-17", "m-21", "m-47", "m-52", "s-3", "s-10", "s-12", "s-20"]
   },
   {
     id: "list-tv-series",
@@ -34,14 +34,14 @@ export const DEFAULT_MOVIE_LISTS: MovieList[] = [
     name: "Soviet & Russian Cinema Classics",
     name_ru: "Советское и российское кино",
     description: "Cult Soviet comedies and legendary Russian movies.",
-    movieIds: ["m-38", "m-39", "m-40", "s-15", "c-21", "c-22"]
+    movieIds: ["m-49", "m-50", "m-51", "s-15", "c-21", "c-22"]
   },
   {
     id: "list-family-holiday",
     name: "Family & Holiday Favorites",
     name_ru: "Семейные и новогодние",
     description: "Heartwarming, festive, and family-friendly cinematic hits.",
-    movieIds: ["m-2", "m-37", "m-41", "c-1", "c-2", "c-3", "c-4", "c-5", "c-18", "c-19", "c-20", "c-22"]
+    movieIds: ["m-2", "m-48", "m-52", "c-1", "c-2", "c-3", "c-4", "c-5", "c-18", "c-19", "c-20", "c-22"]
   },
   {
     id: "list-superheroes",
@@ -52,7 +52,7 @@ export const DEFAULT_MOVIE_LISTS: MovieList[] = [
   }
 ];
 
-export const DEFAULT_MOVIES: MovieItem[] = [
+export const DEFAULT_MOVIES: [MovieItem, ...MovieItem[]] = [
   // ── MOVIES ─────────────────────────────────────────────────────────────
   {
     id: "m-1",
@@ -646,7 +646,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
 
   // ── MORE POPULAR MOVIES ──────────────────────────────────────────────────
   {
-    id: "m-24",
+    id: "m-45",
     title: "The Godfather",
     title_en: "The Godfather",
     title_ru: "Крёстный отец",
@@ -659,7 +659,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     description_ru: "Глава нью-йоркской мафиозной семьи Дон Вито Корлеоне передает управление империей младшему сыну."
   },
   {
-    id: "m-25",
+    id: "m-46",
     title: "Pulp Fiction",
     title_en: "Pulp Fiction",
     title_ru: "Криминальное чтиво",
@@ -1053,7 +1053,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     description_ru: "12-летний Мигель отправляется в потрясающий Мир Мертвых, чтобы узнать тайны своей семьи."
   },
   {
-    id: "m-36",
+    id: "m-47",
     title: "Avatar",
     title_en: "Avatar",
     title_ru: "Аватар",
@@ -1066,7 +1066,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     description_ru: "Бывший морпех Джейк Салли отправляется на планету Пандора и встаёт на защиту её народа На'ви."
   },
   {
-    id: "m-37",
+    id: "m-48",
     title: "Home Alone",
     title_en: "Home Alone",
     title_ru: "Один дома",
@@ -1079,7 +1079,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     description_ru: "8-летний Кевин случайно остается один дома на Рождество и защищает свой дом от двух грабителей."
   },
   {
-    id: "m-38",
+    id: "m-49",
     title: "Ivan Vasilievich Changes Profession",
     title_en: "Ivan Vasilievich Changes Profession",
     title_ru: "Иван Васильевич меняет профессию",
@@ -1092,7 +1092,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     description_ru: "Изобретатель Шурик создаёт машину времени и случайно меняет местами царя Ивана Грозного и управдома Буншу."
   },
   {
-    id: "m-39",
+    id: "m-50",
     title: "The Diamond Arm",
     title_en: "The Diamond Arm",
     title_ru: "Бриллиантовая рука",
@@ -1105,7 +1105,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     description_ru: "Скромный служащий Семён Семёныч Горбунков случайно становится мишенью контрабандистов из-за гипса с драгоценностями."
   },
   {
-    id: "m-40",
+    id: "m-51",
     title: "Operation Y and Shurik's Other Adventures",
     title_en: "Operation Y and Shurik's Other Adventures",
     title_ru: "Операция «Ы» и другие приключения Шурика",
@@ -1118,7 +1118,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     description_ru: "Три веселые истории о приключениях вежливого студента Шурика и троицы жуликов — Труса, Балбеса и Бывалого."
   },
   {
-    id: "m-41",
+    id: "m-52",
     title: "Back to the Future",
     title_en: "Back to the Future",
     title_ru: "Назад в будущее",
@@ -1131,7 +1131,7 @@ export const DEFAULT_MOVIES: MovieItem[] = [
     description_ru: "Подросток Марти Макфлай отправляется на 30 лет в прошлое на автомобиле времени доктора Брауна."
   },
   {
-    id: "m-42",
+    id: "m-53",
     title: "Pirates of the Caribbean",
     title_en: "Pirates of the Caribbean: The Curse of the Black Pearl",
     title_ru: "Пираты Карибского моря: Проклятие Чёрной жемчужины",

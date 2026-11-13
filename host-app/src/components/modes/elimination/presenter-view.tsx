@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Trophy, AlertTriangle, Radio, UserCheck, Target, Zap } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
@@ -11,7 +12,7 @@ interface EliminationPresenterViewProps {
   boxes: ButtonBox[];
 }
 
-export function EliminationPresenterView({
+export const EliminationPresenterView = memo(function EliminationPresenterView({
   roundStatus,
   elimPressTimestamps,
   elimEliminatedIds,
@@ -221,7 +222,7 @@ export function EliminationPresenterView({
       </p>
     </div>
   );
-}
+});
 
 export { EliminationPresenterView as PresenterView };
 

@@ -44,7 +44,7 @@ describe("ErrorBoundary", () => {
 
     expect(screen.getByText("caught: boom")).toBeInTheDocument();
     expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
+    expect(onError.mock.calls[0]?.[0]).toBeInstanceOf(Error);
 
     fireEvent.click(screen.getByRole("button", { name: "retry" }));
     expect(screen.getByText("healthy content")).toBeInTheDocument();

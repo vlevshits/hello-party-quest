@@ -165,14 +165,18 @@ sequenceDiagram
 
 ---
 
-### 3.3. Фронтенд на React и архитектура хуков (`host-app/src`)
+### 3.3. Фронтенд на React 19 и управление состоянием (`host-app/src`)
 
-* **Слой пользовательских хуков**:
-  * `useButtonBox`: Реактивный реестр пультов, статусы блокировок, телеметрия и пинги.
-  * `useSerialConnection`: Управление двойным режимом связи (Serial / BLE) и жизненным циклом подключения.
-  * `useTeamManager`: Управление 4 моделями распределения кнопок, ростерами и очками.
-  * `useProjectorSync`: Синхронизация второго экрана с визуальными эффектами, масками зума/блюра и таймерами.
-  * `useI18n`: Полная мультиязычность интерфейса (RU / EN) без хардкода строк.
-* **Синтезатор звуков (`soundEngine.ts`)**:
-  * Процедурный Web Audio API синтезатор с 5 звуковыми паками (`TvQuiz`, `ClassicArcade`, `MinimalDigital`, `CartoonFun`, `Custom`) и генератором тонов Симона (`playSimonTone`).
-  * Поддержка загрузки пользовательских аудиофайлов с сохранением в IndexedDB.
+Построенный на **React 19** (`^19.3.0`), **Vite 8** (`^8.3.0`) и **Tailwind CSS v4** (`^4.3.3`), фронтенд разделяет операторский и зрительский рантаймы на корневой точке входа:
+* **Двойная точка входа (`App.tsx`)**:
+  * Лениво маршрутизирует `?view=projector` в [`ProjectorApp.tsx`](../../host-app/src/components/App/ProjectorApp.tsx) (монтируя `SettingsProvider`, `useI18n` и `useProjectorReceiver`, применяя единый масштаб `fontSize` на корневом `html` для пресетов `Fit 1.0x`, `Normal 1.5x`, `Fill 2.0x`) и основную консоль ведущего в [`OperatorApp.tsx`](../../host-app/src/components/App/OperatorApp.tsx) (компонуя разделённые контексты состояния/действий `ConnectionProvider`, `DevicesProvider`, `TeamsProvider`, `GameSessionProvider`, `SettingsProvider` и `ShellUiProvider`, а также `ProjectorSyncBridge` и ленивый `ModalHost`).
+* **Слой контекстов, хуков и UI**:
+  * `useButtonBox` (`hooks/useButtonBox.ts` + `hooks/devices/{useDeviceRegistry,deviceRegistryHelpers,useHotkeys,useStandbyLighting,useProbe}.ts`) и `DevicesContext`: Реактивный реестр подключённых пультов (`1..10`), статусы блокировок/анимаций, телеметрия, сохранение горячих клавиш (`set_hotkey`), пользовательских имён пультов и синхронизация `LIST_DEVICES` / `CONFIG_BOX`.
+  * `useSerialConnection` и `ConnectionContext`: Управление двойным режимом связи (USB Serial / BLE), жизненным циклом подключения и рукопожатием скорости.
+  * `useTeamManager` (`hooks/useTeamManager.ts` + `hooks/teams/{teamReducers,stageScoringReducers,useRosterTemplates,useSessionTeams,useBoxAssignments,useTurnQueue,useStageScoring}.ts`) и `TeamsContext`: Управление 4 моделями распределения (`DIRECT_EMULATION`, `DEDICATED_PER_TEAM`, `SHARED_TEAM_ROTATION`, `SOLO_INDIVIDUAL`), пресетами ростеров, `ScoringMode.Raw` vs `ScoringMode.GrandPrixTiers` (`100 / 60 / 30 / 10`) и записью/финализацией ходов этапа.
+  * `hooks/projector/{syncChannel,useProjectorBroadcaster,useProjectorReceiver}.ts`: Синхронизация второго десктопного окна или внешнего дисплея iPadOS (`WKWebView`) через Tauri IPC, `BroadcastChannel`, `localStorage` и iOS `WKScriptMessageHandler` (`projectorSync`) с передачей версионированных облегчённых структур `GameStateSync` (`v: 2`), таких как `GuessPictureSyncState` (метаданные текущей картинки и временные якоря вместо полной библиотеки base64-изображений).
+  * `i18n/` (`i18n/index.ts`, `i18n/{en,ru}/{common,settings,teams,modes,projector,trivia}.ts`, `contexts/I18nContext.tsx`, реэкспорт `hooks/useI18n.ts`): Полная паритетная локализация интерфейса (RU / EN) без хардкода строк.
+  * `modes/registry.ts` (`MODE_REGISTRY`) и `components/ui/{primitives,composite,layout}/`: Ленивая загрузка пар `Admin`/`Presenter` для каждого режима (благодаря чему `ProjectorApp` не включает в бандл админ-панели) поверх единой библиотеки UI-примитивов, композитов и лэйаутов (`components/ui/index.ts`).
+* **Модульный синтезатор звуков (`services/soundEngine.ts` + `services/sound/packs/*`)**:
+  * Процедурный Web Audio API синтезатор (`AudioContext`, `OscillatorNode`, `GainNode`, `BiquadFilterNode`), разделённый на `soundEngine.ts` и четыре модуля паков (`tvQuiz.ts`, `classicArcade.ts`, `minimalDigital.ts`, `cartoonFun.ts`).
+  * **8 сигналов `SoundEffectType`** (`Buzzer`, `Correct`, `Incorrect`, `FalseStart`, `RoundStart`, `RoundWin`, `TimerTick`, `Explosion` — 32 синтезированных звука в 4 процедурных паках), `SoundPackId.Custom` с загрузкой пользовательских аудиофайлов в IndexedDB и генератор пентатонических тонов Симона (`playSimonTone`).

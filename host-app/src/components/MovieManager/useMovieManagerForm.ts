@@ -1,5 +1,6 @@
 import { ChangeEvent, FormEvent, useReducer, useRef } from "react";
 import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
+import { useToast } from "@/contexts/ToastContext";
 import { useI18n } from "@/hooks/useI18n";
 import { ManagerTabId, MovieCategory } from "@/types/enums";
 import type { MovieItem, MovieList } from "@/modes/types";
@@ -169,6 +170,7 @@ export function useMovieManagerForm({
   onImportJson,
 }: UseMovieManagerFormParams) {
   const { t } = useI18n();
+  const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [state, dispatch] = useReducer(movieManagerFormReducer, undefined, createInitialState);
   const { message: feedback, show: showTransientFeedback } = useTransientMessage<{
@@ -237,6 +239,13 @@ export function useMovieManagerForm({
           isError: !success,
         });
       }
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    };
+    reader.onerror = () => {
+      console.error("Failed to read movies import file:", reader.error);
+      toast.error(t("importFailed"));
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }

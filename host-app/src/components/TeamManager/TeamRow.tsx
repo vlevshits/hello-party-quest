@@ -1,3 +1,4 @@
+import { memo, useEffect, useRef } from "react";
 import { Check, Pencil, Trash2 } from "lucide-react";
 import { Button, Input } from "@/components/ui";
 import { useI18n } from "@/hooks/useI18n";
@@ -18,7 +19,7 @@ interface TeamRowProps {
   onRemove: () => void;
 }
 
-export function TeamRow({
+export const TeamRow = memo(function TeamRow({
   team,
   index,
   isEditing,
@@ -33,6 +34,13 @@ export function TeamRow({
   onRemove,
 }: TeamRowProps) {
   const { t } = useI18n();
+  const editInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isEditing) {
+      editInputRef.current?.focus();
+    }
+  }, [isEditing]);
 
   return (
     <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/30 border border-zinc-800/60 hover:border-zinc-700/80 transition-all">
@@ -42,21 +50,24 @@ export function TeamRow({
         </span>
 
         {isEditing ? (
-          <div className="flex items-center gap-2 flex-1">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
             <Input
+              ref={editInputRef}
               type="text"
+              aria-label={t("teamName")}
               value={editNameValue}
               onChange={(e) => onEditNameChange(e.target.value)}
-              className="h-8 text-xs bg-zinc-900 border-zinc-700 rounded-xl"
-              autoFocus
+              className="h-8 min-w-[140px] flex-1 text-xs bg-zinc-900 border-zinc-700 rounded-xl"
             />
-            <div className="flex items-center gap-0.5">
+            <div className="flex flex-wrap items-center gap-0.5">
               {paletteColors.slice(0, 8).map((c, swatchIdx) => (
                 <Button
                   key={`${c}-${swatchIdx}`}
                   type="button"
                   variant="ghost"
                   size="icon"
+                  aria-label={`${t("teamColor")} ${c}`}
+                  aria-pressed={editColorValue === c}
                   onClick={() => onEditColorChange(c)}
                   className="min-h-11 min-w-11 p-0 rounded-full hover:bg-zinc-800/40 shrink-0"
                 >
@@ -75,6 +86,7 @@ export function TeamRow({
               type="button"
               size="icon"
               variant="secondary"
+              aria-label={t("saveName")}
               onClick={onSaveEdit}
               className="h-8 w-8 text-emerald-400"
             >
@@ -92,6 +104,7 @@ export function TeamRow({
               type="button"
               variant="ghost"
               size="icon"
+              aria-label={`${t("editTeam")} ${team.name}`}
               onClick={onStartEdit}
               className="h-6 w-6 text-zinc-500 hover:text-sky-400"
             >
@@ -112,6 +125,7 @@ export function TeamRow({
               type="button"
               variant="ghost"
               size="icon"
+              aria-label={`${t("decreaseScore")} ${team.name}`}
               onClick={() => onUpdateScore(-1)}
               className="h-6 w-6 text-zinc-400 hover:text-red-400 rounded-lg text-xs"
             >
@@ -121,6 +135,7 @@ export function TeamRow({
               type="button"
               variant="ghost"
               size="icon"
+              aria-label={`${t("increaseScore")} ${team.name}`}
               onClick={() => onUpdateScore(1)}
               className="h-6 w-6 text-zinc-400 hover:text-emerald-400 rounded-lg text-xs"
             >
@@ -133,6 +148,7 @@ export function TeamRow({
           type="button"
           variant="ghost"
           size="icon"
+          aria-label={`${t("deleteTeam")} ${team.name}`}
           onClick={onRemove}
           className="h-8 w-8 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
         >
@@ -141,4 +157,4 @@ export function TeamRow({
       </div>
     </div>
   );
-}
+});

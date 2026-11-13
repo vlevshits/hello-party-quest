@@ -36,7 +36,7 @@
 ## 5. Техническая архитектура
 
 - **Ключевые модули и компоненты:** `useWhackMoleMode` (`host-app/src/modes/whackMole/index.ts`), `MODE_CONFIGS[OperatingMode.WhackMole]` (`host-app/src/modes/config.ts`), `WhackMoleAdminControls` (`admin-controls.tsx`) и `WhackMolePresenterView` (`presenter-view.tsx`).
-- **Синхронизация проектора (`useProjectorSync`):** Передает на экран зрителей `roundStatus`, `roundResult`, `moleBoxId`, `moleScore`, `moleMisses`, `moleScoreLimit`, `moleTimeLimit`, `moleInterval` и `moleTimeRemaining`.
+- **Синхронизация проектора (`useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`)):** Передает на экран зрителей `roundStatus`, `roundResult`, `moleBoxId`, `moleScore`, `moleMisses`, `moleScoreLimit`, `moleTimeLimit`, `moleInterval` и `moleTimeRemaining`.
 - **Tauri IPC и события:** Принимает события `button-event` (`BoxEventStatus.Pressed`) через `serialReceiver.onButtonEvent` и отправляет команды подсветки через `send_serial_cmd` / `send_ble_cmd`.
 - **Используемые Serial-команды:** `SET_COLOR:<id>:0,0,0`, `SET_COLOR:<id>:255,100,0`, `SET_COLOR:<id>:0,255,0`, `UNLOCK:<id>`, `UNLOCK_ALL`.
 
@@ -55,7 +55,7 @@ stateDiagram-v2
 
 ## 6. Локализация
 
-Ключи определены в `host-app/src/hooks/useI18n.ts` с префиксами `modeWhackMole*` и `mole*`:
+Ключи определены в `host-app/src/i18n/` с префиксами `modeWhackMole*` и `mole*`:
 
 | Ключ | English (`en`) | Русский (`ru`) |
 | :--- | :--- | :--- |

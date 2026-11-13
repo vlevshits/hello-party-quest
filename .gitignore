@@ -31,3 +31,5 @@ yarn-error.log*
 target/
 Cargo.lock
 **/tauri.conf.json.user
+
+.playwright-mcp/*

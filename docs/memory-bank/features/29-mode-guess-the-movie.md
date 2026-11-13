@@ -12,13 +12,13 @@ Guess the Movie (`OperatingMode.GuessMovie = 9`, UI: "Guess the Movie" / "Уга
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
 | Mode logic | `host-app/src/modes/guessMovie/index.ts`, `host-app/src/modes/config.ts` | `useGuessMovieMode` (`status`, `currentStage`, `activeTeamId`, `teams`, `movies`, `lists`, `activeListId`, `randomizeOrder`, `elapsedSeconds`, `getStagePoints`, `buzzTeam`, `handleCorrect`, `handleIncorrect`, `skipMovie`), `MODE_CONFIGS[OperatingMode.GuessMovie]` |
-| Built-in dataset | `host-app/src/data/defaultMovies.ts` | `MovieItem`, `MovieList`, `DEFAULT_MOVIES` (`95` items: `53` `"movie"`, `20` `"series"`, `22` `"cartoon"`), `DEFAULT_MOVIE_LISTS` (`7` curated lists: `list-family`, `list-comedy`, `list-scifi`, `list-90s-00s`, `list-series`, `list-modern`, `list-horror`) |
+| Built-in dataset | `host-app/src/data/defaultMovies.ts` | `MovieItem`, `MovieList`, `DEFAULT_MOVIES` (non-empty tuple `[MovieItem, ...MovieItem[]]`, `95` items: `53` `"movie"`, `20` `"series"`, `22` `"cartoon"`, deduplicated IDs `m-1`..`m-53`), `DEFAULT_MOVIE_LISTS` (`7` curated lists: `list-family`, `list-comedy`, `list-scifi`, `list-90s-00s`, `list-series`, `list-modern`, `list-horror`) |
 | Hooks / services | `host-app/src/hooks/useTeamManager.ts`, `host-app/src/services/soundEngine.ts` | `teamManager.sessionTeams`, `teamManager.boxAssignments`, `teamManager.updateTeamScore`, `SoundEffectType` (`Buzzer`, `Correct`, `Incorrect`) |
-| Components | `host-app/src/components/modes/guessMovie/{admin-controls,SetupPanel,RoundPanel,TeamPanel}.tsx`, `host-app/src/components/modes/shared/trivia-team-lockout-panel.tsx`, `host-app/src/components/modes/guessMovie/presenter-view.tsx`, `host-app/src/components/MovieManager/{movie-manager-modal,MoviesTab,ListsTab,MovieForm,MovieRow,useMovieManagerForm}.tsx/.ts` | `GuessMovieAdminControls` (`222`L, rose accent; composes `SetupPanel`, `RoundPanel`, `TeamPanel` → `TriviaTeamLockoutPanel`), `GuessMoviePresenterView` (works with `0` hardware boxes), `MovieManagerModal` (`162`L; split into `MoviesTab`, `ListsTab`, `MovieForm`, `MovieRow`, `useMovieManagerForm`) |
+| Components | `host-app/src/components/modes/guessMovie/{admin-controls,SetupPanel,RoundPanel,TeamPanel}.tsx`, `host-app/src/components/modes/shared/trivia-team-lockout-panel.tsx`, `host-app/src/components/modes/guessMovie/presenter-view.tsx`, `host-app/src/components/MovieManager/{movie-manager-modal,MoviesTab,ListsTab,MovieForm,MovieRow,useMovieManagerForm}.tsx/.ts` | `GuessMovieAdminControls` (`222`L, rose accent; composes `SetupPanel`, `RoundPanel`, `TeamPanel` → `TriviaTeamLockoutPanel`), `GuessMoviePresenterView` (`React.memo`, works with `0` hardware boxes), `MovieManagerModal` (`162`L; split into `MoviesTab`, `ListsTab`, `MovieForm`, `MovieRow`, `useMovieManagerForm`; `ConfirmDialog` guards deletes in `MovieRow`/`ListsTab`) |
 | Enums / types | `host-app/src/types/enums.ts`, `host-app/src/modes/types.ts` | `OperatingMode.GuessMovie`, `GuessMovieStatus` (`Idle`, `Guessing`, `Buzzed`, `MovieSuccess`, `MovieFailed`), `GuessMovieStage` (`1 | 2 | 3`), `BoxAssignmentStrategy.DedicatedPerTeam` |
 | i18n | `host-app/src/i18n/{en,ru}/trivia.ts` (re-exported via `host-app/src/hooks/useI18n.ts`) | `modeGuessMovie`, `modeGuessMovieDesc`, `manageMovies`, `movieCollection`, `allMoviesPool`, `stage1Hint`..`stage3Hint`, `revealNextEmoji`, `buzzAlert`, `correctAwardPts`, `wrongLockout`, `movieLibraryManager` |
 | Persistence | `localStorage` & JSON file | `quest_hub_guess_movies_v2` (movie items), `quest_hub_movie_lists_v1` (playlists); Tauri `save_json_file` / `showSaveFilePicker` / Blob download (`quest_hub_movies_pack_<ts>.json`) |
-| Tests | None yet | Manual / mock-box / keyboard verification |
+| Tests | `host-app/src/test/defaultMovies.test.ts` | `3` Vitest tests verifying unique `DEFAULT_MOVIES` / `DEFAULT_MOVIE_LISTS` IDs and valid list references |
 
 ## 3. Key Flows
 
@@ -54,4 +54,4 @@ Guess the Movie (`OperatingMode.GuessMovie = 9`, UI: "Guess the Movie" / "Уга
 
 - **Same-Stage Rebound Toggle & Optional Buzz Timer:** Align `handleIncorrect` with Guess the Picture so other teams can attempt the current stage before revealing the next emoji, and wire `randomizeOrder` into `prepareQueue`.
 
-_Last curated: 2026-11-13 (Phase 5 UI-T-050/053 MovieManager & GuessMovie admin splits)_
+_Last curated: 2026-11-13 (Phase 6 defaultMovies dedup, memo & ConfirmDialog)_

@@ -59,7 +59,7 @@ stateDiagram-v2
 
 ## 6. Локализация
 
-Ключи определены в `host-app/src/hooks/useI18n.ts` совместно с двуязычными полями `MovieItem` (`title_en`/`title_ru`, `category`/`category_ru`, `description_en`/`description_ru`):
+Ключи определены в `host-app/src/i18n/` совместно с двуязычными полями `MovieItem` (`title_en`/`title_ru`, `category`/`category_ru`, `description_en`/`description_ru`):
 
 | Ключ | English (`en`) | Русский (`ru`) |
 | :--- | :--- | :--- |

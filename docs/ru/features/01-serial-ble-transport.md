@@ -10,7 +10,7 @@
   - На macOS/ПК компонент `SidebarPortSection` отображает переключатель `USB Serial` / `Bluetooth`, выпадающий список портов/устройств, кнопку обновления/поиска (сканирование BLE `2000 мс`), кнопку `Подключить` / `Отключить` и пульсирующий индикатор связи со счетчиком секунд с момента последнего пакета.
   - На iPadOS переключатель транспорта скрыт и зафиксирован в режиме `Bluetooth`, выполняя поиск `QuestHub-Receiver` (с отображением уровня сигнала RSSI в dBm).
   - Сворачиваемая нижняя панель `Консоль последовательного порта` выводит системные сообщения и (опционально) сырые строки `RX:`.
-- **Экран проектора для зрителей:** Пассивно отображает состояние `isConnected` / `isConnecting` через `useProjectorSync`.
+- **Экран проектора для зрителей:** Пассивно отображает состояние `isConnected` / `isConnecting` через `useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`).
 - **Аппаратная индикация:** При подключении автоматически отправляется `LIST_DEVICES`, запрашивая у хаба список зарегистрированных пультов и синхронизируя цвета и анимации сессии.
 
 ## 3. Правила и поведение
@@ -57,7 +57,7 @@ flowchart LR
 - **Единый парсер строк:** Поток чтения `BufReader` (`serialport`) и поток уведомлений `btleplug` (`tokio::select!` с проверкой `is_connected()` каждые `1500 мс`) передают строки в `serial::handle_serial_line`, публикующий события Tauri `serial-rx`, `button-event` (`{ box_id, status }`) и `serial-disconnected`.
 
 ## 6. Локализация
-- **Префиксы ключей (`useI18n.ts`):** `usbSerial`, `bluetoothLe`, `usbReceiverPort`, `bleReceiverDevice`, `scanBleDevices`, `rescanUsbPorts`, `connectReceiver`, `disconnectDongle`, `receiverConnected`, `noPortsFound`, `noBleDevicesFound`.
+- **Префиксы ключей (`src/i18n/`):** `usbSerial`, `bluetoothLe`, `usbReceiverPort`, `bleReceiverDevice`, `scanBleDevices`, `rescanUsbPorts`, `connectReceiver`, `disconnectDongle`, `receiverConnected`, `noPortsFound`, `noBleDevicesFound`.
 
 ## 7. Ограничения и крайние случаи
 - **Задержка уведомлений BLE и фрагментация RX ([TD-006](../../technical-debt.md)):** Хаб выполняет `delay(10)` на каждую BLE-строку и обрабатывает буфер `MyRxCallbacks::onWrite` без накопления фрагментов до `\n`; длина одной команды должна быть меньше ATT MTU iOS (~185 байт).

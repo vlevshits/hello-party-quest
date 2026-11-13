@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   Image as ImageIcon,
   Trophy,
@@ -24,7 +24,7 @@ interface GuessPicturePresenterViewProps {
   boxes?: ButtonBox[];
 }
 
-export function PresenterView({
+export const PresenterView = memo(function PresenterView({
   guessPictureState,
   boxes: _boxes = [],
 }: GuessPicturePresenterViewProps) {
@@ -82,7 +82,7 @@ export function PresenterView({
       const urlParts = picture.imageUrl.split("/");
       const rawFileName = urlParts[urlParts.length - 1] || "";
       const decodedName = decodeURIComponent(rawFileName);
-      return decodedName.split("?")[0].replace(/\.[^/.]+$/, "");
+      return (decodedName.split("?")[0] ?? "").replace(/\.[^/.]+$/, "");
     } catch {
       return "";
     }
@@ -324,4 +324,4 @@ export function PresenterView({
       )}
     </div>
   );
-}
+});

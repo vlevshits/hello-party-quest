@@ -1,6 +1,6 @@
 # Team Management
 
-> **Status:** Implemented · **Code:** `host-app/src/hooks/useTeamManager.ts`, `host-app/src/modes/config.ts`, `host-app/src/components/TeamManager/TeamManagerModal.tsx`, `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx`, `host-app/src/components/RoundControlCenter.tsx` · **Related:** [02 Gameplay](../02_gameplay_mechanics.md), [05 Configuration](../05_configuration.md)
+> **Status:** Implemented · **Code:** `host-app/src/hooks/useTeamManager.ts`, `host-app/src/hooks/teams/`, `host-app/src/contexts/TeamsContext.tsx`, `host-app/src/modes/config.ts`, `host-app/src/components/TeamManager/`, `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx`, `host-app/src/components/RoundControlCenter/` · **Related:** [02 Gameplay](../02_gameplay_mechanics.md), [05 Configuration](../05_configuration.md)
 
 ## 1. Overview
 Three-tier tournament and roster subsystem managing reusable **Roster Templates**, live **Active Match Session** teams (`sessionTeams: Team[]`) with cumulative scores, and **Dynamic Box Assignments** (`boxId -> teamId`) with hardware WS2812 color synchronization, interactive **Buzz-to-Assign**, turn rotation queues, and **Stage Turn Recording & Finalization** (`recordStageTurnResult` + `finalizeStageRankings`) across `SharedTeamRotation` modes as well as direct stage scoring in `GuessMovie` and `GuessPicture`.
@@ -47,7 +47,7 @@ flowchart LR
 ```
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `teams*`, `teamGame`, `singleGame`, `activeRoster`, `rosterTemplates`, `regenerateNames`, `autoAssign*`, `buzzToAssign*`, `scoringMode*`, `grandPrix*`, `nowPlaying`, `stageLeaderboard*`.
+- **Key Prefixes (`src/i18n/`):** `teams*`, `teamGame`, `singleGame`, `activeRoster`, `rosterTemplates`, `regenerateNames`, `autoAssign*`, `buzzToAssign*`, `scoringMode*`, `grandPrix*`, `nowPlaying`, `stageLeaderboard*`.
 
 ## 7. Limitations & Edge Cases
 - **Dedicated Reflex Modes (`FirstWin`, `FastestFinger`, `Elimination`):** Maintain per-session reaction/round tallies inside their own mode state; cumulative tournament points in these modes can be adjusted manually in `TeamManagerModal`.

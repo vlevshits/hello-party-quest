@@ -10,7 +10,7 @@
   1. **Проектор:** Ползунок масштаба (`1.0x`–`3.0x`, шаг `0.25x`) + быстрые пресеты (`Вписать 1.0x`, `100% 1.5x`, `Заполнить 2.0x`), заголовок экрана, тумблеры верхней и нижней панелей и загрузка фоновых обоев (сжатие на клиенте до `1920 px` JPEG `0.85`).
   2. **Подсветка кнопок:** 6 плиток `ButtonAnimationMode` (`Дыхание`, `Постоянное свечение`, `Круговой чейзер`, `Радужная волна`, `Звёздное мерцание`, `Пульс`) и 10 палитр `COLOR_PALETTE_PRESETS` (включая `Выключить подсветку` / `"off"`).
   3. **Звук и эффекты:** Общая громкость, `Без звука`, 5 пресетов `SoundPackId` и 7 строк прослушивания/загрузки своих аудиофайлов.
-- **Экран проектора для зрителей:** Мгновенно получает обновленный масштаб, заголовок, видимость панелей и сжатые обои через `useProjectorSync`.
+- **Экран проектора для зрителей:** Мгновенно получает обновленный масштаб, заголовок, видимость панелей и сжатые обои через `useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`).
 - **Аппаратная индикация:** Изменение настроек подсветки рассылает `SET_ANIM_ALL:<anim>` (`selectAnimationMode`) или поштучно `SET_COLOR:<id>:<r>,<g>,<b>[:<anim>]` (`selectPalette`) на подключенные пульты с сохранением в NVS хаба.
 
 ## 3. Правила и поведение
@@ -46,7 +46,7 @@ flowchart TD
 ```
 
 ## 6. Локализация
-- **Префиксы ключей (`useI18n.ts`):** `appearanceSettingsTitle`, `projectorSettingsTab`, `backlightSettingsTab`, `soundSettingsTab`, `buttonAnimationTitle`, `globalColorPalette`, `turnOffLeds`.
+- **Префиксы ключей (`src/i18n/`):** `appearanceSettingsTitle`, `projectorSettingsTab`, `backlightSettingsTab`, `soundSettingsTab`, `buttonAnimationTitle`, `globalColorPalette`, `turnOffLeds`.
 
 ## 7. Ограничения и крайние случаи
 - **Изменения `GuessPicture` не сохраняются после инициализации ([TD-004](../../technical-debt.md)):** Вызов `savePictureSets()` в `guessPicture/index.ts` выполняется при первичной миграции, но пропущен при последующем добавлении/редактировании/импорте категорий и картинок.

@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Edit3, Image as ImageIcon, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, ConfirmDialog } from "@/components/ui";
 import { useT } from "@/contexts/I18nContext";
+import { ConfirmVariant } from "@/types/enums";
 import type { PictureItem } from "@/modes/types";
 
 export interface PictureWithSet extends PictureItem {
@@ -16,6 +18,7 @@ interface PictureGridProps {
 
 export function PictureGrid({ pictures, onEdit, onRemove }: PictureGridProps) {
   const t = useT();
+  const [pendingDeletePic, setPendingDeletePic] = useState<PictureWithSet | null>(null);
 
   return (
     <div className="flex-1 overflow-y-auto pr-1 space-y-2 custom-scrollbar">
@@ -31,13 +34,14 @@ export function PictureGrid({ pictures, onEdit, onRemove }: PictureGridProps) {
                 alt={pic.title || t("pictureLabel")}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
-              <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-opacity">
+              <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 transition-opacity">
                 <Button
                   type="button"
                   variant="secondary"
                   size="icon"
                   onClick={() => onEdit(pic.parentSetId, pic)}
                   className="rounded-xl bg-zinc-950/85 hover:bg-zinc-900 border border-zinc-700/80 shadow-md"
+                  aria-label={t("editPicture")}
                   title={t("editPicture")}
                 >
                   <Edit3 className="w-4 h-4 text-cyan-400" />
@@ -46,8 +50,9 @@ export function PictureGrid({ pictures, onEdit, onRemove }: PictureGridProps) {
                   type="button"
                   variant="destructive"
                   size="icon"
-                  onClick={() => onRemove(pic.parentSetId, pic.id)}
+                  onClick={() => setPendingDeletePic(pic)}
                   className="rounded-xl bg-zinc-950/85 hover:bg-red-950 border border-red-500/40 shadow-md"
+                  aria-label={t("deletePicture")}
                   title={t("deletePicture")}
                 >
                   <Trash2 className="w-4 h-4 text-red-400" />
@@ -73,6 +78,27 @@ export function PictureGrid({ pictures, onEdit, onRemove }: PictureGridProps) {
           <span>{t("emptySetUploadPrompt")}</span>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={pendingDeletePic !== null}
+        onClose={() => setPendingDeletePic(null)}
+        onConfirm={() => {
+          if (pendingDeletePic) {
+            onRemove(pendingDeletePic.parentSetId, pendingDeletePic.id);
+            setPendingDeletePic(null);
+          }
+        }}
+        title={t("deletePicture")}
+        description={
+          pendingDeletePic?.title
+            ? `${pendingDeletePic.title}: ${t("deletePictureConfirm")}`
+            : t("deletePictureConfirm")
+        }
+        confirmLabel={t("deletePicture")}
+        cancelLabel={t("cancel")}
+        closeLabel={t("close")}
+        variant={ConfirmVariant.Danger}
+      />
     </div>
   );
 }

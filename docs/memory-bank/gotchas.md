@@ -86,10 +86,14 @@ Verified against current source code with exact `file:line` citations and cross-
 
 ### GOT-021: Disabled Tauri CSP (`"csp": null`), Unvalidated JSON Imports & Missing E2E Tests ([`TD-012`](../technical-debt.md), [`TD-015`](../technical-debt.md))
 - **Where:** `host-app/src-tauri/tauri.conf.json:21`, `host-app/src/modes/guessPicture/index.ts:646-654`, `host-app/src/modes/guessMovie/index.ts:310-330`, `host-app/package.json:6-15`
-- **Pitfall:** `tauri.conf.json:21` sets `"csp": null` while JSON pack importers accept unvalidated `imageUrl` schemes (`TD-012`). Vitest + RTL unit testing (`npm test`, `host-app/src/test/`, `13` files / `89` tests) and ESLint (`npm run lint`) are now configured, while Playwright E2E coverage (`TD-015` remainder) is not yet set up.
+- **Pitfall:** `tauri.conf.json:21` sets `"csp": null` while JSON pack importers accept unvalidated `imageUrl` schemes (`TD-012`). Vitest + RTL unit testing (`npm test`, `host-app/src/test/`, `17` files / `113` tests) and ESLint (`npm run lint`) are now configured, while Playwright E2E coverage (`TD-015` remainder) is not yet set up.
 
 ### GOT-022: `useLatest` Requires `useInsertionEffect` & Inclusion in ESLint Dependency Arrays
 - **Where:** `host-app/src/hooks/infra/useLatest.ts:8-14`, `host-app/src/hooks/infra/useEventCallback.ts:11-12`, `host-app/src/hooks/infra/useGlobalHotkeys.ts:19-49`, `host-app/src/hooks/projector/useProjectorBroadcaster.ts:14-89`
 - **Pitfall:** Writing `ref.current = value` during render violates React 19 concurrent rendering rules (`react-hooks/refs`), so `useLatest` updates `ref.current` inside `useInsertionEffect`. Because `useLatest` returns a `RefObject<T>` (stable identity across renders) rather than a raw `useRef` recognized by `eslint-plugin-react-hooks`, omitting the returned ref from `useEffect`/`useCallback` dependency arrays triggers `react-hooks/exhaustive-deps` warnings — always include it in the dependency array.
 
-_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_
+### GOT-023: Domain Context Providers Require `ToastProvider` Inside `I18nProvider` in Test Harnesses
+- **Where:** `host-app/src/contexts/ToastContext.tsx:41-47`, `host-app/src/hooks/useSoundEffects.ts:10-35`, `host-app/src/contexts/ConnectionContext.tsx`, `host-app/src/contexts/DevicesContext.tsx`, `host-app/src/contexts/TeamsContext.tsx`, `host-app/src/contexts/GameSessionContext.tsx`
+- **Pitfall:** `UI-T-062` wired `useToast()` into `useSoundEffects` and domain action hooks, so test harnesses mounting `ConnectionProvider`, `DevicesProvider`, `TeamsProvider`, or `GameSessionProvider` without `<I18nProvider><ToastProvider>...</ToastProvider></I18nProvider>` throw a missing-provider error at render time.
+
+_Last curated: 2026-11-13 (Phase 6 UI-T-060..063 & UX-001..004)_

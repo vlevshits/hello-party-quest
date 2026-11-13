@@ -58,7 +58,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-| Key (`useI18n.ts`) | English (`en`) | Russian (`ru`) |
+| Key (`src/i18n/`) | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |
 | `modeColorMatch` | Color Match Game | Угадай цвет |
 | `modeColorMatchDesc` | Match the chosen target color displayed on screen! | Нажми кнопку с цветом, который отображается на экране! |

@@ -35,8 +35,8 @@ export function ConsoleViewer({
     const match = log.match(/^(\[[^\]]+\])\s*(.*)/);
     if (!match) return <span className="text-zinc-300">{log}</span>;
 
-    const timestamp = match[1];
-    const msg = match[2];
+    const timestamp = match[1] ?? "";
+    const msg = match[2] ?? "";
 
     let colorClass = "text-zinc-300";
     if (msg.includes("RX:") || msg.includes("RX Serial event:")) {

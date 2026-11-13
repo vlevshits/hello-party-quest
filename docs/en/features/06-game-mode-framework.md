@@ -1,6 +1,6 @@
 # Game Mode Framework
 
-> **Status:** Implemented · **Code:** `host-app/src/modes/config.ts`, `host-app/src/modes/types.ts`, `host-app/src/components/ModeSelector.tsx`, `host-app/src/components/RoundControlCenter.tsx` · **Related:** [01 Architecture](../01_architecture.md), [02 Gameplay](../02_gameplay_mechanics.md)
+> **Status:** Implemented · **Code:** `host-app/src/modes/{config,registry,types}.ts`, `host-app/src/contexts/GameSessionContext.tsx`, `host-app/src/components/ModeSelector.tsx`, `host-app/src/components/RoundControlCenter.tsx` · **Related:** [01 Architecture](../01_architecture.md), [02 Gameplay](../02_gameplay_mechanics.md)
 
 ## 1. Overview
 Modular plugin-style architecture hosting all **11 interactive game modes** (`OperatingMode` enum indices `0`–`10`). Each mode isolates headless FSM, scoring, audio, and hardware LED logic (`src/modes/<mode>/index.ts`) from operator controls (`src/components/modes/<mode>/admin-controls.tsx`) and spectator rendering (`src/components/modes/<mode>/presenter-view.tsx`), coordinated by `ModeSelector`, `RoundControlCenter`, `App.tsx`, and `ProjectorView`.
@@ -44,11 +44,11 @@ flowchart TD
   ModeHook -->|"serialReceiver.* & soundEngine.*"| HW["Hardware LEDs & Web Audio"]
   ModeHook -->|"onGameStateChange(partial)"| App["OperatorApp.tsx (GameStateSync)"]
   App --> Grid["DeviceGrid (Card Badges & Timers)"]
-  App -->|"useProjectorSync"| Proj["ProjectorApp -> ProjectorView -> <Mode>PresenterView"]
+  App -->|"useProjectorBroadcaster -> useProjectorReceiver"| Proj["ProjectorApp -> ProjectorView -> <Mode>PresenterView"]
 ```
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `operatingMode`, `availableModes`, `modeSimple`..`modeGuessPicture`, `mode*Desc`, `roundControl`, `startRound`, `resetRound`, `confirmModeChange*`, `connectDevicesToStart`.
+- **Key Prefixes (`src/i18n/`):** `operatingMode`, `availableModes`, `modeSimple`..`modeGuessPicture`, `mode*Desc`, `roundControl`, `startRound`, `resetRound`, `confirmModeChange*`, `connectDevicesToStart`.
 
 ## 7. Limitations & Edge Cases
 - **Ephemeral Round Parameters:** Per-mode round limits and timing steppers (`roundsLimit`, `moleInterval`, `simonStartSteps`) reset to mode defaults when switching modes, whereas media libraries (`GuessMovie`, `GuessPicture`) and team scores persist across mode switches.

@@ -26,7 +26,7 @@ function loadInitialSessionTeams(): Team[] {
     }
   }
   const defaultTemplate = DEFAULT_ROSTER_TEMPLATES[0];
-  return defaultTemplate.teams.map(createTeamFromTemplateMember);
+  return defaultTemplate ? defaultTemplate.teams.map(createTeamFromTemplateMember) : [];
 }
 
 export function useSessionTeams() {

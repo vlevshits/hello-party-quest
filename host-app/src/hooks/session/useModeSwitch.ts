@@ -1,3 +1,6 @@
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
+import { useAsyncAction } from "../infra/useAsyncAction";
 import { useEventCallback } from "../infra/useEventCallback";
 import { serialReceiver } from "../../services/serialReceiver";
 import { getAssignmentMode } from "../../modes/config";
@@ -34,28 +37,40 @@ export function useModeSwitch({
   reapplyStandbyColors,
   clearAllPressedStates,
 }: UseModeSwitchOptions) {
+  const t = useT();
+  const { toast } = useToast();
+
+  const { run: syncHardwareOnModeSwitch } = useAsyncAction(
+    async (newMode: OperatingMode) => {
+      // Restore standby colors & unlock buttons so switching away from WhackMole/ColorMatch/Simon never leaves LEDs black
+      await serialReceiver.restoreStandby();
+      await reapplyStandbyColors();
+      await clearAllPressedStates();
+
+      const nextAssignmentMode = getAssignmentMode(newMode, gameFormat);
+      if (nextAssignmentMode === ButtonAssignmentMode.DedicatedPerTeam) {
+        for (const box of boxes) {
+          const teamId = boxAssignments[box.id];
+          if (teamId) {
+            const team = sessionTeams.find((item) => item.id === teamId);
+            if (team?.color) {
+              await serialReceiver.setHexColor(box.id, team.color);
+            }
+          }
+        }
+      }
+    },
+    {
+      errorMessage: "Failed to sync hardware on mode switch:",
+      onError: () => toast.error(t("errorHardwareCommand")),
+    }
+  );
+
   return useEventCallback(async (newMode: OperatingMode) => {
     setRoundActive(false);
     resetGameState();
     clearStageResults();
     setMode(newMode);
-
-    // Restore standby colors & unlock buttons so switching away from WhackMole/ColorMatch/Simon never leaves LEDs black
-    await serialReceiver.restoreStandby().catch(console.error);
-    await reapplyStandbyColors();
-    await clearAllPressedStates();
-
-    const nextAssignmentMode = getAssignmentMode(newMode, gameFormat);
-    if (nextAssignmentMode === ButtonAssignmentMode.DedicatedPerTeam) {
-      for (const box of boxes) {
-        const teamId = boxAssignments[box.id];
-        if (teamId) {
-          const team = sessionTeams.find((item) => item.id === teamId);
-          if (team?.color) {
-            await serialReceiver.setHexColor(box.id, team.color).catch(console.error);
-          }
-        }
-      }
-    }
+    await syncHardwareOnModeSwitch(newMode);
   });
 }

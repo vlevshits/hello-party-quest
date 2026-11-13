@@ -53,7 +53,7 @@ stateDiagram-v2
 
 ## 6. Локализация
 
-| Ключ (`useI18n.ts`) | Английский (`en`) | Русский (`ru`) |
+| Ключ (`src/i18n/`) | Английский (`en`) | Русский (`ru`) |
 | :--- | :--- | :--- |
 | `modePressAll` | All-Press Challenge | Нажатие всех |
 | `modePressAllDesc` | Each button must press once to lock. Reset when all finish. | Каждый пульт нажимается один раз и блокируется. |
@@ -63,7 +63,7 @@ stateDiagram-v2
 
 ## 7. Ограничения и граничные случаи
 
-- **Отсутствующий ключ `t("buttons")` ([TD-013](../../technical-debt.md)):** `PressAllAdminControls` вызывает `t("buttons")`, которого нет в `useI18n.ts`, из-за чего в английском и русском интерфейсе выводится сырая строка `"buttons:"`.
+- **Отсутствующий ключ `t("buttons")` ([TD-013](../../technical-debt.md)):** `PressAllAdminControls` вызывает `t("buttons")`, которого нет в `src/i18n/`, из-за чего в английском и русском интерфейсе выводится сырая строка `"buttons:"`.
 - **Побочные эффекты в апдейтере стейта ([TD-010](../../technical-debt.md)):** `usePressAllMode` вызывает `setTimers`, `serialReceiver.lockBox` и `soundEngine.playSfx` внутри колбэка `setRoundStatus`.
 - **Прогресс проектора в Тестовом режиме и при исключениях:** `PressAllPresenterView` определяет нажатые пульты через `b.isLocked || b.lastEvent === "SUCCESS"`. В автономном **Тестовом режиме** `b.isLocked` остаётся `false`, а `lastEvent` равен `"PRESSED"`, поэтому счётчик проектора показывает `0 / N` вплоть до `AllPressed`. Кроме того, `PressAllPresenterView` не вычитает `excludedBoxIds` из `totalPlayers`.
 - **Исключение без аппаратного `LOCK` и красные светодиоды ([TD-001](../../technical-debt.md), [TD-003](../../technical-debt.md)):** `excludeBoxFromRound` не отправляет `LOCK:<id>` и не фильтрует `excludedBoxIdsRef` при входящем нажатии; заблокированные пульты светятся сплошным красным `(255,0,0)` (`TD-001`), а нажатия на ПК вызывают хоткеи `enigo` (`TD-003`).

@@ -491,7 +491,9 @@ function areTeamIdentityOptionsEqual(a: Team[], b: Team[]): boolean {
   if (a === b) return true;
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    if (a[i].id !== b[i].id || a[i].name !== b[i].name || a[i].color !== b[i].color) {
+    const teamA = a[i];
+    const teamB = b[i];
+    if (!teamA || !teamB || teamA.id !== teamB.id || teamA.name !== teamB.name || teamA.color !== teamB.color) {
       return false;
     }
   }

@@ -98,21 +98,24 @@ export function useEliminationMode({
         (b) => !b.isOffline && !currentEliminated.includes(b.id) && !excludedBoxIdsRef.current.has(b.id)
       );
       if (activeBoxes.length <= 1) {
-        if (activeBoxes.length === 1) {
+        const lastBox = activeBoxes[0];
+        if (lastBox) {
           soundEngine.playSfx(SoundEffectType.RoundWin);
-          setElimWinnerId(activeBoxes[0].id);
+          setElimWinnerId(lastBox.id);
         }
         return;
       }
 
       const pressEntries = activeBoxes.map((b) => ({
         id: b.id,
-        ms: currentTimers[b.id] !== undefined ? currentTimers[b.id] : 999999,
+        ms: currentTimers[b.id] ?? 999999,
       }));
 
       pressEntries.sort((a, b) => b.ms - a.ms);
 
-      const slowestId = pressEntries[0].id;
+      const slowestEntry = pressEntries[0];
+      if (!slowestEntry) return;
+      const slowestId = slowestEntry.id;
       const newEliminated = [...currentEliminated, slowestId];
       elimEliminatedIdsRef.current = newEliminated;
       setElimEliminatedIds(newEliminated);
@@ -126,8 +129,9 @@ export function useEliminationMode({
       const remainingActive = boxesRef.current.filter(
         (b) => !b.isOffline && !newEliminated.includes(b.id) && !excludedBoxIdsRef.current.has(b.id)
       );
-      if (remainingActive.length === 1) {
-        const winnerId = remainingActive[0].id;
+      const lastRemaining = remainingActive[0];
+      if (remainingActive.length === 1 && lastRemaining) {
+        const winnerId = lastRemaining.id;
         soundEngine.playSfx(SoundEffectType.RoundWin);
         setElimWinnerId(winnerId);
         if (!isMasterPausedRef.current) {
@@ -148,8 +152,9 @@ export function useEliminationMode({
       (b) => !b.isOffline && !elimEliminatedIdsRef.current.includes(b.id) && !excludedBoxIdsRef.current.has(b.id)
     );
     if (activeBoxes.length <= 1) {
-      if (activeBoxes.length === 1) {
-        setElimWinnerId(activeBoxes[0].id);
+      const lastActive = activeBoxes[0];
+      if (activeBoxes.length === 1 && lastActive) {
+        setElimWinnerId(lastActive.id);
       }
       roundStatusRef.current = RoundStatus.Finished;
       setRoundStatus(RoundStatus.Finished);
@@ -195,8 +200,9 @@ export function useEliminationMode({
       const newTimers: Record<number, number> = {};
 
       for (const b of curActive) {
-        if (stopped[b.id] !== undefined) {
-          newTimers[b.id] = stopped[b.id];
+        const stoppedMs = stopped[b.id];
+        if (stoppedMs !== undefined) {
+          newTimers[b.id] = stoppedMs;
         } else {
           newTimers[b.id] = Math.max(0, now - elimGoStartRef.current);
         }
@@ -231,8 +237,9 @@ export function useEliminationMode({
       (b) => !b.isOffline && !elimEliminatedIdsRef.current.includes(b.id) && !excludedBoxIdsRef.current.has(b.id)
     );
     if (activeBoxes.length <= 1) {
-      if (activeBoxes.length === 1) {
-        setElimWinnerId(activeBoxes[0].id);
+      const lastActive = activeBoxes[0];
+      if (activeBoxes.length === 1 && lastActive) {
+        setElimWinnerId(lastActive.id);
       }
       return;
     }

@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useToast } from "@/contexts/ToastContext";
 import { serialReceiver, ConnectionMode, BleDeviceInfo } from "../services/serialReceiver";
 import { StorageKey } from "../types/enums";
 import { enumCodec } from "../lib/storage";
+import { useAsyncAction } from "./infra/useAsyncAction";
 import { usePersistentState } from "./infra/usePersistentState";
 import { usePlatform } from "./infra/usePlatform";
 import { useI18n } from "./useI18n";
@@ -15,6 +17,7 @@ const CONNECTION_MODE_CODEC = enumCodec(
 
 export function useSerialConnection() {
   const { t: tr } = useI18n();
+  const { toast } = useToast();
 
   const { isIos } = usePlatform();
 
@@ -65,42 +68,60 @@ export function useSerialConnection() {
     [isIos, setPersistedConnectionMode]
   );
 
+  const { run: runConnectionAction } = useAsyncAction(
+    async (fn: () => Promise<void>) => {
+      await fn();
+    },
+    {
+      errorMessage: "Serial/BLE connection action failed:",
+      onError: () => toast.error(tr("errorConnectionAction")),
+    }
+  );
+
   const scanPorts = useCallback(async () => {
     setIsScanning(true);
     if (connectionMode === ConnectionMode.Ble) {
-      try {
-        addLog(tr("logScanningBle"));
-        const available = await serialReceiver.listBleDevices();
-        setBleDevices(available);
-        if (available.length > 0) {
-          setSelectedPort(available[0].id);
-          addLog(`${tr("logDiscoveredBle")} ${available.length}`);
-        } else {
-          addLog(tr("logNoBleFound"));
+      await runConnectionAction(async () => {
+        try {
+          addLog(tr("logScanningBle"));
+          const available = await serialReceiver.listBleDevices();
+          setBleDevices(available);
+          const firstDevice = available[0];
+          if (firstDevice) {
+            setSelectedPort(firstDevice.id);
+            addLog(`${tr("logDiscoveredBle")} ${available.length}`);
+          } else {
+            addLog(tr("logNoBleFound"));
+          }
+        } catch (e: unknown) {
+          addLog(`${tr("logBleScanFailed")} ${String(e)}`);
+          throw e;
+        } finally {
+          setIsScanning(false);
         }
-      } catch (e: unknown) {
-        addLog(`${tr("logBleScanFailed")} ${String(e)}`);
-      } finally {
-        setIsScanning(false);
-      }
+      });
     } else {
-      try {
-        addLog(tr("logScanningUsb"));
-        const available = await serialReceiver.listPorts();
-        setPorts(available);
-        if (available.length > 0) {
-          setSelectedPort(available[0]);
-          addLog(`${tr("logDiscoveredUsb")} ${available.length}`);
-        } else {
-          addLog(tr("logNoUsbFound"));
+      await runConnectionAction(async () => {
+        try {
+          addLog(tr("logScanningUsb"));
+          const available = await serialReceiver.listPorts();
+          setPorts(available);
+          const firstPort = available[0];
+          if (firstPort) {
+            setSelectedPort(firstPort);
+            addLog(`${tr("logDiscoveredUsb")} ${available.length}`);
+          } else {
+            addLog(tr("logNoUsbFound"));
+          }
+        } catch (e: unknown) {
+          addLog(`${tr("logUsbScanFailed")} ${String(e)}`);
+          throw e;
+        } finally {
+          setIsScanning(false);
         }
-      } catch (e: unknown) {
-        addLog(`${tr("logUsbScanFailed")} ${String(e)}`);
-      } finally {
-        setIsScanning(false);
-      }
+      });
     }
-  }, [connectionMode, addLog, tr]);
+  }, [connectionMode, addLog, tr, runConnectionAction]);
 
   useEffect(() => {
     scanPorts();
@@ -136,14 +157,17 @@ export function useSerialConnection() {
 
   const toggleConnection = useCallback(async () => {
     if (isConnected) {
-      try {
-        await serialReceiver.disconnectPort();
-        setIsConnected(false);
-        setLastPingTime(null);
-        addLog(connectionMode === ConnectionMode.Ble ? tr("logDisconnectedBle") : tr("logDisconnectedUsb"));
-      } catch (e: unknown) {
-        addLog(`${tr("logDisconnectError")} ${String(e)}`);
-      }
+      await runConnectionAction(async () => {
+        try {
+          await serialReceiver.disconnectPort();
+          setIsConnected(false);
+          setLastPingTime(null);
+          addLog(connectionMode === ConnectionMode.Ble ? tr("logDisconnectedBle") : tr("logDisconnectedUsb"));
+        } catch (e: unknown) {
+          addLog(`${tr("logDisconnectError")} ${String(e)}`);
+          throw e;
+        }
+      });
     } else {
       if (!selectedPort) {
         addLog(connectionMode === ConnectionMode.Ble ? tr("logSelectBleFirst") : tr("logSelectPortFirst"));
@@ -153,31 +177,37 @@ export function useSerialConnection() {
       if (connectionMode === ConnectionMode.Ble) {
         const devName = bleDevices.find((d) => d.id === selectedPort)?.name || selectedPort;
         addLog(`${tr("logConnectingBle")} ${devName}...`);
-        try {
-          const res = await serialReceiver.connectBleDevice(selectedPort, devName);
-          setIsConnected(true);
-          addLog(res || tr("logBleConnected"));
-          await serialReceiver.listDevices();
-        } catch (e: unknown) {
-          addLog(`${tr("logBleConnectFailed")} ${String(e)}`);
-        } finally {
-          setIsConnecting(false);
-        }
+        await runConnectionAction(async () => {
+          try {
+            const res = await serialReceiver.connectBleDevice(selectedPort, devName);
+            setIsConnected(true);
+            addLog(res || tr("logBleConnected"));
+            await serialReceiver.listDevices();
+          } catch (e: unknown) {
+            addLog(`${tr("logBleConnectFailed")} ${String(e)}`);
+            throw e;
+          } finally {
+            setIsConnecting(false);
+          }
+        });
       } else {
         addLog(`${tr("logOpeningPort")} ${selectedPort}...`);
-        try {
-          const res = await serialReceiver.connectPort(selectedPort);
-          setIsConnected(true);
-          addLog(res || tr("logUsbConnected"));
-          await serialReceiver.listDevices();
-        } catch (e: unknown) {
-          addLog(`${tr("logConnectFailed")} ${String(e)}`);
-        } finally {
-          setIsConnecting(false);
-        }
+        await runConnectionAction(async () => {
+          try {
+            const res = await serialReceiver.connectPort(selectedPort);
+            setIsConnected(true);
+            addLog(res || tr("logUsbConnected"));
+            await serialReceiver.listDevices();
+          } catch (e: unknown) {
+            addLog(`${tr("logConnectFailed")} ${String(e)}`);
+            throw e;
+          } finally {
+            setIsConnecting(false);
+          }
+        });
       }
     }
-  }, [isConnected, connectionMode, selectedPort, bleDevices, addLog, tr]);
+  }, [isConnected, connectionMode, selectedPort, bleDevices, addLog, tr, runConnectionAction]);
 
   return {
     isIos,

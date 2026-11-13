@@ -19,21 +19,34 @@ export function BentoGrid({ className, children, ...props }: BentoGridProps) {
   );
 }
 
+export interface BentoItemProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  as?: "button" | "div";
+}
+
 export function BentoItem({
+  as,
   className,
   children,
+  onClick,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: BentoItemProps) {
+  const baseClassName = cn(
+    "flex flex-col items-start justify-between text-left p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99] min-w-0 h-full select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    className
+  );
+
+  if (as === "div" || (!onClick && as !== "button")) {
+    return (
+      <div className={baseClassName} {...(props as React.HTMLAttributes<HTMLDivElement>)}>
+        {children}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={cn(
-        "flex flex-col items-start justify-between text-left p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99] min-w-0 h-full select-none",
-        className
-      )}
-      {...props}
-    >
+    <button type="button" onClick={onClick} className={baseClassName} {...props}>
       {children}
-    </div>
+    </button>
   );
 }
 

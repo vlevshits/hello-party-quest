@@ -1,4 +1,4 @@
-import { ChangeEvent, Dispatch, FormEvent, RefObject } from "react";
+import { ChangeEvent, Dispatch, FormEvent, RefObject, useId } from "react";
 import { Check, Sparkles, Upload } from "lucide-react";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { useT } from "@/contexts/I18nContext";
@@ -27,6 +27,8 @@ export function PictureForm({
   onSubmit,
 }: PictureFormProps) {
   const t = useT();
+  const titleId = useId();
+  const fileId = useId();
 
   return (
     <form
@@ -42,10 +44,14 @@ export function PictureForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="flex flex-col">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+          <label
+            htmlFor={titleId}
+            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+          >
             {t("pictureTitleLabel")}
           </label>
           <Input
+            id={titleId}
             placeholder={t("pictureTitlePlaceholder")}
             value={state.pictureTitle}
             onChange={(e) => dispatch({ type: "SET_PICTURE_TITLE", title: e.target.value })}
@@ -69,7 +75,10 @@ export function PictureForm({
         </Field>
 
         <div className="flex flex-col">
-          <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
+          <label
+            htmlFor={fileId}
+            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+          >
             {t("imageFileLabel")}
           </label>
           <Button
@@ -83,6 +92,7 @@ export function PictureForm({
             <span>{t("uploadPictures")}</span>
           </Button>
           <Input
+            id={fileId}
             type="file"
             ref={addImageFileInputRef}
             onChange={state.editingPicture ? onSingleImageUpload : onBulkImageUpload}

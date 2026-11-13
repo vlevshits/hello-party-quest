@@ -35,7 +35,7 @@
 ## 5. Техническая архитектура
 
 - **Ключевые модули и компоненты:** `useFastestFingerMode` (`host-app/src/modes/fastestFinger/index.ts`), `MODE_CONFIGS[OperatingMode.FastestFinger]` (`host-app/src/modes/config.ts`), `FastestFingerAdminControls` (`admin-controls.tsx`) и `FastestFingerPresenterView` (`presenter-view.tsx`).
-- **Синхронизация проектора (`useProjectorSync`):** Передает `roundStatus`, `ffPhase`, `winnerId`, `ffReactionMs`, `ffDisqualified`, `timers`, `scores`, `bestReactions`, `currentRound` и `roundsLimit` через `BroadcastChannel` (macOS) или `ExternalDisplayManager` (`WKScriptMessageHandler` на iPadOS).
+- **Синхронизация проектора (`useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`)):** Передает `roundStatus`, `ffPhase`, `winnerId`, `ffReactionMs`, `ffDisqualified`, `timers`, `scores`, `bestReactions`, `currentRound` и `roundsLimit` через `BroadcastChannel` (macOS) или `ExternalDisplayManager` (`WKScriptMessageHandler` на iPadOS).
 - **Tauri IPC и события:** Подписывается на `button-event` (`BoxEventStatus.Pressed`) через `serialReceiver.onButtonEvent` и отправляет команды через `send_serial_cmd` / `send_ble_cmd`.
 - **Используемые Serial-команды:** `SET_COLOR:<id>:255,0,0`, `SET_COLOR:<id>:0,255,0`, `UNLOCK:<id>`, `LOCK:<id>`, `LOCK_ALL`, `UNLOCK_ALL`.
 
@@ -53,7 +53,7 @@ stateDiagram-v2
 
 ## 6. Локализация
 
-Ключи определены в `host-app/src/hooks/useI18n.ts` с префиксами `modeFastestFinger*` и `ff*`:
+Ключи определены в `host-app/src/i18n/` с префиксами `modeFastestFinger*` и `ff*`:
 
 | Ключ | English (`en`) | Русский (`ru`) |
 | :--- | :--- | :--- |

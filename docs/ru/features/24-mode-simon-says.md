@@ -59,7 +59,7 @@ stateDiagram-v2
 
 ## 6. Локализация
 
-| Ключ (`useI18n.ts`) | Английский (`en`) | Русский (`ru`) |
+| Ключ (`src/i18n/`) | Английский (`en`) | Русский (`ru`) |
 | :--- | :--- | :--- |
 | `modeSimon` | Simon Says | Саймон говорит |
 | `modeSimonDesc` | Memorize and repeat the light sequence shown on the boxes! | Запомни и повтори последовательность световых сигналов! |

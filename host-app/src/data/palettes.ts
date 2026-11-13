@@ -13,7 +13,7 @@ export interface AppearanceSettings {
   customPaletteColors?: string[]; // Custom colors if CUSTOM selected
 }
 
-export const COLOR_PALETTE_PRESETS: ColorPalettePreset[] = [
+export const COLOR_PALETTE_PRESETS: [ColorPalettePreset, ...ColorPalettePreset[]] = [
   {
     id: DEFAULT_PALETTE_ID,
     name: "RGB Неон",
@@ -176,5 +176,5 @@ export function getColorForBoxIndex(
 ): string {
   if (paletteId === "off") return "#000000";
   const colors = getActivePaletteColors(paletteId, customColors);
-  return colors[index % colors.length];
+  return colors[index % colors.length] ?? "#000000";
 }

@@ -26,7 +26,7 @@ export function PressAllAdminControls({
     (b) =>
       b.isLocked ||
       b.lastEvent === BoxEventStatus.Pressed ||
-      (timers[b.id] !== undefined && timers[b.id] > 0)
+      (timers[b.id] ?? 0) > 0
   ).length;
   const isActive = roundStatus === RoundStatus.Active;
 
@@ -59,7 +59,7 @@ export function PressAllAdminControls({
             const isPressed =
               box.isLocked ||
               box.lastEvent === BoxEventStatus.Pressed ||
-              (timers[box.id] !== undefined && timers[box.id] > 0);
+              (timers[box.id] ?? 0) > 0;
 
             return (
               <div

@@ -60,7 +60,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-Defined in `host-app/src/hooks/useI18n.ts` alongside bilingual `MovieItem` fields (`title_en`/`title_ru`, `category`/`category_ru`, `description_en`/`description_ru`):
+Defined in `host-app/src/i18n/` alongside bilingual `MovieItem` fields (`title_en`/`title_ru`, `category`/`category_ru`, `description_en`/`description_ru`):
 
 | Key | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |

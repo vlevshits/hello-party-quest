@@ -1,8 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
 import { isTauriRuntime } from "../services/serialReceiver";
+import { useAsyncAction } from "./infra/useAsyncAction";
 
 export function useAccessibilityPermission() {
+  const t = useT();
+  const { toast } = useToast();
   const [hasAccessibilityPermission, setHasAccessibilityPermission] = useState<boolean | null>(null);
 
   const checkAccessibilityPermission = useCallback(async () => {
@@ -15,14 +20,16 @@ export function useAccessibilityPermission() {
     }
   }, []);
 
-  const openAccessibilitySettings = useCallback(async () => {
-    if (!isTauriRuntime()) return;
-    try {
+  const { run: openAccessibilitySettings } = useAsyncAction(
+    async () => {
+      if (!isTauriRuntime()) return;
       await invoke("open_accessibility_settings");
-    } catch (e) {
-      console.error("Failed to open accessibility settings:", e);
+    },
+    {
+      errorMessage: "Failed to open accessibility settings:",
+      onError: () => toast.error(t("errorOpenSettings")),
     }
-  }, []);
+  );
 
   useEffect(() => {
     if (!isTauriRuntime()) return;

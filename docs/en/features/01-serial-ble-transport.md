@@ -10,7 +10,7 @@ Provides a unified bidirectional ASCII command and telemetry transport between t
   - On macOS/desktop, `SidebarPortSection` displays a `USB Serial` / `Bluetooth` segmented switcher, a device/port dropdown, a refresh/scan button (`2000 ms` BLE scan), a `Connect` / `Disconnect` button, and a pulsing status badge showing elapsed seconds since the last hub telemetry frame.
   - On iPadOS, the transport switcher is hidden and locked to `Bluetooth`, scanning for `QuestHub-Receiver` (with RSSI dBm readouts).
   - The collapsible `Live Serial Console` drawer logs system events and optional raw `RX:` telemetry lines.
-- **Spectator Projector:** Reflects `isConnected` / `isConnecting` status passively via `useProjectorSync`.
+- **Spectator Projector:** Reflects `isConnected` / `isConnecting` status passively via `useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`).
 - **Hardware Feedback:** Connecting triggers `LIST_DEVICES`, prompting the Receiver Hub to report all registered boxes and synchronize active session colors/animations.
 
 ## 3. Rules & Behaviour
@@ -58,7 +58,7 @@ flowchart LR
 - **Shared Line Parser & Session Isolation:** Both the `serialport` `BufReader` thread and the `btleplug 0.13` `notification_stream` (subscribed via `peripheral.subscribe(&tx_char)` *before* opening `peripheral.notifications()`, guarded by a per-session `stop_flag: Arc<AtomicBool>`, `8192`-byte RX buffer ceiling, and `1500 ms` `is_connected()` health check) feed lines into `serial::handle_serial_line`, emitting `serial-rx`, `button-event` (`{ box_id, status }`), and `serial-disconnected` Tauri events.
 
 ## 6. Localization
-- **Key Prefixes (`useI18n.ts`):** `usbSerial`, `bluetoothLe`, `usbReceiverPort`, `bleReceiverDevice`, `scanBleDevices`, `rescanUsbPorts`, `connectReceiver`, `disconnectDongle`, `receiverConnected`, `noPortsFound`, `noBleDevicesFound`.
+- **Key Prefixes (`src/i18n/`):** `usbSerial`, `bluetoothLe`, `usbReceiverPort`, `bleReceiverDevice`, `scanBleDevices`, `rescanUsbPorts`, `connectReceiver`, `disconnectDongle`, `receiverConnected`, `noPortsFound`, `noBleDevicesFound`.
 
 ## 7. Limitations & Edge Cases
 - **Single BLE Central Connection:** The ESP32 BLE stack stops advertising while a central is connected and resumes advertising `500 ms` after disconnect; connecting from a second host requires disconnecting the first host.

@@ -116,6 +116,7 @@ export function useWhackMoleMode({
     }
 
     const nextBox = candidateBoxes[Math.floor(Math.random() * candidateBoxes.length)];
+    if (!nextBox) return;
     moleBoxIdRef.current = nextBox.id;
     setMoleBoxId(nextBox.id);
     await serialReceiver.setColor(nextBox.id, 255, 100, 0).catch(console.error);

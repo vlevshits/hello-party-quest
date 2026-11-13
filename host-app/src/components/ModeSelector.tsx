@@ -148,8 +148,8 @@ export function ModeSelector() {
     },
   ];
 
-  const currentModeInfo = modes.find((m) => m.id === mode) || modes[0];
-  const CurrentIcon = currentModeInfo.icon;
+  const currentModeInfo = modes.find((m) => m.id === mode) ?? modes[0];
+  const CurrentIcon = currentModeInfo?.icon;
 
   const onSelectMode = (targetMode: OperatingMode) => {
     if (targetMode === mode) return;
@@ -178,7 +178,7 @@ export function ModeSelector() {
           </h3>
 
           {/* Active Mode pill when collapsed */}
-          {isCollapsed && (
+          {isCollapsed && currentModeInfo && CurrentIcon && (
             <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-background/80 border border-border/80 animate-in fade-in max-w-xs overflow-hidden">
               <CurrentIcon className={`w-3.5 h-3.5 shrink-0 ${currentModeInfo.color}`} />
               <span className="text-xs font-semibold text-foreground truncate">
@@ -195,6 +195,7 @@ export function ModeSelector() {
           type="button"
           variant="outline"
           size="sm"
+          aria-expanded={!isCollapsed}
           onClick={() => setIsCollapsed((prev) => !prev)}
           className="gap-1.5 text-xs font-mono"
         >
@@ -217,6 +218,7 @@ export function ModeSelector() {
               return (
                 <BentoItem
                   key={m.id}
+                  aria-pressed={isSelected}
                   onClick={() => onSelectMode(m.id)}
                   className={
                     isSelected

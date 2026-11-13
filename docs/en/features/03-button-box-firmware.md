@@ -42,7 +42,7 @@ stateDiagram-v2
 ```
 
 ## 6. Localization
-- Pure embedded C++ firmware with no text UI; animation mode names map to `animBreathing`, `animStill`, `animCircle`, `animRainbow`, `animSparkle`, and `animPulse` in `host-app/src/hooks/useI18n.ts`.
+- Pure embedded C++ firmware with no text UI; animation mode names map to `animBreathing`, `animStill`, `animCircle`, `animRainbow`, `animSparkle`, and `animPulse` in `host-app/src/i18n/`.
 
 ## 7. Limitations & Edge Cases
 - **Local `CMD_LOCK` Solid Red & Hub Soft-Lock Workaround:** On `firmware-button-box` (kept untouched), `command == 2` (`LOCK`) sets `isLocked = true` and `handleLEDAnimation()` forces solid red `(255,0,0)`. For scenes requiring custom locked colors or blackouts (`PAUSE_ALL` amber, `HIGHLIGHT_WINNER` dim losers, `SOLO_ACTIVE` / `PROBE` blackouts, `Simon` playback), `firmware-receiver` uses **Custom-RGB Soft Lock** (`command == 3` with custom RGB + Hub-side press rejection and a `350 ms` `CMD_LOCK` flash).

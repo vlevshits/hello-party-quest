@@ -1,8 +1,8 @@
-import { Dispatch, FormEvent } from "react";
+import { Dispatch, FormEvent, useState } from "react";
 import { Check, Edit3, FolderHeart, Plus, Trash2 } from "lucide-react";
-import { Button, Checkbox, Input, TabsContent } from "@/components/ui";
+import { Button, Checkbox, ConfirmDialog, Input, TabsContent } from "@/components/ui";
 import { useI18n } from "@/hooks/useI18n";
-import { ManagerTabId } from "@/types/enums";
+import { ConfirmVariant, ManagerTabId } from "@/types/enums";
 import { MovieItem, MovieList, getBilingualText } from "@/modes/types";
 import type { MovieManagerFormAction, MovieManagerFormState } from "./useMovieManagerForm";
 
@@ -24,6 +24,7 @@ export function ListsTab({
   onDeleteCustomList,
 }: ListsTabProps) {
   const { language, t } = useI18n();
+  const [pendingDeleteList, setPendingDeleteList] = useState<MovieList | null>(null);
 
   return (
     <TabsContent value={ManagerTabId.Lists} className="flex-1 flex flex-col overflow-hidden m-0">
@@ -54,6 +55,7 @@ export function ListsTab({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               required={!state.listNameRu}
+              aria-label={t("listNamePlaceholder")}
               placeholder={t("listNamePlaceholder")}
               value={state.listNameEn}
               onChange={(e) =>
@@ -63,6 +65,7 @@ export function ListsTab({
             />
             <Input
               required={!state.listNameEn}
+              aria-label={t("listNameRuPlaceholder")}
               placeholder={t("listNameRuPlaceholder")}
               value={state.listNameRu}
               onChange={(e) =>
@@ -82,26 +85,20 @@ export function ListsTab({
                 return (
                   <div
                     key={m.id}
-                    onClick={() => dispatch({ type: "TOGGLE_MOVIE_IN_LIST", id: m.id })}
-                    className={`min-h-11 flex items-center justify-between px-3 py-1.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                    className={`min-h-11 flex items-center justify-between gap-2 px-3 py-1 rounded-xl border text-xs transition-all ${
                       isChecked
                         ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
                         : "bg-muted/20 border-border/40 text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        checked={isChecked}
-                        onChange={() => dispatch({ type: "TOGGLE_MOVIE_IN_LIST", id: m.id })}
-                        onClick={(e) => e.stopPropagation()}
-                        labelClassName="min-h-0"
-                        className="text-rose-500 accent-rose-500"
-                      />
-                      <span className="text-xs font-semibold text-zinc-200">
-                        {getBilingualText(m.title_en || m.title, m.title_ru, language)}
-                      </span>
-                    </div>
-                    <span className="text-base">{m.emojis.slice(0, 3).join("")}</span>
+                    <Checkbox
+                      checked={isChecked}
+                      onChange={() => dispatch({ type: "TOGGLE_MOVIE_IN_LIST", id: m.id })}
+                      label={getBilingualText(m.title_en || m.title, m.title_ru, language)}
+                      labelClassName="flex-1 min-h-11 text-xs font-semibold text-zinc-200"
+                      className="text-rose-500 accent-rose-500"
+                    />
+                    <span className="text-base shrink-0">{m.emojis.slice(0, 3).join("")}</span>
                   </div>
                 );
               })}
@@ -152,6 +149,7 @@ export function ListsTab({
                 size="icon"
                 onClick={() => dispatch({ type: "EDIT_LIST", list })}
                 className="rounded-xl"
+                aria-label={t("editList")}
                 title={t("editList")}
               >
                 <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
@@ -159,8 +157,9 @@ export function ListsTab({
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => onDeleteCustomList(list.id)}
+                onClick={() => setPendingDeleteList(list)}
                 className="rounded-xl hover:bg-destructive/10"
+                aria-label={t("deleteList")}
                 title={t("deleteList")}
               >
                 <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
@@ -169,6 +168,27 @@ export function ListsTab({
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        isOpen={pendingDeleteList !== null}
+        onClose={() => setPendingDeleteList(null)}
+        onConfirm={() => {
+          if (pendingDeleteList) {
+            onDeleteCustomList(pendingDeleteList.id);
+            setPendingDeleteList(null);
+          }
+        }}
+        title={t("deleteList")}
+        description={
+          pendingDeleteList
+            ? `${getBilingualText(pendingDeleteList.name, pendingDeleteList.name_ru, language)}: ${t("deleteListConfirm")}`
+            : t("deleteListConfirm")
+        }
+        confirmLabel={t("deleteList")}
+        cancelLabel={t("cancel")}
+        closeLabel={t("close")}
+        variant={ConfirmVariant.Danger}
+      />
     </TabsContent>
   );
 }

@@ -1,6 +1,6 @@
 # Фреймворк игровых режимов
 
-> **Статус:** Реализовано · **Код:** `host-app/src/modes/config.ts`, `host-app/src/modes/types.ts`, `host-app/src/components/ModeSelector.tsx`, `host-app/src/components/RoundControlCenter.tsx` · **Связанные главы:** [01 Архитектура](../01_architecture.md), [02 Механики игры](../02_gameplay_mechanics.md)
+> **Статус:** Реализовано · **Код:** `host-app/src/modes/{config,registry,types}.ts`, `host-app/src/contexts/GameSessionContext.tsx`, `host-app/src/components/ModeSelector.tsx`, `host-app/src/components/RoundControlCenter.tsx` · **Связанные главы:** [01 Архитектура](../01_architecture.md), [02 Механики игры](../02_gameplay_mechanics.md)
 
 ## 1. Обзор
 Модульная плагинная архитектура, объединяющая все **11 интерактивных игровых режимов** (индексы `OperatingMode` `0`–`10`). Каждый режим строго разделяет безголовую логику конечного автомата, подсчета очков, звука и LED-команд (`src/modes/<mode>/index.ts`), панель ведущего (`src/components/modes/<mode>/admin-controls.tsx`) и зрительское представление (`src/components/modes/<mode>/presenter-view.tsx`), координируемые через `ModeSelector`, `RoundControlCenter`, `App.tsx` и `ProjectorView`.
@@ -44,11 +44,11 @@ flowchart TD
   ModeHook -->|"serialReceiver.* и soundEngine.*"| HW["LED-подсветка и Web Audio"]
   ModeHook -->|"onGameStateChange(partial)"| App["App.tsx (GameStateSync)"]
   App --> Grid["DeviceGrid (Бейджи и таймеры карточек)"]
-  App -->|"useProjectorSync"| Proj["ProjectorView -> <Mode>PresenterView"]
+  App -->|"useProjectorBroadcaster -> useProjectorReceiver"| Proj["ProjectorApp -> ProjectorView -> <Mode>PresenterView"]
 ```
 
 ## 6. Локализация
-- **Префиксы ключей (`useI18n.ts`):** `operatingMode`, `availableModes`, `modeSimple`..`modeGuessPicture`, `mode*Desc`, `roundControl`, `startRound`, `resetRound`, `confirmModeChange*`, `connectDevicesToStart`.
+- **Префиксы ключей (`src/i18n/`):** `operatingMode`, `availableModes`, `modeSimple`..`modeGuessPicture`, `mode*Desc`, `roundControl`, `startRound`, `resetRound`, `confirmModeChange*`, `connectDevicesToStart`.
 
 ## 7. Ограничения и крайние случаи
 - **Побочные эффекты в `setState` React 19 и возврат подсветки ([TD-010](../../technical-debt.md)):** Шесть хуков режимов вызывают `serialReceiver` / `soundEngine` внутри апдейтеров `setState`, а переключение между игровыми режимами (кроме `Simple`) не вызывает `serialReceiver.restoreStandby()` автоматически.

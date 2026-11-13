@@ -91,7 +91,7 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 
 ### ADR-018: ESLint `@babel/eslint-parser` for TypeScript `~7.0.2` (`host-app/eslint.config.js`)
 - **Context:** `host-app/package.json` uses `typescript@~7.0.2` (`1d0549c`), which `typescript-eslint` 8.x rejects at load time.
-- **Decision:** Configure ESLint flat config (`host-app/eslint.config.js`) with `@babel/eslint-parser` (`@babel/preset-react` automatic runtime + `@babel/preset-typescript`), `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y` (warn-only baseline), `no-restricted-syntax` guards banning direct `localStorage` access and raw `"quest_hub_*"` string literals outside `enums.ts`, and `no-restricted-imports` (`warn`) enforcing `@/components/ui` barrel imports outside `src/components/ui/**`.
+- **Decision:** Configure ESLint flat config (`host-app/eslint.config.js`) with `@babel/eslint-parser` (`@babel/preset-react` automatic runtime + `@babel/preset-typescript`), `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y` (`"error"` severity on hardened a11y components/primitives: `IpadToolbar.tsx`, `ModeSelector.tsx`, `PictureManager/**`, `MovieManager/**`, `ui/primitives/{switch,dialog,sheet}.tsx`, `ui/composite/toast.tsx`, `ui/layout/bento-grid.tsx`; `"warn"` elsewhere), `no-restricted-syntax` guards banning direct `localStorage` access and raw `"quest_hub_*"` string literals outside `enums.ts`, and `no-restricted-imports` (`warn`) enforcing `@/components/ui` barrel imports outside `src/components/ui/**`.
 - **Consequences:** `npm run lint` enforces React Hooks, accessibility, and `StorageKey` discipline without downgrading TypeScript 7.
 
 ### ADR-019: Shared Infra Hooks with `useInsertionEffect`-Backed `useLatest`
@@ -99,4 +99,9 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 - **Decision:** Centralize these primitives in `host-app/src/hooks/infra/` (`useLatest`, `useEventCallback`, `useTauriEvent`, `useButtonEvent`, `usePlatform`, `useExternalDisplay`, `useGlobalHotkeys`, `useDisclosure`, `useTransientMessage`, `useAsyncAction`, `useNow`), with `useLatest` updating `.current` inside `useInsertionEffect`.
 - **Consequences:** Eliminates render-time ref mutation and async `unlisten` unmount races; `eslint-plugin-react-hooks` requires `useLatest` refs in `useEffect`/`useCallback` dependency arrays.
 
-_Last curated: 2026-11-13 (Phase 4 UI-T-040..042 mode kit, registry & GameStateSync v2)_
+### ADR-020: Strict `noUncheckedIndexedAccess` & Standardized `useAsyncAction` + `ToastProvider` Error Handling
+- **Context:** Unchecked array/record indexing masked potential `undefined` dereferences, while async UI handlers previously swallowed failures with silent `.catch(() => {})` calls.
+- **Decision:** Enable `"noUncheckedIndexedAccess": true` in `host-app/tsconfig.json` (typing `COLOR_PALETTE_PRESETS` in `host-app/src/data/palettes.ts` and `DEFAULT_MOVIES` in `host-app/src/data/defaultMovies.ts` as non-empty tuples `[T, ...T[]]`) and route user-visible async actions through `useAsyncAction` (`host-app/src/hooks/infra/useAsyncAction.ts`, which logs `console.error(errorMessage, err)` alongside `onError`) + `useToast().toast.error(t("error*"))` (`8` EN/RU `error*` keys in `host-app/src/i18n/*/common.ts`). Reserve silent `.catch(() => {})` strictly for annotated `// best-effort:` calls (`useSoundEffects.ts`, `useMacroGate.ts`).
+- **Consequences:** Zero `as any` or `!` escapes (`G5_type_escape = 0`), consistent user-facing error toasts, and test harnesses mounting `ConnectionProvider`, `DevicesProvider`, `TeamsProvider`, or `GameSessionProvider` must include `ToastProvider` inside `I18nProvider`.
+
+_Last curated: 2026-11-13 (Phase 6 UI-T-060..063 & UX-001..004)_

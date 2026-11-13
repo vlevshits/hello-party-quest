@@ -2,6 +2,7 @@ import React, { memo } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { I18nProvider } from "@/contexts/I18nContext";
+import { ToastProvider } from "@/contexts/ToastContext";
 import { SettingsProvider } from "@/contexts/SettingsContext";
 import { ConnectionProvider } from "@/contexts/ConnectionContext";
 import { DevicesProvider } from "@/contexts/DevicesContext";
@@ -22,17 +23,19 @@ import { ModalId, OperatingMode, RoundStatus } from "@/types/enums";
 function SessionTestProviders({ children }: { children: React.ReactNode }) {
   return (
     <I18nProvider>
-      <SettingsProvider>
-        <ConnectionProvider>
-          <DevicesProvider>
-            <TeamsProvider>
-              <GameSessionProvider>
-                <ShellUiProvider>{children}</ShellUiProvider>
-              </GameSessionProvider>
-            </TeamsProvider>
-          </DevicesProvider>
-        </ConnectionProvider>
-      </SettingsProvider>
+      <ToastProvider>
+        <SettingsProvider>
+          <ConnectionProvider>
+            <DevicesProvider>
+              <TeamsProvider>
+                <GameSessionProvider>
+                  <ShellUiProvider>{children}</ShellUiProvider>
+                </GameSessionProvider>
+              </TeamsProvider>
+            </DevicesProvider>
+          </ConnectionProvider>
+        </SettingsProvider>
+      </ToastProvider>
     </I18nProvider>
   );
 }
@@ -43,7 +46,7 @@ describe("GameSessionContext & ShellUiContext", () => {
   });
 
   it("throws when GameSession hooks are called outside GameSessionProvider", () => {
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     function OutsideSessionState() {
       useGameSessionState();
@@ -74,7 +77,7 @@ describe("GameSessionContext & ShellUiContext", () => {
   });
 
   it("throws when ShellUi hooks are called outside ShellUiProvider", () => {
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
     function OutsideShellState() {
       useShellUiState();

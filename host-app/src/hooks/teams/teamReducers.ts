@@ -49,7 +49,7 @@ export function createNewSessionTeam(
   id = `team-${Date.now()}`
 ): Team {
   const trimmed = name.trim();
-  const assignedColor = color || paletteColors[existingCount % paletteColors.length];
+  const assignedColor = color || paletteColors[existingCount % paletteColors.length] || "#3b82f6";
   return {
     id,
     name: trimmed || `Team ${existingCount + 1}`,
@@ -157,7 +157,7 @@ export function buildRosterTemplate(
     teams: members.map((m, idx) => ({
       id: `team-${timestamp}-${idx}`,
       name: m.name.trim() || `Team ${idx + 1}`,
-      color: m.color || paletteColors[idx % paletteColors.length],
+      color: m.color || paletteColors[idx % paletteColors.length] || "#3b82f6",
       icon: m.icon,
     })),
   };
@@ -201,9 +201,11 @@ export function resolveBoxAssignment(
     if (unassignedTeams.length === 1 && unassignedBoxes.length === 1) {
       const lastTeam = unassignedTeams[0];
       const lastBox = unassignedBoxes[0];
-      next[lastBox.id] = lastTeam.id;
-      if (lastTeam.color) {
-        colorUpdates.push({ boxId: lastBox.id, color: lastTeam.color });
+      if (lastTeam && lastBox) {
+        next[lastBox.id] = lastTeam.id;
+        if (lastTeam.color) {
+          colorUpdates.push({ boxId: lastBox.id, color: lastTeam.color });
+        }
       }
     }
   }
@@ -221,8 +223,8 @@ export function resolveAutoAssignBoxes(
 
   for (let i = 0; i < sortedBoxes.length; i++) {
     const box = sortedBoxes[i];
-    if (i < sessionTeams.length) {
-      const team = sessionTeams[i];
+    const team = sessionTeams[i];
+    if (box && team) {
       next[box.id] = team.id;
       if (team.color) {
         colorUpdates.push({ boxId: box.id, color: team.color });

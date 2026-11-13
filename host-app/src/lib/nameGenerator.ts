@@ -56,7 +56,7 @@ export function generateRandomTeamName(
 
   for (const name of existingNames) {
     const parts = name.split(" ");
-    if (parts.length >= 2) {
+    if (parts.length >= 2 && parts[0]) {
       usedAdjectives.add(parts[0]);
       usedAnimals.add(parts.slice(1).join(" "));
     }

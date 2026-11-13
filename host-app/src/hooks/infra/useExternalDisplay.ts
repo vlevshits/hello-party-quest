@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PROJECTOR_VIEW_QUERY } from "@/constants";
+import { useT } from "@/contexts/I18nContext";
+import { useToast } from "@/contexts/ToastContext";
 import { ExternalDisplayEvent } from "@/types/enums";
+import { useAsyncAction } from "./useAsyncAction";
 import { usePlatform } from "./usePlatform";
 
 /**
@@ -12,6 +15,8 @@ export function useExternalDisplay(): {
   hasExternalDisplay: boolean;
   openProjector: () => Promise<void>;
 } {
+  const t = useT();
+  const { toast } = useToast();
   const { isIos, isTauri } = usePlatform();
   const [hasExternalDisplay, setHasExternalDisplay] = useState<boolean>(false);
 
@@ -49,18 +54,24 @@ export function useExternalDisplay(): {
     };
   }, [isTauri]);
 
+  const { run: invokeOpenProjector } = useAsyncAction(
+    async () => {
+      await invoke("open_projector_window");
+    },
+    {
+      errorMessage: "Failed to open projector window:",
+      onError: () => toast.error(t("errorOpenProjector")),
+    }
+  );
+
   const openProjector = useCallback(async () => {
     if (isIos && !hasExternalDisplay) return;
     if (!isTauri) {
       window.open(PROJECTOR_VIEW_QUERY, "quest-projector", "width=1280,height=720");
       return;
     }
-    try {
-      await invoke("open_projector_window");
-    } catch (e) {
-      console.error("Failed to open projector window:", e);
-    }
-  }, [isIos, isTauri, hasExternalDisplay]);
+    await invokeOpenProjector();
+  }, [isIos, isTauri, hasExternalDisplay, invokeOpenProjector]);
 
   return { hasExternalDisplay, openProjector };
 }

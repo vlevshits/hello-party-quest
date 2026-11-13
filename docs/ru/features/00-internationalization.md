@@ -1,6 +1,6 @@
 # Интернационализация (EN/RU)
 
-> **Статус:** Реализовано · **Код:** `host-app/src/hooks/useI18n.ts`, `host-app/src/components/IpadToolbar.tsx` · **Связанные главы:** [01 Архитектура](../01_architecture.md), [05 Конфигурация](../05_configuration.md)
+> **Статус:** Реализовано · **Код:** `host-app/src/i18n/`, `host-app/src/contexts/I18nContext.tsx`, `host-app/src/hooks/useI18n.ts`, `host-app/src/components/IpadToolbar.tsx` · **Связанные главы:** [01 Архитектура](../01_architecture.md), [05 Конфигурация](../05_configuration.md)
 
 ## 1. Обзор
 Обеспечивает синхронную двуязычную (**английский** `"en"` и **русский** `"ru"`) локализацию консоли ведущего Quest Hub, всех 11 игровых режимов, модальных окон настроек, генератора названий команд/игроков, базы фильмов и зрительского экрана проектора без внешних runtime-зависимостей.
@@ -17,28 +17,28 @@
 - **Двуязычные предметные данные:**
   - `generateRandomTeamName(lang, existingNames)` (`src/lib/nameGenerator.ts`) генерирует названия команд во множественном числе (`GameFormat.Team`) или имена соло-игроков в единственном числе (`GameFormat.Solo`) на активном языке.
   - Записи `MovieItem` (`src/data/defaultMovies.ts`) содержат парные поля `title_en`/`title_ru` и `category`/`category_ru`.
-  - Палитры `COLOR_PALETTE_PRESETS` (`src/data/palettes.ts`) получают локализованные имена через `nameKey` в `useI18n.ts`.
+  - Палитры `COLOR_PALETTE_PRESETS` (`src/data/palettes.ts`) получают локализованные имена через `nameKey` в `src/i18n/`.
 
 ## 4. Конфигурация и хранение данных
 | Ключ | Хранилище | Тип / Значения | По умолчанию | Примечания |
 | :--- | :--- | :--- | :--- | :--- |
-| `quest_hub_lang` | `localStorage` | `"en" \| "ru"` | Авто (`navigator.language`) | Синхронизируется между окнами ПК через событие `storage` и с проектором iPad/ПК через `useProjectorSync`. |
+| `quest_hub_lang` | `localStorage` | `"en" \| "ru"` | Авто (`navigator.language`) | Синхронизируется между окнами ПК через событие `storage` (`usePersistentState`) и с проектором iPad/ПК через `useProjectorBroadcaster` / `useProjectorReceiver`. |
 
 ## 5. Техническая архитектура
-- **Модуль словаря:** `host-app/src/hooks/useI18n.ts` экспортирует `type Language = "en" | "ru"`, объект `translations` (~575 ключей на каждый язык) и хук `useI18n()`, возвращающий `{ language, setLanguage, t }`.
-- **Межоконная синхронизация:** Окна одного origin на ПК слушают `window.addEventListener("storage", ...)`, а `useProjectorSync` (`src/hooks/useProjectorSync.ts`) включает поле `language` в каждый пакет `STATE_SYNC` через `BroadcastChannel("quest-hub-sync")` и мост WebKit `projectorSync` на iPadOS.
+- **Модули словаря и контекста:** `host-app/src/i18n/index.ts` собирает объект `translations` (~600 ключей на каждый язык) из 6 модулей по пространствам имён в `host-app/src/i18n/{en,ru}/{common,settings,teams,modes,projector,trivia}.ts` и экспортирует `type Language = "en" | "ru"`, строгий `type TranslationKey` и `type TranslateFn`. `host-app/src/contexts/I18nContext.tsx` (`I18nProvider`, `useI18nContext`, `useT`) предоставляет `{ language, setLanguage, t }`, а `host-app/src/hooks/useI18n.ts` служит тонким реэкспортом.
+- **Межоконная синхронизация:** Окна одного origin на ПК синхронизируются через `usePersistentState` (слушатель события `storage`), а `useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`) включают поле `language` в каждый пакет `STATE_SYNC` через события Tauri, `BroadcastChannel("quest-hub-sync")` и мост WebKit `projectorSync` на iPadOS (`ExternalDisplayManager.swift`).
 
 ```mermaid
 flowchart LR
-  Toolbar["IpadToolbar (Переключатель EN/RU)"] -->|"setLanguage(next)"| Hook["useI18n()"]
-  Hook -->|"localStorage.setItem"| LS["quest_hub_lang"]
-  LS -->|"событие window storage"| DesktopProj["ProjectorView на ПК"]
-  Hook -->|"STATE_SYNC.language"| Sync["useProjectorSync"]
-  Sync -->|"BroadcastChannel / WKScriptMessage"| IosProj["ProjectorView на iPad / ПК"]
+  Toolbar["IpadToolbar (Переключатель EN/RU)"] -->|"setLanguage(next)"| Hook["I18nContext / useI18n()"]
+  Hook -->|"localStorage (usePersistentState)"| LS["quest_hub_lang"]
+  LS -->|"событие window storage"| DesktopProj["Desktop ProjectorApp"]
+  Hook -->|"STATE_SYNC.language"| Sync["useProjectorBroadcaster -> useProjectorReceiver"]
+  Sync -->|"Tauri / BroadcastChannel / WKScriptMessage"| IosProj["iPad External UIWindowScene / Desktop ProjectorApp"]
 ```
 
 ## 6. Локализация
-| Область | Префиксы ключей `useI18n.ts` | Пример EN / RU |
+| Область | Префиксы ключей `src/i18n/` | Пример EN / RU |
 | :--- | :--- | :--- |
 | Оболочка и транспорт | `questHub`, `usbSerial`, `bluetoothLe`, `connectReceiver` | `Connect` / `Подключить` |
 | Режимы (`0`–`10`) | `modeSimple`..`modeGuessPicture`, `mode*Desc` | `Buzzer Duel` / `Дуэль кнопок` |
@@ -46,12 +46,11 @@ flowchart LR
 | Настройки и аудио | `projector*`, `palette*`, `anim*`, `soundPreset*`, `soundEvent*` | `Breathing` / `Дыхание` |
 
 ## 7. Ограничения и крайние случаи
-- **Слабая типизация пропа `t` и отсутствующие ключи ([TD-013](../../technical-debt.md)):** Ряд компонентов типизирует `t: (key: any) => string` вместо строгого объединения `TranslationKey`. Из-за этого `ProjectorView.tsx` вызывает `t("gamePausedTitle")` (реальный ключ: `gamePaused`), `device-card-status.tsx` вызывает `t("statusLocked")` (реальный ключ: `locked`), а `pressAll/admin-controls.tsx` вызывает `t("buttons")`, выводя сырые идентификаторы ключей.
-- **Остаточные нелокализованные строки ([TD-013](../../technical-debt.md)):** Отдельные подсказки (`title="Switch Language"` в `IpadToolbar.tsx`, `"Confirm Delete"` в `device-card-header.tsx`, `"✕ Close Projector"` в `ExternalDisplayManager.swift`), а также стартовые русские шаблоны команд и категорий картинок (`defaultRosters.ts`, `guessPicture/index.ts`) обходят словарь `useI18n.ts`.
-- **Размер файла словаря:** `useI18n.ts` (~1 203 строки) освобожден от лимита 800 строк как статический словарь; при добавлении третьего языка рекомендуется разделить его по пространствам имен.
+- **Встроенные начальные имена:** `DEFAULT_ROSTER_TEMPLATES` (`src/data/defaultRosters.ts`) и `DEFAULT_PICTURE_SETS` (`src/modes/guessPicture/index.ts`) задают начальные названия по умолчанию на русском языке, пока оператор их не перегенерирует или не изменит.
+- **Разделение словаря по пространствам имён:** Переводы разбиты по доменам (`common`, `settings`, `teams`, `modes`, `projector`, `trivia`) в `host-app/src/i18n/{en,ru}/`, чтобы каждый файл оставался компактным и легко расширялся для новых локалей.
 
 ## 8. Чек-лист приемки
 - [ ] Запуск с пустым `localStorage` выбирает `"ru"`, если `navigator.language` начинается с `"ru"`, и `"en"` в остальных случаях.
 - [ ] Нажатие кнопки языка в `IpadToolbar` переключает все подписи интерфейса между `EN` и `RU` и сохраняет `quest_hub_lang`.
-- [ ] Смена языка в консоли оператора обновляет открытый `ProjectorView` (как окно на macOS, так и внешний/модальный экран на iPadOS) в течение одного кадра синхронизации.
-- [ ] Каждый ключ из `translations.en` присутствует в `translations.ru` с непустым значением.
+- [ ] Смена языка в консоли оператора обновляет открытый `ProjectorView` (как окно на macOS, так и внешний экран `UIWindowScene` на iPadOS) в течение одного кадра синхронизации.
+- [ ] Каждый ключ из `translations.en` присутствует в `translations.ru` с непустым значением и проверкой типов `TranslationKey` на этапе компиляции.

@@ -36,7 +36,7 @@
 ## 5. Technical Architecture
 
 - **Core Hook & Views:** `useWhackMoleMode` (`host-app/src/modes/whackMole/index.ts`), `MODE_CONFIGS[OperatingMode.WhackMole]` (`host-app/src/modes/config.ts`), `WhackMoleAdminControls` (`admin-controls.tsx`), and `WhackMolePresenterView` (`presenter-view.tsx`).
-- **Projector Sync Payload (`useProjectorSync`):** Streams `roundStatus`, `roundResult`, `moleBoxId`, `moleScore`, `moleMisses`, `moleScoreLimit`, `moleTimeLimit`, `moleInterval`, and `moleTimeRemaining` to the spectator display.
+- **Projector Sync Payload (`useProjectorBroadcaster` / `useProjectorReceiver` (`src/hooks/projector/`)):** Streams `roundStatus`, `roundResult`, `moleBoxId`, `moleScore`, `moleMisses`, `moleScoreLimit`, `moleTimeLimit`, `moleInterval`, and `moleTimeRemaining` to the spectator display.
 - **Tauri IPC & Events:** Listens for `button-event` (`BoxEventStatus.Pressed`) via `serialReceiver.onButtonEvent` and dispatches RGB/unlock commands over `send_serial_cmd` / `send_ble_cmd`.
 - **Serial Commands Used:** `SET_COLOR:<id>:0,0,0`, `SET_COLOR:<id>:255,100,0`, `SET_COLOR:<id>:0,255,0`, `UNLOCK:<id>`, `UNLOCK_ALL`.
 
@@ -55,7 +55,7 @@ stateDiagram-v2
 
 ## 6. Localization
 
-Defined in `host-app/src/hooks/useI18n.ts` under the `modeWhackMole*` and `mole*` keys:
+Defined in `host-app/src/i18n/` under the `modeWhackMole*` and `mole*` keys:
 
 | Key | English (`en`) | Russian (`ru`) |
 | :--- | :--- | :--- |

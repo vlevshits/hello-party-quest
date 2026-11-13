@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Trophy, Timer, Target } from "lucide-react";
 import { ButtonBox, RoundStatus, ButtonAssignmentMode, Team, GameFormat, OperatingMode } from "../../../modes/types";
 import { getButtonDisplayLabel } from "../../../modes/config";
@@ -14,7 +15,7 @@ interface FirstWinPresenterViewProps {
   gameFormat?: GameFormat;
 }
 
-export function FirstWinPresenterView({
+export const FirstWinPresenterView = memo(function FirstWinPresenterView({
   roundStatus,
   winnerId,
   boxes,
@@ -75,7 +76,7 @@ export function FirstWinPresenterView({
         {winnerBox && timers[winnerBox.id] ? (
           <div className="mt-8 px-6 py-2.5 rounded-full border border-zinc-850 bg-zinc-900/60 font-mono text-zinc-400 flex items-center gap-2">
             <Timer className="w-4 h-4 text-rose-500" />
-            <span>{t("reactionTime")}: {formatMs(timers[winnerBox.id])}</span>
+            <span>{t("reactionTime")}: {formatMs(timers[winnerBox.id] ?? 0)}</span>
           </div>
         ) : null}
       </div>
@@ -114,6 +115,6 @@ export function FirstWinPresenterView({
       </div>
     </div>
   );
-}
+});
 
 export { FirstWinPresenterView as PresenterView };

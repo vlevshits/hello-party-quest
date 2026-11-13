@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   Film,
   Trophy,
@@ -22,7 +23,7 @@ interface GuessMoviePresenterViewProps {
   boxes?: ButtonBox[];
 }
 
-export function GuessMoviePresenterView({
+export const GuessMoviePresenterView = memo(function GuessMoviePresenterView({
   guessMovieState,
   boxes: _boxes = [],
 }: GuessMoviePresenterViewProps) {
@@ -295,6 +296,6 @@ export function GuessMoviePresenterView({
 
     </div>
   );
-}
+});
 
 export { GuessMoviePresenterView as PresenterView };

@@ -9,7 +9,7 @@ export const DEFAULT_TEAM_COLOR_HEX = "#3b82f6";
 
 export function hexToRgb(hex: string, fallback = { r: 56, g: 189, b: 248 }): { r: number; g: number; b: number } {
   const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!match) return fallback;
+  if (!match || !match[1] || !match[2] || !match[3]) return fallback;
   return {
     r: parseInt(match[1], 16),
     g: parseInt(match[2], 16),
