@@ -176,6 +176,7 @@ export interface GameState {
 export interface ButtonBox {
   id: number;
   name: string;
+  hasCustomName?: boolean;
   color: string;
   isLocked: boolean;
   lastEvent: BoxEventStatus | string;

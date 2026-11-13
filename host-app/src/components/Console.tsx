@@ -1,15 +1,15 @@
 import { ConsoleViewer } from "@/components/ui";
 import { useT } from "../contexts/I18nContext";
+import { useConnectionActions, useConnectionState } from "../contexts/ConnectionContext";
 
 interface ConsoleProps {
-  logs: string[];
-  showRawLogs: boolean;
-  setShowRawLogs: (val: boolean) => void;
   className?: string;
 }
 
-export function Console({ logs, showRawLogs, setShowRawLogs, className }: ConsoleProps) {
+export function Console({ className }: ConsoleProps) {
   const t = useT();
+  const { logs, showRawLogs } = useConnectionState();
+  const { setShowRawLogs } = useConnectionActions();
   return (
     <ConsoleViewer
       logs={logs}

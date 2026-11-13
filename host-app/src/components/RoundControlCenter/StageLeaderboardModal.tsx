@@ -4,31 +4,36 @@ import {
   Badge,
   Button,
 } from "@/components/ui";
-import { TeamManagerHook } from "../../hooks/useTeamManager";
-import { ScoringMode } from "../../types/enums";
+import { ScoringMode, ModalId } from "../../types/enums";
 import { useT } from "../../contexts/I18nContext";
+import { useShellUiActions, useShellUiState } from "../../contexts/ShellUiContext";
+import { useTeamsActions, useTeamsState } from "../../contexts/TeamsContext";
 
 interface StageLeaderboardModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  teamManager: TeamManagerHook;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export function StageLeaderboardModal({
-  isOpen,
-  onClose,
-  teamManager,
+  isOpen: isOpenProp,
+  onClose: onCloseProp,
 }: StageLeaderboardModalProps) {
   const t = useT();
+  const { openModal } = useShellUiState();
+  const { closeModal } = useShellUiActions();
+  const isOpen = isOpenProp ?? openModal === ModalId.Leaderboard;
+  const onClose = onCloseProp ?? closeModal;
   const {
     sessionTeams,
     stageLeaderboard,
     scoringMode,
     recordedStageTeamIds,
     stagePointsFinalized,
+  } = useTeamsState();
+  const {
     finalizeStageRankings,
     clearStageResults,
-  } = teamManager;
+  } = useTeamsActions();
 
   const sortedEntries = [...sessionTeams]
     .map((team) => {

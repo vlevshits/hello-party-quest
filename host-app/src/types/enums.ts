@@ -179,6 +179,7 @@ export enum StorageKey {
   ConnectionMode       = "quest_hub_connection_mode",
   SelectedPalette      = "quest_hub_selected_palette",
   SelectedAnimation    = "quest_hub_selected_animation",
+  BoxCustomNames       = "quest_hub_box_custom_names",
   ProjectorZoom        = "quest_hub_projector_zoom",
   ProjectorTitle       = "quest_hub_projector_title",
   ProjectorBg          = "quest_hub_projector_bg",

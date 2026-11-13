@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { AlertCircle, AlertTriangle, RotateCcw } from "lucide-react";
-import { ButtonBox, OperatingMode, GameStateSync, RoundStatus, RoundResult } from "../modes/types";
+import { OperatingMode, GameStateSync, RoundStatus, RoundResult } from "../modes/types";
+import { getAssignmentMode } from "../modes/config";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription, Button, ErrorBoundary } from "@/components/ui";
 import { useToast } from "@/contexts/ToastContext";
@@ -15,21 +16,12 @@ import { AdminControls as WhackMoleControls } from "./modes/whackMole/admin-cont
 import { AdminControls as EliminationControls } from "./modes/elimination/admin-controls";
 import { AdminControls as GuessMovieControls } from "./modes/guessMovie/admin-controls";
 import { AdminControls as GuessPictureControls } from "./modes/guessPicture/admin-controls";
-import { TeamManagerHook } from "../hooks/useTeamManager";
 import { ButtonAssignmentMode } from "../types/enums";
 import { useT } from "../contexts/I18nContext";
+import { useBoxes, useDevicesActions } from "../contexts/DevicesContext";
+import { useGameSessionActions, useGameSessionState } from "../contexts/GameSessionContext";
+import { useActiveTeam, useTeamsActions, useTeamsSelector } from "../contexts/TeamsContext";
 import { useLatest } from "../hooks/infra/useLatest";
-
-interface RoundControlCenterProps {
-  mode: OperatingMode;
-  boxes: ButtonBox[];
-  isMasterPaused?: boolean;
-  onRoundActiveChange?: (isActive: boolean) => void;
-  onGameStateChange?: (state: GameStateSync) => void;
-  onResetPressed?: () => void;
-  teamManager?: TeamManagerHook;
-  assignmentMode?: ButtonAssignmentMode;
-}
 
 const MODE_ACCENT_STYLES: Record<OperatingMode, { border: string; glow: string }> = {
   [OperatingMode.Simple]: {
@@ -78,22 +70,21 @@ const MODE_ACCENT_STYLES: Record<OperatingMode, { border: string; glow: string }
   },
 };
 
-export function RoundControlCenter({
-  mode,
-  boxes,
-  isMasterPaused = false,
-  onRoundActiveChange,
-  onGameStateChange,
-  onResetPressed,
-  teamManager,
-  assignmentMode,
-}: RoundControlCenterProps) {
+export function RoundControlCenter() {
   const t = useT();
+  const { mode, isMasterPaused } = useGameSessionState();
+  const { setRoundActive: onRoundActiveChange, publishGameState: onGameStateChange } =
+    useGameSessionActions();
+  const boxes = useBoxes();
+  const { clearAllPressedStates: onResetPressed } = useDevicesActions();
+  const gameFormat = useTeamsSelector((state) => state.gameFormat);
+  const assignmentMode = getAssignmentMode(mode, gameFormat);
   const accent = MODE_ACCENT_STYLES[mode] || MODE_ACCENT_STYLES[OperatingMode.Simple];
   const { toast } = useToast();
   const lastRecordedTurnSignatureRef = useRef<string | null>(null);
-  const teamManagerRef = useRef(teamManager);
-  teamManagerRef.current = teamManager;
+  const activeTeam = useActiveTeam();
+  const activeTeamRef = useLatest(activeTeam);
+  const { recordStageTurnResult } = useTeamsActions();
   const tRef = useLatest(t);
 
   const handleModeStateChange = useCallback(
@@ -109,17 +100,17 @@ export function RoundControlCenter({
         return;
       }
 
-      const tm = teamManagerRef.current;
+      const currentActiveTeam = activeTeamRef.current;
       const translate = tRef.current;
 
       if (
         assignmentMode !== ButtonAssignmentMode.SharedTeamRotation ||
-        !tm?.activeTeam
+        !currentActiveTeam
       ) {
         return;
       }
 
-      const activeTeamId = tm.activeTeam.id;
+      const activeTeamId = currentActiveTeam.id;
 
       if (mode === OperatingMode.PressAll && state.roundStatus === RoundStatus.AllPressed) {
         const timerValues = Object.values(state.timers || {});
@@ -127,7 +118,7 @@ export function RoundControlCenter({
         const sig = `pressAll:${activeTeamId}:${maxMs}`;
         if (lastRecordedTurnSignatureRef.current !== sig) {
           lastRecordedTurnSignatureRef.current = sig;
-          tm.recordStageTurnResult({
+          recordStageTurnResult({
             teamId: activeTeamId,
             rawScore: 1,
             sortMetric: maxMs,
@@ -141,7 +132,7 @@ export function RoundControlCenter({
         const sig = `whackMole:${activeTeamId}:${score}:${misses}`;
         if (lastRecordedTurnSignatureRef.current !== sig) {
           lastRecordedTurnSignatureRef.current = sig;
-          tm.recordStageTurnResult({
+          recordStageTurnResult({
             teamId: activeTeamId,
             rawScore: score,
             sortMetric: score * 1000 - misses,
@@ -158,7 +149,7 @@ export function RoundControlCenter({
         const sig = `colorMatch:${activeTeamId}:${score}:${limit}`;
         if (lastRecordedTurnSignatureRef.current !== sig) {
           lastRecordedTurnSignatureRef.current = sig;
-          tm.recordStageTurnResult({
+          recordStageTurnResult({
             teamId: activeTeamId,
             rawScore: score,
             primaryMetric: `${score} / ${limit}`,
@@ -172,7 +163,7 @@ export function RoundControlCenter({
         const sig = `simon:${activeTeamId}:${state.roundResult}:${completed}`;
         if (lastRecordedTurnSignatureRef.current !== sig) {
           lastRecordedTurnSignatureRef.current = sig;
-          tm.recordStageTurnResult({
+          recordStageTurnResult({
             teamId: activeTeamId,
             rawScore: completed,
             primaryMetric: `${translate("simonRoundLabel")} ${completed}`,
@@ -183,7 +174,7 @@ export function RoundControlCenter({
         const sig = `hotPotato:${activeTeamId}:${state.roundResult}`;
         if (lastRecordedTurnSignatureRef.current !== sig) {
           lastRecordedTurnSignatureRef.current = sig;
-          tm.recordStageTurnResult({
+          recordStageTurnResult({
             teamId: activeTeamId,
             rawScore: won,
             primaryMetric: won ? translate("statusSuccess") : translate("statusFailed"),
@@ -191,7 +182,7 @@ export function RoundControlCenter({
         }
       }
     },
-    [assignmentMode, mode, onGameStateChange]
+    [assignmentMode, mode, onGameStateChange, activeTeamRef, recordStageTurnResult, tRef]
   );
 
   return (
@@ -319,7 +310,6 @@ export function RoundControlCenter({
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
-            teamManager={teamManager}
           />
         )}
         {mode === OperatingMode.GuessPicture && (
@@ -328,7 +318,6 @@ export function RoundControlCenter({
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
-            teamManager={teamManager}
           />
         )}
       </ErrorBoundary>

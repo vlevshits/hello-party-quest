@@ -199,7 +199,7 @@ export function getButtonDisplayLabel({
 
   // 1. SHARED_TEAM_ROTATION (WhackMole, PressAll, ColorMatch, Simon): Always neutral sensor "Кнопка #N" / "Button #N"
   if (assignmentMode === ButtonAssignmentMode.SharedTeamRotation) {
-    return `${t("buttonBoxPrefix")} ${ordinal}`;
+    return `${t("buttonBoxPrefix")}${ordinal}`;
   }
 
   // 2. DEDICATED_PER_TEAM (FirstWin, GuessMovie, GuessPicture, Elimination, FastestFinger):
@@ -217,11 +217,14 @@ export function getButtonDisplayLabel({
   }
 
   // 4. DIRECT_EMULATION (Simple Mode 0):
+  if (box.hasCustomName && box.name) {
+    return box.name;
+  }
   if (box.name && !box.name.startsWith("Button #") && !box.name.startsWith("Кнопка #")) {
     return box.name;
   }
   if (hotkey) {
-    return `${t("buttonBoxPrefix")} ${ordinal} (${hotkey})`;
+    return `${t("buttonBoxPrefix")}${ordinal} (${hotkey})`;
   }
-  return `${t("buttonBoxPrefix")} ${ordinal}`;
+  return `${t("buttonBoxPrefix")}${ordinal}`;
 }

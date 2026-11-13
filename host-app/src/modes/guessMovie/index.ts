@@ -30,7 +30,7 @@ import {
 
 export interface GuessMovieModeOptions {
   boxes?: ButtonBox[];
-  teamManager?: TeamManagerHook;
+  teamManager?: Pick<TeamManagerHook, "sessionTeams" | "boxAssignments" | "updateTeamScore">;
   isMasterPaused?: boolean;
 }
 

@@ -4,7 +4,7 @@ import { serialReceiver, isValidBoxId, isTauriRuntime } from "../services/serial
 import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
 import { ButtonAnimationMode, LanguageCode, StorageKey } from "../types/enums";
 import { DEFAULT_PALETTE_ID, PALETTE_OFF_ID } from "../constants";
-import { StorageCodec, enumCodec, readStorage } from "../lib/storage";
+import { StorageCodec, enumCodec, jsonCodec, readStorage } from "../lib/storage";
 import { usePersistentState } from "./infra/usePersistentState";
 import { useLatest } from "./infra/useLatest";
 import { useButtonEvent } from "./infra/useButtonEvent";
@@ -15,18 +15,32 @@ import {
   getColorForBoxIndex,
 } from "../data/palettes";
 
-const createMockBoxes = (count = 4, paletteId: string | null = DEFAULT_PALETTE_ID): ButtonBox[] => {
+const createMockBoxes = (
+  count = 4,
+  paletteId: string | null = DEFAULT_PALETTE_ID,
+  customNames: Record<number, string> = {}
+): ButtonBox[] => {
   const prefix = getTranslation(getCurrentLanguage(), "buttonBoxPrefix");
-  return Array.from({ length: count }, (_, i) => ({
-    id: i + 1,
-    name: `${prefix}${i + 1}`,
-    color: getColorForBoxIndex(i, paletteId),
-    isLocked: false,
-    lastEvent: BoxEventStatus.Idle,
-    lastEventTime: new Date().toLocaleTimeString(),
-    isOffline: false,
-  }));
+  return Array.from({ length: count }, (_, i) => {
+    const id = i + 1;
+    const customName = customNames[id];
+    return {
+      id,
+      name: customName || `${prefix}${id}`,
+      hasCustomName: Boolean(customName),
+      color: getColorForBoxIndex(i, paletteId),
+      isLocked: false,
+      lastEvent: BoxEventStatus.Idle,
+      lastEventTime: new Date().toLocaleTimeString(),
+      isOffline: false,
+    };
+  });
 };
+
+const CUSTOM_NAMES_CODEC = jsonCodec<Record<number, string>>(
+  {},
+  (v): v is Record<number, string> => typeof v === "object" && v !== null && !Array.isArray(v)
+);
 
 const PALETTE_CODEC: StorageCodec<string> = {
   parse: (raw) => (raw === PALETTE_OFF_ID ? PALETTE_OFF_ID : normalizePaletteId(raw)),
@@ -53,12 +67,22 @@ export function useButtonBox(
     ANIMATION_CODEC
   );
 
+  const [customNames, setCustomNames] = usePersistentState(
+    StorageKey.BoxCustomNames,
+    CUSTOM_NAMES_CODEC
+  );
+  const customNamesRef = useLatest(customNames);
+
   const [probingBoxId, setProbingBoxId] = useState<number | null>(null);
   const probeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [boxes, setBoxes] = useState<ButtonBox[]>(() => {
     if (isTestMode) {
-      return createMockBoxes(4, PALETTE_CODEC.parse(readStorage(StorageKey.SelectedPalette)));
+      return createMockBoxes(
+        4,
+        PALETTE_CODEC.parse(readStorage(StorageKey.SelectedPalette)),
+        CUSTOM_NAMES_CODEC.parse(readStorage(StorageKey.BoxCustomNames))
+      );
     }
     return [];
   });
@@ -80,12 +104,12 @@ export function useButtonBox(
     if (isTestMode) {
       setBoxes((prev) => {
         if (prev.length === 0) {
-          return createMockBoxes(4, selectedPaletteId);
+          return createMockBoxes(4, selectedPaletteId, customNamesRef.current);
         }
         return prev;
       });
     }
-  }, [isTestMode, selectedPaletteId]);
+  }, [isTestMode, selectedPaletteId, customNamesRef]);
 
   const selectedPaletteIdRef = useLatest(selectedPaletteId);
   const selectedAnimationModeRef = useLatest(selectedAnimationMode);
@@ -110,13 +134,19 @@ export function useButtonBox(
     }
   }, []);
 
-  const renameBox = useCallback((boxId: number, newName: string) => {
-    const trimmed = newName.trim();
-    if (!trimmed) return;
-    setBoxes((prev) =>
-      prev.map((b) => (b.id === boxId ? { ...b, name: trimmed } : b))
-    );
-  }, []);
+  const renameBox = useCallback(
+    (boxId: number, newName: string) => {
+      const trimmed = newName.trim();
+      if (!trimmed) return;
+      setCustomNames((prev) => ({ ...prev, [boxId]: trimmed }));
+      setBoxes((prev) =>
+        prev.map((b) =>
+          b.id === boxId ? { ...b, name: trimmed, hasCustomName: true } : b
+        )
+      );
+    },
+    [setCustomNames]
+  );
 
   useButtonEvent((payload) => {
     const { box_id, status } = payload;
@@ -172,9 +202,11 @@ export function useButtonBox(
 
       if (!exists) {
         const nextOrdinal = prev.length + 1;
+        const customName = customNamesRef.current[box_id];
         const newBox: ButtonBox = {
           id: box_id,
-          name: `${getTranslation(getCurrentLanguage(), "buttonBoxPrefix")}${nextOrdinal}`,
+          name: customName || `${getTranslation(getCurrentLanguage(), "buttonBoxPrefix")}${nextOrdinal}`,
+          hasCustomName: Boolean(customName),
           color: targetColor,
           isLocked: status === BoxEventStatus.Locked,
           lastEvent: status,
@@ -416,11 +448,17 @@ export function useButtonBox(
   const unregisterDevice = useCallback(async (boxId: number) => {
     try {
       await serialReceiver.unregisterBox(boxId);
+      setCustomNames((prev) => {
+        if (!(boxId in prev)) return prev;
+        const next = { ...prev };
+        delete next[boxId];
+        return next;
+      });
       setBoxes((prev) => prev.filter((b) => b.id !== boxId));
     } catch (e: unknown) {
       console.error(`Failed to unregister device ${boxId}:`, e);
     }
-  }, []);
+  }, [setCustomNames]);
 
   const handleModeChange = useCallback(
     async (newMode: OperatingMode) => {
@@ -446,8 +484,9 @@ export function useButtonBox(
   const resetAllDevices = useCallback(async () => {
     sessionSyncedBoxesRef.current.clear();
     await serialReceiver.resetAllDevices();
+    setCustomNames({});
     setBoxes([]);
-  }, []);
+  }, [setCustomNames]);
 
   const toggleSimulatedDisconnect = useCallback((boxId: number) => {
     setBoxes((prev) =>

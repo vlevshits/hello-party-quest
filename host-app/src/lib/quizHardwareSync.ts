@@ -3,10 +3,12 @@ import { DEFAULT_BOX_COLOR_HEX, hexToRgb } from "../modes/config";
 import { TeamManagerHook } from "../hooks/useTeamManager";
 import { serialReceiver } from "../services/serialReceiver";
 
+export type TeamBoxAssignmentsSource = Pick<TeamManagerHook, "boxAssignments">;
+
 export function getBoxIdsForTeam(
   teamId: string,
   boxes: ButtonBox[],
-  teamManager?: TeamManagerHook
+  teamManager?: TeamBoxAssignmentsSource
 ): number[] {
   const matched: number[] = [];
 
@@ -35,7 +37,7 @@ export async function syncHardwareOnTeamBuzz(
   teamId: string,
   teamColor: string | undefined,
   boxes: ButtonBox[],
-  teamManager?: TeamManagerHook,
+  teamManager?: TeamBoxAssignmentsSource,
   isMasterPaused?: boolean
 ): Promise<void> {
   if (isMasterPaused) return;
@@ -51,7 +53,7 @@ export async function syncHardwareOnTeamBuzz(
 export async function syncHardwareForGuessingTeams(
   teamsMap: Record<string, Team>,
   boxes: ButtonBox[],
-  teamManager?: TeamManagerHook,
+  teamManager?: TeamBoxAssignmentsSource,
   isMasterPaused?: boolean
 ): Promise<void> {
   if (isMasterPaused) return;
@@ -85,7 +87,7 @@ export async function syncHardwareResetQuiz(
   lockAllAfterRestore: boolean,
   teamsMap: Record<string, Team>,
   boxes: ButtonBox[],
-  teamManager?: TeamManagerHook,
+  teamManager?: TeamBoxAssignmentsSource,
   isMasterPaused?: boolean
 ): Promise<void> {
   if (isMasterPaused) return;

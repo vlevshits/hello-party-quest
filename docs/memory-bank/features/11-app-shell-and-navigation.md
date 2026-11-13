@@ -10,15 +10,16 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
 | Native (Rust — window & tray) | `host-app/src-tauri/src/lib.rs`, `host-app/src-tauri/tauri.conf.json` | `set_macos_dock_icon`, `TrayIconBuilder` (`show` / `quit` menu), `on_window_event` (`CloseRequested` → `prevent_close` + `hide`), `open_projector_window` |
-| Entrypoint & root state | `host-app/src/main.tsx`, `host-app/src/App.tsx`, `host-app/src/components/App/OperatorApp.tsx`, `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/lib/appView.ts` | `ToastProvider` in `main.tsx`; `isProjectorView()` routes to lazy `OperatorApp` or `ProjectorApp` inside `ErrorBoundary` + `Suspense`; `OperatorApp` orchestrates `useSerialConnection`, `useTeamManager`, `useButtonBox`, `useAccessibilityPermission`, `useProjectorSync`, global `Space` & `⌘B` shortcuts |
-| Top navigation bar | `host-app/src/components/IpadToolbar.tsx` | Unified top bar on BOTH Mac and iPad: sidebar toggle, app title, connection status pill, Master Pause (`Space`), Test Mode toggle, EN/RU toggle |
-| Left collapsible rail | `host-app/src/components/Sidebar.tsx`, `host-app/src/components/Sidebar/sidebar-port-section.tsx` | `w-80` hardware connection panel (USB Serial / BLE tabs, port/device selector, rescan, connect, ping age, Open Projector) + quick modal triggers (Teams, Settings) |
+| Entrypoint & root state | `host-app/src/main.tsx`, `host-app/src/App.tsx`, `host-app/src/components/App/OperatorApp.tsx`, `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/lib/appView.ts` | `I18nProvider` + `ToastProvider` in `main.tsx`; `isProjectorView()` routes to lazy `OperatorApp` (114 lines, 0 `useState`, `AppProviders` + `ProjectorSyncBridge` + `ModalHost` + `OperatorShell`) or `ProjectorApp` inside `ErrorBoundary` + `Suspense` |
+| Contexts & session hooks | `host-app/src/contexts/{ConnectionContext,DevicesContext,TeamsContext,GameSessionContext,ShellUiContext,SettingsContext,I18nContext}.tsx`, `host-app/src/hooks/session/{useMacroGate,useMasterPause,useModeSwitch}.ts` | Frequency-separated state/actions contexts, `GameStateStore` + `useGameState(selector)`, `ShellUiContext` (`isSidebarOpen`, `openModal: ModalId \| null`), global `Space` / `⌘B` / `Escape` hotkeys via `useGlobalHotkeys` |
+| Top navigation bar | `host-app/src/components/IpadToolbar.tsx` | Unified prop-free top bar on BOTH Mac and iPad: sidebar toggle, app title, connection status pill, Master Pause (`Space`), Test Mode toggle, EN/RU toggle |
+| Left collapsible rail | `host-app/src/components/Sidebar.tsx`, `host-app/src/components/Sidebar/sidebar-port-section.tsx` | Prop-free `w-80` hardware connection panel (USB Serial / BLE tabs, port/device selector, rescan, connect, ping age, Open Projector) + quick modal triggers (Teams, Settings) |
 | Legacy unused sidebar files | `host-app/src/components/Sidebar/sidebar-header.tsx`, `host-app/src/components/Sidebar/sidebar-info-section.tsx` | Unreferenced leftovers on disk after header/controls moved into `IpadToolbar` |
-| Central workspace | `host-app/src/components/AccessibilityPermissionBanner.tsx`, `host-app/src/components/DeviceGrid.tsx` | Scrollable operator canvas (`ModeSelector`, `RoundControlCenter`, `TeamTurnBanner` / `QuickAssignmentToolbar`, 3-col `DeviceCard` grid) |
+| Central workspace | `host-app/src/components/AccessibilityPermissionBanner.tsx`, `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/ModeSelector.tsx`, `host-app/src/components/RoundControlCenter.tsx` | Prop-free scrollable operator canvas (`ModeSelector`, `RoundControlCenter`, `TeamTurnBanner` / `QuickAssignmentToolbar`, 3-col `DeviceCard` grid) |
 | Bottom console dock | `host-app/src/components/Console.tsx`, `host-app/src/components/ui/composite/console-viewer.tsx` | Collapsible terminal log (`defaultCollapsed = true`), log count badge, `Verbose Logs` filter (`showRawLogs`), Clear action |
-| Modals | `host-app/src/components/TeamManager/TeamManagerModal.tsx`, `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx` | Portal/fixed overlays triggered from `Sidebar` and `RoundControlCenter` |
+| Modals | `host-app/src/components/TeamManager/TeamManagerModal.tsx`, `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx` | Lazy-rendered via `ModalHost` (`ShellUiContext` `openModal`) |
 | i18n | `host-app/src/hooks/useI18n.ts` | `questHub`, `appSubtitle`, `toggleSidebar`, `pauseGame`/`resumeGame`, `testMode`, `usbSerial`, `bluetoothLe`, `liveSerialConsole`, `verboseLogs` |
-| Tests | — | None yet |
+| Tests | `host-app/src/test/gameSessionShellContext.test.tsx`, `host-app/src/test/settingsContext.test.tsx`, `host-app/src/test/i18nContext.test.tsx` | Unit tests for `GameSessionProvider` (`useGameState` selector), `ShellUiProvider`, `SettingsProvider`, `I18nProvider` |
 
 ## 3. Key Flows
 
@@ -38,7 +39,7 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 
 ## 4. Invariants & Business Rules
 - **Single scroll container:** `body` and root shell lock `overflow: hidden`; only the central `DeviceGrid` wrapper (`flex-1 overflow-y-auto`) and internal modal/console scroll regions scroll, preventing rubber-band viewport bounce on iPadOS.
-- **Pause propagation:** `isMasterPaused` in `App.tsx` simultaneously dims/pulses the toolbar Resume button, passes `isPaused` into `DeviceGrid` → `RoundControlCenter` / mode hooks, and broadcasts `isPaused` to `ProjectorView` for the full-screen pause overlay.
+- **Pause propagation:** `isMasterPaused` in `GameSessionContext` (`useMasterPause`) simultaneously dims/pulses the toolbar Resume button, feeds `useMacroGate`, and broadcasts `isPaused` via `ProjectorSyncBridge` to `ProjectorView` for the full-screen pause overlay.
 
 ## 5. Decisions
 - **Unified `IpadToolbar` across Mac and iPad:** Despite its filename, `IpadToolbar` serves as the single top navigation bar on all platforms, replacing the older `SidebarHeader` and `SidebarInfoSection` components so sidebar collapse (`⌘B`) never hides Master Pause, Test Mode, or connection status (see [`decisions.md`](../decisions.md)).
@@ -51,4 +52,4 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 ## 7. Extension Points
 - **Clean up dead sidebar files & raise default desktop window dimensions:** Remove `sidebar-header.tsx` / `sidebar-info-section.tsx` and bump `tauri.conf.json` `"main"` default size (e.g., `1280×820`, `minWidth: 960`).
 
-_Last curated: 2026-11-13 (Phase 1 UI-T-010..012 UI consolidation)_
+_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_

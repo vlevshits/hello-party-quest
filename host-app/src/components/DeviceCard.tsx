@@ -1,98 +1,93 @@
-import { useState, useEffect } from "react";
+import { memo, useState, useEffect } from "react";
 import { Lock, Unlock, MousePointerClick, Radio } from "lucide-react";
 import {
-  ButtonBox,
   OperatingMode,
   RoundStatus,
   BoxEventStatus,
   RoundResult,
-  RoundResultType,
-  ButtonAssignmentMode,
-  Team,
-  GameFormat,
 } from "../modes/types";
-import { getButtonDisplayLabel } from "../modes/config";
+import { getAssignmentMode, getButtonDisplayLabel } from "../modes/config";
 import { GlassCard, GlassCardBody, Button } from "@/components/ui";
 import { DeviceCardHeader } from "./DeviceCard/device-card-header";
 import { DeviceCardStatus } from "./DeviceCard/device-card-status";
 import { DeviceCardConfig } from "./DeviceCard/device-card-config";
 import { useT } from "../contexts/I18nContext";
+import { useConnectionState } from "../contexts/ConnectionContext";
+import {
+  useBox,
+  useBoxHotkey,
+  useDevicesActions,
+  useProbingBoxId,
+} from "../contexts/DevicesContext";
+import { useGameSessionState, useGameState } from "../contexts/GameSessionContext";
+import { useSettingsState } from "../contexts/SettingsContext";
+import {
+  useBoxTeam,
+  useTeamSelectOptions,
+  useTeamsActions,
+  useTeamsSelector,
+} from "../contexts/TeamsContext";
 import { DeviceFlashType } from "../types/enums";
 
 interface DeviceCardProps {
-  box: ButtonBox;
+  boxId: number;
   ordinal: number;
-  hotkey: string;
-  onColorChange: (boxId: number, hexColor: string) => void;
-  onToggleLock: (boxId: number) => void;
-  onSaveHotkey: (boxId: number, hotkey: string) => void;
-  onRenameBox?: (boxId: number, newName: string) => void;
-  mode: OperatingMode;
-  gameFormat?: GameFormat;
-  roundStatus?: RoundStatus;
-  winnerId?: number | null;
-  roundResult?: RoundResultType;
-  timerValue?: number;
-  onUnregister?: (boxId: number) => void;
-  isTestMode?: boolean;
-  isConnected?: boolean;
-  onEmulateClick?: (boxId: number) => void;
-  assignedColor?: string;
-  moleBoxId?: number | null;
-  targetBoxId?: number | null;
-  hotBoxId?: number | null;
-  assignmentMode?: ButtonAssignmentMode;
-  assignedTeam?: Team | null;
-  sessionTeams?: Team[];
-  onAssignTeam?: (boxId: number, teamId: string | null) => void;
-  isBuzzToAssignTarget?: boolean;
-  onProbe?: (boxId: number) => void;
-  isProbing?: boolean;
 }
 
-export function DeviceCard({
-  box,
+export const DeviceCard = memo(function DeviceCard({
+  boxId,
   ordinal,
-  hotkey,
-  onColorChange,
-  onToggleLock,
-  onSaveHotkey,
-  onRenameBox,
-  mode,
-  gameFormat = GameFormat.Team,
-  roundStatus,
-  winnerId,
-  roundResult,
-  timerValue = 0,
-  onUnregister = () => { },
-  isTestMode = false,
-  isConnected = false,
-  onEmulateClick,
-  assignedColor,
-  moleBoxId = null,
-  assignmentMode = ButtonAssignmentMode.DirectEmulation,
-  assignedTeam = null,
-  sessionTeams = [],
-  onAssignTeam,
-  isBuzzToAssignTarget = false,
-  onProbe,
-  isProbing = false,
 }: DeviceCardProps) {
   const t = useT();
+  const { mode } = useGameSessionState();
+  const roundStatus = useGameState((s) => s.roundStatus);
+  const winnerId = useGameState((s) => s.winnerId ?? null);
+  const roundResult = useGameState((s) => s.roundResult ?? null);
+  const timerValue = useGameState((s) => s.timers?.[boxId] ?? 0);
+  const assignedColor = useGameState((s) => s.boxColors?.[boxId]);
+  const moleBoxId = useGameState((s) => s.moleBoxId ?? null);
+  const box = useBox(boxId);
+  const hotkey = useBoxHotkey(boxId);
+  const probingBoxId = useProbingBoxId();
+  const { isTestMode } = useSettingsState();
+  const { isConnected } = useConnectionState();
+  const assignedTeam = useBoxTeam(boxId);
+  const sessionTeams = useTeamSelectOptions();
+  const gameFormat = useTeamsSelector((state) => state.gameFormat);
+  const assignmentMode = getAssignmentMode(mode, gameFormat);
+  const isBuzzToAssignTarget = useTeamsSelector((state) => state.buzzToAssignTeamId !== null);
+  const { assignBoxToTeam } = useTeamsActions();
+  const {
+    handleColorChange,
+    toggleLock,
+    saveHotkey,
+    renameBox,
+    unregisterDevice,
+    probeBox,
+    emulateClick,
+  } = useDevicesActions();
+
   const [flashType, setFlashType] = useState<DeviceFlashType | null>(null);
 
+  const lastEventTime = box?.lastEventTime;
+  const lastEvent = box?.lastEvent;
+
   useEffect(() => {
-    if (!box.lastEventTime) return;
-    if (box.lastEvent === BoxEventStatus.Pressed) {
+    if (!lastEventTime) return;
+    if (lastEvent === BoxEventStatus.Pressed) {
       setFlashType(DeviceFlashType.Pressed);
       const timer = setTimeout(() => setFlashType(null), 600);
       return () => clearTimeout(timer);
-    } else if (box.lastEvent === BoxEventStatus.Locked || box.lastEvent === BoxEventStatus.Disqualified) {
+    } else if (lastEvent === BoxEventStatus.Locked || lastEvent === BoxEventStatus.Disqualified) {
       setFlashType(DeviceFlashType.Danger);
       const timer = setTimeout(() => setFlashType(null), 600);
       return () => clearTimeout(timer);
     }
-  }, [box.lastEventTime, box.lastEvent]);
+  }, [lastEventTime, lastEvent]);
+
+  if (!box) return null;
+
+  const isProbing = probingBoxId === boxId;
 
   const displayName = getButtonDisplayLabel({
     box,
@@ -139,7 +134,7 @@ export function DeviceCard({
           ? "ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]"
           : "";
 
-  const canProbe = (isConnected || isTestMode) && Boolean(onProbe);
+  const canProbe = isConnected || isTestMode;
   const showActions = canProbe || isTestMode || mode === OperatingMode.Simple;
 
   return (
@@ -156,13 +151,13 @@ export function DeviceCard({
         isWinner={isWinner}
         isSuccess={isSuccess}
         assignedColor={assignedColor}
-        onUnregister={onUnregister}
-        onRenameBox={onRenameBox}
-        onColorChange={onColorChange}
+        onUnregister={unregisterDevice}
+        onRenameBox={renameBox}
+        onColorChange={handleColorChange}
         assignmentMode={assignmentMode}
         assignedTeam={assignedTeam}
         sessionTeams={sessionTeams}
-        onAssignTeam={onAssignTeam}
+        onAssignTeam={assignBoxToTeam}
         isBuzzToAssignTarget={isBuzzToAssignTarget}
       />
 
@@ -184,18 +179,18 @@ export function DeviceCard({
           boxId={box.id}
           color={box.color}
           hotkey={hotkey}
-          onColorChange={onColorChange}
-          onSaveHotkey={onSaveHotkey}
+          onColorChange={handleColorChange}
+          onSaveHotkey={saveHotkey}
         />
       </GlassCardBody>
 
       {/* Action Buttons */}
       {showActions && (
         <div className="flex flex-col gap-2 pt-2">
-          {canProbe && onProbe && (
+          {canProbe && (
             <Button
               variant="ghost"
-              onClick={() => onProbe(box.id)}
+              onClick={() => probeBox(box.id)}
               className={`w-full text-xs font-semibold rounded-xl border transition-all ${isProbing
                 ? "bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-[0_0_12px_rgba(245,158,11,0.3)] animate-pulse"
                 : "border-zinc-800/80 bg-zinc-900/40 hover:bg-zinc-800/60 text-zinc-300 hover:text-zinc-100"
@@ -209,7 +204,7 @@ export function DeviceCard({
           {isTestMode && (
             <Button
               variant="secondary"
-              onClick={() => onEmulateClick && onEmulateClick(box.id)}
+              onClick={() => emulateClick(box.id)}
               className="w-full text-zinc-100 hover:text-white bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 font-semibold shadow-sm"
             >
               <MousePointerClick className="w-3.5 h-3.5 mr-1.5 text-zinc-200" />
@@ -220,7 +215,7 @@ export function DeviceCard({
           {mode === OperatingMode.Simple && (
             <Button
               variant={isLocked ? "secondary" : "danger"}
-              onClick={() => onToggleLock(box.id)}
+              onClick={() => toggleLock(box.id)}
               className="w-full"
             >
               {isLocked ? (
@@ -238,4 +233,4 @@ export function DeviceCard({
       )}
     </GlassCard>
   );
-}
+});

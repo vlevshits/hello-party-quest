@@ -24,7 +24,7 @@ import {
 } from "@/components/ui";
 import { StorageKey, TeamManagerTabId } from "@/types/enums";
 import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
-import { TeamManagerHook } from "../../hooks/useTeamManager";
+import { useTeamsActions, useTeamsState } from "../../contexts/TeamsContext";
 import { getActivePaletteColors } from "../../data/palettes";
 import { generateRandomTeamName } from "../../lib/nameGenerator";
 import { useI18n } from "../../hooks/useI18n";
@@ -33,15 +33,35 @@ import { ScoringMode, GameFormat } from "../../types/enums";
 interface TeamManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  teamManager: TeamManagerHook;
 }
 
 export function TeamManagerModal({
   isOpen,
   onClose,
-  teamManager,
 }: TeamManagerModalProps) {
   const { language, t } = useI18n();
+  const {
+    sessionTeams,
+    rosterTemplates,
+    activeTemplateId,
+    gameFormat,
+    scoringMode,
+  } = useTeamsState();
+  const {
+    addSessionTeam,
+    createRosterTemplate,
+    saveCurrentAsTemplate,
+    updateSessionTeam,
+    importRostersFromJson,
+    setGameFormat,
+    setScoringMode,
+    loadRosterTemplate,
+    updateTeamScore,
+    removeSessionTeam,
+    resetAllScores,
+    deleteRosterTemplate,
+    exportRostersToJson,
+  } = useTeamsActions();
   const activePaletteColors = getActivePaletteColors(
     typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
   );
@@ -60,7 +80,7 @@ export function TeamManagerModal({
   const handleAddTeam = (e: FormEvent) => {
     e.preventDefault();
     const name = newTeamName.trim() || generateRandomTeamName(language);
-    teamManager.addSessionTeam(name, newTeamColor);
+    addSessionTeam(name, newTeamColor);
     setNewTeamName("");
     // Pick next color sequentially in active palette
     const nextIdx = (activePaletteColors.indexOf(newTeamColor) + 1) % activePaletteColors.length;
@@ -82,7 +102,7 @@ export function TeamManagerModal({
       generated.push(name);
     }
 
-    teamManager.createRosterTemplate(
+    createRosterTemplate(
       `${count} ${t("teamsCount")}`,
       generated.map((name, idx) => ({
         name,
@@ -95,7 +115,7 @@ export function TeamManagerModal({
   const handleSaveCurrentAsTemplate = (e: FormEvent) => {
     e.preventDefault();
     if (!saveTemplateName.trim()) return;
-    teamManager.saveCurrentAsTemplate(saveTemplateName);
+    saveCurrentAsTemplate(saveTemplateName);
     setSaveTemplateName("");
     setShowSaveTemplateForm(false);
     showNotification(t("templateSavedSuccess"));
@@ -109,7 +129,7 @@ export function TeamManagerModal({
 
   const handleSaveEditTeam = (teamId: string) => {
     if (editNameValue.trim()) {
-      teamManager.updateSessionTeam(teamId, {
+      updateSessionTeam(teamId, {
         name: editNameValue.trim(),
         color: editColorValue,
       });
@@ -122,7 +142,7 @@ export function TeamManagerModal({
     if (!file) return;
 
     const text = await file.text();
-    const success = teamManager.importRostersFromJson(text);
+    const success = importRostersFromJson(text);
     if (success) {
       showNotification(t("importedSuccess"));
     } else {
@@ -151,12 +171,12 @@ export function TeamManagerModal({
         items: [
           {
             value: TeamManagerTabId.Session,
-            label: `${t("activeRoster")} (${teamManager.sessionTeams.length})`,
+            label: `${t("activeRoster")} (${sessionTeams.length})`,
             icon: <Users className="w-3.5 h-3.5 text-sky-400" />,
           },
           {
             value: TeamManagerTabId.Templates,
-            label: `${t("rosterTemplates")} (${teamManager.rosterTemplates.length})`,
+            label: `${t("rosterTemplates")} (${rosterTemplates.length})`,
             icon: <FolderOpen className="w-3.5 h-3.5 text-amber-400" />,
           },
         ],
@@ -176,10 +196,10 @@ export function TeamManagerModal({
                   <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                     <Button
                       type="button"
-                      variant={teamManager.gameFormat === GameFormat.Team ? "secondary" : "ghost"}
+                      variant={gameFormat === GameFormat.Team ? "secondary" : "ghost"}
                       size="sm"
-                      onClick={() => teamManager.setGameFormat(GameFormat.Team)}
-                      className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${teamManager.gameFormat === GameFormat.Team
+                      onClick={() => setGameFormat(GameFormat.Team)}
+                      className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${gameFormat === GameFormat.Team
                         ? "bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold"
                         : "text-zinc-400 hover:text-zinc-200"
                         }`}
@@ -189,10 +209,10 @@ export function TeamManagerModal({
                     </Button>
                     <Button
                       type="button"
-                      variant={teamManager.gameFormat === GameFormat.Solo ? "secondary" : "ghost"}
+                      variant={gameFormat === GameFormat.Solo ? "secondary" : "ghost"}
                       size="sm"
-                      onClick={() => teamManager.setGameFormat(GameFormat.Solo)}
-                      className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${teamManager.gameFormat === GameFormat.Solo
+                      onClick={() => setGameFormat(GameFormat.Solo)}
+                      className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${gameFormat === GameFormat.Solo
                         ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
                         : "text-zinc-400 hover:text-zinc-200"
                         }`}
@@ -211,10 +231,10 @@ export function TeamManagerModal({
                   <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
                     <Button
                       type="button"
-                      variant={teamManager.scoringMode === ScoringMode.Raw ? "secondary" : "ghost"}
+                      variant={scoringMode === ScoringMode.Raw ? "secondary" : "ghost"}
                       size="sm"
-                      onClick={() => teamManager.setScoringMode(ScoringMode.Raw)}
-                      className={`min-h-11 px-3 text-xs rounded-lg ${teamManager.scoringMode === ScoringMode.Raw
+                      onClick={() => setScoringMode(ScoringMode.Raw)}
+                      className={`min-h-11 px-3 text-xs rounded-lg ${scoringMode === ScoringMode.Raw
                         ? "bg-zinc-800 text-zinc-100 font-bold"
                         : "text-zinc-400 hover:text-zinc-200"
                         }`}
@@ -223,10 +243,10 @@ export function TeamManagerModal({
                     </Button>
                     <Button
                       type="button"
-                      variant={teamManager.scoringMode === ScoringMode.GrandPrixTiers ? "secondary" : "ghost"}
+                      variant={scoringMode === ScoringMode.GrandPrixTiers ? "secondary" : "ghost"}
                       size="sm"
-                      onClick={() => teamManager.setScoringMode(ScoringMode.GrandPrixTiers)}
-                      className={`min-h-11 px-3 text-xs rounded-lg ${teamManager.scoringMode === ScoringMode.GrandPrixTiers
+                      onClick={() => setScoringMode(ScoringMode.GrandPrixTiers)}
+                      className={`min-h-11 px-3 text-xs rounded-lg ${scoringMode === ScoringMode.GrandPrixTiers
                         ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
                         : "text-zinc-400 hover:text-zinc-200"
                         }`}
@@ -238,7 +258,7 @@ export function TeamManagerModal({
               </div>
 
               {/* 3. Quick Template Loader bar if templates available */}
-              {teamManager.rosterTemplates.length > 0 && (
+              {rosterTemplates.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/60">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-mono text-zinc-400 flex items-center gap-1.5">
@@ -247,11 +267,11 @@ export function TeamManagerModal({
                     </span>
                     <Select
                       wrapperClassName="w-auto min-w-[180px]"
-                      value={teamManager.activeTemplateId || ""}
+                      value={activeTemplateId || ""}
                       aria-label={t("loadPreset")}
                       onChange={(e) => {
                         if (e.target.value) {
-                          teamManager.loadRosterTemplate(e.target.value);
+                          loadRosterTemplate(e.target.value);
                           showNotification(t("templateLoadedSuccess"));
                         }
                       }}
@@ -260,7 +280,7 @@ export function TeamManagerModal({
                       <option value="" disabled>
                         {t("selectTemplate")}...
                       </option>
-                      {teamManager.rosterTemplates.map((template) => {
+                      {rosterTemplates.map((template) => {
                         const hasCountInName = template.name.includes("(") && template.name.includes(")");
                         const label = hasCountInName
                           ? template.name
@@ -275,7 +295,7 @@ export function TeamManagerModal({
                   </div>
 
                   <div className="text-[11px] font-mono text-zinc-500">
-                    {teamManager.scoringMode === ScoringMode.GrandPrixTiers
+                    {scoringMode === ScoringMode.GrandPrixTiers
                       ? t("grandPrixTiersInfo")
                       : t("scoringModeDesc")}
                   </div>
@@ -335,12 +355,12 @@ export function TeamManagerModal({
 
             {/* Teams Roster List */}
             <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
-              {teamManager.sessionTeams.length === 0 ? (
+              {sessionTeams.length === 0 ? (
                 <div className="text-center py-10 text-zinc-500 text-xs font-sans">
                   {t("noBoxesRegistered")}
                 </div>
               ) : (
-                teamManager.sessionTeams.map((team, idx) => (
+                sessionTeams.map((team, idx) => (
                   <div
                     key={team.id}
                     className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/30 border border-zinc-800/60 hover:border-zinc-700/80 transition-all"
@@ -421,7 +441,7 @@ export function TeamManagerModal({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            onClick={() => teamManager.updateTeamScore(team.id, -1)}
+                            onClick={() => updateTeamScore(team.id, -1)}
                             className="h-6 w-6 text-zinc-400 hover:text-red-400 rounded-lg text-xs"
                           >
                             -
@@ -430,7 +450,7 @@ export function TeamManagerModal({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            onClick={() => teamManager.updateTeamScore(team.id, 1)}
+                            onClick={() => updateTeamScore(team.id, 1)}
                             className="h-6 w-6 text-zinc-400 hover:text-emerald-400 rounded-lg text-xs"
                           >
                             +
@@ -442,7 +462,7 @@ export function TeamManagerModal({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        onClick={() => teamManager.removeSessionTeam(team.id)}
+                        onClick={() => removeSessionTeam(team.id)}
                         className="h-8 w-8 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -486,7 +506,7 @@ export function TeamManagerModal({
                     variant="outline"
                     size="sm"
                     onClick={() => setShowSaveTemplateForm(true)}
-                    disabled={teamManager.sessionTeams.length === 0}
+                    disabled={sessionTeams.length === 0}
                     className="h-8 text-xs border-zinc-800 hover:border-zinc-700 text-zinc-300 rounded-xl"
                   >
                     <Save className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
@@ -500,7 +520,7 @@ export function TeamManagerModal({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={teamManager.resetAllScores}
+                  onClick={resetAllScores}
                   className="h-8 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/40 rounded-xl"
                 >
                   <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
@@ -550,13 +570,13 @@ export function TeamManagerModal({
 
             {/* Templates List */}
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 custom-scrollbar">
-              {teamManager.rosterTemplates.length === 0 ? (
+              {rosterTemplates.length === 0 ? (
                 <div className="text-center py-12 text-zinc-500 text-xs font-sans">
                   {t("noPresetsFound")}
                 </div>
               ) : (
-                teamManager.rosterTemplates.map((template) => {
-                  const isCurrent = teamManager.activeTemplateId === template.id;
+                rosterTemplates.map((template) => {
+                  const isCurrent = activeTemplateId === template.id;
                   return (
                     <div
                       key={template.id}
@@ -604,7 +624,7 @@ export function TeamManagerModal({
                           variant={isCurrent ? "secondary" : "default"}
                           size="sm"
                           onClick={() => {
-                            teamManager.loadRosterTemplate(template.id);
+                            loadRosterTemplate(template.id);
                             showNotification(t("templateLoadedSuccess"));
                           }}
                           className={`h-8 px-3 text-xs font-semibold rounded-xl ${isCurrent
@@ -620,7 +640,7 @@ export function TeamManagerModal({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          onClick={() => teamManager.deleteRosterTemplate(template.id)}
+                          onClick={() => deleteRosterTemplate(template.id)}
                           className="h-8 w-8 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -656,7 +676,7 @@ export function TeamManagerModal({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => teamManager.exportRostersToJson()}
+                  onClick={() => exportRostersToJson()}
                   className="h-8 text-xs border-zinc-800 hover:border-zinc-700 text-zinc-300 rounded-xl"
                 >
                   <Download className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />

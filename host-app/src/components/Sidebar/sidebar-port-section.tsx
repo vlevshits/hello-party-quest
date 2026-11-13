@@ -1,41 +1,30 @@
 import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu } from "lucide-react";
 import { Button, Tabs, TabsList, TabsTrigger, StatusBadge, Select } from "@/components/ui";
 import { useT } from "../../contexts/I18nContext";
+import { useConnectionActions, useConnectionState } from "../../contexts/ConnectionContext";
 import { usePlatform } from "../../hooks/infra/usePlatform";
 import { useExternalDisplay } from "../../hooks/infra/useExternalDisplay";
 import { useNow } from "../../hooks/infra/useNow";
-import { ConnectionMode, BleDeviceInfo } from "../../services/serialReceiver";
+import { ConnectionMode } from "../../services/serialReceiver";
 
-interface SidebarPortSectionProps {
-  connectionMode: ConnectionMode;
-  setConnectionMode: (mode: ConnectionMode) => void;
-  ports: string[];
-  bleDevices: BleDeviceInfo[];
-  selectedPort: string;
-  setSelectedPort: (port: string) => void;
-  isConnected: boolean;
-  isConnecting: boolean;
-  isScanning?: boolean;
-  toggleConnection: () => void;
-  scanPorts: () => void;
-  lastPingTime: number | null;
-}
-
-export function SidebarPortSection({
-  connectionMode,
-  setConnectionMode,
-  ports,
-  bleDevices,
-  selectedPort,
-  setSelectedPort,
-  isConnected,
-  isConnecting,
-  isScanning = false,
-  toggleConnection,
-  scanPorts,
-  lastPingTime,
-}: SidebarPortSectionProps) {
+export function SidebarPortSection() {
   const t = useT();
+  const {
+    connectionMode,
+    ports,
+    bleDevices,
+    selectedPort,
+    isConnected,
+    isConnecting,
+    isScanning,
+    lastPingTime,
+  } = useConnectionState();
+  const {
+    setConnectionMode,
+    setSelectedPort,
+    toggleConnection,
+    scanPorts,
+  } = useConnectionActions();
   const { isIos } = usePlatform();
   const { hasExternalDisplay, openProjector } = useExternalDisplay();
   const now = useNow(1000, lastPingTime !== null);

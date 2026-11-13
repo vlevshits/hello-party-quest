@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import {
   Image as ImageIcon,
   Play,
@@ -20,7 +20,7 @@ import {
   ButtonBox,
 } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
-import { TeamManagerHook } from "../../../hooks/useTeamManager";
+import { useTeamsActions, useTeamsState } from "../../../contexts/TeamsContext";
 
 const PictureManagerModal = lazy(() =>
   import("../../PictureManager/picture-manager-modal").then((m) => ({
@@ -33,7 +33,6 @@ interface GuessPictureAdminControlsProps {
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
-  teamManager?: TeamManagerHook;
 }
 
 export function GuessPictureAdminControls({
@@ -41,9 +40,14 @@ export function GuessPictureAdminControls({
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
-  teamManager,
 }: GuessPictureAdminControlsProps) {
   const t = useT();
+  const { sessionTeams, boxAssignments } = useTeamsState();
+  const { updateTeamScore } = useTeamsActions();
+  const teamQuizBridge = useMemo(
+    () => ({ sessionTeams, boxAssignments, updateTeamScore }),
+    [sessionTeams, boxAssignments, updateTeamScore]
+  );
   const {
     gameState,
     syncState,
@@ -70,7 +74,7 @@ export function GuessPictureAdminControls({
     startPictureSession,
     exportSetsToJson,
     importSetsFromJson,
-  } = useGuessPictureMode({ boxes, teamManager, isMasterPaused });
+  } = useGuessPictureMode({ boxes, teamManager: teamQuizBridge, isMasterPaused });
 
   const [isManagerOpen, setIsManagerOpen] = useState(false);
 

@@ -33,7 +33,7 @@ export { DEFAULT_PICTURE_SETS };
 
 export interface GuessPictureModeOptions {
   boxes?: ButtonBox[];
-  teamManager?: TeamManagerHook;
+  teamManager?: Pick<TeamManagerHook, "sessionTeams" | "boxAssignments" | "updateTeamScore">;
   isMasterPaused?: boolean;
 }
 

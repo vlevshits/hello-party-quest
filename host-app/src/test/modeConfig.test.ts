@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { getAssignmentMode } from "@/modes/config";
+import { getAssignmentMode, getButtonDisplayLabel } from "@/modes/config";
 import { getBilingualText } from "@/modes/types";
-import { ButtonAssignmentMode, GameFormat, LanguageCode, OperatingMode } from "@/types/enums";
+import { getTranslation } from "@/hooks/useI18n";
+import { BoxEventStatus, ButtonAssignmentMode, GameFormat, LanguageCode, OperatingMode } from "@/types/enums";
 
 describe("getAssignmentMode", () => {
   it.each([
@@ -55,5 +56,57 @@ describe("getBilingualText", () => {
   it("returns empty string when both texts are missing", () => {
     expect(getBilingualText(undefined, undefined, LanguageCode.En)).toBe("");
     expect(getBilingualText("", "", LanguageCode.Ru)).toBe("");
+  });
+});
+
+describe("getButtonDisplayLabel", () => {
+  const ruT = ((key: Parameters<typeof getTranslation>[1]) =>
+    getTranslation(LanguageCode.Ru, key)) as Parameters<typeof getButtonDisplayLabel>[0]["t"];
+  const enT = ((key: Parameters<typeof getTranslation>[1]) =>
+    getTranslation(LanguageCode.En, key)) as Parameters<typeof getButtonDisplayLabel>[0]["t"];
+
+  const baseBox = {
+    id: 1,
+    name: "Кнопка #1",
+    color: "#38bdf8",
+    isLocked: false,
+    lastEvent: BoxEventStatus.Idle,
+    lastEventTime: "",
+  };
+
+  it("formats default button label without extra space after #", () => {
+    expect(
+      getButtonDisplayLabel({
+        box: baseBox,
+        ordinal: 1,
+        mode: OperatingMode.Simple,
+        gameFormat: GameFormat.Solo,
+        hotkey: "1",
+        t: ruT,
+      })
+    ).toBe("Кнопка #1 (1)");
+
+    expect(
+      getButtonDisplayLabel({
+        box: { ...baseBox, name: "Button #2" },
+        ordinal: 2,
+        mode: OperatingMode.Simple,
+        gameFormat: GameFormat.Solo,
+        t: enT,
+      })
+    ).toBe("Button #2");
+  });
+
+  it("applies custom name even if it starts with Кнопка # or Button #", () => {
+    expect(
+      getButtonDisplayLabel({
+        box: { ...baseBox, name: "Кнопка #1 — Старт", hasCustomName: true },
+        ordinal: 1,
+        mode: OperatingMode.Simple,
+        gameFormat: GameFormat.Solo,
+        hotkey: "1",
+        t: ruT,
+      })
+    ).toBe("Кнопка #1 — Старт");
   });
 });

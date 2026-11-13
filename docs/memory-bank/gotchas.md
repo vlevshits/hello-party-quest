@@ -68,9 +68,9 @@ Verified against current source code with exact `file:line` citations and cross-
 - **Where:** `host-app/src/modes/elimination/index.ts:186`, `host-app/src/modes/elimination/index.ts:233-255`
 - **Pitfall:** When the countdown finishes and transitions to `RoundStatus.Active` (green `GO` signal), `elimination/index.ts:186` plays `SoundEffectType.FalseStart`, whereas actual early presses during `RoundStatus.Waiting` (`:233-255`) record the `999999` ms penalty silently with no SFX.
 
-### GOT-017: `GuessMovie` Premature `isLockedOut` Reset, Stopwatch Interval Thrashing & Dark LEDs on Mode Switch ([`TD-010`](../technical-debt.md))
-- **Where:** `host-app/src/modes/guessMovie/index.ts:373-382`, `host-app/src/modes/guessMovie/index.ts:514-524`, `host-app/src/modes/guessPicture/index.ts:279-296`, `host-app/src/App.tsx:264-283`
-- **Pitfall:** `GuessMovie.handleIncorrect` (`guessMovie/index.ts:514-524`) resets `isLockedOut: false` on all other teams whenever advancing stages (`currentStage < 3`), unlocking teams that already missed on Stage 1. Both trivia modes also include `elapsedTimeMs` in their stopwatch `useEffect` dependencies (`guessMovie/index.ts:382`, `guessPicture/index.ts:296`), recreating `setInterval` every tick. Finally, `App.handleModeChange` (`App.tsx:264-283`) omits `serialReceiver.restoreStandby()`, leaving boxes dark `(0,0,0)` when leaving `WhackMole`, `ColorMatch`, or `Simon`.
+### GOT-017: `GuessMovie` Premature `isLockedOut` Reset & Stopwatch Interval Thrashing ([`TD-010`](../technical-debt.md))
+- **Where:** `host-app/src/modes/guessMovie/index.ts:373-382`, `host-app/src/modes/guessMovie/index.ts:514-524`, `host-app/src/modes/guessPicture/index.ts:279-296`
+- **Pitfall:** `GuessMovie.handleIncorrect` (`guessMovie/index.ts:514-524`) resets `isLockedOut: false` on all other teams whenever advancing stages (`currentStage < 3`), unlocking teams that already missed on Stage 1. Both trivia modes also include `elapsedTimeMs` in their stopwatch `useEffect` dependencies (`guessMovie/index.ts:382`, `guessPicture/index.ts:296`), recreating `setInterval` every tick. (Mode-switch dark LEDs were fixed in `host-app/src/hooks/session/useModeSwitch.ts:44` via `serialReceiver.restoreStandby()`.)
 
 ### GOT-018: `SoundEngine` `audioBufferCache` Key Mismatch, Disconnected `lfoGain` & `previewGain` Leak ([`TD-011`](../technical-debt.md))
 - **Where:** `host-app/src/services/soundEngine.ts:141`, `host-app/src/services/soundEngine.ts:148`, `host-app/src/services/soundEngine.ts:204-207`, `host-app/src/services/soundEngine.ts:228-234`, `host-app/src/services/soundEngine.ts:899-908`
@@ -86,10 +86,10 @@ Verified against current source code with exact `file:line` citations and cross-
 
 ### GOT-021: Disabled Tauri CSP (`"csp": null`), Unvalidated JSON Imports & Missing E2E Tests ([`TD-012`](../technical-debt.md), [`TD-015`](../technical-debt.md))
 - **Where:** `host-app/src-tauri/tauri.conf.json:21`, `host-app/src/modes/guessPicture/index.ts:646-654`, `host-app/src/modes/guessMovie/index.ts:310-330`, `host-app/package.json:6-15`
-- **Pitfall:** `tauri.conf.json:21` sets `"csp": null` while JSON pack importers accept unvalidated `imageUrl` schemes (`TD-012`). Vitest + RTL unit testing (`npm test`, `host-app/src/test/`, `8` files / `69` tests) and ESLint (`npm run lint`) are now configured, while Playwright E2E coverage (`TD-015` remainder) is not yet set up.
+- **Pitfall:** `tauri.conf.json:21` sets `"csp": null` while JSON pack importers accept unvalidated `imageUrl` schemes (`TD-012`). Vitest + RTL unit testing (`npm test`, `host-app/src/test/`, `13` files / `89` tests) and ESLint (`npm run lint`) are now configured, while Playwright E2E coverage (`TD-015` remainder) is not yet set up.
 
 ### GOT-022: `useLatest` Requires `useInsertionEffect` & Inclusion in ESLint Dependency Arrays
 - **Where:** `host-app/src/hooks/infra/useLatest.ts:8-14`, `host-app/src/hooks/infra/useEventCallback.ts:11-12`, `host-app/src/hooks/infra/useGlobalHotkeys.ts:19-49`, `host-app/src/hooks/projector/useProjectorBroadcaster.ts:14-89`
 - **Pitfall:** Writing `ref.current = value` during render violates React 19 concurrent rendering rules (`react-hooks/refs`), so `useLatest` updates `ref.current` inside `useInsertionEffect`. Because `useLatest` returns a `RefObject<T>` (stable identity across renders) rather than a raw `useRef` recognized by `eslint-plugin-react-hooks`, omitting the returned ref from `useEffect`/`useCallback` dependency arrays triggers `react-hooks/exhaustive-deps` warnings — always include it in the dependency array.
 
-_Last curated: 2026-11-13 (Phase 1 UI-T-010..012 UI consolidation)_
+_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_

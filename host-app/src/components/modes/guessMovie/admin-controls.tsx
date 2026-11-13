@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import {
   Film,
   Play,
@@ -22,7 +22,7 @@ import {
   getBilingualText,
 } from "../../../modes/types";
 import { useI18n } from "../../../hooks/useI18n";
-import { TeamManagerHook } from "../../../hooks/useTeamManager";
+import { useTeamsActions, useTeamsState } from "../../../contexts/TeamsContext";
 
 const MovieManagerModal = lazy(() =>
   import("../../MovieManager/movie-manager-modal").then((m) => ({
@@ -35,7 +35,6 @@ interface GuessMovieAdminControlsProps {
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
-  teamManager?: TeamManagerHook;
 }
 
 export function GuessMovieAdminControls({
@@ -43,9 +42,14 @@ export function GuessMovieAdminControls({
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
-  teamManager,
 }: GuessMovieAdminControlsProps) {
   const { language, t } = useI18n();
+  const { sessionTeams, boxAssignments } = useTeamsState();
+  const { updateTeamScore } = useTeamsActions();
+  const teamQuizBridge = useMemo(
+    () => ({ sessionTeams, boxAssignments, updateTeamScore }),
+    [sessionTeams, boxAssignments, updateTeamScore]
+  );
   const {
     gameState,
     currentMovie,
@@ -68,7 +72,7 @@ export function GuessMovieAdminControls({
     startMovieSession,
     exportMoviesToJson,
     importMoviesFromJson,
-  } = useGuessMovieMode({ boxes, teamManager, isMasterPaused });
+  } = useGuessMovieMode({ boxes, teamManager: teamQuizBridge, isMasterPaused });
 
   const [isManagerOpen, setIsManagerOpen] = useState(false);
 

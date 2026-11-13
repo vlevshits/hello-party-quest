@@ -1,29 +1,21 @@
 import { PanelLeft, PanelLeftClose, Languages, FlaskConical, Radio, Wifi, Pause, Play } from "lucide-react";
 import { Button, Separator, Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui";
 import { useI18n } from "../hooks/useI18n";
+import { useConnectionState } from "../contexts/ConnectionContext";
+import { useGameSessionActions, useGameSessionState } from "../contexts/GameSessionContext";
 import { useSettingsActions, useSettingsState } from "../contexts/SettingsContext";
+import { useShellUiActions, useShellUiState } from "../contexts/ShellUiContext";
 import { LanguageCode } from "../types/enums";
 
-interface IpadToolbarProps {
-  isSidebarOpen: boolean;
-  onToggleSidebar: () => void;
-  isConnected: boolean;
-  isConnecting: boolean;
-  isMasterPaused?: boolean;
-  onToggleMasterPause?: () => void;
-}
-
-export function IpadToolbar({
-  isSidebarOpen,
-  onToggleSidebar,
-  isConnected,
-  isConnecting,
-  isMasterPaused = false,
-  onToggleMasterPause,
-}: IpadToolbarProps) {
+export function IpadToolbar() {
   const { language, setLanguage, t } = useI18n();
+  const { isConnected, isConnecting } = useConnectionState();
   const { isTestMode } = useSettingsState();
   const { setTestMode: onToggleTestMode } = useSettingsActions();
+  const { isSidebarOpen } = useShellUiState();
+  const { toggleSidebar: onToggleSidebar } = useShellUiActions();
+  const { isMasterPaused } = useGameSessionState();
+  const { toggleMasterPause: onToggleMasterPause } = useGameSessionActions();
   return (
     <TooltipProvider delayDuration={300}>
       <header

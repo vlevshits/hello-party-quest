@@ -70,9 +70,9 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 - **Consequences:** Safe low-latency keystroke synthesis from background transport threads on macOS, mapped by physical US QWERTY key position for `[a-z0-9]`.
 
 ### ADR-014: Context + One `useSyncExternalStore` Store for Live `gameState` (No Zustand)
-- **Context:** `OperatorApp` (`host-app/src/components/App/OperatorApp.tsx`) currently drills ~40 hook values and `t`/`language`/`teamManager` through 49 components. Adding a new global state library (Zustand/Redux) would expand the dependency surface outside ADR-010.
-- **Decision (confirmed by user 2026-11-13):** Split shared UI state into frequency-separated React Contexts (state context + identity-stable actions context) and use a single `useSyncExternalStore` external store (`useGameState(selector)`) for high-frequency live `gameState` updates (up to 10 Hz) instead of adding Zustand.
-- **Consequences:** Eliminates prop drilling and unrelated re-renders while staying strictly within the React 19 + ADR-010 dependency stack.
+- **Context:** `OperatorApp` (`host-app/src/components/App/OperatorApp.tsx`) previously drilled ~40 hook values and `t`/`language`/`teamManager` through 49 components. Adding a new global state library (Zustand/Redux) would expand the dependency surface outside ADR-010.
+- **Decision (confirmed by user 2026-11-13):** Split shared UI state into frequency-separated React Contexts (state context + identity-stable actions context across `I18nContext`, `SettingsContext`, `ConnectionContext`, `DevicesContext`, `TeamsContext`, `GameSessionContext`, and `ShellUiContext`) and use a single `useSyncExternalStore` external store (`GameStateStore` + `useGameState(selector, eq?)` in `host-app/src/contexts/GameSessionContext.tsx`) for high-frequency live `gameState` updates (up to 10 Hz) instead of adding Zustand.
+- **Consequences:** Eliminates prop drilling and unrelated re-renders (`OperatorApp.tsx` is 114 lines with 0 `useState` calls and `ProjectorSyncBridge` isolates 10 Hz ticks from `OperatorShell`) while staying strictly within the React 19 + ADR-010 dependency stack.
 
 ### ADR-015: Canonical `Switch` (`checked`/`onCheckedChange`) and `Input` (`primitives/input.tsx`) Primitive APIs
 - **Context:** `host-app/src/components/ui/` previously contained duplicate primitives with incompatible APIs and visuals (`Switch` with `checked`/`onCheckedChange` vs `onChange`/`label`; bare vs labeled `Input`; `Dialog` vs custom `Modal`).
@@ -99,4 +99,4 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 - **Decision:** Centralize these primitives in `host-app/src/hooks/infra/` (`useLatest`, `useEventCallback`, `useTauriEvent`, `useButtonEvent`, `usePlatform`, `useExternalDisplay`, `useGlobalHotkeys`, `useDisclosure`, `useTransientMessage`, `useAsyncAction`, `useNow`), with `useLatest` updating `.current` inside `useInsertionEffect`.
 - **Consequences:** Eliminates render-time ref mutation and async `unlisten` unmount races; `eslint-plugin-react-hooks` requires `useLatest` refs in `useEffect`/`useCallback` dependency arrays.
 
-_Last curated: 2026-11-13 (Phase 1 UI-T-010..012 UI consolidation)_
+_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_

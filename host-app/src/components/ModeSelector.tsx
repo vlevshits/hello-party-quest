@@ -19,19 +19,12 @@ import { OperatingMode } from "../modes/types";
 import { ConfirmVariant } from "../types/enums";
 import { BentoGrid, BentoItem, ConfirmDialog, Button } from "@/components/ui";
 import { useT } from "../contexts/I18nContext";
+import { useGameSessionActions, useGameSessionState } from "../contexts/GameSessionContext";
 
-interface ModeSelectorProps {
-  mode: OperatingMode;
-  handleModeChange: (mode: OperatingMode) => void;
-  isGameActive?: boolean;
-}
-
-export function ModeSelector({
-  mode,
-  handleModeChange,
-  isGameActive = false,
-}: ModeSelectorProps) {
+export function ModeSelector() {
   const t = useT();
+  const { mode, isRoundActive: isGameActive } = useGameSessionState();
+  const { switchMode: handleModeChange } = useGameSessionActions();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
   const [pendingMode, setPendingMode] = useState<OperatingMode | null>(null);
 

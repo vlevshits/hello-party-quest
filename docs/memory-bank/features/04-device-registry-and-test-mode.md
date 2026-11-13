@@ -8,16 +8,16 @@ Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid 
 ## 2. Code Map
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
-| Hooks / services | `host-app/src/hooks/useButtonBox.ts` | `useButtonBox`, `createMockBoxes`, `selectPalette`, `selectAnimationMode`, `probeBox`, `unprobeBox`, `toggleLock`, `saveHotkey`, `unregisterDevice`, `resetAllDevices`, `renameBox`, `toggleSimulatedDisconnect` |
+| Hooks / services | `host-app/src/hooks/useButtonBox.ts`, `host-app/src/contexts/{DevicesContext,ConnectionContext}.tsx` | `useButtonBox`, `createMockBoxes`, `renameBox`; `DevicesProvider` (layering `SettingsLightingProvider`, `useDevicesState`, `useDevicesActions`, `useBox`, `useBoxes`, `useBoxHotkey`, `useProbingBoxId`, `registerPhysicalPressInterceptor`); `ConnectionProvider` (`useConnectionState`, `useConnectionActions`) |
 | Hooks / services | `host-app/src/services/serialReceiver.ts`, `host-app/src/data/palettes.ts` | `configBoxHex`, `setAnimationAll`, `probeBox`, `unprobe`, `emulateButtonPress`; `COLOR_PALETTE_PRESETS`, `normalizePaletteId`, `getColorForBoxIndex` |
 | Native (Rust) | `host-app/src-tauri/src/serial.rs` | `emulate_button_press` (feeds `"BOX_ID:<id>:STATUS:PRESSED"` into `handle_serial_line`), `get_hotkey_map`, `update_hotkey_map` |
-| Components | `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/DeviceCard.tsx` | Device section header (`resetDevices`), empty state, 3-col `Grid`, card variant/flash styling, Test Mode `"Click"` & `"Identify Button"` actions |
+| Components | `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/DeviceCard.tsx` | Prop-free `DeviceGrid` (`resetDevices`, empty state, 3-col `Grid`); `React.memo`-wrapped `DeviceCard` taking `{ boxId, ordinal }` and subscribing via `useBox`, `useBoxTeam`, `useGameState` selectors |
 | Components | `host-app/src/components/DeviceCard/device-card-header.tsx`, `host-app/src/components/DeviceCard/device-card-status.tsx`, `host-app/src/components/DeviceCard/device-card-config.tsx` | Ordinal badge (`#1..#N`), team selector or inline rename, two-step delete confirmation, lock/broadcast/timer readouts, `ColorPicker`, `KeybindingInput` |
 | Components | `host-app/src/components/IpadToolbar.tsx`, `host-app/src/components/Settings/GeneralSettingsModal.tsx` | Top-bar `Test Mode` toggle (`FlaskConical`); `Backlight` tab for 9 palettes + `"off"` and 6 `ButtonAnimationMode` tiles |
-| Enums / types | `host-app/src/types/enums.ts`, `host-app/src/modes/types.ts` | `BoxEventStatus`, `ButtonAnimationMode`, `ButtonBox` |
+| Enums / types | `host-app/src/types/enums.ts`, `host-app/src/modes/types.ts`, `host-app/src/modes/config.ts` | `BoxEventStatus`, `ButtonAnimationMode`, `StorageKey.BoxCustomNames`, `ButtonBox` (`hasCustomName?: boolean`), `getButtonDisplayLabel` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `interactiveDevices`, `testMode`, `emulateClick`, `probeButton`, `probingActive`, `anim*`, `palette*` |
-| Persistence | `localStorage` | `quest_hub_test_mode`, `quest_hub_selected_palette`, `quest_hub_selected_animation` |
-| Tests | — | None yet |
+| Persistence | `localStorage` | `quest_hub_test_mode`, `quest_hub_selected_palette`, `quest_hub_selected_animation`, `quest_hub_box_custom_names` (`StorageKey.BoxCustomNames`) |
+| Tests | `host-app/src/test/connectionDevicesContext.test.tsx`, `host-app/src/test/modeConfig.test.ts` | Unit tests for `ConnectionProvider`, `DevicesProvider`, `useBox`, `registerPhysicalPressInterceptor`, and `getButtonDisplayLabel` custom name handling |
 
 ## 3. Key Flows
 1. **Dynamic Discovery & Session Sync (`useButtonBox.ts`)**:
@@ -34,6 +34,7 @@ Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid 
 - **Simple mode auto-idle**: In `OperatingMode.Simple` (`0`), a `PRESSED` badge on `DeviceCard` automatically resets back to `BoxEventStatus.Idle` after `1000 ms` (`resetTimersRef`).
 - **Buzz-to-Assign priority**: If `onPhysicalPress(box_id)` (`teamManager.handleBoxPressedForAssignment`) returns `true` on `PRESSED`, `useButtonBox` returns early before mutating card press state.
 - Disabling `isTestMode` does **not** automatically clear `boxes[]` if mock boxes were already created (`useEffect` only seeds when `isTestMode && prev.length === 0`); use `Reset Devices` (`resetAllDevices`) to clear them.
+- **Box rename persistence & label spacing:** `renameBox` in `useButtonBox.ts` persists custom names to `StorageKey.BoxCustomNames` (`"quest_hub_box_custom_names"`) and sets `ButtonBox.hasCustomName = true`, so custom names (including those starting with `"Кнопка #"` or `"Button #"`) survive reloads and Test Mode resets. `getButtonDisplayLabel` (`modes/config.ts`) and `firstWin/presenter-view.tsx` format default labels as `${t("buttonBoxPrefix")}${ordinal}` without an extra space after `#`.
 
 ## 5. Decisions
 - [ADR-008](../decisions.md#adr-008): Event-driven device presence without heartbeat-timeout false positives.
@@ -43,10 +44,9 @@ Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid 
 - **[GOT-001](../gotchas.md#got-001)**: `saveHotkey` in `useButtonBox.ts` invokes `"set_hotkey"` instead of `"update_hotkey_map"`, so custom hotkeys fail to save.
 - **[GOT-009](../gotchas.md#got-009)**: The `"Identify Button"` (`probeButton`) button in `DeviceCard.tsx` is rendered inside `{isTestMode && onProbe && (...)}`, hiding physical probing unless Test Mode is toggled on.
 - **[GOT-011](../gotchas.md#got-011)**: `DeviceCardStatus` calls `t("statusLocked")` instead of `t("locked")`.
-- Custom box names edited via `renameBox` live in React state (`boxes[]`) for the current session and are not persisted to `localStorage` across app restarts.
 
 ## 7. Extension Points
 - Move `{onProbe && (...)}` outside the `isTestMode` guard in `host-app/src/components/DeviceCard.tsx` (or gate on `isConnected || isTestMode`) so operators can probe real hardware boxes during live setup.
 - Wire `toggleSimulatedDisconnect` from `useButtonBox` into `DeviceCard` if QA needs per-box offline simulation in the UI.
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_

@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { ChevronLeft, ChevronRight, Trophy, Users, Timer, X, CheckCircle2 } from "lucide-react";
 import { Button, Badge, Switch } from "@/components/ui";
-import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { RoundStatus } from "../../modes/types";
 import { StorageKey } from "../../types/enums";
 import { useT } from "../../contexts/I18nContext";
+import { useTeamsActions, useTeamsState } from "../../contexts/TeamsContext";
 
 interface TeamTurnBannerProps {
-  teamManager: TeamManagerHook;
   onOpenLeaderboard: () => void;
   roundStatus?: RoundStatus;
   onResetRound?: () => void;
 }
 
 export function TeamTurnBanner({
-  teamManager,
   onOpenLeaderboard,
   roundStatus,
   onResetRound,
@@ -24,13 +22,15 @@ export function TeamTurnBanner({
     sessionTeams,
     activeTeam,
     activeTeamTurnIndex,
+    recordedStageTeamIds,
+    stagePointsFinalized,
+  } = useTeamsState();
+  const {
     nextTeamTurn,
     prevTeamTurn,
     setTeamTurnIndex,
-    recordedStageTeamIds,
-    stagePointsFinalized,
     finalizeStageRankings,
-  } = teamManager;
+  } = useTeamsActions();
 
   const [autoAdvanceTurns, setAutoAdvanceTurnsState] = useState<boolean>(() => {
     return localStorage.getItem(StorageKey.AutoAdvanceTurns) === "true";

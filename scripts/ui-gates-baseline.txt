@@ -7,6 +7,6 @@ G6_t_prop_drilling=0
 G7_literal_attrs=0
 G8_literal_jsx_text=0
 G9_ui_name_collisions=0
-G10_tauri_in_components=1
+G10_tauri_in_components=0
 G11_timer_cleanup=2
 G12_index_keys=7

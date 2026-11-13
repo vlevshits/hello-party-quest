@@ -1,17 +1,15 @@
 import { useState } from "react";
 import { Zap, Radio, Trash2, X } from "lucide-react";
 import { Button, Badge, Select } from "@/components/ui";
-import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { ButtonBox } from "../../modes/types";
 import { useT } from "../../contexts/I18nContext";
+import { useTeamsActions, useTeamsState } from "../../contexts/TeamsContext";
 
 interface QuickAssignmentToolbarProps {
-  teamManager: TeamManagerHook;
   boxes: ButtonBox[];
 }
 
 export function QuickAssignmentToolbar({
-  teamManager,
   boxes,
 }: QuickAssignmentToolbarProps) {
   const t = useT();
@@ -19,10 +17,13 @@ export function QuickAssignmentToolbar({
     sessionTeams,
     boxAssignments,
     buzzToAssignTeamId,
-    setBuzzToAssignTeamId,
+  } = useTeamsState();
+  const {
+    startBuzzToAssign,
+    cancelBuzzToAssign,
     autoAssignBoxes,
     clearBoxAssignments,
-  } = teamManager;
+  } = useTeamsActions();
 
   const [selectedBuzzTeamId, setSelectedBuzzTeamId] = useState<string>(
     sessionTeams[0]?.id || ""
@@ -36,12 +37,12 @@ export function QuickAssignmentToolbar({
   const handleStartBuzzToAssign = () => {
     const targetId = selectedBuzzTeamId || sessionTeams[0]?.id;
     if (targetId) {
-      setBuzzToAssignTeamId(targetId);
+      startBuzzToAssign(targetId);
     }
   };
 
   const handleCancelBuzz = () => {
-    setBuzzToAssignTeamId(null);
+    cancelBuzzToAssign();
   };
 
   return (

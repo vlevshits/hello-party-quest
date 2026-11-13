@@ -12,13 +12,13 @@ Three-tier team and roster system in the React host app: persistent **Roster Tem
 | Firmware | — | Receives `SET_COLOR:<id>:<r>,<g>,<b>` when boxes are assigned to teams |
 | Native (Rust/Swift) | — | Pure frontend state; JSON export uses browser `Blob` download |
 | Mode logic | `host-app/src/modes/config.ts` | `MODE_METADATA_CONFIG`, `getAssignmentMode`, `getButtonDisplayLabel` |
-| Hooks / services | `host-app/src/hooks/useTeamManager.ts` | `useTeamManager`, `TeamManagerHook` (templates, session, assignments, turn queue, Grand Prix math) |
+| Hooks / services | `host-app/src/hooks/useTeamManager.ts`, `host-app/src/contexts/TeamsContext.tsx` | `useTeamManager` (templates, session, assignments, turn queue, Grand Prix math); `TeamsProvider` (sits inside `DevicesProvider`), `useTeamsState`, `useTeamsActions`, `useTeamsSelector`, `useBoxTeam`, `useTeam`, `useActiveTeam`, `useTeamSelectOptions` |
 | Data / generators | `host-app/src/data/defaultRosters.ts`, `host-app/src/data/palettes.ts`, `host-app/src/lib/nameGenerator.ts` | `DEFAULT_ROSTER_TEMPLATES`, `PRESET_TEAM_COLORS`, `getActivePaletteColors`, `generateRandomTeamName` |
 | Components | `host-app/src/components/TeamManager/TeamManagerModal.tsx`, `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx`, `host-app/src/components/RoundControlCenter/TeamTurnBanner.tsx`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx` | Roster/template CRUD modal, 1:1 & Buzz-to-Assign toolbar, shared-rotation turn queue banner, tournament standings modal |
 | Enums / types | `host-app/src/types/enums.ts`, `host-app/src/types/team.ts` | `ButtonAssignmentMode`, `GameFormat`, `AssignmentStrategy`, `ScoringMode`, `Team`, `TeamRosterTemplate`, `StageLeaderboardEntry` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `teams*`, `activeRoster`, `rosterTemplates`, `quick*Teams`, `autoAssign*`, `buzzToAssign*`, `scoringMode*`, `grandPrix*`, `nowPlaying`, `stageLeaderboard*` |
 | Persistence | `localStorage` | `quest_hub_roster_templates_v2`, `quest_hub_active_template_id_v2`, `quest_hub_session_teams_v2`, `quest_hub_box_assignments_v2`, `quest_hub_game_format_v2`, `quest_hub_scoring_mode_v2`, `quest_hub_auto_advance_turns` |
-| Tests | — | None yet |
+| Tests | `host-app/src/test/teamsContext.test.tsx` | Unit tests for `TeamsProvider`, `useTeamsSelector`, `useBoxTeam`, and `DevicesProvider` press interceptor |
 
 ## 3. Key Flows
 
@@ -50,7 +50,7 @@ Three-tier team and roster system in the React host app: persistent **Roster Tem
 - **Random team name uniqueness:** `generateRandomTeamName(lang, existingNames)` in `host-app/src/lib/nameGenerator.ts` splits existing two-word names and filters out already-used plural adjectives and plural animals before falling back to the full pool.
 
 ## 5. Decisions
-- **Ref bridge between `useButtonBox` and `useTeamManager`:** `App.tsx` wires `teamManager.setConnectedBoxes` and `teamManager.setOnBoxColorChange` via refs inside `useTeamManager` to avoid circular hook initialization while allowing Buzz-to-Assign to intercept raw presses before mode listeners run (see [`decisions.md`](../decisions.md)).
+- **One-way `DevicesProvider` → `TeamsProvider` layering (`TeamsContext.tsx`):** `TeamsProvider` sits inside `DevicesProvider`, syncs `useBoxes()` and `handleColorChange` into `useTeamManager`, and registers Buzz-to-Assign press interception via `registerPhysicalPressInterceptor` (breaking the `Devices <-> Teams` cycle one-way without prop drilling in `OperatorApp.tsx`; see [`decisions.md`](../decisions.md#adr-014)).
 - **Palette-driven new team colors:** `addSessionTeam` and `createRosterTemplate` pull colors from `getActivePaletteColors(localStorage.getItem("quest_hub_selected_palette"))` so newly created teams match physical WS2812B diffuser presets.
 
 ## 6. Gotchas & Known Limitations
@@ -63,4 +63,4 @@ Three-tier team and roster system in the React host app: persistent **Roster Tem
 - **Wire mode completion into `applyStageRankingPoints` / `recordTeamStats`:** Pass `teamManager` into shared-rotation and dedicated mode `AdminControls` (like `GuessMovie` / `GuessPicture` already do in `RoundControlCenter.tsx`) to record per-turn metrics and award Grand Prix / raw points automatically.
 - **Localize default templates:** Add `nameKey` or per-language defaults in `host-app/src/data/defaultRosters.ts` and sync `docs/en/05_configuration.md` + `docs/ru/05_configuration.md`.
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_

@@ -1,27 +1,20 @@
-import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { useSerialConnection } from "../../hooks/useSerialConnection";
-import { useButtonBox } from "../../hooks/useButtonBox";
+import { useMemo, lazy, Suspense, ReactNode } from "react";
 import { useProjectorBroadcaster } from "../../hooks/projector/useProjectorBroadcaster";
-import { useAccessibilityPermission } from "../../hooks/useAccessibilityPermission";
 import { useI18n } from "../../hooks/useI18n";
-import { useTeamManager } from "../../hooks/useTeamManager";
 import { useGlobalHotkeys } from "../../hooks/infra/useGlobalHotkeys";
-import {
-  SettingsLightingProvider,
-  SettingsProvider,
-  useSettingsState,
-} from "../../contexts/SettingsContext";
-import { serialReceiver, isTauriRuntime } from "../../services/serialReceiver";
+import { ConnectionProvider, useConnectionState } from "../../contexts/ConnectionContext";
+import { DevicesProvider, useDevicesState } from "../../contexts/DevicesContext";
+import { GameSessionProvider, useGameSessionActions, useGameSessionState, useGameState } from "../../contexts/GameSessionContext";
+import { SettingsProvider, useSettingsState } from "../../contexts/SettingsContext";
+import { ShellUiProvider, useShellUiActions, useShellUiState } from "../../contexts/ShellUiContext";
+import { TeamsProvider, useTeamsState } from "../../contexts/TeamsContext";
 import { Sidebar } from "../Sidebar";
 import { DeviceGrid } from "../DeviceGrid";
 import { AccessibilityPermissionBanner } from "../AccessibilityPermissionBanner";
 import { Console } from "../Console";
 import { IpadToolbar } from "../IpadToolbar";
-import { GameStateSync, OperatingMode, ButtonAssignmentMode } from "../../modes/types";
-import { SoundEffectType } from "../../types/enums";
-import { soundEngine } from "../../services/soundEngine";
 import { getAssignmentMode } from "../../modes/config";
+import { ModalId } from "../../types/enums";
 
 const TeamManagerModal = lazy(() =>
   import("../TeamManager/TeamManagerModal").then((m) => ({ default: m.TeamManagerModal }))
@@ -29,323 +22,93 @@ const TeamManagerModal = lazy(() =>
 const GeneralSettingsModal = lazy(() =>
   import("../Settings/GeneralSettingsModal").then((m) => ({ default: m.GeneralSettingsModal }))
 );
+const StageLeaderboardModal = lazy(() =>
+  import("../RoundControlCenter/StageLeaderboardModal").then((m) => ({ default: m.StageLeaderboardModal }))
+);
 
-function OperatorAppContent() {
+function ProjectorSyncBridge() {
   const { language } = useI18n();
-  const { projector, isTestMode } = useSettingsState();
+  const { projector } = useSettingsState();
+  const { isConnected, isConnecting } = useConnectionState();
+  const { boxes } = useDevicesState();
+  const { mode, isMasterPaused } = useGameSessionState();
+  const { sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, stageLeaderboard } = useTeamsState();
+  const gameState = useGameState((s) => s);
 
-  const connection = useSerialConnection();
-  const teamManager = useTeamManager();
-
-  const handlePhysicalPress = useCallback(
-    (boxId: number) => {
-      return teamManager.handleBoxPressedForAssignment(boxId);
-    },
-    [teamManager.handleBoxPressedForAssignment]
+  const assignmentMode = useMemo(() => getAssignmentMode(mode, gameFormat), [mode, gameFormat]);
+  const fullSyncedState = useMemo(
+    () => ({ ...gameState, sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, isMasterPaused, assignmentMode, stageLeaderboard }),
+    [gameState, sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, stageLeaderboard, isMasterPaused, assignmentMode]
   );
-
-  const buttonBox = useButtonBox(language, handlePhysicalPress, isTestMode);
-
-  useEffect(() => {
-    teamManager.setConnectedBoxes(buttonBox.boxes);
-    teamManager.setOnBoxColorChange?.(buttonBox.handleColorChange);
-  }, [
-    buttonBox.boxes,
-    buttonBox.handleColorChange,
-    teamManager.setConnectedBoxes,
-    teamManager.setOnBoxColorChange,
-  ]);
-
-  const accessibility = useAccessibilityPermission();
-  const [gameState, setGameState] = useState<GameStateSync>({});
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
-  const [isTeamManagerOpen, setIsTeamManagerOpen] = useState<boolean>(false);
-  const [isGeneralSettingsOpen, setIsGeneralSettingsOpen] = useState<boolean>(false);
-  const [isMasterPaused, setIsMasterPaused] = useState<boolean>(false);
-
-  // Reset master pause state if hardware receiver disconnects
-  useEffect(() => {
-    if (!connection.isConnected && !isTestMode) {
-      setIsMasterPaused(false);
-    }
-  }, [connection.isConnected, isTestMode]);
-
-  // Gate OS-level keyboard macros strictly to Simple mode when unpaused & not buzz-assigning
-  useEffect(() => {
-    if (!isTauriRuntime()) return;
-    const enabled =
-      buttonBox.mode === OperatingMode.Simple &&
-      !isMasterPaused &&
-      !teamManager.buzzToAssignTeamId;
-    invoke<void>("set_macros_enabled", { enabled }).catch(() => { });
-  }, [buttonBox.mode, isMasterPaused, teamManager.buzzToAssignTeamId]);
-
-  useEffect(() => {
-    return () => {
-      if (isTauriRuntime()) {
-        invoke<void>("set_macros_enabled", { enabled: false }).catch(() => { });
-      }
-    };
-  }, []);
-
-  const toggleMasterPause = useCallback(async () => {
-    const next = !isMasterPaused;
-    setIsMasterPaused(next);
-    if (next) {
-      serialReceiver.pauseAll().catch(console.error);
-    } else {
-      serialReceiver.resumeAll().catch(console.error);
-    }
-  }, [isMasterPaused]);
-
-  // Keyboard shortcut listener for Master Pause (Space / Esc) and iPadOS navigation (Cmd+B / Ctrl+B)
-  useGlobalHotkeys({
-    "mod+b": (e) => {
-      e.preventDefault();
-      setIsSidebarOpen((prev) => !prev);
-    },
-    Space: (e) => {
-      e.preventDefault();
-      toggleMasterPause();
-    },
-    Escape: (e) => {
-      if (!isMasterPaused) return;
-      e.preventDefault();
-      toggleMasterPause();
-    },
-  });
-
-  const toggleSidebar = useCallback(() => {
-    setIsSidebarOpen((prev) => !prev);
-  }, []);
-
-  const handleEmulateClick = useCallback(
-    async (boxId: number) => {
-      const wasBuzzAssigning = Boolean(teamManager.buzzToAssignTeamId);
-      await serialReceiver.emulateButtonPress(boxId);
-      if (!isTauriRuntime() && buttonBox.mode === OperatingMode.Simple && !wasBuzzAssigning) {
-        soundEngine.playSfx(SoundEffectType.Buzzer);
-      }
-    },
-    [teamManager.buzzToAssignTeamId, buttonBox.mode]
-  );
-
-  const assignmentMode = useMemo(() => {
-    return getAssignmentMode(buttonBox.mode, teamManager.gameFormat);
-  }, [buttonBox.mode, teamManager.gameFormat]);
-
-  const fullSyncedState = useMemo(() => {
-    return {
-      ...gameState,
-      sessionTeams: teamManager.sessionTeams,
-      boxAssignments: teamManager.boxAssignments,
-      activeTeamTurnId: teamManager.activeTeamTurnId,
-      gameFormat: teamManager.gameFormat,
-      scoringMode: teamManager.scoringMode,
-      isMasterPaused,
-      assignmentMode,
-      stageLeaderboard: teamManager.stageLeaderboard,
-    };
-  }, [
-    gameState,
-    teamManager.sessionTeams,
-    teamManager.boxAssignments,
-    teamManager.activeTeamTurnId,
-    teamManager.gameFormat,
-    teamManager.scoringMode,
-    teamManager.stageLeaderboard,
-    isMasterPaused,
-    assignmentMode,
-  ]);
-
   const syncPayload = useMemo(
     () => ({
-      mode: buttonBox.mode,
-      boxes: buttonBox.boxes,
-      isConnected: connection.isConnected,
-      isConnecting: connection.isConnecting,
-      gameState: fullSyncedState,
-      language,
-      projectorZoom: projector.zoom,
-      projectorTitle: projector.title,
-      projectorBgImage: projector.bgImage,
-      projectorShowHeader: projector.showHeader,
-      projectorShowFooter: projector.showFooter,
+      mode, boxes, isConnected, isConnecting, gameState: fullSyncedState, language,
+      projectorZoom: projector.zoom, projectorTitle: projector.title, projectorBgImage: projector.bgImage,
+      projectorShowHeader: projector.showHeader, projectorShowFooter: projector.showFooter,
     }),
-    [
-      buttonBox.mode,
-      buttonBox.boxes,
-      connection.isConnected,
-      connection.isConnecting,
-      fullSyncedState,
-      language,
-      projector.zoom,
-      projector.title,
-      projector.bgImage,
-      projector.showHeader,
-      projector.showFooter,
-    ]
+    [mode, boxes, isConnected, isConnecting, fullSyncedState, language, projector]
   );
-
   useProjectorBroadcaster(syncPayload);
+  return null;
+}
 
-  const handleGameStateChange = useCallback((newState: Partial<GameStateSync>) => {
-    setGameState((prev) => {
-      const keys = Object.keys(newState) as (keyof GameStateSync)[];
-      if (keys.length === 0) return prev;
-      const hasChange = keys.some((k) => !Object.is(prev[k], newState[k]));
-      return hasChange ? { ...prev, ...newState } : prev;
-    });
-  }, []);
-
-  const handleModeChange = useCallback(
-    async (newMode: OperatingMode) => {
-      setGameState({});
-      teamManager.clearStageResults();
-      buttonBox.setMode(newMode);
-
-      // Restore standby colors & unlock buttons so switching away from WhackMole/ColorMatch/Simon never leaves LEDs black
-      await serialReceiver.restoreStandby().catch(console.error);
-      await buttonBox.reapplyStandbyColors();
-      await buttonBox.clearAllPressedStates();
-
-      const nextAssignmentMode = getAssignmentMode(newMode, teamManager.gameFormat);
-      if (nextAssignmentMode === ButtonAssignmentMode.DedicatedPerTeam) {
-        for (const box of buttonBox.boxes) {
-          const teamId = teamManager.boxAssignments[box.id];
-          if (teamId) {
-            const team = teamManager.sessionTeams.find((item) => item.id === teamId);
-            if (team?.color) {
-              await serialReceiver.setHexColor(box.id, team.color).catch(console.error);
-            }
-          }
-        }
-      }
-    },
-    [buttonBox, teamManager]
+function ModalHost() {
+  const { openModal } = useShellUiState();
+  const { closeModal } = useShellUiActions();
+  if (!openModal) return null;
+  return (
+    <Suspense fallback={null}>
+      {openModal === ModalId.Teams && <TeamManagerModal isOpen onClose={closeModal} />}
+      {openModal === ModalId.Settings && <GeneralSettingsModal isOpen onClose={closeModal} />}
+      {openModal === ModalId.Leaderboard && <StageLeaderboardModal isOpen onClose={closeModal} />}
+    </Suspense>
   );
+}
+
+function OperatorShell() {
+  const { isMasterPaused, hasAccessibility } = useGameSessionState();
+  const { toggleMasterPause, grantAccessibility } = useGameSessionActions();
+  const { isSidebarOpen } = useShellUiState();
+  const { toggleSidebar } = useShellUiActions();
+
+  useGlobalHotkeys({
+    "mod+b": (e) => { e.preventDefault(); toggleSidebar(); },
+    Space: (e) => { e.preventDefault(); toggleMasterPause(); },
+    Escape: (e) => { if (isMasterPaused) { e.preventDefault(); toggleMasterPause(); } },
+  });
 
   return (
-    <SettingsLightingProvider
-      selectedPaletteId={buttonBox.selectedPaletteId}
-      selectedAnimationMode={buttonBox.selectedAnimationMode}
-      onSelectPalette={buttonBox.selectPalette}
-      onSelectAnimationMode={buttonBox.selectAnimationMode}
-      onTurnOffAll={buttonBox.turnOffAllStandbyColors}
+    <div
+      style={{ paddingLeft: "env(safe-area-inset-left, 0px)", paddingRight: "env(safe-area-inset-right, 0px)" }}
+      className="flex flex-col h-screen min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden"
     >
-      <div
-        style={{
-          paddingLeft: "env(safe-area-inset-left, 0px)",
-          paddingRight: "env(safe-area-inset-right, 0px)",
-        }}
-        className="flex flex-col h-screen min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden"
-      >
-        <IpadToolbar
-          isSidebarOpen={isSidebarOpen}
-          onToggleSidebar={toggleSidebar}
-          isConnected={connection.isConnected}
-          isConnecting={connection.isConnecting}
-          isMasterPaused={isMasterPaused}
-          onToggleMasterPause={toggleMasterPause}
-        />
-
+      <ProjectorSyncBridge />
+      <IpadToolbar />
       <div className="flex flex-1 min-h-0 w-full overflow-hidden relative">
-        <div
-          className={`h-full transition-all duration-300 ease-in-out shrink-0 z-20 ${isSidebarOpen
-              ? "w-80 opacity-100"
-              : "w-0 opacity-0 overflow-hidden pointer-events-none"
-            }`}
-        >
-          <Sidebar
-            connectionMode={connection.connectionMode}
-            setConnectionMode={connection.setConnectionMode}
-            ports={connection.ports}
-            bleDevices={connection.bleDevices}
-            selectedPort={connection.selectedPort}
-            setSelectedPort={connection.setSelectedPort}
-            isConnected={connection.isConnected}
-            isConnecting={connection.isConnecting}
-            isScanning={connection.isScanning}
-            toggleConnection={connection.toggleConnection}
-            scanPorts={connection.scanPorts}
-            lastPingTime={connection.lastPingTime}
-            teamManager={teamManager}
-            onOpenTeamManager={() => setIsTeamManagerOpen(true)}
-            onOpenGeneralSettings={() => setIsGeneralSettingsOpen(true)}
-          />
+        <div className={`h-full transition-all duration-300 ease-in-out shrink-0 z-20 ${isSidebarOpen ? "w-80 opacity-100" : "w-0 opacity-0 overflow-hidden pointer-events-none"}`}>
+          <Sidebar />
         </div>
-
         <div className="flex flex-col flex-1 h-full min-w-0 overflow-hidden">
-          {accessibility.hasAccessibilityPermission === false && (
-            <AccessibilityPermissionBanner
-              onGrantPermission={accessibility.openAccessibilitySettings}
-            />
-          )}
-
-          <DeviceGrid
-            boxes={buttonBox.boxes}
-            hotkeys={buttonBox.hotkeys}
-            onColorChange={buttonBox.handleColorChange}
-            onToggleLock={buttonBox.toggleLock}
-            onSaveHotkey={buttonBox.saveHotkey}
-            onRenameBox={buttonBox.renameBox}
-            unregisterDevice={buttonBox.unregisterDevice}
-            onResetAllDevices={buttonBox.resetAllDevices}
-            mode={buttonBox.mode}
-            handleModeChange={handleModeChange}
-            onGameStateChange={handleGameStateChange}
-            roundStatus={gameState.roundStatus}
-            winnerId={gameState.winnerId}
-            timers={gameState.timers}
-            boxColors={gameState.boxColors}
-            moleBoxId={gameState.moleBoxId}
-            targetBoxId={gameState.targetBoxId}
-            hotBoxId={gameState.hotBoxId}
-            isConnected={connection.isConnected}
-            isMasterPaused={isMasterPaused}
-            onEmulateClick={handleEmulateClick}
-            onResetPressed={buttonBox.clearAllPressedStates}
-            teamManager={teamManager}
-            onProbe={buttonBox.probeBox}
-            probingBoxId={buttonBox.probingBoxId}
-          />
+          {hasAccessibility === false && <AccessibilityPermissionBanner onGrantPermission={grantAccessibility} />}
+          <DeviceGrid />
         </div>
       </div>
+      <ModalHost />
+      <Console />
+    </div>
+  );
+}
 
-      {isTeamManagerOpen && (
-        <Suspense fallback={null}>
-          <TeamManagerModal
-            isOpen={isTeamManagerOpen}
-            onClose={() => setIsTeamManagerOpen(false)}
-            teamManager={teamManager}
-          />
-        </Suspense>
-      )}
-
-      {isGeneralSettingsOpen && (
-        <Suspense fallback={null}>
-          <GeneralSettingsModal
-            isOpen={isGeneralSettingsOpen}
-            onClose={() => setIsGeneralSettingsOpen(false)}
-          />
-        </Suspense>
-      )}
-
-      <Console
-        logs={connection.logs}
-        showRawLogs={connection.showRawLogs}
-        setShowRawLogs={connection.setShowRawLogs}
-      />
-      </div>
-    </SettingsLightingProvider>
+function AppProviders({ children }: { children: ReactNode }) {
+  return (
+    <SettingsProvider><ConnectionProvider><DevicesProvider><TeamsProvider><GameSessionProvider><ShellUiProvider>{children}</ShellUiProvider></GameSessionProvider></TeamsProvider></DevicesProvider></ConnectionProvider></SettingsProvider>
   );
 }
 
 export default function OperatorApp() {
   return (
-    <SettingsProvider>
-      <OperatorAppContent />
-    </SettingsProvider>
+    <AppProviders>
+      <OperatorShell />
+    </AppProviders>
   );
 }
-

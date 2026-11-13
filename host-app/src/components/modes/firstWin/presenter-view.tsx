@@ -39,7 +39,7 @@ export function FirstWinPresenterView({
       t,
     })
     : winnerId !== null
-      ? `${t("buttonBoxPrefix")} ${winnerId}`
+      ? `${t("buttonBoxPrefix")}${winnerId}`
       : "";
   const winnerColor = assignedTeam?.color || winnerBox?.color || "#10b981";
   const formatMs = (ms: number) => (ms / 1000).toFixed(2) + "s";
