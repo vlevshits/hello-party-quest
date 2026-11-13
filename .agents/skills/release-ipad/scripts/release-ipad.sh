@@ -7,6 +7,7 @@ HOST_APP_DIR="$WORKSPACE_ROOT/host-app"
 APPLE_GEN_DIR="$HOST_APP_DIR/src-tauri/gen/apple"
 
 VERSION_ARG="${1:-patch}"
+EXPORT_METHOD="${2:-app-store-connect}"
 
 echo "=================================================="
 echo "🚀 Quest Hub iPad Release Pipeline"
@@ -27,8 +28,8 @@ echo "📦 Building frontend assets (tsc && vite build)..."
 
 # 4. Build signed iOS package
 echo ""
-echo "🔨 Compiling signed iOS/iPad release (npx tauri ios build)..."
-(cd "$HOST_APP_DIR" && npx tauri ios build --ignore-version-mismatches)
+echo "🔨 Compiling signed iOS/iPad release (npx tauri ios build --export-method $EXPORT_METHOD)..."
+(cd "$HOST_APP_DIR" && npx tauri ios build --ignore-version-mismatches --export-method "$EXPORT_METHOD")
 
 echo ""
 echo "=================================================="

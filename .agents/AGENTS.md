@@ -64,6 +64,9 @@ Each subagent has a compact auto-discovered entrypoint (`agents/<name>.md`) pair
 8. [Documentation Workflow & Markdown Path Rules](rules/documentation-language-workflow.md) *(always on)*
    - Strictly relative paths in all `.md` files (never `file://` or absolute `/Users/...` paths); English-only docs during dev and Russian translation only at Close.
 
+9. [UI Component Gates](rules/ui-component-gates.md) *(glob-scoped to `host-app/src/**/*.ts(x)`)*
+   - Definition of Done for UI: 12 automated ratchet gates (`./scripts/check-ui-gates.sh`, baseline in `scripts/ui-gates-baseline.txt`) + review checklist (reuse, props budget, hooks, contexts, enums/i18n, resilience, a11y/iPad, tests) and per-role enforcement workflow.
+
 ---
 
 ## 📚 Technical Documentation Hub & Maintenance Rules

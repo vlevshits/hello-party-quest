@@ -1,7 +1,7 @@
 # Active Context — Quest Hub
 
 ## 1. Current Release & Version
-- **Current Version:** `0.1.7` (synchronized across all 6 manifests: `host-app/package.json`, `host-app/package-lock.json`, `host-app/src-tauri/tauri.conf.json`, `host-app/src-tauri/Cargo.toml`, `host-app/src-tauri/gen/apple/project.yml`, `host-app/src-tauri/gen/apple/quest-hub_iOS/Info.plist`).
+- **Current Version:** `0.1.8` (synchronized across all 6 manifests: `host-app/package.json`, `host-app/package-lock.json`, `host-app/src-tauri/tauri.conf.json`, `host-app/src-tauri/Cargo.toml`, `host-app/src-tauri/gen/apple/project.yml`, `host-app/src-tauri/gen/apple/quest-hub_iOS/Info.plist`).
 - **Branch:** `main` (`HEAD` at `ef1e3e0`).
 
 ## 2. Recent Committed Milestones (`git log`)

@@ -10,7 +10,7 @@ Dark-mode-locked Zinc + Frosted Glass design system built on **Tailwind CSS v4**
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
 | Theme & CSS tokens | `host-app/src/index.css`, `host-app/components.json`, `host-app/src/lib/utils.ts` | `@theme inline` token bridge, forced dark zinc palette (`#09090b` / `#0d0d11`), `.glass`, `.custom-scrollbar`, `.projector-view` scaling rules, `cn()` (`clsx` + `tailwind-merge`) |
-| Dead stylesheet | `host-app/src/App.css` | Unused legacy Tauri/Vite light-mode template CSS (never imported) |
+| Dead stylesheet (deleted) | `host-app/src/index.css` (active) | Legacy Vite template `App.css` removed; modern Tailwind tokens live in `index.css` |
 | Barrel & core shadcn primitives | `host-app/src/components/ui/index.ts`, `button.tsx`, `card.tsx`, `dialog.tsx`, `dropdown-menu.tsx`, `input.tsx`, `badge.tsx`, `tabs.tsx`, `sheet.tsx`, `tooltip.tsx`, `separator.tsx`, `alert.tsx`, `switch.tsx` | Radix-backed base primitives (`switch.tsx` is not re-exported in `ui/index.ts`) |
 | Grouped button & card wrappers | `host-app/src/components/ui/button/button.tsx`, `button/segmented-button.tsx`, `button/stepper.tsx`, `card/glass-card.tsx` | `SegmentedButton<T>`, numeric `Stepper` (6 accent variants), `GlassCard` (`default`/`active`/`danger`/`success`/`warning`) |
 | Grouped display primitives | `host-app/src/components/ui/display/alert-banner.tsx`, `display/console-viewer.tsx`, `display/modal.tsx`, `display/monospace-readout.tsx`, `display/progress.tsx`, `display/scoreboard.tsx`, `display/status-badge.tsx` | `AlertBanner`, `ConsoleViewer`, custom `Modal`, `MonospaceReadout`, `Progress`, `Scoreboard`, `StatusBadge` |
@@ -55,10 +55,10 @@ Dark-mode-locked Zinc + Frosted Glass design system built on **Tailwind CSS v4**
   - `components/ui/input.tsx` (shadcn bare `<input>`) coexists with `components/ui/input/input.tsx` (labeled wrapper with `leftIcon`/`error`), and `components/ui/dialog.tsx` (Radix `Dialog`) coexists with `components/ui/display/modal.tsx` (custom fixed overlay without Radix focus trap).
 - **Rule doc & `Stepper` missing newer mode accents:** `.agents/rules/ui-design-guidelines.md` §1 only lists Modes 0–8 (missing `rose` for `GuessMovie` and `cyan` for `GuessPicture`), and `StepperProps.variant` in `host-app/src/components/ui/button/stepper.tsx` (`"amber" | "purple" | "blue" | "red" | "sky" | "lime"`) lacks `"cyan"`, `"rose"`, `"emerald"`, and `"orange"`.
 - **11-item Bento grid orphans:** `BentoGrid` (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6`) renders 11 mode cards (prime number), leaving trailing empty grid cells across multi-column breakpoints despite `.agents/rules/ui-design-guidelines.md` §5.
-- **Unlocalized accessibility strings & dead CSS:** `dialog.tsx` & `sheet.tsx` (`<span className="sr-only">Close</span>`), `stepper.tsx` (`aria-label="Decrement"` / `"Increment"`), and `console-viewer.tsx` (`"Expand Console"` / `"Collapse Console"`) hardcode English strings; `host-app/src/App.css` is dead code.
+- **Unlocalized accessibility strings & dead CSS:** `dialog.tsx` & `sheet.tsx` (`<span className="sr-only">Close</span>`), `stepper.tsx` (`aria-label="Decrement"` / `"Increment"`), and `console-viewer.tsx` (`"Expand Console"` / `"Collapse Console"`) hardcode English strings; legacy `App.css` was removed.
 
 ## 7. Extension Points
-- **Consolidate duplicate UI primitives & touch sizing:** Unify `Switch`, `Input`, and `Dialog`/`Modal` onto single Radix-accessible implementations, add touch-safe sizing (`min-h-11 min-w-11` on `pointer: coarse` or `lg` defaults on toolbar/card actions), and delete `host-app/src/App.css`.
+- **Consolidate duplicate UI primitives & touch sizing:** Unify `Switch`, `Input`, and `Dialog`/`Modal` onto single Radix-accessible implementations, add touch-safe sizing (`min-h-11 min-w-11` on `pointer: coarse` or `lg` defaults on toolbar/card actions).
 - **Extend `Stepper` & rule docs for all 11 modes:** Add `"cyan"`, `"rose"`, `"emerald"`, `"orange"` variants to `Stepper` and document Modes 9–10 in `.agents/rules/ui-design-guidelines.md`.
 
 _Last curated: 2026-11-11 (memory bank bootstrap)_

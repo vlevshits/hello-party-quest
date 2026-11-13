@@ -35,7 +35,11 @@ R. **Recall** — main agent reads `docs/memory-bank/active-context.md`, the
    work may run in parallel.
 3. **Review** — `architect-reviewer` (Mode 2). Blocker/major findings go back to
    the owning developer, then re-review.
-4. **Verify** — `qa-analyst` runs the build battery, checks DoD traceability
+   For any `host-app/src/` change the developer and reviewer apply
+   [`ui-component-gates.md`](ui-component-gates.md) (`./scripts/check-ui-gates.sh`
+   must pass; baseline may only decrease).
+4. **Verify** — `qa-analyst` runs the build battery (including
+   `./scripts/check-ui-gates.sh`), checks DoD traceability
    against `docs/en/` and exercises UI flows in the browser using mock button
    boxes (test mode).
 5. **UX Review** — mandatory when `host-app/src/` UI changed. `ux-reviewer`
