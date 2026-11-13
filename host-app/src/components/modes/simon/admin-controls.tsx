@@ -1,9 +1,9 @@
-import { useEffect } from "react";
 import { BrainCircuit, Play, RotateCcw, ChevronRight } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync, SimonPhase, RoundResult } from "../../../modes/types";
 import { useSimonMode } from "../../../modes/simon";
 import { Button, Stepper, Switch, MonospaceReadout } from "@/components/ui";
 import { useT } from "../../../contexts/I18nContext";
+import { ModeHeader, useModeBridge } from "../shared";
 
 interface SimonAdminControlsProps {
   boxes: ButtonBox[];
@@ -39,30 +39,28 @@ export function SimonAdminControls({
 
   const isActive = simonPhase !== SimonPhase.Idle && roundStatus === RoundStatus.Active;
 
-  useEffect(() => {
-    onRoundActiveChange?.(isActive);
-  }, [isActive, onRoundActiveChange]);
-
-  useEffect(() => {
-    onGameStateChange?.({
-      roundStatus,
-      roundResult,
-      simonSequence,
-      simonCurrentStep,
-      simonPhase,
-      simonRound,
-      boxColors
-    });
-  }, [roundStatus, roundResult, simonSequence, simonCurrentStep, simonPhase, simonRound, boxColors, onGameStateChange]);
+  useModeBridge({
+    isRoundActive: isActive,
+    sync: {
+      common: {
+        roundStatus,
+        roundResult,
+        boxColors,
+      },
+      simon: {
+        sequence: simonSequence,
+        currentStep: simonCurrentStep,
+        phase: simonPhase,
+        round: simonRound,
+      },
+    },
+    onRoundActiveChange,
+    onGameStateChange,
+  });
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <BrainCircuit className="w-5 h-5 text-violet-400" />
-          <h4 className="text-sm font-bold text-zinc-200">{t("modeSimon")}</h4>
-        </div>
-      </div>
+      <ModeHeader icon={<BrainCircuit />} title={t("modeSimon")} tone="violet" />
 
       <div className="grid grid-cols-2 gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
         <Stepper

@@ -56,7 +56,7 @@ describe("GameSessionContext & ShellUiContext", () => {
     }
 
     function OutsideGameState() {
-      useGameState((s) => s.roundStatus);
+      useGameState((s) => s.common?.roundStatus);
       return null;
     }
 
@@ -104,19 +104,19 @@ describe("GameSessionContext & ShellUiContext", () => {
 
     const Box1Timer = memo(function Box1Timer() {
       box1Renders += 1;
-      const timer = useGameState((s) => s.timers?.[1] ?? 0);
+      const timer = useGameState((s) => s.common?.timers?.[1] ?? 0);
       return <span data-testid="box1-timer">{timer}</span>;
     });
 
     const Box2Timer = memo(function Box2Timer() {
       box2Renders += 1;
-      const timer = useGameState((s) => s.timers?.[2] ?? 0);
+      const timer = useGameState((s) => s.common?.timers?.[2] ?? 0);
       return <span data-testid="box2-timer">{timer}</span>;
     });
 
     const StatusView = memo(function StatusView() {
       statusRenders += 1;
-      const roundStatus = useGameState((s) => s.roundStatus ?? RoundStatus.Idle);
+      const roundStatus = useGameState((s) => s.common?.roundStatus ?? RoundStatus.Idle);
       return <span data-testid="round-status">{roundStatus}</span>;
     });
 
@@ -132,19 +132,19 @@ describe("GameSessionContext & ShellUiContext", () => {
         <div>
           <button
             type="button"
-            onClick={() => publishGameState({ timers: { 1: 100, 2: 200 } })}
+            onClick={() => publishGameState({ common: { timers: { 1: 100, 2: 200 } } })}
           >
             tick-both
           </button>
           <button
             type="button"
-            onClick={() => publishGameState({ timers: { 1: 100, 2: 350 } })}
+            onClick={() => publishGameState({ common: { timers: { 1: 100, 2: 350 } } })}
           >
             tick-box2
           </button>
           <button
             type="button"
-            onClick={() => publishGameState({ roundStatus: RoundStatus.Active })}
+            onClick={() => publishGameState({ common: { roundStatus: RoundStatus.Active } })}
           >
             activate
           </button>
@@ -210,7 +210,7 @@ describe("GameSessionContext & ShellUiContext", () => {
       const actions = useGameSessionActions();
       actionRefs.push(actions);
       const colorsCount = useGameState(
-        (s) => ({ count: Object.keys(s.boxColors ?? {}).length }),
+        (s) => ({ count: Object.keys(s.common?.boxColors ?? {}).length }),
         (a, b) => a.count === b.count
       );
 
@@ -221,13 +221,13 @@ describe("GameSessionContext & ShellUiContext", () => {
           <span data-testid="color-count">{colorsCount.count}</span>
           <button
             type="button"
-            onClick={() => actions.publishGameState({ boxColors: { 1: "#ff0000" } })}
+            onClick={() => actions.publishGameState({ common: { boxColors: { 1: "#ff0000" } } })}
           >
             set-color-1
           </button>
           <button
             type="button"
-            onClick={() => actions.publishGameState({ boxColors: { 1: "#00ff00" } })}
+            onClick={() => actions.publishGameState({ common: { boxColors: { 1: "#00ff00" } } })}
           >
             change-color-1
           </button>

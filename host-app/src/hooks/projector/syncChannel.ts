@@ -70,7 +70,17 @@ export function parseStateSyncMessage(data: unknown): Partial<ProjectorSyncPaylo
   if (!data || typeof data !== "object") return null;
   const msg = data as { type?: unknown; state?: unknown };
   if (msg.type === SyncMessageType.StateSync && msg.state && typeof msg.state === "object") {
-    return msg.state as Partial<ProjectorSyncPayload>;
+    const state = msg.state as Partial<ProjectorSyncPayload>;
+    if (
+      state.gameState !== undefined &&
+      (typeof state.gameState !== "object" ||
+        state.gameState === null ||
+        state.gameState.v !== 2)
+    ) {
+      const { gameState: _ignored, ...rest } = state;
+      return Object.keys(rest).length > 0 ? rest : null;
+    }
+    return state;
   }
   return null;
 }

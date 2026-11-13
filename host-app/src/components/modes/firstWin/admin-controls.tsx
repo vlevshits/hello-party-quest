@@ -1,9 +1,8 @@
-import { useEffect } from "react";
-import { Trophy, Play, RotateCcw } from "lucide-react";
-import { useFirstWinMode } from "../../../modes/firstWin";
-import { Button } from "@/components/ui";
-import { RoundStatus, GameStateSync, ButtonBox } from "../../../modes/types";
-import { useT } from "../../../contexts/I18nContext";
+import { Trophy } from "lucide-react";
+import { useT } from "@/contexts/I18nContext";
+import { useFirstWinMode } from "@/modes/firstWin";
+import { ButtonBox, GameStateSync, RoundStatus } from "@/modes/types";
+import { ModeHeader, RoundActions, useModeBridge } from "../shared";
 
 interface FirstWinAdminControlsProps {
   boxes?: ButtonBox[];
@@ -25,40 +24,24 @@ export function FirstWinAdminControls({
   });
   const isActive = roundStatus === RoundStatus.Active || roundStatus === RoundStatus.Checking;
 
-  useEffect(() => {
-    onRoundActiveChange?.(isActive);
-  }, [isActive, onRoundActiveChange]);
-
-  useEffect(() => {
-    onGameStateChange?.({ roundStatus, winnerId, timers });
-  }, [roundStatus, winnerId, timers, onGameStateChange]);
+  useModeBridge({
+    isRoundActive: isActive,
+    sync: { common: { roundStatus, winnerId, timers } },
+    onRoundActiveChange,
+    onGameStateChange,
+  });
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Trophy className="w-5 h-5 text-green-400" />
-          <h4 className="text-sm font-bold text-zinc-200">{t("modeFirstWin")}</h4>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        {roundStatus === RoundStatus.Idle && (
-          <Button variant="primary" onClick={startRound} disabled={boxes.length === 0} className="flex-1">
-            <Play className="w-4 h-4 fill-current" /> {t("startRound")}
-          </Button>
-        )}
-        {roundStatus === RoundStatus.Active && (
-          <div className="flex-1 p-3 bg-green-950/20 border border-green-500/30 rounded-xl text-xs text-green-400 font-mono text-center animate-pulse">
-            {t("waitingFirstPress")}
-          </div>
-        )}
-        {roundStatus === RoundStatus.Checking && (
-          <Button variant="secondary" onClick={resetRound} className="flex-1">
-            <RotateCcw className="w-4 h-4" /> {t("resetRound")}
-          </Button>
-        )}
-      </div>
+      <ModeHeader icon={<Trophy />} title={t("modeFirstWin")} tone="green" />
+      <RoundActions
+        status={roundStatus}
+        onStart={startRound}
+        onReset={resetRound}
+        activeLabel={t("waitingFirstPress")}
+        disabled={boxes.length === 0}
+        tone="green"
+      />
     </div>
   );
 }

@@ -9,7 +9,7 @@ import {
   TranslateFn,
   TranslationKey,
   translations,
-} from "@/hooks/useI18n";
+} from "@/i18n";
 import { LanguageCode, StorageKey } from "@/types/enums";
 
 export type { I18nContextValue };

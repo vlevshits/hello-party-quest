@@ -40,12 +40,12 @@ export const DeviceCard = memo(function DeviceCard({
 }: DeviceCardProps) {
   const t = useT();
   const { mode } = useGameSessionState();
-  const roundStatus = useGameState((s) => s.roundStatus);
-  const winnerId = useGameState((s) => s.winnerId ?? null);
-  const roundResult = useGameState((s) => s.roundResult ?? null);
-  const timerValue = useGameState((s) => s.timers?.[boxId] ?? 0);
-  const assignedColor = useGameState((s) => s.boxColors?.[boxId]);
-  const moleBoxId = useGameState((s) => s.moleBoxId ?? null);
+  const roundStatus = useGameState((s) => s.common?.roundStatus);
+  const winnerId = useGameState((s) => s.common?.winnerId ?? null);
+  const roundResult = useGameState((s) => s.common?.roundResult ?? null);
+  const timerValue = useGameState((s) => s.common?.timers?.[boxId] ?? 0);
+  const assignedColor = useGameState((s) => s.common?.boxColors?.[boxId]);
+  const moleBoxId = useGameState((s) => s.whackMole?.moleBoxId ?? null);
   const box = useBox(boxId);
   const hotkey = useBoxHotkey(boxId);
   const probingBoxId = useProbingBoxId();

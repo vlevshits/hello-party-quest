@@ -12,13 +12,13 @@ Three-tier team and roster system in the React host app: persistent **Roster Tem
 | Firmware | — | Receives `SET_COLOR:<id>:<r>,<g>,<b>` when boxes are assigned to teams |
 | Native (Rust/Swift) | — | Pure frontend state; JSON export uses browser `Blob` download |
 | Mode logic | `host-app/src/modes/config.ts` | `MODE_METADATA_CONFIG`, `getAssignmentMode`, `getButtonDisplayLabel` |
-| Hooks / services | `host-app/src/hooks/useTeamManager.ts`, `host-app/src/contexts/TeamsContext.tsx` | `useTeamManager` (templates, session, assignments, turn queue, Grand Prix math); `TeamsProvider` (sits inside `DevicesProvider`), `useTeamsState`, `useTeamsActions`, `useTeamsSelector`, `useBoxTeam`, `useTeam`, `useActiveTeam`, `useTeamSelectOptions` |
+| Hooks / services | `host-app/src/hooks/useTeamManager.ts`, `host-app/src/hooks/teams/{teamReducers,stageScoringReducers,useRosterTemplates,useSessionTeams,useBoxAssignments,useTurnQueue,useStageScoring}.ts`, `host-app/src/contexts/TeamsContext.tsx` | `useTeamManager` (`297`L facade) composing `teamReducers`, `stageScoringReducers`, `useRosterTemplates`, `useSessionTeams`, `useBoxAssignments`, `useTurnQueue`, `useStageScoring`; `TeamsProvider` (sits inside `DevicesProvider`), `useTeamsState`, `useTeamsActions`, `useTeamsSelector`, `useBoxTeam`, `useTeam`, `useActiveTeam`, `useTeamSelectOptions` |
 | Data / generators | `host-app/src/data/defaultRosters.ts`, `host-app/src/data/palettes.ts`, `host-app/src/lib/nameGenerator.ts` | `DEFAULT_ROSTER_TEMPLATES`, `PRESET_TEAM_COLORS`, `getActivePaletteColors`, `generateRandomTeamName` |
-| Components | `host-app/src/components/TeamManager/TeamManagerModal.tsx`, `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx`, `host-app/src/components/RoundControlCenter/TeamTurnBanner.tsx`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx` | Roster/template CRUD modal, 1:1 & Buzz-to-Assign toolbar, shared-rotation turn queue banner, tournament standings modal |
+| Components | `host-app/src/components/TeamManager/{TeamManagerModal,SessionTab,TemplatesTab,TeamForm,TeamRow,useTeamForm}.tsx/.ts`, `host-app/src/components/BoxAssignment/QuickAssignmentToolbar.tsx`, `host-app/src/components/RoundControlCenter/TeamTurnBanner.tsx`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx` | Split roster/template CRUD modal (`TeamManagerModal` `53`L, `SessionTab`, `TemplatesTab`, `TeamForm`, `TeamRow`, `useTeamForm`), 1:1 & Buzz-to-Assign toolbar, shared-rotation turn queue banner, tournament standings modal |
 | Enums / types | `host-app/src/types/enums.ts`, `host-app/src/types/team.ts` | `ButtonAssignmentMode`, `GameFormat`, `AssignmentStrategy`, `ScoringMode`, `Team`, `TeamRosterTemplate`, `StageLeaderboardEntry` |
-| i18n | `host-app/src/hooks/useI18n.ts` | `teams*`, `activeRoster`, `rosterTemplates`, `quick*Teams`, `autoAssign*`, `buzzToAssign*`, `scoringMode*`, `grandPrix*`, `nowPlaying`, `stageLeaderboard*` |
+| i18n | `host-app/src/i18n/{en,ru}/teams.ts` (re-exported via `host-app/src/hooks/useI18n.ts`) | `teams*`, `activeRoster`, `rosterTemplates`, `quick*Teams`, `autoAssign*`, `buzzToAssign*`, `scoringMode*`, `grandPrix*`, `nowPlaying`, `stageLeaderboard*` |
 | Persistence | `localStorage` | `quest_hub_roster_templates_v2`, `quest_hub_active_template_id_v2`, `quest_hub_session_teams_v2`, `quest_hub_box_assignments_v2`, `quest_hub_game_format_v2`, `quest_hub_scoring_mode_v2`, `quest_hub_auto_advance_turns` |
-| Tests | `host-app/src/test/teamsContext.test.tsx` | Unit tests for `TeamsProvider`, `useTeamsSelector`, `useBoxTeam`, and `DevicesProvider` press interceptor |
+| Tests | `host-app/src/test/teamsContext.test.tsx`, `host-app/src/test/teamReducers.test.ts` | Unit tests for `TeamsProvider`, `useTeamsSelector`, `useBoxTeam`, `DevicesProvider` press interceptor, and `12` `teamReducers` tests (scoring, ranking, turn rotation, box assignments) |
 
 ## 3. Key Flows
 
@@ -51,7 +51,7 @@ Three-tier team and roster system in the React host app: persistent **Roster Tem
 
 ## 5. Decisions
 - **One-way `DevicesProvider` → `TeamsProvider` layering (`TeamsContext.tsx`):** `TeamsProvider` sits inside `DevicesProvider`, syncs `useBoxes()` and `handleColorChange` into `useTeamManager`, and registers Buzz-to-Assign press interception via `registerPhysicalPressInterceptor` (breaking the `Devices <-> Teams` cycle one-way without prop drilling in `OperatorApp.tsx`; see [`decisions.md`](../decisions.md#adr-014)).
-- **Palette-driven new team colors:** `addSessionTeam` and `createRosterTemplate` pull colors from `getActivePaletteColors(localStorage.getItem("quest_hub_selected_palette"))` so newly created teams match physical WS2812B diffuser presets.
+- **Palette-driven new team colors:** `useTeamForm.ts` (`host-app/src/components/TeamManager/useTeamForm.ts`) reads `readStorage(StorageKey.SelectedPalette)` via `getActivePaletteColors(...)` so newly created teams match physical WS2812B diffuser presets.
 
 ## 6. Gotchas & Known Limitations
 - **Unwired Grand Prix & stage stats pipeline:** `applyStageRankingPoints` and `recordTeamStats` in `host-app/src/hooks/useTeamManager.ts` have zero callers across `host-app/src/modes/*`. Shared-rotation and arcade modes (`WhackMole`, `ColorMatch`, `Simon`, `PressAll`, `FastestFinger`, `Elimination`, `FirstWin`) do not automatically credit `sessionTeams` or populate `stageLeaderboard` when a round finishes; operators adjust scores manually in `TeamManagerModal`, except in `GuessMovie` and `GuessPicture` which call `updateTeamScore` (see [`gotchas.md`](../gotchas.md)).
@@ -63,4 +63,4 @@ Three-tier team and roster system in the React host app: persistent **Roster Tem
 - **Wire mode completion into `applyStageRankingPoints` / `recordTeamStats`:** Pass `teamManager` into shared-rotation and dedicated mode `AdminControls` (like `GuessMovie` / `GuessPicture` already do in `RoundControlCenter.tsx`) to record per-turn metrics and award Grand Prix / raw points automatically.
 - **Localize default templates:** Add `nameKey` or per-language defaults in `host-app/src/data/defaultRosters.ts` and sync `docs/en/05_configuration.md` + `docs/ru/05_configuration.md`.
 
-_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_
+_Last curated: 2026-11-13 (Phase 5 UI-T-050/052 TeamManager modal & useTeamManager hook splits)_

@@ -48,7 +48,7 @@ function makePayload(overrides: Partial<ProjectorSyncPayload> = {}): ProjectorSy
     boxes: [],
     isConnected: false,
     isConnecting: false,
-    gameState: {},
+    gameState: { v: 2 },
     language: LanguageCode.En,
     projectorZoom: 2,
     projectorTitle: "Party Night",
@@ -228,7 +228,7 @@ describe("useProjectorBroadcaster & useProjectorReceiver", () => {
       ],
       isConnected: true,
       isConnecting: false,
-      gameState: { roundStatus: RoundStatus.Active, winnerId: 1 },
+      gameState: { v: 2, common: { roundStatus: RoundStatus.Active, winnerId: 1 } },
       language: LanguageCode.Ru,
       projectorZoom: 1.5,
       projectorTitle: "Final Round",
@@ -261,6 +261,36 @@ describe("useProjectorBroadcaster & useProjectorReceiver", () => {
     expect(result.current.projectorTitle).toBe("iPad External");
     expect(result.current.mode).toBe(OperatingMode.FirstWin);
 
+    // Ignores incompatible gameState payload versions cleanly (v !== 2)
+    act(() => {
+      peer.postMessage({
+        type: SyncMessageType.StateSync,
+        state: {
+          projectorTitle: "Still Works",
+          gameState: { v: 1, common: { roundStatus: RoundStatus.Finished } },
+        },
+      });
+    });
+
+    expect(result.current.projectorTitle).toBe("Still Works");
+    expect(result.current.gameState).toEqual({
+      v: 2,
+      common: { roundStatus: RoundStatus.Active, winnerId: 1 },
+    });
+
     unmount();
+  });
+
+  it("useProjectorBroadcaster stamps v: 2 on gameState when omitted", () => {
+    const payload = makePayload({ gameState: {} });
+    renderHook(() => useProjectorBroadcaster(payload));
+
+    const channel = MockBroadcastChannel.instances[0];
+    expect(channel.postedMessages[0]).toEqual({
+      type: SyncMessageType.StateSync,
+      state: expect.objectContaining({
+        gameState: { v: 2 },
+      }),
+    });
   });
 });

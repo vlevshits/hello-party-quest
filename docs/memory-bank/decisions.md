@@ -80,14 +80,14 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 - **Consequences:** Single Radix-compatible API, zero UI name collisions (`G9_ui_name_collisions = 0`), and consistent dark zinc styling across all feature forms.
 
 ### ADR-016: Versioned, Per-Mode-Namespaced `GameStateSync` (`v: 2`) Over `BroadcastChannel`/WebKit Bridge
-- **Context:** `GameStateSync` (`host-app/src/modes/types.ts`) is currently a flat ~55-field union of all 11 modes; the channel lifecycle has already been split into `host-app/src/hooks/projector/{syncChannel,useProjectorBroadcaster,useProjectorReceiver}.ts` (single long-lived `BroadcastChannel` per mount).
-- **Decision (confirmed by user 2026-11-13):** Evolve `GameStateSync` to a versioned, per-mode-namespaced payload (`v: 2`) transmitted over `BroadcastChannel(SYNC_CHANNEL_NAME)` and the iOS WebKit `postMessage` bridge (`ADR-004`).
-- **Consequences:** Mode presenter props become strongly typed per mode and decoupled from unrelated modes' fields.
+- **Context:** Flat ~55-field `GameStateSync` envelopes coupled all 11 mode presenters together and risked stale payload shapes across windows.
+- **Decision (confirmed by user 2026-11-13):** Structure `GameStateSync` (`host-app/src/modes/types.ts`) with `v: 2`, shared `CommonGameStateSync`, and per-mode `*SyncState` namespaces (`pressAll`, `simon`, `hotPotato`, `fastestFinger`, `whackMole`, `elimination`, `colorMatch`, `guessMovie`, `guessPicture`), plus `ProjectorSnapshot`. `GameStateStore.setState` (`host-app/src/contexts/GameSessionContext.tsx`) merges `common` and stamps `v: 2`, `useProjectorBroadcaster` (`host-app/src/hooks/projector/useProjectorBroadcaster.ts`) stamps `v: 2`, and `parseStateSyncMessage` (`host-app/src/hooks/projector/syncChannel.ts`) rejects any incoming `gameState` where `v !== 2`.
+- **Consequences:** Mode presenter props are strongly sliced per mode (`selectProjectorSlice(snap)` in `host-app/src/modes/registry.ts`) and decoupled from unrelated modes' fields.
 
 ### ADR-017: Lazy `MODE_REGISTRY` with `Admin`/`Presenter` Pairs (Extends ADR-011)
-- **Context:** `RoundControlCenter.tsx` and `ProjectorView.tsx` currently maintain parallel 11-branch `mode === OperatingMode.X` JSX ladders.
-- **Decision (confirmed by user 2026-11-13):** Extend ADR-011 with a centralized lazy `MODE_REGISTRY` mapping each `OperatingMode` to its code-split `Admin` and `Presenter` components (`React.lazy`) and accent metadata.
-- **Consequences:** Adding or modifying a game mode touches one registry entry instead of two manual switch ladders, and mode chunks load on demand.
+- **Context:** `RoundControlCenter.tsx` and `ProjectorView.tsx` previously maintained parallel 11-branch `mode === OperatingMode.X` JSX ladders.
+- **Decision (confirmed by user 2026-11-13):** Extend ADR-011 with `MODE_REGISTRY` (`host-app/src/modes/registry.ts`) mapping each `OperatingMode` to `ModeMetadata` (with `border`/`glow` in `host-app/src/modes/config.ts`), lazy `Admin` and `Presenter` components (`React.lazy`), and `selectProjectorSlice(snap)`. `RoundControlCenter.tsx` (`82` lines) and `ProjectorView.tsx` (`137` lines) dispatch solely through `MODE_REGISTRY[mode] ?? MODE_REGISTRY[OperatingMode.Simple]`.
+- **Consequences:** Adding or modifying a game mode touches one registry entry instead of two manual switch ladders; Vite builds `11` separate `admin-controls` chunks and `11` separate `presenter-view` chunks so `ProjectorApp` does not bundle `admin-controls` or `defaultMovies`.
 
 ### ADR-018: ESLint `@babel/eslint-parser` for TypeScript `~7.0.2` (`host-app/eslint.config.js`)
 - **Context:** `host-app/package.json` uses `typescript@~7.0.2` (`1d0549c`), which `typescript-eslint` 8.x rejects at load time.
@@ -99,4 +99,4 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 - **Decision:** Centralize these primitives in `host-app/src/hooks/infra/` (`useLatest`, `useEventCallback`, `useTauriEvent`, `useButtonEvent`, `usePlatform`, `useExternalDisplay`, `useGlobalHotkeys`, `useDisclosure`, `useTransientMessage`, `useAsyncAction`, `useNow`), with `useLatest` updating `.current` inside `useInsertionEffect`.
 - **Consequences:** Eliminates render-time ref mutation and async `unlisten` unmount races; `eslint-plugin-react-hooks` requires `useLatest` refs in `useEffect`/`useCallback` dependency arrays.
 
-_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_
+_Last curated: 2026-11-13 (Phase 4 UI-T-040..042 mode kit, registry & GameStateSync v2)_

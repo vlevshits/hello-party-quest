@@ -1,9 +1,9 @@
-import { useEffect } from "react";
 import { Target, Play, RotateCcw, Trophy } from "lucide-react";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 import { useWhackMoleMode } from "../../../modes/whackMole";
 import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
 import { useT } from "../../../contexts/I18nContext";
+import { ModeHeader, useModeBridge } from "../shared";
 
 interface WhackMoleAdminControlsProps {
   boxes: ButtonBox[];
@@ -38,32 +38,28 @@ export function WhackMoleAdminControls({
   const isRunning = roundStatus === RoundStatus.Active;
   const isFinished = roundStatus === RoundStatus.Finished;
 
-  useEffect(() => {
-    onRoundActiveChange?.(isRunning);
-  }, [isRunning, onRoundActiveChange]);
-
-  useEffect(() => {
-    onGameStateChange?.({
-      roundStatus,
-      moleBoxId,
-      moleScore,
-      moleMisses,
-      moleScoreLimit,
-      moleTimeLimit,
-      moleTimeRemaining
-    });
-  }, [roundStatus, moleBoxId, moleScore, moleMisses, moleScoreLimit, moleTimeLimit, moleTimeRemaining, onGameStateChange]);
+  useModeBridge({
+    isRoundActive: isRunning,
+    sync: {
+      common: { roundStatus },
+      whackMole: {
+        moleBoxId,
+        score: moleScore,
+        misses: moleMisses,
+        scoreLimit: moleScoreLimit,
+        timeLimit: moleTimeLimit,
+        timeRemaining: moleTimeRemaining,
+      },
+    },
+    onRoundActiveChange,
+    onGameStateChange,
+  });
 
   return (
     <div className="flex flex-col gap-5">
       {/* Top Controls Card */}
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Target className="w-5 h-5 text-emerald-400" />
-            <h4 className="text-sm font-bold text-zinc-200">{t("modeWhackMole")}</h4>
-          </div>
-        </div>
+        <ModeHeader icon={<Target />} title={t("modeWhackMole")} tone="emerald" />
 
         <div className="grid grid-cols-3 gap-2 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
           <Stepper

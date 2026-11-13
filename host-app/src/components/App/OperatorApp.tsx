@@ -37,7 +37,7 @@ function ProjectorSyncBridge() {
 
   const assignmentMode = useMemo(() => getAssignmentMode(mode, gameFormat), [mode, gameFormat]);
   const fullSyncedState = useMemo(
-    () => ({ ...gameState, sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, isMasterPaused, assignmentMode, stageLeaderboard }),
+    () => ({ ...gameState, v: 2 as const, sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, isMasterPaused, assignmentMode, stageLeaderboard }),
     [gameState, sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, stageLeaderboard, isMasterPaused, assignmentMode]
   );
   const syncPayload = useMemo(

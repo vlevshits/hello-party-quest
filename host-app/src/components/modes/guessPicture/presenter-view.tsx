@@ -20,7 +20,7 @@ import {
 import { useT } from "../../../contexts/I18nContext";
 
 interface GuessPicturePresenterViewProps {
-  guessPictureState?: GameStateSync["guessPictureState"];
+  guessPictureState?: GameStateSync["guessPicture"];
   boxes?: ButtonBox[];
 }
 

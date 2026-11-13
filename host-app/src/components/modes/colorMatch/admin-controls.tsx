@@ -1,9 +1,9 @@
-import { useEffect } from "react";
 import { Palette, Play, SkipForward, RotateCcw, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { useColorMatchMode } from "../../../modes/colorMatch";
 import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
 import { Language, useI18n } from "../../../hooks/useI18n";
+import { ModeHeader, useModeBridge } from "../shared";
 
 interface ColorMatchAdminControlsProps {
   boxes: ButtonBox[];
@@ -56,36 +56,27 @@ export function ColorMatchAdminControls({
   const isRunning = roundStatus === RoundStatus.Active || (roundStatus === RoundStatus.Finished && currentRound > 0 && currentRound < roundsLimit);
   const isGameCompleted = roundStatus === RoundStatus.Finished && currentRound >= roundsLimit;
 
-  useEffect(() => {
-    onRoundActiveChange?.(roundStatus === RoundStatus.Active);
-  }, [roundStatus, onRoundActiveChange]);
-
-  useEffect(() => {
-    onGameStateChange?.({
-      roundStatus,
-      targetBoxId,
-      roundResult,
-      winnerId,
-      boxColors,
-      colorMatchCurrentRound: currentRound,
-      colorMatchRoundsLimit: roundsLimit,
-      colorMatchScore: score,
-      colorMatchMisses: misses,
-      colorMatchAutoDelay: autoNextDelay
-    });
-  }, [
-    roundStatus,
-    targetBoxId,
-    roundResult,
-    winnerId,
-    boxColors,
-    currentRound,
-    roundsLimit,
-    score,
-    misses,
-    autoNextDelay,
-    onGameStateChange
-  ]);
+  useModeBridge({
+    isRoundActive: roundStatus === RoundStatus.Active,
+    sync: {
+      common: {
+        roundStatus,
+        roundResult,
+        winnerId,
+        boxColors,
+      },
+      colorMatch: {
+        targetBoxId,
+        currentRound,
+        roundsLimit,
+        score,
+        misses,
+        autoDelay: autoNextDelay,
+      },
+    },
+    onRoundActiveChange,
+    onGameStateChange,
+  });
 
   const targetBox = boxes.find((b) => b.id === targetBoxId);
   const targetColorHex = targetBoxId !== null ? (boxColors[targetBoxId] || targetBox?.color || "#FF0000") : null;
@@ -95,12 +86,7 @@ export function ColorMatchAdminControls({
     <div className="flex flex-col gap-5">
       {/* Top Configuration & Controls Card */}
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Palette className="w-5 h-5 text-pink-400" />
-            <h4 className="text-sm font-bold text-zinc-200">{t("modeColorMatch")}</h4>
-          </div>
-        </div>
+        <ModeHeader icon={<Palette />} title={t("modeColorMatch")} tone="pink" />
 
         {/* Steppers Configuration Panel */}
         <div className="grid grid-cols-2 gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">

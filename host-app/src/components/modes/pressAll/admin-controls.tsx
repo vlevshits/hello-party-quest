@@ -1,9 +1,9 @@
-import { useEffect } from "react";
-import { CheckSquare, Play, RotateCcw, UserX } from "lucide-react";
-import { ButtonBox, RoundStatus, GameStateSync, BoxEventStatus } from "../../../modes/types";
-import { usePressAllMode } from "../../../modes/pressAll";
+import { CheckSquare, UserX } from "lucide-react";
 import { Button } from "@/components/ui";
-import { useT } from "../../../contexts/I18nContext";
+import { useT } from "@/contexts/I18nContext";
+import { usePressAllMode } from "@/modes/pressAll";
+import { BoxEventStatus, ButtonBox, GameStateSync, RoundStatus } from "@/modes/types";
+import { ModeHeader, RoundActions, useModeBridge } from "../shared";
 
 interface PressAllAdminControlsProps {
   boxes: ButtonBox[];
@@ -30,40 +30,24 @@ export function PressAllAdminControls({
   ).length;
   const isActive = roundStatus === RoundStatus.Active;
 
-  useEffect(() => {
-    onRoundActiveChange?.(isActive);
-  }, [isActive, onRoundActiveChange]);
-
-  useEffect(() => {
-    onGameStateChange?.({ roundStatus, timers, excludedBoxIds });
-  }, [roundStatus, timers, excludedBoxIds, onGameStateChange]);
+  useModeBridge({
+    isRoundActive: isActive,
+    sync: { common: { roundStatus, timers }, pressAll: { excludedBoxIds } },
+    onRoundActiveChange,
+    onGameStateChange,
+  });
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <CheckSquare className="w-5 h-5 text-sky-400" />
-          <h4 className="text-sm font-bold text-zinc-200">{t("modePressAll")}</h4>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3">
-        {roundStatus === RoundStatus.Idle && (
-          <Button variant="primary" onClick={startRound} disabled={boxes.length === 0} className="flex-1">
-            <Play className="w-4 h-4 fill-current" /> {t("startRound")}
-          </Button>
-        )}
-        {roundStatus === RoundStatus.Active && (
-          <div className="flex-1 p-3 bg-sky-950/20 border border-sky-500/30 rounded-xl text-xs text-sky-400 font-mono text-center animate-pulse">
-            {t("waitingAllPresses")} ({pressedCount}/{activeBoxes.length})
-          </div>
-        )}
-        {roundStatus === RoundStatus.AllPressed && (
-          <Button variant="secondary" onClick={resetRound} className="flex-1">
-            <RotateCcw className="w-4 h-4" /> {t("resetRound")}
-          </Button>
-        )}
-      </div>
+      <ModeHeader icon={<CheckSquare />} title={t("modePressAll")} tone="sky" />
+      <RoundActions
+        status={roundStatus}
+        onStart={startRound}
+        onReset={resetRound}
+        activeLabel={`${t("waitingAllPresses")} (${pressedCount}/${activeBoxes.length})`}
+        disabled={boxes.length === 0}
+        tone="sky"
+      />
 
       {isActive && boxes.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 p-2.5 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
@@ -80,12 +64,13 @@ export function PressAllAdminControls({
             return (
               <div
                 key={box.id}
-                className={`flex items-center gap-1.5 min-h-11 px-3 py-1 rounded-xl border text-xs font-mono transition-all ${isExcluded
+                className={`flex items-center gap-1.5 min-h-11 px-3 py-1 rounded-xl border text-xs font-mono transition-all ${
+                  isExcluded
                     ? "border-zinc-800 bg-zinc-900/40 text-zinc-500 line-through"
                     : isPressed
                       ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
                       : "border-sky-500/40 bg-sky-950/20 text-sky-300 animate-pulse"
-                  }`}
+                }`}
               >
                 <span
                   className="w-2.5 h-2.5 rounded-full shrink-0"

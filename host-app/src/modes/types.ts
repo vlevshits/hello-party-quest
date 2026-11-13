@@ -186,45 +186,78 @@ export interface ButtonBox {
   lastSeen?: number;
 }
 
-export interface GameStateSync {
+export interface CommonGameStateSync {
   roundStatus?: RoundStatus;
   winnerId?: number | null;
   timers?: Record<number, number>;
-  targetBoxId?: number | null;
   boxColors?: Record<number, string>;
   roundResult?: RoundResultType;
-  simonSequence?: number[];
-  simonCurrentStep?: number;
-  simonPhase?: SimonPhase;
-  simonRound?: number;
-  hotBoxId?: number | null;
-  ffPhase?: FastestFingerPhase;
-  ffDisqualified?: number[];
-  ffReactionMs?: number | null;
-  ffCurrentRound?: number;
-  ffRoundsLimit?: number;
-  ffScores?: Record<number, number>;
-  ffBestReactions?: Record<number, number>;
-  moleBoxId?: number | null;
-  moleScore?: number;
-  moleMisses?: number;
-  moleScoreLimit?: number;
-  moleTimeLimit?: number;
-  moleTimeRemaining?: number;
-  elimPressTimestamps?: Record<number, number>;
-  elimEliminatedIds?: number[];
-  elimRound?: number;
-  elimWinnerId?: number | null;
+}
+
+export interface PressAllSyncState {
   excludedBoxIds?: number[];
-  guessMovieState?: GameState;
-  guessPictureState?: GuessPictureSyncState;
-  colorMatchCurrentRound?: number;
-  colorMatchRoundsLimit?: number;
-  colorMatchScore?: number;
-  colorMatchMisses?: number;
-  colorMatchAutoDelay?: number;
-  projectorTitle?: string;
-  projectorBgImage?: string | null;
+}
+
+export interface SimonSyncState {
+  sequence?: number[];
+  currentStep?: number;
+  phase?: SimonPhase | `${SimonPhase}`;
+  round?: number;
+}
+
+export interface HotPotatoSyncState {
+  hotBoxId?: number | null;
+}
+
+export interface FastestFingerSyncState {
+  phase?: FastestFingerPhase | `${FastestFingerPhase}`;
+  disqualified?: number[];
+  reactionMs?: number | null;
+  currentRound?: number;
+  roundsLimit?: number;
+  scores?: Record<number, number>;
+  bestReactions?: Record<number, number>;
+}
+
+export interface WhackMoleSyncState {
+  moleBoxId?: number | null;
+  score?: number;
+  misses?: number;
+  scoreLimit?: number;
+  timeLimit?: number;
+  timeRemaining?: number;
+}
+
+export interface EliminationSyncState {
+  pressTimestamps?: Record<number, number>;
+  eliminatedIds?: number[];
+  round?: number;
+  winnerId?: number | null;
+  phase?: FastestFingerPhase | `${FastestFingerPhase}`;
+  excludedBoxIds?: number[];
+}
+
+export interface ColorMatchSyncState {
+  targetBoxId?: number | null;
+  currentRound?: number;
+  roundsLimit?: number;
+  score?: number;
+  misses?: number;
+  autoDelay?: number;
+}
+
+export interface GameStateSync {
+  v?: 2;
+  common?: CommonGameStateSync;
+  pressAll?: PressAllSyncState;
+  simon?: SimonSyncState;
+  hotPotato?: HotPotatoSyncState;
+  fastestFinger?: FastestFingerSyncState;
+  whackMole?: WhackMoleSyncState;
+  elimination?: EliminationSyncState;
+  colorMatch?: ColorMatchSyncState;
+  guessMovie?: GameState;
+  guessPicture?: GuessPictureSyncState;
   // Team Rosters & Session State Sync
   sessionTeams?: Team[];
   activeTeamTurnId?: string | null;
@@ -236,5 +269,13 @@ export interface GameStateSync {
   isMasterPaused?: boolean;
   scoringMode?: ScoringMode;
   autoAdvanceTurns?: boolean;
+}
+
+export interface ProjectorSnapshot {
+  mode: OperatingMode;
+  boxes: ButtonBox[];
+  isConnected: boolean;
+  isConnecting: boolean;
+  gameState: GameStateSync;
 }
 

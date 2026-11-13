@@ -19,7 +19,7 @@ function createInitialState(initial?: Partial<ProjectorSyncPayload>): ProjectorS
     boxes: initial?.boxes ?? [],
     isConnected: initial?.isConnected ?? false,
     isConnecting: initial?.isConnecting ?? false,
-    gameState: initial?.gameState ?? {},
+    gameState: initial?.gameState ?? { v: 2 },
     language: initial?.language ?? LanguageCode.En,
     projectorZoom: initial?.projectorZoom ?? 2,
     projectorTitle: initial?.projectorTitle ?? "",

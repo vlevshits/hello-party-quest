@@ -1,6 +1,6 @@
 G1_file_size=0
 G2_raw_elements=0
-G3_direct_storage=53
+G3_direct_storage=34
 G4_magic_keys=0
 G5_type_escape=0
 G6_t_prop_drilling=0
@@ -9,4 +9,4 @@ G8_literal_jsx_text=0
 G9_ui_name_collisions=0
 G10_tauri_in_components=0
 G11_timer_cleanup=2
-G12_index_keys=7
+G12_index_keys=5

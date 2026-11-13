@@ -1,0 +1,174 @@
+import { Dispatch, FormEvent } from "react";
+import { Check, Edit3, FolderHeart, Plus, Trash2 } from "lucide-react";
+import { Button, Checkbox, Input, TabsContent } from "@/components/ui";
+import { useI18n } from "@/hooks/useI18n";
+import { ManagerTabId } from "@/types/enums";
+import { MovieItem, MovieList, getBilingualText } from "@/modes/types";
+import type { MovieManagerFormAction, MovieManagerFormState } from "./useMovieManagerForm";
+
+interface ListsTabProps {
+  movies: MovieItem[];
+  customLists: MovieList[];
+  state: MovieManagerFormState;
+  dispatch: Dispatch<MovieManagerFormAction>;
+  onSubmit: (e: FormEvent) => void;
+  onDeleteCustomList: (id: string) => void;
+}
+
+export function ListsTab({
+  movies,
+  customLists,
+  state,
+  dispatch,
+  onSubmit,
+  onDeleteCustomList,
+}: ListsTabProps) {
+  const { language, t } = useI18n();
+
+  return (
+    <TabsContent value={ManagerTabId.Lists} className="flex-1 flex flex-col overflow-hidden m-0">
+      {!state.isAddListOpen && !state.editingListId && (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => dispatch({ type: "OPEN_ADD_LIST" })}
+          className="w-full mb-3 gap-2 text-rose-400 hover:text-rose-300 border-border/80"
+        >
+          <Plus className="w-4 h-4 text-rose-400" />
+          <span>{t("createList")}</span>
+        </Button>
+      )}
+
+      {(state.isAddListOpen || state.editingListId) && (
+        <form
+          onSubmit={onSubmit}
+          className="bg-card/70 border border-border/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150 backdrop-blur-sm"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+              <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
+              {state.editingListId ? t("editList") : t("createList")}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              required={!state.listNameRu}
+              placeholder={t("listNamePlaceholder")}
+              value={state.listNameEn}
+              onChange={(e) =>
+                dispatch({ type: "SET_LIST_FIELD", field: "listNameEn", value: e.target.value })
+              }
+              className="min-h-11"
+            />
+            <Input
+              required={!state.listNameEn}
+              placeholder={t("listNameRuPlaceholder")}
+              value={state.listNameRu}
+              onChange={(e) =>
+                dispatch({ type: "SET_LIST_FIELD", field: "listNameRu", value: e.target.value })
+              }
+              className="min-h-11"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5 mt-1">
+            <span className="text-[10px] text-muted-foreground font-sans font-semibold">
+              {t("selectMoviesForList")} ({state.selectedMovieIds.length} {t("selectedCountSuffix")}):
+            </span>
+            <div className="max-h-44 overflow-y-auto bg-zinc-950 border border-border/80 rounded-xl p-2 space-y-1.5 custom-scrollbar">
+              {movies.map((m) => {
+                const isChecked = state.selectedMovieIds.includes(m.id);
+                return (
+                  <div
+                    key={m.id}
+                    onClick={() => dispatch({ type: "TOGGLE_MOVIE_IN_LIST", id: m.id })}
+                    className={`min-h-11 flex items-center justify-between px-3 py-1.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                      isChecked
+                        ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
+                        : "bg-muted/20 border-border/40 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        checked={isChecked}
+                        onChange={() => dispatch({ type: "TOGGLE_MOVIE_IN_LIST", id: m.id })}
+                        onClick={(e) => e.stopPropagation()}
+                        labelClassName="min-h-0"
+                        className="text-rose-500 accent-rose-500"
+                      />
+                      <span className="text-xs font-semibold text-zinc-200">
+                        {getBilingualText(m.title_en || m.title, m.title_ru, language)}
+                      </span>
+                    </div>
+                    <span className="text-base">{m.emojis.slice(0, 3).join("")}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 mt-1">
+            <Button type="submit" className="gap-1.5 bg-rose-600 hover:bg-rose-500 text-white">
+              <Check className="w-4 h-4" />
+              {t("saveChanges")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => dispatch({ type: "RESET_LIST_FORM" })}
+            >
+              {t("cancelEdit")}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div className="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
+        {customLists.map((list) => (
+          <div
+            key={list.id}
+            className={`p-3.5 bg-card/40 border rounded-2xl flex items-center justify-between transition-all backdrop-blur-sm ${
+              state.editingListId === list.id
+                ? "border-rose-500/60 bg-rose-500/5"
+                : "border-border/60 hover:border-border"
+            }`}
+          >
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <FolderHeart className="w-4 h-4 text-rose-400" />
+                <span className="font-bold text-xs text-zinc-100">
+                  {getBilingualText(list.name, list.name_ru, language)}
+                </span>
+              </div>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {list.movieIds.length} {t("moviesInPlaylist")}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => dispatch({ type: "EDIT_LIST", list })}
+                className="rounded-xl"
+                title={t("editList")}
+              >
+                <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => onDeleteCustomList(list.id)}
+                className="rounded-xl hover:bg-destructive/10"
+                title={t("deleteList")}
+              >
+                <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </TabsContent>
+  );
+}

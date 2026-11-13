@@ -19,7 +19,7 @@ export function DeviceGrid() {
   const boxes = useBoxes();
   const { resetAllDevices, clearAllPressedStates } = useDevicesActions();
   const { mode } = useGameSessionState();
-  const roundStatus = useGameState((s) => s.roundStatus ?? RoundStatus.Active);
+  const roundStatus = useGameState((s) => s.common?.roundStatus ?? RoundStatus.Active);
   const { openModal } = useShellUiActions();
   const gameFormat = useTeamsSelector((state) => state.gameFormat);
 

@@ -1,0 +1,115 @@
+import { Dispatch, FormEvent } from "react";
+import { Check, Edit3, FolderHeart, Plus, Trash2 } from "lucide-react";
+import { Button, Input, TabsContent } from "@/components/ui";
+import { useT } from "@/contexts/I18nContext";
+import type { PictureSet } from "@/modes/types";
+import type { PictureManagerFormAction, PictureManagerFormState } from "./usePictureManagerForm";
+
+interface SetsTabProps {
+  sets: PictureSet[];
+  state: PictureManagerFormState;
+  dispatch: Dispatch<PictureManagerFormAction>;
+  onSubmit: (e: FormEvent) => void;
+  onDeleteSet: (setId: string) => void;
+}
+
+export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTabProps) {
+  const t = useT();
+
+  return (
+    <TabsContent value="categories" className="flex-1 flex flex-col overflow-hidden m-0">
+      {!state.isAddCategoryOpen && !state.editingCategoryId && (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => dispatch({ type: "OPEN_ADD_CATEGORY" })}
+          className="w-full mb-3 gap-2 text-cyan-400 hover:text-cyan-300 border-border/80"
+        >
+          <Plus className="w-4 h-4 text-cyan-400" />
+          <span>{t("addCategory")}</span>
+        </Button>
+      )}
+
+      {(state.isAddCategoryOpen || state.editingCategoryId) && (
+        <form
+          onSubmit={onSubmit}
+          className="bg-card/70 border border-border/80 rounded-2xl p-4 mb-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150 backdrop-blur-sm"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+              <FolderHeart className="w-3.5 h-3.5 text-cyan-400" />
+              {state.editingCategoryId ? t("editCategory") : t("addCategory")}
+            </span>
+          </div>
+
+          <div className="flex gap-2 items-center">
+            <Input
+              required
+              placeholder={t("categoryNamePlaceholder")}
+              value={state.categoryName}
+              onChange={(e) => dispatch({ type: "SET_CATEGORY_NAME", name: e.target.value })}
+              className="flex-1 min-h-11"
+            />
+            <Button type="submit" className="gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-white">
+              <Check className="w-4 h-4" />
+              {t("saveChanges")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => dispatch({ type: "RESET_CATEGORY_FORM" })}
+            >
+              {t("cancelEdit")}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div className="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
+        {sets.map((set) => (
+          <div
+            key={set.id}
+            className={`p-3.5 bg-card/40 border rounded-2xl flex items-center justify-between transition-all backdrop-blur-sm ${
+              state.editingCategoryId === set.id
+                ? "border-cyan-500/60 bg-cyan-500/5"
+                : "border-border/60 hover:border-border"
+            }`}
+          >
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <FolderHeart className="w-4 h-4 text-cyan-400" />
+                <span className="font-bold text-xs text-zinc-100">{set.name}</span>
+              </div>
+              <span className="text-[10px] font-mono text-muted-foreground">
+                {set.items.length} {t("picsCount")}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => dispatch({ type: "EDIT_CATEGORY", category: set })}
+                className="rounded-xl"
+                title={t("editCategory")}
+              >
+                <Edit3 className="w-4 h-4 text-muted-foreground hover:text-cyan-400" />
+              </Button>
+              {sets.length > 1 && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onDeleteSet(set.id)}
+                  className="rounded-xl hover:bg-destructive/10"
+                  title={t("deleteCategory")}
+                >
+                  <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+                </Button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </TabsContent>
+  );
+}

@@ -1,9 +1,9 @@
-import { useEffect } from "react";
-import { Flame, Play, RotateCcw } from "lucide-react";
-import { useHotPotatoMode } from "../../../modes/hotPotato";
-import { Button, MonospaceReadout } from "@/components/ui";
-import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
-import { useT } from "../../../contexts/I18nContext";
+import { Flame } from "lucide-react";
+import { MonospaceReadout } from "@/components/ui";
+import { useT } from "@/contexts/I18nContext";
+import { useHotPotatoMode } from "@/modes/hotPotato";
+import { ButtonBox, GameStateSync, RoundStatus } from "@/modes/types";
+import { ModeHeader, RoundActions, useModeBridge } from "../shared";
 
 interface HotPotatoAdminControlsProps {
   boxes: ButtonBox[];
@@ -24,22 +24,23 @@ export function HotPotatoAdminControls({
   );
   const isRunning = roundStatus === RoundStatus.Active;
 
-  useEffect(() => {
-    onRoundActiveChange?.(isRunning);
-  }, [isRunning, onRoundActiveChange]);
-
-  useEffect(() => {
-    onGameStateChange?.({ roundStatus, hotBoxId, winnerId, roundResult });
-  }, [roundStatus, hotBoxId, winnerId, roundResult, onGameStateChange]);
+  useModeBridge({
+    isRoundActive: isRunning,
+    sync: {
+      common: { roundStatus, winnerId, roundResult },
+      hotPotato: { hotBoxId },
+    },
+    onRoundActiveChange,
+    onGameStateChange,
+  });
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Flame className="w-5 h-5 text-orange-400 animate-pulse" />
-          <h4 className="text-sm font-bold text-zinc-200">{t("modeHotPotato")}</h4>
-        </div>
-      </div>
+      <ModeHeader
+        icon={<Flame className="animate-pulse" />}
+        title={t("modeHotPotato")}
+        tone="orange"
+      />
 
       {hotBoxId !== null && (
         <div className="p-3 bg-orange-950/20 border border-orange-500/30 rounded-xl flex items-center justify-between">
@@ -48,17 +49,12 @@ export function HotPotatoAdminControls({
         </div>
       )}
 
-      <div className="flex items-center gap-2">
-        {roundStatus === RoundStatus.Idle ? (
-          <Button variant="primary" onClick={startRound} disabled={boxes.length === 0} className="flex-1">
-            <Play className="w-4 h-4 fill-current" /> {t("startRound")}
-          </Button>
-        ) : (
-          <Button variant="secondary" onClick={resetRound} className="flex-1">
-            <RotateCcw className="w-4 h-4" /> {t("resetRound")}
-          </Button>
-        )}
-      </div>
+      <RoundActions
+        status={roundStatus}
+        onStart={startRound}
+        onReset={resetRound}
+        disabled={boxes.length === 0}
+      />
     </div>
   );
 }

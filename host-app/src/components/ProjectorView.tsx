@@ -1,141 +1,42 @@
+import { Suspense } from "react";
 import { Radio, Pause, AlertTriangle, RotateCcw } from "lucide-react";
 import { Button, EmptyState, ErrorBoundary } from "@/components/ui";
-import {
-  ButtonBox,
-  OperatingMode,
-  RoundStatus,
-  ButtonAssignmentMode,
-  GameFormat,
-  Team,
-  StageLeaderboardEntry,
-  ScoringMode,
-  RoundResultType,
-  SimonPhase,
-  FastestFingerPhase,
-  GameStateSync,
-} from "../modes/types";
+import { ButtonAssignmentMode, OperatingMode, ProjectorSnapshot } from "../modes/types";
+import { MODE_REGISTRY } from "../modes/registry";
 import { useT } from "../contexts/I18nContext";
 import { ProjectorHeader } from "./ProjectorView/projector-header";
-import { PresenterView as ProjectorSimpleView } from "./modes/simple/presenter-view";
-import { PresenterView as ProjectorFirstWinView } from "./modes/firstWin/presenter-view";
-import { PresenterView as ProjectorPressAllView } from "./modes/pressAll/presenter-view";
-import { PresenterView as ProjectorColorMatchView } from "./modes/colorMatch/presenter-view";
-import { PresenterView as ProjectorSimonView } from "./modes/simon/presenter-view";
-import { PresenterView as ProjectorHotPotatoView } from "./modes/hotPotato/presenter-view";
-import { PresenterView as ProjectorFastestFingerView } from "./modes/fastestFinger/presenter-view";
-import { PresenterView as ProjectorWhackMoleView } from "./modes/whackMole/presenter-view";
-import { PresenterView as ProjectorEliminationView } from "./modes/elimination/presenter-view";
-import { PresenterView as ProjectorGuessMovieView } from "./modes/guessMovie/presenter-view";
-import { PresenterView as ProjectorGuessPictureView } from "./modes/guessPicture/presenter-view";
 
-interface ProjectorViewProps {
-  mode: OperatingMode;
-  boxes: ButtonBox[];
-  isConnected: boolean;
-  projectorZoom?: number;
-  projectorTitle?: string;
-  projectorBgImage?: string | null;
-  projectorShowHeader?: boolean;
-  projectorShowFooter?: boolean;
-  isMasterPaused?: boolean;
-  scoringMode?: ScoringMode;
-  roundStatus?: RoundStatus;
-  winnerId?: number | null;
-  timers?: Record<number, number>;
-  targetBoxId?: number | null;
-  boxColors?: Record<number, string>;
-  roundResult?: RoundResultType;
-  simonSequence?: number[];
-  simonCurrentStep?: number;
-  simonPhase?: SimonPhase | `${SimonPhase}`;
-  simonRound?: number;
-  hotBoxId?: number | null;
-  ffPhase?: FastestFingerPhase | `${FastestFingerPhase}`;
-  ffDisqualified?: number[];
-  ffReactionMs?: number | null;
-  moleBoxId?: number | null;
-  moleScore?: number;
-  moleMisses?: number;
-  moleScoreLimit?: number;
-  moleTimeLimit?: number;
-  moleTimeRemaining?: number;
-  elimPressTimestamps?: Record<number, number>;
-  elimEliminatedIds?: number[];
-  elimRound?: number;
-  elimWinnerId?: number | null;
-  colorMatchCurrentRound?: number;
-  colorMatchRoundsLimit?: number;
-  colorMatchScore?: number;
-  colorMatchMisses?: number;
-  ffCurrentRound?: number;
-  ffRoundsLimit?: number;
-  ffScores?: Record<number, number>;
-  ffBestReactions?: Record<number, number>;
-  guessMovieState?: GameStateSync["guessMovieState"];
-  guessPictureState?: GameStateSync["guessPictureState"];
-  sessionTeams?: Team[];
-  boxAssignments?: Record<number, string>;
-  activeTeamTurnId?: string | null;
-  gameFormat?: GameFormat;
-  assignmentMode?: ButtonAssignmentMode;
-  stageLeaderboard?: StageLeaderboardEntry[];
+export interface ProjectorDisplaySettings {
+  title?: string;
+  bgImage?: string | null;
+  showHeader?: boolean;
+  showFooter?: boolean;
 }
 
+export interface ProjectorViewProps {
+  snapshot: ProjectorSnapshot;
+  display?: ProjectorDisplaySettings;
+}
 
-export function ProjectorView(props: ProjectorViewProps) {
+export function ProjectorView({ snapshot, display }: ProjectorViewProps) {
   const t = useT();
-  const {
-    mode,
-    boxes,
-    isConnected,
-    projectorTitle,
-    projectorBgImage = null,
-    projectorShowHeader = true,
-    projectorShowFooter = true,
-    roundStatus = RoundStatus.Idle,
-    winnerId = null,
-    timers = {},
-    targetBoxId = null,
-    boxColors = {},
-    roundResult = null,
-    simonSequence = [],
-    simonCurrentStep = 0,
-    simonPhase = SimonPhase.Idle,
-    simonRound = 0,
-    hotBoxId = null,
-    ffPhase = FastestFingerPhase.Idle,
-    ffDisqualified = [],
-    ffReactionMs = null,
-    ffCurrentRound = 0,
-    ffRoundsLimit = 5,
-    ffScores = {},
-    ffBestReactions = {},
-    moleBoxId = null,
-    moleScore = 0,
-    moleMisses = 0,
-    moleScoreLimit = 10,
-    moleTimeLimit = 60,
-    moleTimeRemaining = 60,
-    elimPressTimestamps = {},
-    elimEliminatedIds = [],
-    elimRound = 0,
-    elimWinnerId = null,
-    colorMatchCurrentRound = 0,
-    colorMatchRoundsLimit = 5,
-    colorMatchScore = 0,
-    colorMatchMisses = 0,
-    guessMovieState,
-    guessPictureState,
-    sessionTeams = [],
-    boxAssignments = {},
-    activeTeamTurnId = null,
-    gameFormat = GameFormat.Team,
-    assignmentMode = ButtonAssignmentMode.DirectEmulation,
-    isMasterPaused = false,
-  } = props;
+  const { mode, boxes, isConnected, gameState } = snapshot;
+  const projectorTitle = display?.title;
+  const projectorBgImage = display?.bgImage ?? null;
+  const projectorShowHeader = display?.showHeader ?? true;
+  const projectorShowFooter = display?.showFooter ?? true;
 
-
+  const isMasterPaused = gameState.isMasterPaused ?? false;
+  const sessionTeams = gameState.sessionTeams ?? [];
+  const activeTeamTurnId = gameState.activeTeamTurnId ?? null;
+  const assignmentMode = gameState.assignmentMode ?? ButtonAssignmentMode.DirectEmulation;
   const activeTeam = sessionTeams.find((team) => team.id === activeTeamTurnId) || null;
+
+  const { Presenter, selectProjectorSlice } = MODE_REGISTRY[mode] ?? MODE_REGISTRY[OperatingMode.Simple];
+  const showEmptyState =
+    boxes.length === 0 &&
+    mode !== OperatingMode.GuessMovie &&
+    mode !== OperatingMode.GuessPicture;
 
   return (
     <div
@@ -150,7 +51,6 @@ export function ProjectorView(props: ProjectorViewProps) {
       }}
       className="min-h-[100dvh] h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between relative overflow-hidden select-none"
     >
-      {/* MASTER PAUSE OVERLAY */}
       {isMasterPaused && (
         <div className="absolute inset-0 z-50 bg-zinc-950/85 backdrop-blur-2xl flex flex-col items-center justify-center animate-in fade-in duration-300">
           <div className="bg-zinc-900/90 border border-amber-500/40 rounded-3xl p-12 flex flex-col items-center gap-5 max-w-xl text-center shadow-2xl shadow-amber-500/10">
@@ -158,18 +58,13 @@ export function ProjectorView(props: ProjectorViewProps) {
               <Pause className="w-12 h-12 fill-amber-400" />
             </div>
             <div>
-              <h2 className="text-4xl font-black tracking-wider text-zinc-100 uppercase font-sans">
-                {t("gamePaused")}
-              </h2>
-              <p className="text-base font-sans text-zinc-400 mt-2 max-w-md">
-                {t("gamePausedDesc")}
-              </p>
+              <h2 className="text-4xl font-black tracking-wider text-zinc-100 uppercase font-sans">{t("gamePaused")}</h2>
+              <p className="text-base font-sans text-zinc-400 mt-2 max-w-md">{t("gamePausedDesc")}</p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Background overlay if custom background image is set, or ambient glows if default */}
       {projectorBgImage ? (
         <div className="absolute inset-0 bg-zinc-950/80 backdrop-blur-sm pointer-events-none" />
       ) : (
@@ -179,17 +74,10 @@ export function ProjectorView(props: ProjectorViewProps) {
         </div>
       )}
 
-
       {projectorShowHeader && (
-        <ProjectorHeader
-          mode={mode}
-          projectorTitle={projectorTitle}
-          activeTeam={activeTeam}
-          assignmentMode={assignmentMode}
-        />
+        <ProjectorHeader mode={mode} projectorTitle={projectorTitle} activeTeam={activeTeam} assignmentMode={assignmentMode} />
       )}
 
-      {/* Main Content Area */}
       <main className="projector-canvas flex-1 min-h-0 flex flex-col justify-center items-center relative z-10 py-6 w-full">
         <ErrorBoundary
           resetKeys={[mode]}
@@ -208,11 +96,7 @@ export function ProjectorView(props: ProjectorViewProps) {
             </div>
           )}
         >
-          {mode === OperatingMode.GuessMovie ? (
-            <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} />
-          ) : mode === OperatingMode.GuessPicture ? (
-            <ProjectorGuessPictureView guessPictureState={guessPictureState} boxes={boxes} />
-          ) : boxes.length === 0 ? (
+          {showEmptyState ? (
             <EmptyState
               icon={<Radio className="w-8 h-8 animate-pulse text-zinc-400" />}
               title={t("awaitingConnections")}
@@ -221,102 +105,14 @@ export function ProjectorView(props: ProjectorViewProps) {
             />
           ) : (
             <div className="w-full h-full flex flex-col justify-center items-center">
-              {mode === OperatingMode.Simple && <ProjectorSimpleView boxes={boxes} />}
-              {mode === OperatingMode.FirstWin && (
-                <ProjectorFirstWinView
-                  roundStatus={roundStatus}
-                  winnerId={winnerId}
-                  boxes={boxes}
-                  timers={timers}
-                  assignmentMode={assignmentMode}
-                  boxAssignments={boxAssignments}
-                  sessionTeams={sessionTeams}
-                  gameFormat={gameFormat}
-                />
-              )}
-              {mode === OperatingMode.PressAll && (
-                <ProjectorPressAllView
-                  roundStatus={roundStatus}
-                  boxes={boxes}
-                  timers={timers}
-                />
-              )}
-              {mode === OperatingMode.ColorMatch && (
-                <ProjectorColorMatchView
-                  roundStatus={roundStatus}
-                  targetBoxId={targetBoxId}
-                  boxColors={boxColors}
-                  roundResult={roundResult}
-                  boxes={boxes}
-                  currentRound={colorMatchCurrentRound}
-                  roundsLimit={colorMatchRoundsLimit}
-                  score={colorMatchScore}
-                  misses={colorMatchMisses}
-                />
-              )}
-              {mode === OperatingMode.Simon && (
-                <ProjectorSimonView
-                  roundStatus={roundStatus}
-                  roundResult={roundResult}
-                  simonSequence={simonSequence}
-                  simonCurrentStep={simonCurrentStep}
-                  simonPhase={simonPhase}
-                  simonRound={simonRound}
-                  boxes={boxes}
-                  boxColors={boxColors}
-                />
-              )}
-              {mode === OperatingMode.HotPotato && (
-                <ProjectorHotPotatoView
-                  roundStatus={roundStatus}
-                  winnerId={winnerId}
-                  hotBoxId={hotBoxId}
-                  roundResult={roundResult}
-                  boxes={boxes}
-                />
-              )}
-              {mode === OperatingMode.FastestFinger && (
-                <ProjectorFastestFingerView
-                  ffPhase={ffPhase}
-                  ffDisqualified={ffDisqualified}
-                  ffReactionMs={ffReactionMs}
-                  winnerId={winnerId}
-                  boxes={boxes}
-                  timers={timers}
-                  currentRound={ffCurrentRound}
-                  roundsLimit={ffRoundsLimit}
-                  scores={ffScores}
-                  bestReactions={ffBestReactions}
-                />
-              )}
-              {mode === OperatingMode.WhackMole && (
-                <ProjectorWhackMoleView
-                  roundStatus={roundStatus}
-                  moleBoxId={moleBoxId}
-                  moleScore={moleScore}
-                  moleMisses={moleMisses}
-                  moleScoreLimit={moleScoreLimit}
-                  moleTimeLimit={moleTimeLimit}
-                  moleTimeRemaining={moleTimeRemaining}
-                  boxes={boxes}
-                />
-              )}
-              {mode === OperatingMode.Elimination && (
-                <ProjectorEliminationView
-                  roundStatus={roundStatus}
-                  elimPressTimestamps={elimPressTimestamps}
-                  elimEliminatedIds={elimEliminatedIds}
-                  elimRound={elimRound}
-                  elimWinnerId={elimWinnerId}
-                  boxes={boxes}
-                />
-              )}
+              <Suspense fallback={null}>
+                <Presenter {...selectProjectorSlice(snapshot)} />
+              </Suspense>
             </div>
           )}
         </ErrorBoundary>
       </main>
 
-      {/* Footer */}
       {projectorShowFooter && (
         <footer className="relative z-10 border-t border-zinc-900 pt-5 flex justify-between items-center text-xs text-zinc-500 font-mono">
           <span>© HELLO PARTY QUEST - {t("projectorCompanionScreen").toUpperCase()}</span>

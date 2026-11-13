@@ -8,7 +8,7 @@ Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid 
 ## 2. Code Map
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
-| Hooks / services | `host-app/src/hooks/useButtonBox.ts`, `host-app/src/contexts/{DevicesContext,ConnectionContext}.tsx` | `useButtonBox`, `createMockBoxes`, `renameBox`; `DevicesProvider` (layering `SettingsLightingProvider`, `useDevicesState`, `useDevicesActions`, `useBox`, `useBoxes`, `useBoxHotkey`, `useProbingBoxId`, `registerPhysicalPressInterceptor`); `ConnectionProvider` (`useConnectionState`, `useConnectionActions`) |
+| Hooks / services | `host-app/src/hooks/useButtonBox.ts`, `host-app/src/hooks/devices/{useDeviceRegistry,deviceRegistryHelpers,useHotkeys,useStandbyLighting,useProbe}.ts`, `host-app/src/contexts/{DevicesContext,ConnectionContext}.tsx` | `useButtonBox` (`107`L facade) composing `useDeviceRegistry`, `deviceRegistryHelpers` (`createMockBoxes`), `useHotkeys`, `useStandbyLighting`, `useProbe`; `DevicesProvider` (layering `SettingsLightingProvider`, `useDevicesState`, `useDevicesActions`, `useBox`, `useBoxes`, `useBoxHotkey`, `useProbingBoxId`, `registerPhysicalPressInterceptor`); `ConnectionProvider` (`useConnectionState`, `useConnectionActions`) |
 | Hooks / services | `host-app/src/services/serialReceiver.ts`, `host-app/src/data/palettes.ts` | `configBoxHex`, `setAnimationAll`, `probeBox`, `unprobe`, `emulateButtonPress`; `COLOR_PALETTE_PRESETS`, `normalizePaletteId`, `getColorForBoxIndex` |
 | Native (Rust) | `host-app/src-tauri/src/serial.rs` | `emulate_button_press` (feeds `"BOX_ID:<id>:STATUS:PRESSED"` into `handle_serial_line`), `get_hotkey_map`, `update_hotkey_map` |
 | Components | `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/DeviceCard.tsx` | Prop-free `DeviceGrid` (`resetDevices`, empty state, 3-col `Grid`); `React.memo`-wrapped `DeviceCard` taking `{ boxId, ordinal }` and subscribing via `useBox`, `useBoxTeam`, `useGameState` selectors |
@@ -49,4 +49,4 @@ Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid 
 - Move `{onProbe && (...)}` outside the `isTestMode` guard in `host-app/src/components/DeviceCard.tsx` (or gate on `isConnected || isTestMode`) so operators can probe real hardware boxes during live setup.
 - Wire `toggleSimulatedDisconnect` from `useButtonBox` into `DeviceCard` if QA needs per-box offline simulation in the UI.
 
-_Last curated: 2026-11-13 (Phase 3 UI-T-032..034 contexts, session hooks & box rename persistence)_
+_Last curated: 2026-11-13 (Phase 5 UI-T-052 device hook decomposition)_

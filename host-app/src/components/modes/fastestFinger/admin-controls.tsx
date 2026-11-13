@@ -1,10 +1,10 @@
-import { useEffect } from "react";
 import { Timer, Play, RotateCcw, Trophy, AlertTriangle } from "lucide-react";
 import { ButtonBox, GameStateSync, FastestFingerPhase, RoundStatus } from "../../../modes/types";
 import { useFastestFingerMode } from "../../../modes/fastestFinger";
 import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
 import { cn } from "../../../lib/utils";
 import { useT } from "../../../contexts/I18nContext";
+import { ModeHeader, useModeBridge } from "../shared";
 
 interface FastestFingerAdminControlsProps {
   boxes: ButtonBox[];
@@ -42,38 +42,28 @@ export function FastestFingerAdminControls({
   const isGameCompleted = (ffPhase === FastestFingerPhase.Finished || roundStatus === RoundStatus.Finished) && currentRound >= roundsLimit;
   const isRoundFinished = (ffPhase === FastestFingerPhase.Finished || roundStatus === RoundStatus.Finished) && currentRound > 0 && currentRound < roundsLimit;
 
-  useEffect(() => {
-    onRoundActiveChange?.(isActive);
-  }, [isActive, onRoundActiveChange]);
-
-  useEffect(() => {
-    onGameStateChange?.({
-      roundStatus,
-      winnerId,
-      roundResult,
-      ffPhase,
-      ffDisqualified,
-      ffReactionMs,
-      timers,
-      ffCurrentRound: currentRound,
-      ffRoundsLimit: roundsLimit,
-      ffScores: scores,
-      ffBestReactions: bestReactions,
-    });
-  }, [
-    roundStatus,
-    winnerId,
-    roundResult,
-    ffPhase,
-    ffDisqualified,
-    ffReactionMs,
-    timers,
-    currentRound,
-    roundsLimit,
-    scores,
-    bestReactions,
+  useModeBridge({
+    isRoundActive: isActive,
+    sync: {
+      common: {
+        roundStatus,
+        winnerId,
+        roundResult,
+        timers,
+      },
+      fastestFinger: {
+        phase: ffPhase,
+        disqualified: ffDisqualified,
+        reactionMs: ffReactionMs,
+        currentRound,
+        roundsLimit,
+        scores,
+        bestReactions,
+      },
+    },
+    onRoundActiveChange,
     onGameStateChange,
-  ]);
+  });
 
   const sortedBoxes = [...boxes].sort((a, b) => {
     const scoreA = scores[a.id] || 0;
@@ -93,12 +83,7 @@ export function FastestFingerAdminControls({
     <div className="flex flex-col gap-5">
       {/* Top Configuration & Controls Card */}
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Timer className="w-5 h-5 text-yellow-400" />
-            <h4 className="text-sm font-bold text-zinc-200">{t("modeFastestFinger")}</h4>
-          </div>
-        </div>
+        <ModeHeader icon={<Timer />} title={t("modeFastestFinger")} tone="yellow" />
 
         {/* Stepper Panel */}
         <div className="bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">

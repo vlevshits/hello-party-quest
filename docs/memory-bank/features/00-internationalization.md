@@ -3,13 +3,13 @@
 **Docs:** [EN](../../en/features/00-internationalization.md) · [RU](../../ru/features/00-internationalization.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [05 Configuration](../../en/05_configuration.md) · **Status:** implemented
 
 ## 1. Summary
-Full English (`"en"`) and Russian (`"ru"`) UI localization across the operator dashboard, all 11 game modes, settings modals, and the companion projector display. Translations live in a single strongly-keyed dictionary inside `host-app/src/hooks/useI18n.ts` (`1,310` lines) with `I18nProvider` (`host-app/src/contexts/I18nContext.tsx`) mounted at root in `host-app/src/main.tsx`, automatic browser-locale detection, `localStorage` persistence, and real-time projector synchronization.
+Full English (`"en"`) and Russian (`"ru"`) UI localization across the operator dashboard, all 11 game modes, settings modals, and the companion projector display. Translations live in domain-split modules (`{common,settings,teams,modes,projector,trivia}.ts`) under `host-app/src/i18n/en/` and `host-app/src/i18n/ru/`, composed in `host-app/src/i18n/index.ts` and re-exported by the 7-line `host-app/src/hooks/useI18n.ts` barrel, with `I18nProvider` (`host-app/src/contexts/I18nContext.tsx`) mounted at root in `host-app/src/main.tsx`, automatic browser-locale detection, `localStorage` persistence, and real-time projector synchronization.
 
 ## 2. Code Map
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
 | Contexts | `host-app/src/contexts/I18nContext.tsx`, `host-app/src/main.tsx` | `I18nProvider` (wraps `ToastProvider` and `App` in `main.tsx`), `useI18nContext()`, `useT()` |
-| Hooks / services | `host-app/src/hooks/useI18n.ts` | `Language` (`"en" \| "ru"`), `TranslationKey`, `TranslateFn`, `translations`, `getDefaultLanguage()`, `getCurrentLanguage()`, thin `useI18n()` consumer of `I18nContext` |
+| Dictionaries & barrel | `host-app/src/i18n/index.ts`, `host-app/src/i18n/en/{common,settings,teams,modes,projector,trivia}.ts`, `host-app/src/i18n/ru/{common,settings,teams,modes,projector,trivia}.ts`, `host-app/src/hooks/useI18n.ts` | `Language` (`"en" \| "ru"`), `TranslationKey`, `TranslateFn`, `translations`, `getTranslation()`, `getDefaultLanguage()`, `getCurrentLanguage()`, `useI18n()` (7-line barrel re-exporting `@/i18n`) |
 | Hooks / services | `host-app/src/hooks/projector/useProjectorBroadcaster.ts`, `host-app/src/hooks/projector/useProjectorReceiver.ts` | Mirrors `language` into `ProjectorView` over `BroadcastChannel` + WebKit `projectorSync` |
 | Helpers / data | `host-app/src/lib/nameGenerator.ts`, `host-app/src/data/defaultMovies.ts`, `host-app/src/data/palettes.ts` | Bilingual team/solo name generator (`en`/`ru`), movie `title_en`/`title_ru` & `category_ru`, palette `nameKey` |
 | Components | `host-app/src/components/IpadToolbar.tsx` | Top-right `EN`/`RU` language toggle button consuming `useI18nContext()` / `useI18n()` |
@@ -33,9 +33,9 @@ Full English (`"en"`) and Russian (`"ru"`) UI localization across the operator d
 
 ## 6. Gotchas & Known Limitations
 - **[GOT-011](../gotchas.md#got-011)**: `TranslateFn` is strictly typed as `(key: TranslationKey) => string` (0 `any` escapes in `G5_type_escape`), and `t`/`language` prop drilling is eliminated (`G6_t_prop_drilling = 0` via `I18nProvider` / `useT`), but `GuessPicture` (`host-app/src/modes/guessPicture/index.ts`) still seeds hardcoded Russian category/item names regardless of active locale.
-- `host-app/src/hooks/useI18n.ts` is `1,310` lines (exempt dictionary, see [codebase-map.md](../codebase-map.md)); split per namespace if growing substantially.
+- Dictionaries are split across `host-app/src/i18n/{en,ru}/*.ts` (`45`–`149` lines per file); `host-app/src/hooks/useI18n.ts` is a 7-line compatibility barrel.
 
 ## 7. Extension Points
-- To add a third language, widen `Language` / `LanguageCode`, add the locale sub-object to `translations`, and update the cycler in `host-app/src/components/IpadToolbar.tsx` plus localized fields on `MovieItem` (`host-app/src/modes/types.ts`).
+- To add a third language, widen `Language` / `LanguageCode`, add the locale sub-object to `translations` in `host-app/src/i18n/index.ts`, and update the cycler in `host-app/src/components/IpadToolbar.tsx` plus localized fields on `MovieItem` (`host-app/src/modes/types.ts`).
 
-_Last curated: 2026-11-13 (Phase 3 UI-T-030 I18nContext)_
+_Last curated: 2026-11-13 (Phase 5 UI-T-051 i18n domain split)_

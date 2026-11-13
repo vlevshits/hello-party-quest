@@ -10,8 +10,22 @@ import {
 
 const SYNC_THROTTLE_MS = 100;
 
+function stampSyncPayload(payload: ProjectorSyncPayload): ProjectorSyncPayload {
+  if (payload.gameState.v === 2) {
+    return payload;
+  }
+  return {
+    ...payload,
+    gameState: {
+      ...payload.gameState,
+      v: 2,
+    },
+  };
+}
+
 export function useProjectorBroadcaster(payload: ProjectorSyncPayload): void {
-  const latestPayloadRef = useLatest(payload);
+  const stampedPayload = stampSyncPayload(payload);
+  const latestPayloadRef = useLatest(stampedPayload);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const timerRef = useRef<number | null>(null);
   const lastSentAtRef = useRef<number>(0);
@@ -75,7 +89,7 @@ export function useProjectorBroadcaster(payload: ProjectorSyncPayload): void {
         window.clearTimeout(timerRef.current);
         timerRef.current = null;
       }
-      sendNow(payload);
+      sendNow(stampedPayload);
       return;
     }
 
@@ -86,5 +100,5 @@ export function useProjectorBroadcaster(payload: ProjectorSyncPayload): void {
         sendNow(latestPayloadRef.current);
       }, remaining);
     }
-  }, [payload, latestPayloadRef]);
+  }, [stampedPayload, latestPayloadRef]);
 }

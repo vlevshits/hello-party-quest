@@ -28,6 +28,8 @@ export interface ModeMetadata {
     [GameFormat.Solo]: ButtonAssignmentMode;
     [GameFormat.Team]: ButtonAssignmentMode;
   };
+  border: string;
+  glow: string;
 }
 
 export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
@@ -42,6 +44,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.DirectEmulation,
       [GameFormat.Team]: ButtonAssignmentMode.DirectEmulation,
     },
+    border: "border-amber-500/30 hover:border-amber-500/50",
+    glow: "shadow-amber-950/20",
   },
   [OperatingMode.FirstWin]: {
     id: OperatingMode.FirstWin,
@@ -54,6 +58,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
       [GameFormat.Team]: ButtonAssignmentMode.DedicatedPerTeam,
     },
+    border: "border-green-500/30 hover:border-green-500/50",
+    glow: "shadow-green-950/20",
   },
   [OperatingMode.PressAll]: {
     id: OperatingMode.PressAll,
@@ -66,6 +72,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
       [GameFormat.Team]: ButtonAssignmentMode.SharedTeamRotation,
     },
+    border: "border-sky-500/30 hover:border-sky-500/50",
+    glow: "shadow-sky-950/20",
   },
   [OperatingMode.ColorMatch]: {
     id: OperatingMode.ColorMatch,
@@ -78,6 +86,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
       [GameFormat.Team]: ButtonAssignmentMode.SharedTeamRotation,
     },
+    border: "border-pink-500/30 hover:border-pink-500/50",
+    glow: "shadow-pink-950/20",
   },
   [OperatingMode.Simon]: {
     id: OperatingMode.Simon,
@@ -90,6 +100,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
       [GameFormat.Team]: ButtonAssignmentMode.SharedTeamRotation,
     },
+    border: "border-violet-500/30 hover:border-violet-500/50",
+    glow: "shadow-violet-950/20",
   },
   [OperatingMode.HotPotato]: {
     id: OperatingMode.HotPotato,
@@ -102,6 +114,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
       [GameFormat.Team]: ButtonAssignmentMode.SoloIndividual,
     },
+    border: "border-orange-500/30 hover:border-orange-500/50",
+    glow: "shadow-orange-950/20",
   },
   [OperatingMode.FastestFinger]: {
     id: OperatingMode.FastestFinger,
@@ -114,6 +128,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
       [GameFormat.Team]: ButtonAssignmentMode.DedicatedPerTeam,
     },
+    border: "border-yellow-500/30 hover:border-yellow-500/50",
+    glow: "shadow-yellow-950/20",
   },
   [OperatingMode.WhackMole]: {
     id: OperatingMode.WhackMole,
@@ -126,6 +142,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
       [GameFormat.Team]: ButtonAssignmentMode.SharedTeamRotation,
     },
+    border: "border-emerald-500/30 hover:border-emerald-500/50",
+    glow: "shadow-emerald-950/20",
   },
   [OperatingMode.Elimination]: {
     id: OperatingMode.Elimination,
@@ -138,6 +156,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
       [GameFormat.Team]: ButtonAssignmentMode.DedicatedPerTeam,
     },
+    border: "border-red-500/30 hover:border-red-500/50",
+    glow: "shadow-red-950/20",
   },
   [OperatingMode.GuessMovie]: {
     id: OperatingMode.GuessMovie,
@@ -150,6 +170,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.DedicatedPerTeam,
       [GameFormat.Team]: ButtonAssignmentMode.DedicatedPerTeam,
     },
+    border: "border-rose-500/30 hover:border-rose-500/50",
+    glow: "shadow-rose-950/20",
   },
   [OperatingMode.GuessPicture]: {
     id: OperatingMode.GuessPicture,
@@ -162,6 +184,8 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
       [GameFormat.Solo]: ButtonAssignmentMode.DedicatedPerTeam,
       [GameFormat.Team]: ButtonAssignmentMode.DedicatedPerTeam,
     },
+    border: "border-cyan-500/30 hover:border-cyan-500/50",
+    glow: "shadow-cyan-950/20",
   },
 };
 

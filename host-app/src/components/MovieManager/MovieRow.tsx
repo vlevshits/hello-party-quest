@@ -1,0 +1,77 @@
+import { Edit3, Trash2 } from "lucide-react";
+import { Badge, Button } from "@/components/ui";
+import { useI18n } from "@/hooks/useI18n";
+import { MovieCategory, MovieCategoryValue, MovieItem, getBilingualText } from "@/modes/types";
+
+interface MovieRowProps {
+  movie: MovieItem;
+  index: number;
+  isEditing: boolean;
+  onEdit: (movie: MovieItem) => void;
+  onRemove: (id: string) => void;
+}
+
+export function MovieRow({ movie, index, isEditing, onEdit, onRemove }: MovieRowProps) {
+  const { language, t } = useI18n();
+
+  const getMediaTypeLabel = (type?: MovieCategoryValue) => {
+    if (type === MovieCategory.Series) return t("catSeries");
+    if (type === MovieCategory.Cartoon) return t("catCartoons");
+    return t("catMovies");
+  };
+
+  return (
+    <div
+      className={`flex items-center justify-between p-3 bg-card/40 border rounded-2xl transition-all backdrop-blur-sm ${
+        isEditing ? "border-rose-500/60 bg-rose-500/5" : "border-border/60 hover:border-border"
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <span className="text-xs font-mono text-muted-foreground w-7">#{index + 1}</span>
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-xs text-zinc-100">
+              {getBilingualText(movie.title_en || movie.title, movie.title_ru, language)}
+            </span>
+            <span className="text-[10px] text-muted-foreground font-mono">({movie.year})</span>
+            <Badge variant="secondary" className="text-[10px] uppercase font-bold py-0 h-4">
+              {getMediaTypeLabel(movie.type)}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-2 mt-1 text-base">
+            {movie.emojis.map((emoji, i) => (
+              <span
+                key={`${movie.id}-emoji-${i}`}
+                className="inline-block hover:scale-125 transition-transform"
+              >
+                {emoji}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onEdit(movie)}
+          className="rounded-xl"
+          title={t("editMovie")}
+        >
+          <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onRemove(movie.id)}
+          className="rounded-xl hover:bg-destructive/10"
+          title={t("deleteMovie")}
+        >
+          <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+        </Button>
+      </div>
+    </div>
+  );
+}

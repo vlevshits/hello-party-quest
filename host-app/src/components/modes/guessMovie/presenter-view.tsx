@@ -18,7 +18,7 @@ import { useI18n } from "../../../hooks/useI18n";
 import { LanguageCode } from "../../../types/enums";
 
 interface GuessMoviePresenterViewProps {
-  guessMovieState?: GameStateSync["guessMovieState"];
+  guessMovieState?: GameStateSync["guessMovie"];
   boxes?: ButtonBox[];
 }
 

@@ -40,15 +40,19 @@ function ProjectorAppContent() {
 
   return (
     <ProjectorView
-      mode={synced.mode}
-      boxes={synced.boxes}
-      isConnected={synced.isConnected}
-      projectorZoom={synced.projectorZoom}
-      projectorTitle={synced.projectorTitle}
-      projectorBgImage={synced.projectorBgImage}
-      projectorShowHeader={synced.projectorShowHeader}
-      projectorShowFooter={synced.projectorShowFooter}
-      {...synced.gameState}
+      snapshot={{
+        mode: synced.mode,
+        boxes: synced.boxes,
+        isConnected: synced.isConnected,
+        isConnecting: synced.isConnecting,
+        gameState: synced.gameState,
+      }}
+      display={{
+        title: synced.projectorTitle,
+        bgImage: synced.projectorBgImage,
+        showHeader: synced.projectorShowHeader,
+        showFooter: synced.projectorShowFooter,
+      }}
     />
   );
 }

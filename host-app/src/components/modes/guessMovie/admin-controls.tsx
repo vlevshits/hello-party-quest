@@ -1,28 +1,14 @@
-import { useEffect, useMemo, useState, lazy, Suspense } from "react";
-import {
-  Film,
-  Play,
-  RotateCcw,
-  CheckCircle2,
-  XCircle,
-  Settings,
-  HelpCircle,
-  Timer,
-  Sparkles,
-  FolderHeart,
-  Eye,
-} from "lucide-react";
-import { useGuessMovieMode } from "../../../modes/guessMovie";
-import { Button, Scoreboard, Select } from "@/components/ui";
-import {
-  GuessMovieStatus,
-  GameStateSync,
-  ButtonBox,
-  MovieCategory,
-  getBilingualText,
-} from "../../../modes/types";
-import { useI18n } from "../../../hooks/useI18n";
-import { useTeamsActions, useTeamsState } from "../../../contexts/TeamsContext";
+import { useMemo, useState, lazy, Suspense } from "react";
+import { Film, RotateCcw, Settings, Timer } from "lucide-react";
+import { useGuessMovieMode } from "@/modes/guessMovie";
+import { Button } from "@/components/ui";
+import { GuessMovieStatus, GameStateSync, ButtonBox } from "@/modes/types";
+import { useT } from "@/contexts/I18nContext";
+import { useTeamsActions, useTeamsState } from "@/contexts/TeamsContext";
+import { ModeHeader, useModeBridge } from "../shared";
+import { SetupPanel } from "./SetupPanel";
+import { RoundPanel } from "./RoundPanel";
+import { TeamPanel } from "./TeamPanel";
 
 const MovieManagerModal = lazy(() =>
   import("../../MovieManager/movie-manager-modal").then((m) => ({
@@ -37,13 +23,23 @@ interface GuessMovieAdminControlsProps {
   onGameStateChange?: (state: GameStateSync) => void;
 }
 
+function formatTime(ms: number) {
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const tenths = Math.floor((ms % 1000) / 100);
+  return `${minutes.toString().padStart(2, "0")}:${seconds
+    .toString()
+    .padStart(2, "0")}.${tenths}`;
+}
+
 export function GuessMovieAdminControls({
   boxes = [],
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: GuessMovieAdminControlsProps) {
-  const { language, t } = useI18n();
+  const t = useT();
   const { sessionTeams, boxAssignments } = useTeamsState();
   const { updateTeamScore } = useTeamsActions();
   const teamQuizBridge = useMemo(
@@ -97,283 +93,107 @@ export function GuessMovieAdminControls({
     status === GuessMovieStatus.MovieSuccess ||
     status === GuessMovieStatus.MovieFailed;
 
-  useEffect(() => {
-    onRoundActiveChange?.(isActive);
-  }, [isActive, onRoundActiveChange]);
+  useModeBridge({
+    isRoundActive: isActive,
+    sync: { guessMovie: gameState },
+    onRoundActiveChange,
+    onGameStateChange,
+  });
 
-  useEffect(() => {
-    onGameStateChange?.({
-      guessMovieState: gameState,
-    });
-  }, [gameState, onGameStateChange]);
-
-  const formatTime = (ms: number) => {
-    const totalSeconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    const tenths = Math.floor((ms % 1000) / 100);
-    return `${minutes.toString().padStart(2, "0")}:${seconds
-      .toString()
-      .padStart(2, "0")}.${tenths}`;
-  };
-
-  const activeTeam = activeTeamId ? teams[activeTeamId] : null;
   const revealCount = currentStage === 1 ? 3 : currentStage === 2 ? 4 : 5;
+
+  const setupActions = useMemo(
+    () => ({
+      onSelectListId: setSelectedListId,
+      onSelectCategory: setSelectedCategory,
+      onTotalRoundsChange: setTotalRounds,
+      onStart: startMovieSession,
+    }),
+    [setSelectedListId, setSelectedCategory, setTotalRounds, startMovieSession]
+  );
+
+  const roundActions = useMemo(
+    () => ({
+      onNextStage: nextStage,
+      onNextMovie: nextMovie,
+      onResetMovie: resetMovie,
+    }),
+    [nextStage, nextMovie, resetMovie]
+  );
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
-            <Film className="w-4 h-4" />
-          </div>
-          <div>
-            <h4 className="text-sm font-bold text-zinc-100">{t("modeGuessMovie")}</h4>
-          </div>
-        </div>
+      <ModeHeader
+        icon={<Film />}
+        title={t("modeGuessMovie")}
+        tone="rose"
+        rightSlot={
+          <>
+            {status !== GuessMovieStatus.Idle && (
+              <div className="flex items-center gap-1.5 min-h-11 px-3 py-1.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs font-mono text-zinc-200">
+                <Timer className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
+                <span>{formatTime(elapsedTimeMs)}</span>
+              </div>
+            )}
 
-        <div className="flex items-center gap-2">
-          {status !== GuessMovieStatus.Idle && (
-            <div className="flex items-center gap-1.5 min-h-11 px-3 py-1.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs font-mono text-zinc-200">
-              <Timer className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-              <span>{formatTime(elapsedTimeMs)}</span>
-            </div>
-          )}
+            {status !== GuessMovieStatus.Idle && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={resetGame}
+                className="min-h-11 gap-1.5 font-semibold text-xs text-red-400 hover:text-red-300 border-red-500/30 hover:bg-red-500/10 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t("resetGame")}</span>
+              </Button>
+            )}
 
-          {status !== GuessMovieStatus.Idle && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
-              onClick={resetGame}
-              className="min-h-11 gap-1.5 font-semibold text-xs text-red-400 hover:text-red-300 border-red-500/30 hover:bg-red-500/10 cursor-pointer"
+              onClick={() => setIsManagerOpen(true)}
+              className="min-h-11 gap-2 font-semibold text-xs cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{t("resetGame")}</span>
+              <Settings className="w-4 h-4 text-rose-400" />
+              <span>{t("manageMovies")}</span>
             </Button>
-          )}
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setIsManagerOpen(true)}
-            className="min-h-11 gap-2 font-semibold text-xs cursor-pointer"
-          >
-            <Settings className="w-4 h-4 text-rose-400" />
-            <span>{t("manageMovies")}</span>
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {status === GuessMovieStatus.Idle && (
-        <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
-          <span className="text-xs font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
-            {t("sessionConfiguration")}
-          </span>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-zinc-300 font-sans font-medium flex items-center gap-1">
-                <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
-                {t("selectList")}
-              </label>
-              <Select
-                value={selectedListId || MovieCategory.All}
-                onChange={(e) =>
-                  setSelectedListId(e.target.value === MovieCategory.All ? null : e.target.value)
-                }
-                aria-label={t("selectList")}
-                className="focus:border-rose-500/60 focus:ring-rose-500/40"
-              >
-                <option value={MovieCategory.All}>{t("allMoviesList")}</option>
-                {customLists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {getBilingualText(l.name, l.name_ru, language)} ({l.movieIds.length})
-                  </option>
-                ))}
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-zinc-300 font-sans font-medium">
-                {t("categoryFilter")}
-              </label>
-              <Select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value as MovieCategory)}
-                aria-label={t("categoryFilter")}
-                className="focus:border-rose-500/60 focus:ring-rose-500/40"
-              >
-                <option value={MovieCategory.All}>{t("catAll")}</option>
-                <option value={MovieCategory.Movie}>{t("catMovies")}</option>
-                <option value={MovieCategory.Series}>{t("catSeries")}</option>
-                <option value={MovieCategory.Cartoon}>{t("catCartoons")}</option>
-              </Select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs text-zinc-300 font-sans font-medium">
-                {t("totalRounds")}
-              </label>
-              <Select
-                value={totalRounds}
-                onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
-                aria-label={t("totalRounds")}
-                className="font-mono focus:border-rose-500/60 focus:ring-rose-500/40"
-              >
-                <option value={5}>5 {t("rounds")}</option>
-                <option value={10}>10 {t("rounds")}</option>
-                <option value={15}>15 {t("rounds")}</option>
-                <option value={20}>20 {t("rounds")}</option>
-                <option value={allMovies.length}>
-                  {t("catAll")} ({allMovies.length})
-                </option>
-              </Select>
-            </div>
-          </div>
-
-          <Button
-            variant="primary"
-            onClick={startMovieSession}
-            disabled={boxes.length === 0}
-            className="w-full min-h-11 py-2.5 flex items-center justify-center gap-2 cursor-pointer mt-1 font-bold text-xs"
-          >
-            <Play className="w-4 h-4 fill-current" /> {t("startGame")}
-          </Button>
-        </div>
+        <SetupPanel
+          selectedListId={selectedListId}
+          customLists={customLists}
+          selectedCategory={selectedCategory}
+          totalRounds={totalRounds}
+          allMoviesCount={allMovies.length}
+          canStart={boxes.length > 0}
+          actions={setupActions}
+        />
       )}
 
       {status !== GuessMovieStatus.Idle && (
-        <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-4">
-          <div className="flex items-center justify-between border-b border-zinc-800/60 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider font-sans text-zinc-500">
-                {t("stageLabel")} {currentStage} / 3
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-bold font-mono">
-                +{stagePoints} {stagePoints === 1 ? t("pointSingular") : t("points")}
-              </span>
-            </div>
-
-            <span className="text-[10px] text-zinc-400 font-mono">
-              {t("emojisDisplayed")}: {revealCount} / {currentMovie?.emojis.length || 5}
-            </span>
-          </div>
-
-          {currentMovie && (
-            <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-zinc-950/80 border border-rose-500/30 text-center gap-0.5 shadow-inner">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-rose-400 flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5 text-rose-400" />
-                {t("secretAnswerLabel")}
-              </span>
-              <h3 className="text-base md:text-lg font-black text-zinc-100 tracking-tight">
-                {getBilingualText(
-                  currentMovie?.title_en || currentMovie?.title,
-                  currentMovie?.title_ru,
-                  language
-                )}
-                <span className="text-zinc-400 font-mono text-xs font-bold ml-2">
-                  ({currentMovie.year})
-                </span>
-              </h3>
-            </div>
-          )}
-
-          <div className="flex items-center justify-center gap-3 py-2 flex-wrap">
-            {currentMovie?.emojis.map((emoji, idx) => {
-              const isRevealed = idx < revealCount;
-              return (
-                <div
-                  key={idx}
-                  className={`w-14 h-16 rounded-2xl border flex items-center justify-center text-3xl shadow-lg transition-all duration-300 ${isRevealed
-                      ? "bg-zinc-900 border-rose-500/50 shadow-rose-950/20 scale-100 animate-in zoom-in-50"
-                      : "bg-zinc-950/60 border-zinc-800/80 opacity-30 scale-95"
-                    }`}
-                >
-                  {isRevealed ? (
-                    <span>{emoji}</span>
-                  ) : (
-                    <HelpCircle className="w-5 h-5 text-zinc-700" />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {status === GuessMovieStatus.Buzzed && activeTeam && (
-            <div className="p-4 bg-amber-500/10 border border-amber-500/40 rounded-2xl flex flex-col items-center justify-center gap-3 text-center animate-in zoom-in-95 duration-200">
-              <span className="text-xs font-bold text-amber-300 uppercase tracking-wider relative inline-flex items-center justify-center">
-                <span className="absolute -left-5 w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-                <span className="absolute -left-5 w-2.5 h-2.5 rounded-full bg-amber-400" />
-                <span>{t("buzzedIn")}</span>
-              </span>
-              <h3 className="text-lg font-extrabold text-zinc-100">{activeTeam.name}</h3>
-
-              <div className="flex items-center gap-3 w-full max-w-sm mt-1">
-                <Button
-                  variant="primary"
-                  onClick={handleCorrect}
-                  className="flex-1 min-h-11 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-5 h-5" /> {t("correct")} (+{stagePoints})
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={handleIncorrect}
-                  className="flex-1 min-h-11 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-red-950/40 cursor-pointer"
-                >
-                  <XCircle className="w-5 h-5" /> {t("incorrect")}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {status !== GuessMovieStatus.Buzzed && (
-            <div className="flex items-center gap-3 flex-wrap">
-              <Button
-                variant="primary"
-                onClick={nextStage}
-                disabled={
-                  currentStage >= 3 ||
-                  status === GuessMovieStatus.MovieSuccess ||
-                  status === GuessMovieStatus.MovieFailed
-                }
-                className="flex-1 min-h-11 bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:hover:bg-rose-600 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-rose-950/40 cursor-pointer text-xs"
-              >
-                <Eye className="w-4 h-4" /> {t("pictureNextStageBtn")}
-              </Button>
-
-              <Button
-                variant="primary"
-                onClick={nextMovie}
-                disabled={
-                  currentMovieIndex >= movies.length - 1 ||
-                  (status !== GuessMovieStatus.MovieSuccess &&
-                    status !== GuessMovieStatus.MovieFailed &&
-                    currentStage < 3)
-                }
-                className="flex-1 min-h-11 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:hover:bg-emerald-600 text-white font-extrabold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 cursor-pointer text-xs"
-              >
-                <Play className="w-4 h-4 fill-current" /> {t("nextMovie")}
-              </Button>
-
-              <Button
-                variant="secondary"
-                onClick={resetMovie}
-                className="min-h-11 py-2.5 px-4 text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" /> {t("restartRound")}
-              </Button>
-            </div>
-          )}
-        </div>
+        <RoundPanel
+          currentStage={currentStage}
+          stagePoints={stagePoints}
+          revealCount={revealCount}
+          currentMovie={currentMovie}
+          currentMovieIndex={currentMovieIndex}
+          totalMovies={movies.length}
+          status={status}
+          actions={roundActions}
+        />
       )}
 
       {status !== GuessMovieStatus.Idle && (
-        <Scoreboard
-          teams={Object.values(teams)}
+        <TeamPanel
+          teams={teams}
           activeTeamId={activeTeamId}
-          showReset={false}
+          isBuzzed={status === GuessMovieStatus.Buzzed}
+          stagePoints={stagePoints}
+          onCorrect={handleCorrect}
+          onIncorrect={handleIncorrect}
         />
       )}
 

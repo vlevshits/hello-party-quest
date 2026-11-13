@@ -26,7 +26,7 @@ export interface GameStateStore {
 }
 
 function createGameStateStore(): GameStateStore {
-  let state: GameStateSync = {};
+  let state: GameStateSync = { v: 2 };
   const listeners = new Set<() => void>();
 
   return {
@@ -42,12 +42,15 @@ function createGameStateStore(): GameStateStore {
       if (keys.length === 0) return;
       const hasChange = keys.some((k) => !Object.is(state[k], partial[k]));
       if (!hasChange) return;
-      state = { ...state, ...partial };
+      const nextCommon = partial.common
+        ? { ...state.common, ...partial.common }
+        : state.common;
+      state = { ...state, ...partial, common: nextCommon, v: 2 };
       listeners.forEach((listener) => listener());
     },
     reset: () => {
-      if (Object.keys(state).length === 0) return;
-      state = {};
+      if (Object.keys(state).length === 1 && state.v === 2) return;
+      state = { v: 2 };
       listeners.forEach((listener) => listener());
     },
   };

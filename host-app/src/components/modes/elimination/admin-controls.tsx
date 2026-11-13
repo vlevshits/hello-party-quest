@@ -1,9 +1,9 @@
-import { useEffect } from "react";
 import { Swords, RotateCcw, Play, UserX } from "lucide-react";
 import { ButtonBox, GameStateSync, FastestFingerPhase } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
 import { Button, MonospaceReadout } from "@/components/ui";
 import { useT } from "../../../contexts/I18nContext";
+import { ModeHeader, useModeBridge } from "../shared";
 
 interface EliminationAdminControlsProps {
   boxes: ButtonBox[];
@@ -37,34 +37,29 @@ export function EliminationAdminControls({
   const isFinished = elimWinnerId !== null && elimWinnerId !== undefined;
   const isActive = ffPhase === FastestFingerPhase.Waiting || ffPhase === FastestFingerPhase.Active;
 
-  useEffect(() => {
-    onRoundActiveChange?.(isActive);
-  }, [isActive, onRoundActiveChange]);
-
-  useEffect(() => {
-    onGameStateChange?.({
-      roundStatus,
-      elimPressTimestamps,
-      elimEliminatedIds,
-      elimRound,
-      elimWinnerId,
-      excludedBoxIds,
-      timers,
-      ffPhase
-    });
-  }, [roundStatus, elimPressTimestamps, elimEliminatedIds, elimRound, elimWinnerId, excludedBoxIds, timers, ffPhase, onGameStateChange]);
+  useModeBridge({
+    isRoundActive: isActive,
+    sync: {
+      common: { roundStatus, timers },
+      elimination: {
+        pressTimestamps: elimPressTimestamps,
+        eliminatedIds: elimEliminatedIds,
+        round: elimRound,
+        winnerId: elimWinnerId,
+        excludedBoxIds,
+        phase: ffPhase,
+      },
+    },
+    onRoundActiveChange,
+    onGameStateChange,
+  });
 
   const pressedCount = Object.keys(elimPressTimestamps).length;
   const activeCount = boxes.filter((b) => !elimEliminatedIds.includes(b.id) && !excludedBoxIds.includes(b.id)).length;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Swords className="w-5 h-5 text-red-400" />
-          <h4 className="text-sm font-bold text-zinc-200">{t("modeElimination")}</h4>
-        </div>
-      </div>
+      <ModeHeader icon={<Swords />} title={t("modeElimination")} tone="red" />
 
       <div className="flex items-center justify-between p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">
         <MonospaceReadout label={t("pressedThisRound")} value={`${pressedCount}/${activeCount}`} variant="red" size="sm" />
