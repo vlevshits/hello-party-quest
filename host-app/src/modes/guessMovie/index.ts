@@ -12,7 +12,7 @@ import {
   ButtonBox,
   BoxEventStatus,
 } from "../types";
-import { SoundEffectType } from "../../types/enums";
+import { SoundEffectType, StorageKey } from "../../types/enums";
 import { DEFAULT_BOX_COLOR_HEX } from "../config";
 import { DEFAULT_MOVIES, DEFAULT_MOVIE_LISTS } from "../../data/defaultMovies";
 import { serialReceiver } from "../../services/serialReceiver";
@@ -69,7 +69,7 @@ export function useGuessMovieMode({
   isMasterPaused = false,
 }: GuessMovieModeOptions = {}): GuessMovieModeState {
   const [allMovies, setAllMoviesState] = useState<MovieItem[]>(() => {
-    const saved = localStorage.getItem("quest_hub_guess_movies_v2");
+    const saved = localStorage.getItem(StorageKey.GuessMovies);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -83,7 +83,7 @@ export function useGuessMovieMode({
   });
 
   const [customLists, setCustomListsState] = useState<MovieList[]>(() => {
-    const saved = localStorage.getItem("quest_hub_movie_lists_v1");
+    const saved = localStorage.getItem(StorageKey.MovieLists);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -133,12 +133,12 @@ export function useGuessMovieMode({
 
   const saveAllMovies = useCallback((newMovies: MovieItem[]) => {
     setAllMoviesState(newMovies);
-    localStorage.setItem("quest_hub_guess_movies_v2", JSON.stringify(newMovies));
+    localStorage.setItem(StorageKey.GuessMovies, JSON.stringify(newMovies));
   }, []);
 
   const saveCustomLists = useCallback((newLists: MovieList[]) => {
     setCustomListsState(newLists);
-    localStorage.setItem("quest_hub_movie_lists_v1", JSON.stringify(newLists));
+    localStorage.setItem(StorageKey.MovieLists, JSON.stringify(newLists));
   }, []);
 
   const createCustomList = useCallback(
@@ -176,7 +176,7 @@ export function useGuessMovieMode({
     const newMovie: MovieItem = { id: newId, ...movieData };
     setAllMoviesState((prev) => {
       const updated = [...prev, newMovie];
-      localStorage.setItem("quest_hub_guess_movies_v2", JSON.stringify(updated));
+      localStorage.setItem(StorageKey.GuessMovies, JSON.stringify(updated));
       return updated;
     });
   }, []);
@@ -184,7 +184,7 @@ export function useGuessMovieMode({
   const updateMovie = useCallback((updatedMovie: MovieItem) => {
     setAllMoviesState((prev) => {
       const updated = prev.map((m) => (m.id === updatedMovie.id ? updatedMovie : m));
-      localStorage.setItem("quest_hub_guess_movies_v2", JSON.stringify(updated));
+      localStorage.setItem(StorageKey.GuessMovies, JSON.stringify(updated));
       return updated;
     });
     setSessionMovies((prev) => prev.map((m) => (m.id === updatedMovie.id ? updatedMovie : m)));
@@ -193,7 +193,7 @@ export function useGuessMovieMode({
   const removeMovie = useCallback((id: string) => {
     setAllMoviesState((prev) => {
       const updated = prev.filter((m) => m.id !== id);
-      localStorage.setItem("quest_hub_guess_movies_v2", JSON.stringify(updated));
+      localStorage.setItem(StorageKey.GuessMovies, JSON.stringify(updated));
       return updated;
     });
     setSessionMovies((prev) => prev.filter((m) => m.id !== id));

@@ -1,6 +1,6 @@
-import { SoundEffectType } from "../types/enums";
+import { SoundEffectType, StorageKey } from "../types/enums";
 
-const DB_NAME = "quest_hub_sound_db";
+const DB_NAME = StorageKey.SoundDbName;
 const DB_VERSION = 1;
 const STORE_NAME = "custom_sound_store";
 
@@ -58,7 +58,7 @@ export async function loadCustomSoundFiles(): Promise<Partial<Record<SoundEffect
   } catch (err) {
     console.warn("IndexedDB sound load failed, checking localStorage fallback:", err);
     try {
-      const saved = localStorage.getItem("quest_hub_custom_sound_files");
+      const saved = localStorage.getItem(StorageKey.CustomSoundFiles);
       if (saved) {
         return JSON.parse(saved);
       }
@@ -89,10 +89,10 @@ export async function saveCustomSoundFile(type: SoundEffectType, dataUri: string
 
   // Backup to localStorage if reasonably small
   try {
-    const existingStr = localStorage.getItem("quest_hub_custom_sound_files");
+    const existingStr = localStorage.getItem(StorageKey.CustomSoundFiles);
     const existing = existingStr ? JSON.parse(existingStr) : {};
     existing[type] = dataUri;
-    localStorage.setItem("quest_hub_custom_sound_files", JSON.stringify(existing));
+    localStorage.setItem(StorageKey.CustomSoundFiles, JSON.stringify(existing));
   } catch (_e) {
     // Quota limits in localStorage ignored gracefully
   }
@@ -117,11 +117,11 @@ export async function deleteCustomSoundFile(type: SoundEffectType): Promise<void
   }
 
   try {
-    const existingStr = localStorage.getItem("quest_hub_custom_sound_files");
+    const existingStr = localStorage.getItem(StorageKey.CustomSoundFiles);
     if (existingStr) {
       const existing = JSON.parse(existingStr);
       delete existing[type];
-      localStorage.setItem("quest_hub_custom_sound_files", JSON.stringify(existing));
+      localStorage.setItem(StorageKey.CustomSoundFiles, JSON.stringify(existing));
     }
-  } catch (_e) {}
+  } catch (_e) { }
 }

@@ -1,8 +1,9 @@
 import { useCallback, useRef } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, AlertTriangle, RotateCcw } from "lucide-react";
 import { ButtonBox, OperatingMode, GameStateSync, RoundStatus, RoundResult } from "../modes/types";
 import { cn } from "@/lib/utils";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, Button, ErrorBoundary } from "@/components/ui";
+import { useToast } from "@/contexts/ToastContext";
 import { AdminControls as SimpleControls } from "./modes/simple/admin-controls";
 import { AdminControls as FirstWinControls } from "./modes/firstWin/admin-controls";
 import { AdminControls as PressAllControls } from "./modes/pressAll/admin-controls";
@@ -91,6 +92,7 @@ export function RoundControlCenter({
   assignmentMode,
 }: RoundControlCenterProps) {
   const accent = MODE_ACCENT_STYLES[mode] || MODE_ACCENT_STYLES[OperatingMode.Simple];
+  const { toast } = useToast();
   const lastRecordedTurnSignatureRef = useRef<string | null>(null);
   const teamManagerRef = useRef(teamManager);
   teamManagerRef.current = teamManager;
@@ -215,110 +217,138 @@ export function RoundControlCenter({
           <AlertDescription>{t("connectDevicesToStart")}</AlertDescription>
         </Alert>
       )}
-      {mode === OperatingMode.Simple && (
-        <SimpleControls
-          boxes={boxes}
-          t={t}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-          onResetPressed={onResetPressed}
-        />
-      )}
-      {mode === OperatingMode.FirstWin && (
-        <FirstWinControls
-          boxes={boxes}
-          t={t}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-        />
-      )}
-      {mode === OperatingMode.PressAll && (
-        <PressAllControls
-          boxes={boxes}
-          t={t}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-        />
-      )}
-      {mode === OperatingMode.ColorMatch && (
-        <ColorMatchControls
-          boxes={boxes}
-          t={t}
-          language={language}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-        />
-      )}
-      {mode === OperatingMode.Simon && (
-        <SimonControls
-          boxes={boxes}
-          t={t}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-        />
-      )}
-      {mode === OperatingMode.HotPotato && (
-        <HotPotatoControls
-          boxes={boxes}
-          t={t}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-        />
-      )}
-      {mode === OperatingMode.FastestFinger && (
-        <FastestFingerControls
-          boxes={boxes}
-          t={t}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-        />
-      )}
-      {mode === OperatingMode.WhackMole && (
-        <WhackMoleControls
-          boxes={boxes}
-          t={t}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-        />
-      )}
-      {mode === OperatingMode.Elimination && (
-        <EliminationControls
-          boxes={boxes}
-          t={t}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-        />
-      )}
-      {mode === OperatingMode.GuessMovie && (
-        <GuessMovieControls
-          boxes={boxes}
-          t={t}
-          language={language}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-          teamManager={teamManager}
-        />
-      )}
-      {mode === OperatingMode.GuessPicture && (
-        <GuessPictureControls
-          boxes={boxes}
-          t={t}
-          language={language}
-          isMasterPaused={isMasterPaused}
-          onRoundActiveChange={onRoundActiveChange}
-          onGameStateChange={handleModeStateChange}
-          teamManager={teamManager}
-        />
-      )}
+      <ErrorBoundary
+        resetKeys={[mode]}
+        onError={(error, info) => {
+          console.error("[ModeAdminError]", error, info);
+          toast.error(t("errorGeneric"));
+        }}
+        fallback={(_error, reset) => (
+          <div className="rounded-2xl border border-red-500/30 bg-red-950/20 p-5 text-center">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-medium text-zinc-100">{t("errorBoundaryTitle")}</p>
+            <p className="mt-1 text-xs text-zinc-400">{t("errorGeneric")}</p>
+            <Button
+              variant="outline"
+              className="mt-4 min-h-11 gap-2"
+              onClick={() => {
+                onResetPressed?.();
+                reset();
+              }}
+            >
+              <RotateCcw className="h-4 w-4" />
+              {t("errorResetMode")}
+            </Button>
+          </div>
+        )}
+      >
+        {mode === OperatingMode.Simple && (
+          <SimpleControls
+            boxes={boxes}
+            t={t}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+            onResetPressed={onResetPressed}
+          />
+        )}
+        {mode === OperatingMode.FirstWin && (
+          <FirstWinControls
+            boxes={boxes}
+            t={t}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+          />
+        )}
+        {mode === OperatingMode.PressAll && (
+          <PressAllControls
+            boxes={boxes}
+            t={t}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+          />
+        )}
+        {mode === OperatingMode.ColorMatch && (
+          <ColorMatchControls
+            boxes={boxes}
+            t={t}
+            language={language}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+          />
+        )}
+        {mode === OperatingMode.Simon && (
+          <SimonControls
+            boxes={boxes}
+            t={t}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+          />
+        )}
+        {mode === OperatingMode.HotPotato && (
+          <HotPotatoControls
+            boxes={boxes}
+            t={t}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+          />
+        )}
+        {mode === OperatingMode.FastestFinger && (
+          <FastestFingerControls
+            boxes={boxes}
+            t={t}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+          />
+        )}
+        {mode === OperatingMode.WhackMole && (
+          <WhackMoleControls
+            boxes={boxes}
+            t={t}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+          />
+        )}
+        {mode === OperatingMode.Elimination && (
+          <EliminationControls
+            boxes={boxes}
+            t={t}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+          />
+        )}
+        {mode === OperatingMode.GuessMovie && (
+          <GuessMovieControls
+            boxes={boxes}
+            t={t}
+            language={language}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+            teamManager={teamManager}
+          />
+        )}
+        {mode === OperatingMode.GuessPicture && (
+          <GuessPictureControls
+            boxes={boxes}
+            t={t}
+            language={language}
+            isMasterPaused={isMasterPaused}
+            onRoundActiveChange={onRoundActiveChange}
+            onGameStateChange={handleModeStateChange}
+            teamManager={teamManager}
+          />
+        )}
+      </ErrorBoundary>
     </section>
   );
 }

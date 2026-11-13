@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { OperatingMode, ButtonBox, GameStateSync } from "../modes/types";
+import { SYNC_CHANNEL_NAME } from "../constants";
+import { SyncMessageType } from "../types/enums";
 import { Language } from "./useI18n";
 
 export interface ProjectorSyncState {
@@ -80,7 +82,7 @@ export function useProjectorSync(
     const handleStateSync = (data: unknown) => {
       if (!data || typeof data !== "object") return;
       const msg = data as { type?: unknown; state?: Partial<ProjectorSyncState> };
-      if (msg.type === "STATE_SYNC" && msg.state && typeof msg.state === "object") {
+      if (msg.type === SyncMessageType.StateSync && msg.state && typeof msg.state === "object") {
         const s = msg.state;
         if (s.mode !== undefined && setMode) setMode(s.mode);
         if (s.boxes !== undefined && setBoxes) setBoxes(s.boxes);
@@ -96,7 +98,7 @@ export function useProjectorSync(
       }
     };
 
-    const channel = new BroadcastChannel("quest-hub-sync");
+    const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
     channel.onmessage = (event) => {
       handleStateSync(event.data);
     };
@@ -106,12 +108,12 @@ export function useProjectorSync(
     };
     window.addEventListener("message", handleWindowMessage);
 
-    channel.postMessage({ type: "REQUEST_SYNC" });
+    channel.postMessage({ type: SyncMessageType.RequestSync });
 
     if (window.webkit?.messageHandlers?.requestProjectorSync) {
       try {
         window.webkit.messageHandlers.requestProjectorSync.postMessage("");
-      } catch {}
+      } catch { }
     }
 
     return () => {
@@ -124,7 +126,7 @@ export function useProjectorSync(
   useEffect(() => {
     if (isProjector) return;
 
-    const channel = new BroadcastChannel("quest-hub-sync");
+    const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
 
     const syncState = () => {
       const payload = {
@@ -143,19 +145,19 @@ export function useProjectorSync(
       window.__PROJECTOR_LAST_STATE__ = payload;
 
       channel.postMessage({
-        type: "STATE_SYNC",
+        type: SyncMessageType.StateSync,
         state: payload
       });
 
       if (window.webkit?.messageHandlers?.projectorSync) {
         try {
           window.webkit.messageHandlers.projectorSync.postMessage(JSON.stringify(payload));
-        } catch {}
+        } catch { }
       }
     };
 
     channel.onmessage = (event) => {
-      if (event.data && event.data.type === "REQUEST_SYNC") {
+      if (event.data && event.data.type === SyncMessageType.RequestSync) {
         syncState();
       }
     };

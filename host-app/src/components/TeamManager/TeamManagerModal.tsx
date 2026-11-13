@@ -22,6 +22,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { StorageKey, TeamManagerTabId } from "@/types/enums";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -47,9 +48,9 @@ export function TeamManagerModal({
   t,
 }: TeamManagerModalProps) {
   const activePaletteColors = getActivePaletteColors(
-    typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+    typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
   );
-  const [activeTab, setActiveTab] = useState<"session" | "templates">("session");
+  const [activeTab, setActiveTab] = useState<TeamManagerTabId>(TeamManagerTabId.Session);
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamColor, setNewTeamColor] = useState(activePaletteColors[0] || "#38bdf8");
   const [saveTemplateName, setSaveTemplateName] = useState("");
@@ -168,20 +169,20 @@ export function TeamManagerModal({
           )}
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as "session" | "templates")} className="flex-1 flex flex-col min-h-0 mt-3">
+        <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as TeamManagerTabId)} className="flex-1 flex flex-col min-h-0 mt-3">
           <TabsList className="grid grid-cols-2 bg-zinc-900/60 p-1 h-auto rounded-2xl border border-zinc-800/80 shrink-0">
-            <TabsTrigger value="session" className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100">
+            <TabsTrigger value={TeamManagerTabId.Session} className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100">
               <Users className="w-3.5 h-3.5 mr-1.5 text-sky-400" />
               {t("activeRoster")} ({teamManager.sessionTeams.length})
             </TabsTrigger>
-            <TabsTrigger value="templates" className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100">
+            <TabsTrigger value={TeamManagerTabId.Templates} className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100">
               <FolderOpen className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
               {t("rosterTemplates")} ({teamManager.rosterTemplates.length})
             </TabsTrigger>
           </TabsList>
 
           {/* TAB 1: ACTIVE MATCH SESSION */}
-          <TabsContent value="session" className="flex-1 flex flex-col min-h-0 gap-3 mt-3 overflow-hidden">
+          <TabsContent value={TeamManagerTabId.Session} className="flex-1 flex flex-col min-h-0 gap-3 mt-3 overflow-hidden">
             {/* Session Settings: Format, Scoring Mode & Template Loader */}
             <div className="flex flex-col gap-2.5 p-3.5 bg-zinc-900/60 rounded-2xl border border-zinc-800/80 shrink-0">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -197,8 +198,8 @@ export function TeamManagerModal({
                       size="sm"
                       onClick={() => teamManager.setGameFormat(GameFormat.Team)}
                       className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${teamManager.gameFormat === GameFormat.Team
-                          ? "bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold"
-                          : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold"
+                        : "text-zinc-400 hover:text-zinc-200"
                         }`}
                     >
                       <Users className="w-3.5 h-3.5 text-sky-400" />
@@ -210,8 +211,8 @@ export function TeamManagerModal({
                       size="sm"
                       onClick={() => teamManager.setGameFormat(GameFormat.Solo)}
                       className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${teamManager.gameFormat === GameFormat.Solo
-                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
-                          : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
+                        : "text-zinc-400 hover:text-zinc-200"
                         }`}
                     >
                       <User className="w-3.5 h-3.5 text-amber-400" />
@@ -232,8 +233,8 @@ export function TeamManagerModal({
                       size="sm"
                       onClick={() => teamManager.setScoringMode(ScoringMode.Raw)}
                       className={`min-h-11 px-3 text-xs rounded-lg ${teamManager.scoringMode === ScoringMode.Raw
-                          ? "bg-zinc-800 text-zinc-100 font-bold"
-                          : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-zinc-800 text-zinc-100 font-bold"
+                        : "text-zinc-400 hover:text-zinc-200"
                         }`}
                     >
                       {t("scoringModeRaw")}
@@ -244,8 +245,8 @@ export function TeamManagerModal({
                       size="sm"
                       onClick={() => teamManager.setScoringMode(ScoringMode.GrandPrixTiers)}
                       className={`min-h-11 px-3 text-xs rounded-lg ${teamManager.scoringMode === ScoringMode.GrandPrixTiers
-                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
-                          : "text-zinc-400 hover:text-zinc-200"
+                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
+                        : "text-zinc-400 hover:text-zinc-200"
                         }`}
                     >
                       {t("scoringModeGrandPrix")}
@@ -514,7 +515,7 @@ export function TeamManagerModal({
           </TabsContent>
 
           {/* TAB 2: SAVED ROSTER TEMPLATES */}
-          <TabsContent value="templates" className="flex-1 flex flex-col min-h-0 gap-4 mt-3 overflow-hidden">
+          <TabsContent value={TeamManagerTabId.Templates} className="flex-1 flex flex-col min-h-0 gap-4 mt-3 overflow-hidden">
             {/* Quick Generator Bar */}
             <div className="flex items-center justify-between p-3 bg-zinc-900/40 rounded-2xl border border-zinc-800/60 shrink-0">
               <span className="text-xs font-semibold text-zinc-400 font-sans">
@@ -564,8 +565,8 @@ export function TeamManagerModal({
                     <div
                       key={template.id}
                       className={`flex flex-col md:flex-row md:items-center justify-between p-3.5 rounded-2xl border transition-all gap-3 ${isCurrent
-                          ? "bg-sky-950/20 border-sky-500/40 shadow-sm"
-                          : "bg-zinc-900/30 border-zinc-800/60 hover:border-zinc-700/80"
+                        ? "bg-sky-950/20 border-sky-500/40 shadow-sm"
+                        : "bg-zinc-900/30 border-zinc-800/60 hover:border-zinc-700/80"
                         }`}
                     >
                       <div className="flex flex-col gap-1.5 min-w-0 flex-1">
@@ -611,8 +612,8 @@ export function TeamManagerModal({
                             showNotification(t("templateLoadedSuccess"));
                           }}
                           className={`h-8 px-3 text-xs font-semibold rounded-xl ${isCurrent
-                              ? "bg-zinc-800 text-sky-300 border border-sky-500/30"
-                              : "bg-sky-600 hover:bg-sky-500 text-white"
+                            ? "bg-zinc-800 text-sky-300 border border-sky-500/30"
+                            : "bg-sky-600 hover:bg-sky-500 text-white"
                             }`}
                         >
                           <RefreshCw className="w-3 h-3 mr-1.5" />

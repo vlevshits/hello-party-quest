@@ -18,6 +18,7 @@ import { DeviceCardHeader } from "./DeviceCard/device-card-header";
 import { DeviceCardStatus } from "./DeviceCard/device-card-status";
 import { DeviceCardConfig } from "./DeviceCard/device-card-config";
 import { Language, TranslateFn } from "../hooks/useI18n";
+import { DeviceFlashType } from "../types/enums";
 
 interface DeviceCardProps {
   box: ButtonBox;
@@ -82,16 +83,16 @@ export function DeviceCard({
   onProbe,
   isProbing = false,
 }: DeviceCardProps) {
-  const [flashType, setFlashType] = useState<"pressed" | "danger" | null>(null);
+  const [flashType, setFlashType] = useState<DeviceFlashType | null>(null);
 
   useEffect(() => {
     if (!box.lastEventTime) return;
     if (box.lastEvent === BoxEventStatus.Pressed) {
-      setFlashType("pressed");
+      setFlashType(DeviceFlashType.Pressed);
       const timer = setTimeout(() => setFlashType(null), 600);
       return () => clearTimeout(timer);
     } else if (box.lastEvent === BoxEventStatus.Locked || box.lastEvent === BoxEventStatus.Disqualified) {
-      setFlashType("danger");
+      setFlashType(DeviceFlashType.Danger);
       const timer = setTimeout(() => setFlashType(null), 600);
       return () => clearTimeout(timer);
     }
@@ -136,9 +137,9 @@ export function DeviceCard({
     ? "ring-2 ring-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.5)] border-amber-400/80 bg-amber-500/10 animate-pulse"
     : isMole
       ? "ring-2 ring-orange-500 shadow-[0_0_25px_rgba(249,115,22,0.6)] border-orange-500/80 bg-orange-500/10"
-      : flashType === "pressed"
+      : flashType === DeviceFlashType.Pressed
         ? "ring-2 ring-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
-        : flashType === "danger"
+        : flashType === DeviceFlashType.Danger
           ? "ring-2 ring-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]"
           : "";
 
@@ -204,8 +205,8 @@ export function DeviceCard({
               variant="ghost"
               onClick={() => onProbe(box.id)}
               className={`w-full text-xs font-semibold rounded-xl border transition-all ${isProbing
-                  ? "bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-[0_0_12px_rgba(245,158,11,0.3)] animate-pulse"
-                  : "border-zinc-800/80 bg-zinc-900/40 hover:bg-zinc-800/60 text-zinc-300 hover:text-zinc-100"
+                ? "bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-[0_0_12px_rgba(245,158,11,0.3)] animate-pulse"
+                : "border-zinc-800/80 bg-zinc-900/40 hover:bg-zinc-800/60 text-zinc-300 hover:text-zinc-100"
                 }`}
             >
               <Radio className={`w-3.5 h-3.5 mr-1.5 ${isProbing ? "text-amber-400 animate-spin" : "text-zinc-400"}`} />

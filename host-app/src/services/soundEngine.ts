@@ -1,4 +1,4 @@
-import { SoundEffectType, SoundPackId } from "../types/enums";
+import { SoundEffectType, SoundPackId, StorageKey } from "../types/enums";
 import { SoundSettingsState } from "../types/sound";
 import { loadCustomSoundFiles, saveCustomSoundFile, deleteCustomSoundFile } from "./customSoundStorage";
 import { synthTvQuiz } from "./sound/packs/tvQuiz";
@@ -29,12 +29,12 @@ class SoundEngine {
     if (typeof window === "undefined") return;
 
     try {
-      const savedPreset = localStorage.getItem("quest_hub_sound_preset") as SoundPackId;
+      const savedPreset = localStorage.getItem(StorageKey.SoundPreset) as SoundPackId;
       if (savedPreset && Object.values(SoundPackId).includes(savedPreset)) {
         this.currentPresetId = savedPreset;
       }
 
-      const savedVol = localStorage.getItem("quest_hub_sound_master_volume");
+      const savedVol = localStorage.getItem(StorageKey.SoundMasterVolume);
       if (savedVol !== null) {
         const parsed = parseFloat(savedVol);
         if (!isNaN(parsed) && parsed >= 0 && parsed <= 1) {
@@ -42,7 +42,7 @@ class SoundEngine {
         }
       }
 
-      const savedMute = localStorage.getItem("quest_hub_sound_is_muted");
+      const savedMute = localStorage.getItem(StorageKey.SoundIsMuted);
       if (savedMute !== null) {
         this.isMuted = savedMute === "true";
       }
@@ -121,14 +121,14 @@ class SoundEngine {
   public setMasterVolume(vol: number) {
     const clamped = Math.max(0, Math.min(1, vol));
     this.masterVolume = clamped;
-    localStorage.setItem("quest_hub_sound_master_volume", clamped.toString());
+    localStorage.setItem(StorageKey.SoundMasterVolume, clamped.toString());
     this.updateMasterGain();
     this.notifyListeners();
   }
 
   public setMuted(muted: boolean) {
     this.isMuted = muted;
-    localStorage.setItem("quest_hub_sound_is_muted", muted ? "true" : "false");
+    localStorage.setItem(StorageKey.SoundIsMuted, muted ? "true" : "false");
     this.updateMasterGain();
     this.notifyListeners();
   }
@@ -139,7 +139,7 @@ class SoundEngine {
 
   public setPreset(presetId: SoundPackId) {
     this.currentPresetId = presetId;
-    localStorage.setItem("quest_hub_sound_preset", presetId);
+    localStorage.setItem(StorageKey.SoundPreset, presetId);
     this.notifyListeners();
   }
 
@@ -164,9 +164,9 @@ class SoundEngine {
     this.customFiles = {};
     this.audioBufferCache.clear();
 
-    localStorage.setItem("quest_hub_sound_preset", SoundPackId.TvQuiz);
-    localStorage.setItem("quest_hub_sound_master_volume", "0.8");
-    localStorage.setItem("quest_hub_sound_is_muted", "false");
+    localStorage.setItem(StorageKey.SoundPreset, SoundPackId.TvQuiz);
+    localStorage.setItem(StorageKey.SoundMasterVolume, "0.8");
+    localStorage.setItem(StorageKey.SoundIsMuted, "false");
 
     for (const type of Object.values(SoundEffectType)) {
       await deleteCustomSoundFile(type);

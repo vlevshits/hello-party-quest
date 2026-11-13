@@ -1,0 +1,7 @@
+export {
+  SYNC_CHANNEL_NAME,
+  PALETTE_OFF_ID,
+  DEFAULT_PALETTE_ID,
+  PROJECTOR_VIEW_QUERY,
+} from "@/constants";
+

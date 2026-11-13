@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { ManagerTabId } from "@/types/enums";
 import { MovieItem, MovieCategory, MovieCategoryValue, MovieList, getBilingualText } from "../../modes/types";
 import { Language, TranslateFn } from "../../hooks/useI18n";
 
@@ -63,7 +64,7 @@ export function MovieManagerModal({
 }: MovieManagerModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [activeTab, setActiveTab] = useState<string>("movies");
+  const [activeTab, setActiveTab] = useState<string>(ManagerTabId.Movies);
   const [editingMovieId, setEditingMovieId] = useState<string | null>(null);
   const [editingListId, setEditingListId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
@@ -270,8 +271,8 @@ export function MovieManagerModal({
                 <Badge
                   variant="outline"
                   className={`text-xs animate-in fade-in ${feedback.isError
-                      ? "bg-red-500/10 text-red-400 border-red-500/30"
-                      : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                    ? "bg-red-500/10 text-red-400 border-red-500/30"
+                    : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                     }`}
                 >
                   {feedback.isError ? (
@@ -324,14 +325,14 @@ export function MovieManagerModal({
           className="flex-1 flex flex-col overflow-hidden pt-2"
         >
           <TabsList className="self-start mb-3 h-auto p-1">
-            <TabsTrigger value="movies" className="min-h-11 gap-1.5 text-xs">
+            <TabsTrigger value={ManagerTabId.Movies} className="min-h-11 gap-1.5 text-xs">
               <Film className="w-3.5 h-3.5" />
               <span>{t("moviesTab")}</span>
               <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
                 {movies.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="lists" className="min-h-11 gap-1.5 text-xs">
+            <TabsTrigger value={ManagerTabId.Lists} className="min-h-11 gap-1.5 text-xs">
               <FolderHeart className="w-3.5 h-3.5" />
               <span>{t("listsTab")}</span>
               <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
@@ -341,7 +342,7 @@ export function MovieManagerModal({
           </TabsList>
 
           {/* TAB 1: MOVIES LIBRARY */}
-          <TabsContent value="movies" className="flex-1 flex flex-col overflow-hidden m-0">
+          <TabsContent value={ManagerTabId.Movies} className="flex-1 flex flex-col overflow-hidden m-0">
             {/* Add Movie Trigger Button */}
             {!isAddMovieOpen && !editingMovieId && (
               <Button
@@ -470,8 +471,8 @@ export function MovieManagerModal({
                 <div
                   key={m.id}
                   className={`flex items-center justify-between p-3 bg-card/40 border rounded-2xl transition-all backdrop-blur-sm ${editingMovieId === m.id
-                      ? "border-rose-500/60 bg-rose-500/5"
-                      : "border-border/60 hover:border-border"
+                    ? "border-rose-500/60 bg-rose-500/5"
+                    : "border-border/60 hover:border-border"
                     }`}
                 >
                   <div className="flex items-center gap-3">
@@ -523,7 +524,7 @@ export function MovieManagerModal({
           </TabsContent>
 
           {/* TAB 2: CUSTOM PLAYLISTS */}
-          <TabsContent value="lists" className="flex-1 flex flex-col overflow-hidden m-0">
+          <TabsContent value={ManagerTabId.Lists} className="flex-1 flex flex-col overflow-hidden m-0">
             {/* Create Playlist Trigger Button */}
             {!isAddListOpen && !editingListId && (
               <Button
@@ -577,8 +578,8 @@ export function MovieManagerModal({
                           key={m.id}
                           onClick={() => toggleMovieInList(m.id)}
                           className={`min-h-11 flex items-center justify-between px-3 py-1.5 rounded-xl border text-xs cursor-pointer transition-all ${isChecked
-                              ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
-                              : "bg-muted/20 border-border/40 text-muted-foreground hover:text-foreground"
+                            ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
+                            : "bg-muted/20 border-border/40 text-muted-foreground hover:text-foreground"
                             }`}
                         >
                           <div className="flex items-center gap-2">
@@ -624,8 +625,8 @@ export function MovieManagerModal({
                 <div
                   key={list.id}
                   className={`p-3.5 bg-card/40 border rounded-2xl flex items-center justify-between transition-all backdrop-blur-sm ${editingListId === list.id
-                      ? "border-rose-500/60 bg-rose-500/5"
-                      : "border-border/60 hover:border-border"
+                    ? "border-rose-500/60 bg-rose-500/5"
+                    : "border-border/60 hover:border-border"
                     }`}
                 >
                   <div className="flex flex-col gap-1">

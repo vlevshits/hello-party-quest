@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { COLOR_PALETTES, normalizePaletteId } from "../../../data/palettes";
 import { TranslateFn, TranslationKey } from "../../../hooks/useI18n";
 import { ButtonAnimationMode } from "../../../types/enums";
+import { PALETTE_OFF_ID } from "../../../constants";
 
 const ANIMATION_MODES: Array<{
   id: ButtonAnimationMode;
@@ -20,13 +21,13 @@ const ANIMATION_MODES: Array<{
   descKey: TranslationKey;
   icon: React.ElementType;
 }> = [
-  { id: ButtonAnimationMode.Breathing, titleKey: "animBreathing", descKey: "animBreathingDesc", icon: Radio },
-  { id: ButtonAnimationMode.Still, titleKey: "animStill", descKey: "animStillDesc", icon: Sun },
-  { id: ButtonAnimationMode.Circle, titleKey: "animCircle", descKey: "animCircleDesc", icon: RotateCw },
-  { id: ButtonAnimationMode.Rainbow, titleKey: "animRainbow", descKey: "animRainbowDesc", icon: Sparkles },
-  { id: ButtonAnimationMode.Sparkle, titleKey: "animSparkle", descKey: "animSparkleDesc", icon: Flame },
-  { id: ButtonAnimationMode.Pulse, titleKey: "animPulse", descKey: "animPulseDesc", icon: Activity },
-];
+    { id: ButtonAnimationMode.Breathing, titleKey: "animBreathing", descKey: "animBreathingDesc", icon: Radio },
+    { id: ButtonAnimationMode.Still, titleKey: "animStill", descKey: "animStillDesc", icon: Sun },
+    { id: ButtonAnimationMode.Circle, titleKey: "animCircle", descKey: "animCircleDesc", icon: RotateCw },
+    { id: ButtonAnimationMode.Rainbow, titleKey: "animRainbow", descKey: "animRainbowDesc", icon: Sparkles },
+    { id: ButtonAnimationMode.Sparkle, titleKey: "animSparkle", descKey: "animSparkleDesc", icon: Flame },
+    { id: ButtonAnimationMode.Pulse, titleKey: "animPulse", descKey: "animPulseDesc", icon: Activity },
+  ];
 
 interface LightingTabProps {
   selectedPaletteId: string | null;
@@ -46,7 +47,7 @@ export function LightingTab({
   t,
 }: LightingTabProps) {
   const handlePaletteSelect = (paletteId: string) => {
-    if (paletteId === "off") {
+    if (paletteId === PALETTE_OFF_ID) {
       onTurnOffAll();
     } else {
       onSelectPalette(paletteId);
@@ -72,20 +73,18 @@ export function LightingTab({
                 key={mode.id}
                 type="button"
                 onClick={() => onSelectAnimationMode(mode.id)}
-                className={`min-h-11 p-3 rounded-xl border flex flex-col gap-2 transition-all cursor-pointer text-left group relative overflow-hidden active:scale-[0.98] ${
-                  isSelected
+                className={`min-h-11 p-3 rounded-xl border flex flex-col gap-2 transition-all cursor-pointer text-left group relative overflow-hidden active:scale-[0.98] ${isSelected
                     ? "border-sky-500/80 bg-sky-500/10 shadow-[0_0_20px_rgba(14,165,233,0.2)] ring-1 ring-sky-500/40 text-sky-200 font-bold"
                     : "bg-zinc-950/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-sky-500/40 text-zinc-300"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between gap-2 min-w-0 w-full">
                   <div className="flex items-center gap-2 min-w-0">
                     <div
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center ${
-                        isSelected
+                      className={`w-6 h-6 rounded-lg flex items-center justify-center ${isSelected
                           ? "bg-sky-500/20 text-sky-400"
                           : "bg-zinc-900 text-zinc-400 group-hover:text-zinc-200"
-                      }`}
+                        }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
                     </div>
@@ -123,21 +122,20 @@ export function LightingTab({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {COLOR_PALETTES.map((p) => {
             const isSelected =
-              p.id === "off"
-                ? selectedPaletteId === "off"
+              p.id === PALETTE_OFF_ID
+                ? selectedPaletteId === PALETTE_OFF_ID
                 : normalizePaletteId(selectedPaletteId) === p.id;
-            const isOff = p.id === "off";
+            const isOff = p.id === PALETTE_OFF_ID;
 
             return (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => handlePaletteSelect(p.id)}
-                className={`min-h-11 p-3.5 rounded-xl border flex flex-col gap-2.5 transition-all cursor-pointer text-left group active:scale-[0.98] ${
-                  isSelected
+                className={`min-h-11 p-3.5 rounded-xl border flex flex-col gap-2.5 transition-all cursor-pointer text-left group active:scale-[0.98] ${isSelected
                     ? "border-amber-500/80 bg-amber-500/10 shadow-[0_0_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/40 text-amber-200 font-bold"
                     : "bg-zinc-950/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-amber-500/40 text-zinc-300"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between gap-2 min-w-0 w-full">
                   <div className="flex items-center gap-2 min-w-0">
@@ -170,11 +168,10 @@ export function LightingTab({
                     {p.colors.map((color, i) => (
                       <span
                         key={i}
-                        className={`w-3 h-3 rounded-full border border-black/50 shadow-sm transition-transform ${
-                          isSelected
+                        className={`w-3 h-3 rounded-full border border-black/50 shadow-sm transition-transform ${isSelected
                             ? "scale-110 ring-1 ring-amber-400/80"
                             : "group-hover:scale-110"
-                        }`}
+                          }`}
                         style={{ backgroundColor: color }}
                       />
                     ))}

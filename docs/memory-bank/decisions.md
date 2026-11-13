@@ -69,4 +69,29 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 - **Decision:** Check macOS `AXIsProcessTrusted()` via `has_accessibility_permission()` (`host-app/src-tauri/src/serial.rs`, polled in UI by `host-app/src/hooks/useAccessibilityPermission.ts`) before running `macros::trigger_macro`, and map ASCII `[a-z0-9]` directly to Carbon `Events.h` virtual keycodes via `Key::Raw` in `host-app/src-tauri/src/macros.rs` → `char_to_key` (with an iOS no-op stub under `#[cfg(target_os = "ios")]`).
 - **Consequences:** Safe low-latency keystroke synthesis from background transport threads on macOS, mapped by physical US QWERTY key position for `[a-z0-9]`.
 
-_Last curated: 2026-11-11 (post-bootstrap consolidation & full-codebase audit)_
+### ADR-014: Context + One `useSyncExternalStore` Store for Live `gameState` (No Zustand)
+- **Context:** `OperatorApp` (`host-app/src/components/App/OperatorApp.tsx`) currently drills ~40 hook values and `t`/`language`/`teamManager` through 49 components. Adding a new global state library (Zustand/Redux) would expand the dependency surface outside ADR-010.
+- **Decision (confirmed by user 2026-11-13):** Split shared UI state into frequency-separated React Contexts (state context + identity-stable actions context) and use a single `useSyncExternalStore` external store (`useGameState(selector)`) for high-frequency live `gameState` updates (up to 10 Hz) instead of adding Zustand.
+- **Consequences:** Eliminates prop drilling and unrelated re-renders while staying strictly within the React 19 + ADR-010 dependency stack.
+
+### ADR-015: Canonical `Switch` (`checked`/`onCheckedChange`) and `Input` (`ui/input.tsx`) Primitive APIs
+- **Context:** `host-app/src/components/ui/` contains duplicate primitives with incompatible APIs and visuals (`ui/switch.tsx` with `checked`/`onCheckedChange` vs `ui/input/switch.tsx` with `onChange`/`label`; `ui/input.tsx` shadcn style vs `ui/input/input.tsx`).
+- **Decision (confirmed by user 2026-11-13):** Standardize `Switch` on the `checked`/`onCheckedChange` API (`host-app/src/components/ui/switch.tsx`) and `Input` on the `host-app/src/components/ui/input.tsx` visual style when consolidating `components/ui/` in Phase 1.
+- **Consequences:** Single Radix-compatible API and consistent dark zinc styling across all feature forms.
+
+### ADR-016: Versioned, Per-Mode-Namespaced `GameStateSync` (`v: 2`) Over `BroadcastChannel`/WebKit Bridge
+- **Context:** `GameStateSync` (`host-app/src/modes/types.ts`) is currently a flat ~55-field union of all 11 modes, and `useProjectorSync` (`host-app/src/hooks/useProjectorSync.ts`) re-creates `BroadcastChannel` on state updates.
+- **Decision (confirmed by user 2026-11-13):** Evolve `GameStateSync` to a versioned, per-mode-namespaced payload (`v: 2`) transmitted over `BroadcastChannel(SYNC_CHANNEL_NAME)` and the iOS WebKit `postMessage` bridge (`ADR-004`).
+- **Consequences:** Mode presenter props become strongly typed per mode and decoupled from unrelated modes' fields.
+
+### ADR-017: Lazy `MODE_REGISTRY` with `Admin`/`Presenter` Pairs (Extends ADR-011)
+- **Context:** `RoundControlCenter.tsx` and `ProjectorView.tsx` currently maintain parallel 11-branch `mode === OperatingMode.X` JSX ladders.
+- **Decision (confirmed by user 2026-11-13):** Extend ADR-011 with a centralized lazy `MODE_REGISTRY` mapping each `OperatingMode` to its code-split `Admin` and `Presenter` components (`React.lazy`) and accent metadata.
+- **Consequences:** Adding or modifying a game mode touches one registry entry instead of two manual switch ladders, and mode chunks load on demand.
+
+### ADR-018: ESLint `@babel/eslint-parser` for TypeScript `~7.0.2` (`host-app/eslint.config.js`)
+- **Context:** `host-app/package.json` uses `typescript@~7.0.2` (`1d0549c`), which `typescript-eslint` 8.x rejects at load time.
+- **Decision:** Configure ESLint flat config (`host-app/eslint.config.js`) with `@babel/eslint-parser` (`@babel/preset-react` automatic runtime + `@babel/preset-typescript`), `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y` (warn-only baseline), and `no-restricted-syntax` guards banning direct `localStorage` access and raw `"quest_hub_*"` string literals outside `enums.ts`.
+- **Consequences:** `npm run lint` enforces React Hooks, accessibility, and `StorageKey` discipline without downgrading TypeScript 7.
+
+_Last curated: 2026-11-13 (Phase 0 UI refactoring guardrails & approved ADRs)_

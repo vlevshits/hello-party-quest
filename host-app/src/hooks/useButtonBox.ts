@@ -2,7 +2,10 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { serialReceiver, isValidBoxId, isTauriRuntime } from "../services/serialReceiver";
 import { ButtonBox, OperatingMode, BoxEventStatus } from "../modes/types";
-import { ButtonAnimationMode, LanguageCode } from "../types/enums";
+import { ButtonAnimationMode, LanguageCode, StorageKey } from "../types/enums";
+import { DEFAULT_PALETTE_ID, PALETTE_OFF_ID } from "../constants";
+import { StorageCodec, enumCodec, readStorage } from "../lib/storage";
+import { usePersistentState } from "./infra/usePersistentState";
 import { Language, getCurrentLanguage, getTranslation } from "./useI18n";
 import {
   normalizePaletteId,
@@ -10,7 +13,7 @@ import {
   getColorForBoxIndex,
 } from "../data/palettes";
 
-const createMockBoxes = (count = 4, paletteId: string | null = "VIBRANT_NEON"): ButtonBox[] => {
+const createMockBoxes = (count = 4, paletteId: string | null = DEFAULT_PALETTE_ID): ButtonBox[] => {
   const prefix = getTranslation(getCurrentLanguage(), "buttonBoxPrefix");
   return Array.from({ length: count }, (_, i) => ({
     id: i + 1,
@@ -23,32 +26,37 @@ const createMockBoxes = (count = 4, paletteId: string | null = "VIBRANT_NEON"): 
   }));
 };
 
+const PALETTE_CODEC: StorageCodec<string> = {
+  parse: (raw) => (raw === PALETTE_OFF_ID ? PALETTE_OFF_ID : normalizePaletteId(raw)),
+  serialize: (value) => value,
+};
+
+const ANIMATION_CODEC = enumCodec(
+  Object.values(ButtonAnimationMode),
+  ButtonAnimationMode.Breathing
+);
+
 export function useButtonBox(
   language: Language = LanguageCode.Ru,
   onPhysicalPress?: (boxId: number) => boolean,
   isTestMode?: boolean
 ) {
-  const [selectedPaletteId, setSelectedPaletteIdState] = useState<string>(() => {
-    const saved = localStorage.getItem("quest_hub_selected_palette");
-    if (saved === "off") return "off";
-    return normalizePaletteId(saved);
-  });
+  const [selectedPaletteId, setSelectedPaletteId] = usePersistentState(
+    StorageKey.SelectedPalette,
+    PALETTE_CODEC
+  );
 
-  const [selectedAnimationMode, setSelectedAnimationModeState] = useState<ButtonAnimationMode>(() => {
-    const saved = localStorage.getItem("quest_hub_selected_animation");
-    if (saved && Object.values(ButtonAnimationMode).includes(saved as ButtonAnimationMode)) {
-      return saved as ButtonAnimationMode;
-    }
-    return ButtonAnimationMode.Breathing;
-  });
+  const [selectedAnimationMode, setSelectedAnimationMode] = usePersistentState(
+    StorageKey.SelectedAnimation,
+    ANIMATION_CODEC
+  );
 
   const [probingBoxId, setProbingBoxId] = useState<number | null>(null);
   const probeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [boxes, setBoxes] = useState<ButtonBox[]>(() => {
     if (isTestMode) {
-      const savedPalette = localStorage.getItem("quest_hub_selected_palette");
-      return createMockBoxes(4, savedPalette === "off" ? "off" : normalizePaletteId(savedPalette));
+      return createMockBoxes(4, PALETTE_CODEC.parse(readStorage(StorageKey.SelectedPalette)));
     }
     return [];
   });
@@ -301,10 +309,9 @@ export function useButtonBox(
 
   const selectPalette = useCallback(async (paletteId: string) => {
     const canonicalId = normalizePaletteId(paletteId);
-    setSelectedPaletteIdState(canonicalId);
-    localStorage.setItem("quest_hub_selected_palette", canonicalId);
+    setSelectedPaletteId(canonicalId);
 
-    if (canonicalId === "off") {
+    if (canonicalId === PALETTE_OFF_ID) {
       serialReceiver.configAllHex("#000000", selectedAnimationModeRef.current).catch(console.error);
       setBoxes((prev) => prev.map((box) => ({ ...box, color: "#000000" })));
       return;
@@ -323,17 +330,16 @@ export function useButtonBox(
         color: palette.colors[index % palette.colors.length],
       }))
     );
-  }, []);
+  }, [setSelectedPaletteId]);
 
   const selectAnimationMode = useCallback(async (animMode: ButtonAnimationMode) => {
-    setSelectedAnimationModeState(animMode);
-    localStorage.setItem("quest_hub_selected_animation", animMode);
+    setSelectedAnimationMode(animMode);
     try {
       await serialReceiver.setAnimationAll(animMode);
     } catch (e) {
       console.error("Failed to broadcast animation mode:", e);
     }
-  }, []);
+  }, [setSelectedAnimationMode]);
 
   const unprobeBox = useCallback(async () => {
     if (probeTimeoutRef.current) {
@@ -370,20 +376,19 @@ export function useButtonBox(
   }, [probingBoxId, unprobeBox]);
 
   const turnOffAllStandbyColors = useCallback(async () => {
-    setSelectedPaletteIdState("off");
-    localStorage.setItem("quest_hub_selected_palette", "off");
+    setSelectedPaletteId(PALETTE_OFF_ID);
 
     serialReceiver.configAllHex("#000000", selectedAnimationModeRef.current).catch(console.error);
     setBoxes((prev) => prev.map((box) => ({ ...box, color: "#000000" })));
-  }, []);
+  }, [setSelectedPaletteId]);
 
   const reapplyStandbyColors = useCallback(async () => {
-    const savedPalette = localStorage.getItem("quest_hub_selected_palette");
-    if (savedPalette === "off") {
+    const savedPalette = readStorage(StorageKey.SelectedPalette);
+    if (savedPalette === PALETTE_OFF_ID) {
       await turnOffAllStandbyColors();
       return;
     }
-    const paletteId = savedPalette ? normalizePaletteId(savedPalette) : "VIBRANT_NEON";
+    const paletteId = savedPalette ? normalizePaletteId(savedPalette) : DEFAULT_PALETTE_ID;
     await selectPalette(paletteId);
   }, [selectPalette, turnOffAllStandbyColors]);
 

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 
-import { ButtonAnimationMode, ButtonHardwareAction, ConnectionMode } from "../types/enums";
+import { ButtonAnimationMode, ButtonHardwareAction, ConnectionMode, TauriEventName } from "../types/enums";
 
 export { ConnectionMode };
 
@@ -88,17 +88,17 @@ export class SerialReceiverService {
   public async disconnectPort(): Promise<void> {
     try {
       await invoke("disconnect_ble_device");
-    } catch (_) {}
+    } catch (_) { }
     try {
       await invoke("disconnect_serial_port");
-    } catch (_) {}
+    } catch (_) { }
     this.isConnected = false;
   }
 
   public async disconnectBleDevice(): Promise<void> {
     try {
       await invoke("disconnect_ble_device");
-    } catch (_) {}
+    } catch (_) { }
     this.isConnected = false;
   }
 
@@ -340,7 +340,7 @@ export class SerialReceiverService {
       };
     }
 
-    const unlistenTauri = await listen<ButtonEventPayload>("button-event", (event) => {
+    const unlistenTauri = await listen<ButtonEventPayload>(TauriEventName.ButtonEvent, (event) => {
       wrapped(event.payload);
     });
     return () => {
@@ -358,7 +358,7 @@ export class SerialReceiverService {
         this.browserSerialRxListeners.delete(callback);
       };
     }
-    const unlistenTauri = await listen<string>("serial-rx", (event) => {
+    const unlistenTauri = await listen<string>(TauriEventName.SerialRx, (event) => {
       this.lastPingTime = Date.now();
       callback(event.payload);
     });
@@ -377,7 +377,7 @@ export class SerialReceiverService {
         this.browserDisconnectListeners.delete(callback);
       };
     }
-    const unlistenTauri = await listen("serial-disconnected", () => {
+    const unlistenTauri = await listen(TauriEventName.SerialDisconnected, () => {
       this.isConnected = false;
       callback();
     });

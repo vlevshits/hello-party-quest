@@ -7,6 +7,7 @@ import { StatusBadge } from "../ui/display/status-badge";
 import { Language, TranslateFn } from "../../hooks/useI18n";
 import { ConnectionMode, BleDeviceInfo, isTauriRuntime } from "../../services/serialReceiver";
 import { ExternalDisplayEvent } from "../../types/enums";
+import { PROJECTOR_VIEW_QUERY } from "../../constants";
 
 interface SidebarPortSectionProps {
   connectionMode: ConnectionMode;
@@ -60,7 +61,7 @@ export function SidebarPortSection({
         .then((res) => {
           if (!cancelled) setIsIos(res);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     const checkDisplay = async () => {
@@ -109,7 +110,7 @@ export function SidebarPortSection({
   const handleOpenProjector = async () => {
     if (isIos && !hasExternalDisplay) return;
     if (!isTauriRuntime()) {
-      window.open("?view=projector", "quest-projector", "width=1280,height=720");
+      window.open(PROJECTOR_VIEW_QUERY, "quest-projector", "width=1280,height=720");
       return;
     }
     try {

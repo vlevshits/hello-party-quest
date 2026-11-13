@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useI18n } from "../../hooks/useI18n";
 import { useProjectorSync } from "../../hooks/useProjectorSync";
+import { useProjectorSettings } from "../../hooks/useProjectorSettings";
 import { ProjectorView } from "../ProjectorView";
 import { ButtonBox, GameStateSync, OperatingMode } from "../../modes/types";
 
@@ -13,27 +14,18 @@ export default function ProjectorApp() {
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [gameState, setGameState] = useState<GameStateSync>({});
 
-  const [projectorZoom, setProjectorZoom] = useState<number>(() => {
-    const saved = localStorage.getItem("quest_hub_projector_zoom");
-    const parsed = saved ? parseFloat(saved) : 2;
-    return Number.isNaN(parsed) || parsed < 1 || parsed > 3 ? 2 : parsed;
-  });
-
-  const [projectorTitle, setProjectorTitle] = useState<string>(() => {
-    return localStorage.getItem("quest_hub_projector_title") || "";
-  });
-
-  const [projectorBgImage, setProjectorBgImage] = useState<string | null>(() => {
-    return localStorage.getItem("quest_hub_projector_bg") || null;
-  });
-
-  const [projectorShowHeader, setProjectorShowHeader] = useState<boolean>(() => {
-    return localStorage.getItem("quest_hub_projector_show_header") !== "false";
-  });
-
-  const [projectorShowFooter, setProjectorShowFooter] = useState<boolean>(() => {
-    return localStorage.getItem("quest_hub_projector_show_footer") !== "false";
-  });
+  const {
+    zoom: projectorZoom,
+    setZoom: setProjectorZoom,
+    title: projectorTitle,
+    setTitle: setProjectorTitle,
+    bgImage: projectorBgImage,
+    setBgImage: setProjectorBgImage,
+    showHeader: projectorShowHeader,
+    setShowHeader: setProjectorShowHeader,
+    showFooter: projectorShowFooter,
+    setShowFooter: setProjectorShowFooter,
+  } = useProjectorSettings();
 
   useEffect(() => {
     document.documentElement.classList.add("projector-view");

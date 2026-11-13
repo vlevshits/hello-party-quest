@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { OperatingMode, RoundStatus, ButtonBox, RoundResult, SimonPhase, RoundResultType, BoxEventStatus } from "../types";
-import { SoundEffectType } from "../../types/enums";
+import { SoundEffectType, StorageKey } from "../../types/enums";
 import { DEFAULT_SIMON_COLOR_HEX } from "../config";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
@@ -46,7 +46,7 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
   const [simonRound, setSimonRound] = useState<number>(0);
   const [boxColors, setBoxColors] = useState<Record<number, string>>(() => {
     const paletteColors = getActivePaletteColors(
-      typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+      typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
     );
     const initialColors: Record<number, string> = {};
     boxes.forEach((box, i) => {
@@ -94,7 +94,7 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
     const list = boxes;
     if (list.length === 0) return;
     const paletteColors = getActivePaletteColors(
-      typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+      typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
     );
     const newBoxColors: Record<number, string> = {};
     list.forEach((b, i) => {
@@ -125,7 +125,7 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
     const list = boxesRef.current;
     const activeBoxIds = list.length > 0 ? list.map((b) => b.id) : [1, 2, 3, 4];
     const paletteColors = getActivePaletteColors(
-      typeof window !== "undefined" ? localStorage.getItem("quest_hub_selected_palette") : null
+      typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
     );
 
     const newBoxColors: Record<number, string> = {};

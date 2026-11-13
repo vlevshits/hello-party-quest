@@ -12,7 +12,7 @@ import {
   BoxEventStatus,
   MovieCategory,
 } from "../types";
-import { SoundEffectType } from "../../types/enums";
+import { SoundEffectType, StorageKey } from "../../types/enums";
 import { DEFAULT_BOX_COLOR_HEX } from "../config";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
@@ -81,7 +81,7 @@ export function useGuessPictureMode({
 }: GuessPictureModeOptions = {}): GuessPictureModeState {
   const [sets, setSetsState] = useState<PictureSet[]>(() => {
     try {
-      const saved = localStorage.getItem("quest_hub_guess_picture_sets_v1");
+      const saved = localStorage.getItem(StorageKey.GuessPictureSets);
       if (saved) {
         const parsed = JSON.parse(saved);
         const validated = validateImportedPictureSets(parsed);

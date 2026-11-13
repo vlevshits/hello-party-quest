@@ -9,3 +9,5 @@ export * from "./sheet";
 export * from "./tooltip";
 export * from "./separator";
 export * from "./alert";
+export * from "./composite/error-boundary";
+export * from "./composite/toast";

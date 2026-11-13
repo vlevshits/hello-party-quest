@@ -6,6 +6,9 @@ import { useProjectorSync } from "../../hooks/useProjectorSync";
 import { useAccessibilityPermission } from "../../hooks/useAccessibilityPermission";
 import { useI18n } from "../../hooks/useI18n";
 import { useTeamManager } from "../../hooks/useTeamManager";
+import { usePersistentState } from "../../hooks/infra/usePersistentState";
+import { useProjectorSettings } from "../../hooks/useProjectorSettings";
+import { booleanCodec } from "../../lib/storage";
 import { serialReceiver, isTauriRuntime } from "../../services/serialReceiver";
 import { Sidebar } from "../Sidebar";
 import { DeviceGrid } from "../DeviceGrid";
@@ -13,7 +16,7 @@ import { AccessibilityPermissionBanner } from "../AccessibilityPermissionBanner"
 import { Console } from "../Console";
 import { IpadToolbar } from "../IpadToolbar";
 import { GameStateSync, OperatingMode, ButtonAssignmentMode } from "../../modes/types";
-import { SoundEffectType } from "../../types/enums";
+import { SoundEffectType, StorageKey } from "../../types/enums";
 import { soundEngine } from "../../services/soundEngine";
 import { getAssignmentMode } from "../../modes/config";
 
@@ -26,14 +29,10 @@ const GeneralSettingsModal = lazy(() =>
 
 export default function OperatorApp() {
   const { language, setLanguage, t } = useI18n();
-  const [isTestMode, setIsTestModeState] = useState<boolean>(() => {
-    return localStorage.getItem("quest_hub_test_mode") === "true";
-  });
-
-  const setIsTestMode = useCallback((val: boolean) => {
-    setIsTestModeState(val);
-    localStorage.setItem("quest_hub_test_mode", val ? "true" : "false");
-  }, []);
+  const [isTestMode, setIsTestMode] = usePersistentState(
+    StorageKey.TestMode,
+    booleanCodec(false)
+  );
 
   const connection = useSerialConnection(t);
   const teamManager = useTeamManager();
@@ -78,13 +77,13 @@ export default function OperatorApp() {
       buttonBox.mode === OperatingMode.Simple &&
       !isMasterPaused &&
       !teamManager.buzzToAssignTeamId;
-    invoke<void>("set_macros_enabled", { enabled }).catch(() => {});
+    invoke<void>("set_macros_enabled", { enabled }).catch(() => { });
   }, [buttonBox.mode, isMasterPaused, teamManager.buzzToAssignTeamId]);
 
   useEffect(() => {
     return () => {
       if (isTauriRuntime()) {
-        invoke<void>("set_macros_enabled", { enabled: false }).catch(() => {});
+        invoke<void>("set_macros_enabled", { enabled: false }).catch(() => { });
       }
     };
   }, []);
@@ -132,56 +131,18 @@ export default function OperatorApp() {
     setIsSidebarOpen((prev) => !prev);
   }, []);
 
-  const [projectorZoom, setProjectorZoomState] = useState<number>(() => {
-    const saved = localStorage.getItem("quest_hub_projector_zoom");
-    const parsed = saved ? parseFloat(saved) : 2;
-    return Number.isNaN(parsed) || parsed < 1 || parsed > 3 ? 2 : parsed;
-  });
-
-  const setProjectorZoom = useCallback((val: number) => {
-    setProjectorZoomState(val);
-    localStorage.setItem("quest_hub_projector_zoom", val.toString());
-  }, []);
-
-  const [projectorTitle, setProjectorTitleState] = useState<string>(() => {
-    return localStorage.getItem("quest_hub_projector_title") || "";
-  });
-
-  const setProjectorTitle = useCallback((val: string) => {
-    setProjectorTitleState(val);
-    localStorage.setItem("quest_hub_projector_title", val);
-  }, []);
-
-  const [projectorBgImage, setProjectorBgImageState] = useState<string | null>(() => {
-    return localStorage.getItem("quest_hub_projector_bg") || null;
-  });
-
-  const setProjectorBgImage = useCallback((val: string | null) => {
-    setProjectorBgImageState(val);
-    if (val) {
-      localStorage.setItem("quest_hub_projector_bg", val);
-    } else {
-      localStorage.removeItem("quest_hub_projector_bg");
-    }
-  }, []);
-
-  const [projectorShowHeader, setProjectorShowHeaderState] = useState<boolean>(() => {
-    return localStorage.getItem("quest_hub_projector_show_header") !== "false";
-  });
-
-  const setProjectorShowHeader = useCallback((val: boolean) => {
-    setProjectorShowHeaderState(val);
-    localStorage.setItem("quest_hub_projector_show_header", val ? "true" : "false");
-  }, []);
-
-  const [projectorShowFooter, setProjectorShowFooterState] = useState<boolean>(() => {
-    return localStorage.getItem("quest_hub_projector_show_footer") !== "false";
-  });
-
-  const setProjectorShowFooter = useCallback((val: boolean) => {
-    setProjectorShowFooterState(val);
-    localStorage.setItem("quest_hub_projector_show_footer", val ? "true" : "false");
-  }, []);
+  const {
+    zoom: projectorZoom,
+    setZoom: setProjectorZoom,
+    title: projectorTitle,
+    setTitle: setProjectorTitle,
+    bgImage: projectorBgImage,
+    setBgImage: setProjectorBgImage,
+    showHeader: projectorShowHeader,
+    setShowHeader: setProjectorShowHeader,
+    showFooter: projectorShowFooter,
+    setShowFooter: setProjectorShowFooter,
+  } = useProjectorSettings();
 
   const handleEmulateClick = useCallback(
     async (boxId: number) => {
@@ -307,11 +268,10 @@ export default function OperatorApp() {
 
       <div className="flex flex-1 min-h-0 w-full overflow-hidden relative">
         <div
-          className={`h-full transition-all duration-300 ease-in-out shrink-0 z-20 ${
-            isSidebarOpen
+          className={`h-full transition-all duration-300 ease-in-out shrink-0 z-20 ${isSidebarOpen
               ? "w-80 opacity-100"
               : "w-0 opacity-0 overflow-hidden pointer-events-none"
-          }`}
+            }`}
         >
           <Sidebar
             connectionMode={connection.connectionMode}

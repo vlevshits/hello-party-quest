@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ConfirmVariant } from "@/types/enums";
 
 export interface ModalProps {
   isOpen: boolean;
@@ -18,7 +19,7 @@ export interface ModalProps {
   description: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  variant?: "danger" | "warning" | "primary";
+  variant?: ConfirmVariant | `${ConfirmVariant}`;
 }
 
 export function Modal({
@@ -29,7 +30,7 @@ export function Modal({
   description,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
-  variant = "warning",
+  variant = ConfirmVariant.Warning,
 }: ModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -39,11 +40,11 @@ export function Modal({
             <div
               className={cn(
                 "w-10 h-10 rounded-2xl flex items-center justify-center border shrink-0 shadow-inner",
-                variant === "danger"
+                variant === ConfirmVariant.Danger
                   ? "bg-red-500/10 border-red-500/30 text-red-400"
-                  : variant === "warning"
-                  ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
-                  : "bg-sky-500/10 border-sky-500/30 text-sky-400"
+                  : variant === ConfirmVariant.Warning
+                    ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                    : "bg-sky-500/10 border-sky-500/30 text-sky-400"
               )}
             >
               <AlertTriangle className="w-5 h-5" />
@@ -62,7 +63,7 @@ export function Modal({
             {cancelLabel}
           </Button>
           <Button
-            variant={variant === "danger" ? "destructive" : "default"}
+            variant={variant === ConfirmVariant.Danger ? "destructive" : "default"}
             onClick={onConfirm}
             size="md"
           >

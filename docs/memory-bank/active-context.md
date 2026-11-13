@@ -12,8 +12,15 @@
 - `c935dcd`, `76a520b`, `1f51c37` — Shipped centralized `SoundEngine` (4 synth packs + custom audio IndexedDB store), `GeneralSettingsModal` (Projector, Backlight, Audio tabs), and projector header/footer chrome toggles.
 - `90992c1`, `bea7f39`, `3c7f613` — Added hardware-free `Test Mode` mock boxes, `useTeamManager` tournament rosters, 1:1 unique team assignments, and `Buzz-to-Assign`.
 
-## 3. Uncommitted Working-Tree & Governance Milestones (`2026-11-11`)
-1. **Full-Codebase Architecture Review & Technical Debt Register**:
+## 3. Uncommitted Working-Tree & Governance Milestones (`2026-11-11`..`2026-11-13`)
+1. **UI Layer Refactoring — Phase 0 (`UI-T-001`..`UI-T-004`) & `UI-T-020` ([2026-11-13-ui-refactoring-plan.md](../reviews/2026-11-13-ui-refactoring-plan.md))**:
+   - **Vitest + RTL (`UI-T-001`):** Configured `vitest` (`jsdom`, `@` alias) in `host-app/vite.config.ts` and `host-app/package.json` (`test`, `test:watch`), with `host-app/src/test/{setup.ts,useI18n.test.ts,modeConfig.test.ts,errorBoundary.test.tsx,usePersistentState.test.ts}` (`4` files, `41` tests).
+   - **ESLint (`UI-T-002`):** Added `host-app/eslint.config.js` using `@babel/eslint-parser` (`@babel/preset-react` + `@babel/preset-typescript`), `react-hooks`, `jsx-a11y`, and `no-restricted-syntax` (`ADR-018`; baseline `0` errors, `89` warnings after `UI-T-020`).
+   - **Error Boundaries & Toast Surface (`UI-T-003`):** Added `ErrorBoundary` (`host-app/src/components/ui/composite/error-boundary.tsx`) wired at root (`App.tsx`), projector presenter (`ProjectorView.tsx`), and mode admin (`RoundControlCenter.tsx`), plus `ToastViewport` (`host-app/src/components/ui/composite/toast.tsx`) and `ToastProvider`/`useToast` (`host-app/src/contexts/ToastContext.tsx`).
+   - **Enums & Constants Registry (`UI-T-004`):** Added `StorageKey`, `ModalId`, `ManagerTabId`, `TeamManagerTabId`, `DeviceFlashType`, `ConfirmVariant`, `SyncMessageType`, `TauriEventName`, `AppView` in `host-app/src/types/enums.ts`; `SYNC_CHANNEL_NAME`, `PALETTE_OFF_ID`, `DEFAULT_PALETTE_ID`, `PROJECTOR_VIEW_QUERY` in `host-app/src/constants/index.ts` (re-exported via `host-app/src/lib/constants.ts`); and `isProjectorView()` in `host-app/src/lib/appView.ts`. Lowered `G4_magic_keys` in `scripts/ui-gates-baseline.txt` from `88` to `0`.
+   - **Typed Persistence & Projector Settings (`UI-T-020`):** Added `host-app/src/lib/storage.ts` (`readStorage`, `writeStorage`, `StorageCodec<T>`, `booleanCodec`, `clampedNumberCodec`, `stringCodec`, `nullableStringCodec`, `enumCodec`, `jsonCodec`), `host-app/src/hooks/infra/usePersistentState.ts` (pure state updater, ref-backed codec, opt-in cross-window `storage` sync), and `host-app/src/hooks/useProjectorSettings.ts` (composing all 5 `StorageKey.Projector*` settings with `{ sync: true }`). Migrated `OperatorApp.tsx` (`TestMode` + `useProjectorSettings`), `ProjectorApp.tsx` (`useProjectorSettings`), `useSerialConnection.ts` (`ConnectionMode`), `useI18n.ts` (`Lang`), and `useButtonBox.ts` (`SelectedPalette`, `SelectedAnimation`). Added `host-app/src/test/usePersistentState.test.ts` (10 tests) and lowered `G3_direct_storage` in `scripts/ui-gates-baseline.txt` from `79` to `53`.
+   - **Pre-existing Structural Updates Verified:** `App.tsx` (55 lines) is split into `OperatorApp.tsx` (385 lines) and `ProjectorApp.tsx` (83 lines); `GeneralSettingsModal.tsx` is 183 lines (split into `Settings/tabs/*`); `soundEngine.ts` is 356 lines (packs in `services/sound/packs/`); `TranslateFn` is strict `(key: TranslationKey) => string` with 0 `any` escapes.
+2. **Full-Codebase Architecture Review & Technical Debt Register**:
    - Completed 3-tier audit in [docs/reviews/2026-11-11-full-codebase-review.md](../reviews/2026-11-11-full-codebase-review.md) (`5` Blockers, `15` Majors, `14` Minors, `6` Nits across ESP32 firmware, Rust/Swift native layer, React 19 frontend, and docs).
    - Maintained living register [docs/technical-debt.md](../technical-debt.md) (`TD-001`..`TD-015`; `TD-014` **Resolved**) cross-linked to `GOT-001`..`GOT-021` in [gotchas.md](gotchas.md).
 2. **Bilingual Documentation & Feature-Spec Close Pass (`TD-014` Resolved)**:
@@ -37,4 +44,4 @@
    - `TD-005` (`App.tsx` / `ProjectorView.tsx` / `index.css`): Eliminate compounded `4.0x` double-zoom (`fontSize` × `transform: scale`) on `ProjectorView`.
 2. **Follow-Up Major Quality Passes**: Address `TD-006`..`TD-013` (including `GOT-020` unwired `applyStageRankingPoints`) and bootstrap Vitest + Playwright E2E coverage (`TD-015`).
 
-_Last curated: 2026-11-11 (documentation & feature-spec close pass)_
+_Last curated: 2026-11-13 (UI-T-020 persistent state & projector settings)_

@@ -1,4 +1,5 @@
 import { TranslationKey } from "../hooks/useI18n";
+import { DEFAULT_PALETTE_ID, PALETTE_OFF_ID } from "../constants";
 
 export interface ColorPalettePreset {
   id: string; // "VIBRANT_NEON", "HIGH_CONTRAST", "RETRO_ARCADE", "off"
@@ -14,7 +15,7 @@ export interface AppearanceSettings {
 
 export const COLOR_PALETTE_PRESETS: ColorPalettePreset[] = [
   {
-    id: "VIBRANT_NEON",
+    id: DEFAULT_PALETTE_ID,
     name: "RGB Неон",
     nameKey: "paletteNeon",
     // Alternating warm/cold opposite wavelengths for maximum distinction through diffuser plastic
@@ -98,7 +99,7 @@ export const COLOR_PALETTE_PRESETS: ColorPalettePreset[] = [
     colors: ["#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00", "#ff6a00"],
   },
   {
-    id: "off",
+    id: PALETTE_OFF_ID,
     name: "Выключить подсветку",
     nameKey: "turnOffLeds",
     colors: [
@@ -116,11 +117,11 @@ export const COLOR_PALETTES = COLOR_PALETTE_PRESETS;
  * Normalizes legacy palette IDs to the distinct canonical preset IDs or 'off'.
  */
 export function normalizePaletteId(id: string | null | undefined): string {
-  if (id === "off") return "off";
-  if (!id) return "VIBRANT_NEON";
+  if (id === PALETTE_OFF_ID) return PALETTE_OFF_ID;
+  if (!id) return DEFAULT_PALETTE_ID;
   const lower = id.toLowerCase();
   if (lower === "neon" || lower === "vibrant_neon" || lower === "aurora" || lower === "aurora_night") {
-    return "VIBRANT_NEON";
+    return DEFAULT_PALETTE_ID;
   }
   if (lower === "contrast" || lower === "high_contrast") {
     return "HIGH_CONTRAST";

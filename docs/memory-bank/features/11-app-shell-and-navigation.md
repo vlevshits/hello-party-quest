@@ -10,7 +10,7 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
 | Native (Rust — window & tray) | `host-app/src-tauri/src/lib.rs`, `host-app/src-tauri/tauri.conf.json` | `set_macos_dock_icon`, `TrayIconBuilder` (`show` / `quit` menu), `on_window_event` (`CloseRequested` → `prevent_close` + `hide`), `open_projector_window` |
-| Entrypoint & root state | `host-app/src/main.tsx`, `host-app/src/App.tsx` | `?view=projector` query check; orchestrates `useSerialConnection`, `useTeamManager`, `useButtonBox`, `useAccessibilityPermission`, `useProjectorSync`, global `Space` & `⌘B` shortcuts |
+| Entrypoint & root state | `host-app/src/main.tsx`, `host-app/src/App.tsx`, `host-app/src/components/App/OperatorApp.tsx`, `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/lib/appView.ts` | `ToastProvider` in `main.tsx`; `isProjectorView()` routes to lazy `OperatorApp` or `ProjectorApp` inside `ErrorBoundary` + `Suspense`; `OperatorApp` orchestrates `useSerialConnection`, `useTeamManager`, `useButtonBox`, `useAccessibilityPermission`, `useProjectorSync`, global `Space` & `⌘B` shortcuts |
 | Top navigation bar | `host-app/src/components/IpadToolbar.tsx` | Unified top bar on BOTH Mac and iPad: sidebar toggle, app title, connection status pill, Master Pause (`Space`), Test Mode toggle, EN/RU toggle |
 | Left collapsible rail | `host-app/src/components/Sidebar.tsx`, `host-app/src/components/Sidebar/sidebar-port-section.tsx` | `w-80` hardware connection panel (USB Serial / BLE tabs, port/device selector, rescan, connect, ping age, Open Projector) + quick modal triggers (Teams, Settings) |
 | Legacy unused sidebar files | `host-app/src/components/Sidebar/sidebar-header.tsx`, `host-app/src/components/Sidebar/sidebar-info-section.tsx` | Unreferenced leftovers on disk after header/controls moved into `IpadToolbar` |
@@ -23,9 +23,9 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 ## 3. Key Flows
 
 ### 3.1. Dual-Window Entrypoint Routing (`?view=projector`)
-1. `host-app/src/main.tsx` mounts `<App />` inside `<React.StrictMode>` for every WebView instance.
-2. `App.tsx` evaluates `new URLSearchParams(window.location.search).get("view") === "projector"` once on render.
-3. Note: hooks in `App.tsx` (`useSerialConnection`, `useTeamManager`, `useButtonBox`, `useAccessibilityPermission`, `useProjectorSync(isProjectorMode, ...)`) still initialize above the `if (isProjectorMode)` branch, so `useProjectorSync` runs in receiver mode when `isProjectorMode === true` and returns `<ProjectorView />` before mounting the operator shell.
+1. `host-app/src/main.tsx` checks `isProjectorView()` to add `projector-view` / `data-view={AppView.Projector}` before mount, then renders `<ToastProvider><App /></ToastProvider>` inside `<React.StrictMode>`.
+2. `App.tsx` calls `isProjectorView()` (`host-app/src/lib/appView.ts`) and renders either lazy `<ProjectorApp />` or `<OperatorApp />` inside `<ErrorBoundary>` + `<Suspense>`.
+3. Operator-only hooks (`useSerialConnection`, `useTeamManager`, `useButtonBox`, `useAccessibilityPermission`) live inside `OperatorApp.tsx`, so projector WebViews never poll desktop/BLE IPCs.
 
 ### 3.2. Mac vs iPad Layout & Transport Adaptation
 1. **Viewport & safe areas:** Root container uses `h-screen min-h-[100dvh] w-screen overflow-hidden` with `env(safe-area-inset-left/right)` on `App.tsx`, `env(safe-area-inset-top)` on `IpadToolbar.tsx`, and `env(safe-area-inset-bottom)` on `Console.tsx` for iPad status bar and Home indicator clearance.
@@ -45,12 +45,10 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 - **Query-parameter routing (`?view=projector`) over a router library:** With only two top-level views, `URLSearchParams` avoids adding `react-router` while working identically in Tauri desktop windows and iOS external `WKWebView` scenes.
 
 ## 6. Gotchas & Known Limitations
-- **Projector window runs operator hooks in background:** Because `if (isProjectorMode) return <ProjectorView ... />` sits *after* `useSerialConnection`, `useTeamManager`, `useButtonBox`, and `useAccessibilityPermission` in `host-app/src/App.tsx`, the projector WebView also mounts those hooks (polling `list_ports`, `get_connected_boxes`, and `has_accessibility_permission` unnecessarily) even though its UI only renders `receiverState` from `useProjectorSync` (see [`gotchas.md`](../gotchas.md)).
 - **Default desktop window size (`800×600`):** `host-app/src-tauri/tauri.conf.json` opens `"main"` at `800×600`, leaving only `480px` for `DeviceGrid` when the `320px` (`w-80`) `Sidebar` is expanded until the user resizes the window.
 - **Dead sidebar subcomponents & raw strings:** `sidebar-header.tsx` and `sidebar-info-section.tsx` are dead code; `IpadToolbar.tsx` (`title="Switch Language"`), `console-viewer.tsx` (`aria-label="Expand Console"`), and `sidebar-port-section.tsx` (`language === "ru" ? "назад" : "ago"`) contain hardcoded strings bypassing `useI18n` dictionaries.
 
 ## 7. Extension Points
-- **Split `<ProjectorApp />` from `<OperatorApp />` in `App.tsx`:** Check `?view=projector` in a lightweight wrapper component *before* calling operator-only hooks (`useSerialConnection`, `useButtonBox`, `useTeamManager`, `useAccessibilityPermission`) to eliminate duplicate Tauri IPC polling in spectator WebViews.
 - **Clean up dead sidebar files & raise default desktop window dimensions:** Remove `sidebar-header.tsx` / `sidebar-info-section.tsx` and bump `tauri.conf.json` `"main"` default size (e.g., `1280×820`, `minWidth: 960`).
 
-_Last curated: 2026-11-11 (spec-writer memory notes sync)_
+_Last curated: 2026-11-13 (Phase 0 UI refactoring guardrails)_

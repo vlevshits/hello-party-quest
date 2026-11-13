@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Language, TranslateFn } from "../../hooks/useI18n";
 import { ButtonAnimationMode, SettingsTabId } from "../../types/enums";
+import { DEFAULT_PALETTE_ID } from "../../constants";
 import { ProjectorTab } from "./tabs/ProjectorTab";
 import { LightingTab } from "./tabs/LightingTab";
 import { AudioTab } from "./tabs/AudioTab";
@@ -51,7 +52,7 @@ export function GeneralSettingsModal({
   onProjectorShowHeaderChange = () => { },
   projectorShowFooter = true,
   onProjectorShowFooterChange = () => { },
-  selectedPaletteId = "VIBRANT_NEON",
+  selectedPaletteId = DEFAULT_PALETTE_ID,
   onSelectPalette,
   onTurnOffAll,
   selectedAnimationMode = ButtonAnimationMode.Breathing,

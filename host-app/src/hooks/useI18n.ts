@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
-import { LanguageCode } from "../types/enums";
+import { useCallback, useMemo } from "react";
+import { LanguageCode, StorageKey } from "../types/enums";
+import { enumCodec, readStorage } from "../lib/storage";
+import { usePersistentState } from "./infra/usePersistentState";
 
 export type Language = `${LanguageCode}`;
 
-const translations = {
+export const translations = {
   en: {
     // Sidebar
     logoSub: "MACRO ROUTER V1.0",
@@ -632,7 +634,13 @@ const translations = {
     movieCategoryEnPlaceholder: "e.g. Sci-Fi / Action",
     movieCategoryRuPlaceholder: "e.g. Фантастика",
     statusDisqualified: "DISQUALIFIED",
-    selectTemplate: "Select preset"
+    selectTemplate: "Select preset",
+    errorBoundaryTitle: "Something went wrong",
+    errorProjectorTitle: "Display error",
+    errorGeneric: "An unexpected error occurred in this section.",
+    errorRetry: "Retry",
+    errorResetMode: "Reset mode",
+    toastClose: "Dismiss notification"
   },
 
 
@@ -1264,7 +1272,13 @@ const translations = {
     movieCategoryEnPlaceholder: "e.g. Sci-Fi / Action",
     movieCategoryRuPlaceholder: "напр. Фантастика",
     statusDisqualified: "ДИСКВАЛИФИКАЦИЯ",
-    selectTemplate: "Выберите пресет"
+    selectTemplate: "Выберите пресет",
+    errorBoundaryTitle: "Что-то пошло не так",
+    errorProjectorTitle: "Ошибка отображения",
+    errorGeneric: "Произошла непредвиденная ошибка в этом разделе.",
+    errorRetry: "Повторить",
+    errorResetMode: "Сбросить режим",
+    toastClose: "Закрыть уведомление"
   }
 };
 
@@ -1275,33 +1289,26 @@ export function getTranslation(lang: Language, key: TranslationKey): string {
   return translations[lang][key] || translations.en[key] || key;
 }
 
-export function getCurrentLanguage(): Language {
-  const saved = localStorage.getItem("quest_hub_lang");
-  if (saved === LanguageCode.En || saved === LanguageCode.Ru) {
-    return saved;
-  }
+const LANGUAGE_CODES: readonly Language[] = [LanguageCode.En, LanguageCode.Ru];
+
+function getDefaultLanguage(): Language {
+  if (typeof navigator === "undefined") return LanguageCode.En;
   return navigator.language.startsWith(LanguageCode.Ru) ? LanguageCode.Ru : LanguageCode.En;
 }
 
+export function getCurrentLanguage(): Language {
+  return enumCodec(LANGUAGE_CODES, getDefaultLanguage()).parse(readStorage(StorageKey.Lang));
+}
 
+const LANG_SYNC_OPTS = { sync: true };
 
 export function useI18n() {
-  const [language, setLanguageState] = useState<Language>(() => getCurrentLanguage());
-
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "quest_hub_lang" && (e.newValue === LanguageCode.En || e.newValue === LanguageCode.Ru)) {
-        setLanguageState(e.newValue);
-      }
-    };
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, []);
-
-  const setLanguage = useCallback((lang: Language) => {
-    setLanguageState(lang);
-    localStorage.setItem("quest_hub_lang", lang);
-  }, []);
+  const langCodec = useMemo(() => enumCodec(LANGUAGE_CODES, getDefaultLanguage()), []);
+  const [language, setLanguage] = usePersistentState<Language>(
+    StorageKey.Lang,
+    langCodec,
+    LANG_SYNC_OPTS
+  );
 
   const t = useCallback<TranslateFn>(
     (key: TranslationKey): string => {

@@ -11,13 +11,13 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 | :--- | :--- | :--- |
 | Firmware | `firmware-receiver/src/main.cpp` | Persists paired box registry, idle RGB, animation mode, and lock state in ESP32 NVS (see [`02-receiver-hub-firmware.md`](02-receiver-hub-firmware.md)) |
 | Native (Rust) | `host-app/src-tauri/src/lib.rs` | `save_json_file(filename, content)` (`rfd::AsyncFileDialog` on desktop; `Ok(false)` stub on iOS) |
-| Hooks / state owners | `host-app/src/App.tsx`, `host-app/src/hooks/useButtonBox.ts`, `host-app/src/hooks/useSerialConnection.ts`, `host-app/src/hooks/useTeamManager.ts`, `host-app/src/hooks/useI18n.ts` | Own and hydrate `localStorage` keys for projector, palettes/animations, transport, teams, and language |
-| Storage services | `host-app/src/services/soundEngine.ts`, `host-app/src/services/customSoundStorage.ts`, `host-app/src/services/pictureStorage.ts`, `host-app/src/lib/imageOptimizer.ts` | Audio prefs, `IndexedDB` binary/Data-URI stores, `optimizeImageFile` JPEG downscaler (`1920px`, quality `0.85`) |
+| Hooks / state owners | `host-app/src/hooks/infra/usePersistentState.ts`, `host-app/src/hooks/useProjectorSettings.ts`, `host-app/src/components/App/OperatorApp.tsx`, `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/hooks/useButtonBox.ts`, `host-app/src/hooks/useSerialConnection.ts`, `host-app/src/hooks/useTeamManager.ts`, `host-app/src/hooks/useI18n.ts` | Own and hydrate `StorageKey` state for test mode, projector settings, palettes/animations, transport, teams, and language |
+| Storage services | `host-app/src/lib/storage.ts`, `host-app/src/services/soundEngine.ts`, `host-app/src/services/customSoundStorage.ts`, `host-app/src/services/pictureStorage.ts`, `host-app/src/lib/imageOptimizer.ts` | `readStorage`/`writeStorage` + `StorageCodec<T>` (`booleanCodec`, `clampedNumberCodec`, `stringCodec`, `nullableStringCodec`, `enumCodec`, `jsonCodec`), audio prefs, `IndexedDB` stores, `optimizeImageFile` JPEG downscaler (`1920px`, quality `0.85`) |
 | Mode storage | `host-app/src/modes/guessMovie/index.ts`, `host-app/src/modes/guessPicture/index.ts` | Movie packs, custom movie lists, picture quiz sets, and JSON pack import/export |
-| Components | `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/data/palettes.ts` | 3-tab settings modal (`projector`, `backlight`, `audio`); `COLOR_PALETTES` (`10` presets) |
-| Enums / types | `host-app/src/types/enums.ts`, `host-app/src/types/sound.ts` | `ButtonAnimationMode`, `ConnectionMode`, `GameFormat`, `ScoringMode`, `SoundPackId`, `SoundEffectType` |
+| Components | `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/components/Settings/tabs/`, `host-app/src/data/palettes.ts` | 3-tab settings modal (`projector`, `backlight`, `audio`); `COLOR_PALETTES` (`10` presets) |
+| Enums / types | `host-app/src/types/enums.ts`, `host-app/src/types/sound.ts` | `StorageKey`, `ButtonAnimationMode`, `ConnectionMode`, `GameFormat`, `ScoringMode`, `SoundPackId`, `SoundEffectType` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `appearanceSettingsTitle`, `projectorSettingsTab`, `backlightSettingsTab`, `soundSettingsTab`, `buttonAnimationTitle`, `globalColorPalette`, `soundPresetsTitle` |
-| Tests | — | None yet |
+| Tests | `host-app/src/test/usePersistentState.test.ts` | 10 unit tests covering `storage.ts` codecs, `usePersistentState`, and `useProjectorSettings` |
 
 ## 3. Key Flows
 
@@ -35,16 +35,16 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 #### `localStorage` Keys (24 total across `host-app/src/`)
 | Key | Owner / Reader | Stored format & default |
 | :--- | :--- | :--- |
-| `quest_hub_lang` | `host-app/src/hooks/useI18n.ts` | `"en" \| "ru"` (auto-detected from `navigator.language`, synced via `window` `storage` event) |
-| `quest_hub_connection_mode` | `host-app/src/hooks/useSerialConnection.ts` | `ConnectionMode` (`"serial" \| "ble"`; forced `"ble"` on iOS) |
-| `quest_hub_test_mode` | `host-app/src/App.tsx` | `"true" \| "false"` (default `"false"`) |
-| `quest_hub_selected_palette` | `host-app/src/hooks/useButtonBox.ts`, `TeamManagerModal.tsx`, `useTeamManager.ts`, `modes/simon/index.ts`, `modes/colorMatch/index.ts` | Canonical palette ID string (default `"VIBRANT_NEON"`, or `"off"`) |
-| `quest_hub_selected_animation` | `host-app/src/hooks/useButtonBox.ts` | `ButtonAnimationMode` string enum (`"BREATHING"` \| `"STILL"` \| `"CIRCLE"` \| `"RAINBOW"` \| `"SPARKLE"` \| `"PULSE"`; default `"BREATHING"`) |
-| `quest_hub_projector_zoom` | `host-app/src/App.tsx` | Float string `"1"`..`"3"` in `0.25` steps (default `"2"`) |
-| `quest_hub_projector_title` | `host-app/src/App.tsx` | Custom spectator header string (default `"QUEST SPECTATOR"`) |
-| `quest_hub_projector_bg` | `host-app/src/App.tsx` | Optimized JPEG/SVG Data URI (removed when cleared) |
-| `quest_hub_projector_show_header` | `host-app/src/App.tsx` | `"true" \| "false"` (default `"true"`) |
-| `quest_hub_projector_show_footer` | `host-app/src/App.tsx` | `"true" \| "false"` (default `"true"`) |
+| `quest_hub_lang` | `host-app/src/hooks/useI18n.ts` | `"en" \| "ru"` via `usePersistentState` (`enumCodec`, `{ sync: true }`, auto-detected from `navigator.language`) |
+| `quest_hub_connection_mode` | `host-app/src/hooks/useSerialConnection.ts` | `ConnectionMode` (`"serial" \| "ble"`) via `usePersistentState` (forced `"ble"` on iOS) |
+| `quest_hub_test_mode` | `host-app/src/components/App/OperatorApp.tsx` | `"true" \| "false"` via `usePersistentState` (`booleanCodec(false)`) |
+| `quest_hub_selected_palette` | `host-app/src/hooks/useButtonBox.ts`, `TeamManagerModal.tsx`, `useTeamManager.ts`, `modes/simon/index.ts`, `modes/colorMatch/index.ts` | Canonical palette ID string via `usePersistentState` (default `"VIBRANT_NEON"`, or `"off"`) |
+| `quest_hub_selected_animation` | `host-app/src/hooks/useButtonBox.ts` | `ButtonAnimationMode` string enum via `usePersistentState` (`"BREATHING"` \| `"STILL"` \| `"CIRCLE"` \| `"RAINBOW"` \| `"SPARKLE"` \| `"PULSE"`; default `"BREATHING"`) |
+| `quest_hub_projector_zoom` | `host-app/src/hooks/useProjectorSettings.ts` (`OperatorApp.tsx`, `ProjectorApp.tsx`) | Float string `"1"`..`"3"` via `usePersistentState` (`clampedNumberCodec(1, 3, 2)`, `{ sync: true }`) |
+| `quest_hub_projector_title` | `host-app/src/hooks/useProjectorSettings.ts` (`OperatorApp.tsx`, `ProjectorApp.tsx`) | Custom spectator header string via `usePersistentState` (`stringCodec("")`, `{ sync: true }`) |
+| `quest_hub_projector_bg` | `host-app/src/hooks/useProjectorSettings.ts` (`OperatorApp.tsx`, `ProjectorApp.tsx`) | Optimized JPEG/SVG Data URI via `usePersistentState` (`nullableStringCodec()`, `{ sync: true }`; removed when cleared) |
+| `quest_hub_projector_show_header` | `host-app/src/hooks/useProjectorSettings.ts` (`OperatorApp.tsx`, `ProjectorApp.tsx`) | `"true" \| "false"` via `usePersistentState` (`booleanCodec(true)`, `{ sync: true }`) |
+| `quest_hub_projector_show_footer` | `host-app/src/hooks/useProjectorSettings.ts` (`OperatorApp.tsx`, `ProjectorApp.tsx`) | `"true" \| "false"` via `usePersistentState` (`booleanCodec(true)`, `{ sync: true }`) |
 | `quest_hub_roster_templates_v2` | `host-app/src/hooks/useTeamManager.ts` | JSON `TeamRosterTemplate[]` (seeded from `DEFAULT_ROSTER_TEMPLATES`) |
 | `quest_hub_active_template_id_v2` | `host-app/src/hooks/useTeamManager.ts` | Template ID string (default `"template-standard-4"`) |
 | `quest_hub_session_teams_v2` | `host-app/src/hooks/useTeamManager.ts` | JSON `Team[]` active match roster & scores |
@@ -74,12 +74,11 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 - **Dual `IndexedDB` + `localStorage` storage tiering:** Scalar preferences and small JSON rosters use synchronous `localStorage` for zero-flicker initial state hydration, while multi-megabyte media packs use `IndexedDB` to bypass the ~5 MB WebKit `localStorage` ceiling (see [`decisions.md`](../decisions.md)).
 
 ## 6. Gotchas & Known Limitations
-- **File-size ceiling exceeded:** `host-app/src/components/Settings/GeneralSettingsModal.tsx` is 819 lines (above the 800-line modular ceiling in `.agents/rules/modular-architecture-and-file-size.md`) and should be split per tab (`projector`, `backlight`, `audio`) on next edit.
 - **`save_json_file` iOS stub returns `Ok(false)` instead of error:** On iOS, `save_json_file` in `host-app/src-tauri/src/lib.rs` returns `Ok(false)` with no dialog. Callers must inspect the boolean return (or trigger a share/Blob fallback) rather than relying solely on `catch`. Also `TeamManagerModal` and `GuessPicture` bypass `save_json_file` and use `<a download>` `Blob` links directly.
 - **Unpersisted custom box names & hotkeys:** `useButtonBox.renameBox` and `saveHotkey` do not persist to `localStorage`; custom box labels and keybindings reset on reload.
 
 ## 7. Extension Points
-- **Extract tab subcomponents from `GeneralSettingsModal.tsx`:** Split into `Settings/ProjectorTab.tsx`, `Settings/BacklightTab.tsx`, and `Settings/AudioTab.tsx` to bring the file well under 800 lines.
+- **Migrate remaining direct `localStorage` callers:** `useTeamManager.ts`, `TeamTurnBanner.tsx`, `soundEngine.ts`, `guessMovie/index.ts`, and `guessPicture/index.ts` still have direct `localStorage` reads/writes (`G3_direct_storage` baseline `53`) that can migrate to `usePersistentState` / `readStorage` + `writeStorage`.
 - **Unified export helper:** Wrap `save_json_file` + iOS Web Share / Blob fallback in a shared `lib/fileExport.ts` utility used by Rosters, Guess the Movie, and Guess the Picture.
 
-_Last curated: 2026-11-11 (spec-writer memory notes sync)_
+_Last curated: 2026-11-13 (UI-T-020 persistent state & projector settings)_

@@ -12,13 +12,13 @@ Spectator-only companion screen (`index.html?view=projector`) rendering live mod
 | Firmware | — | None |
 | Native (Rust) | `host-app/src-tauri/src/lib.rs` | `open_projector_window`, `has_external_display`, `is_ios`; FFI imports `open_ios_projector_view`, `is_external_screen_connected` |
 | Native (Swift/ObjC++) | `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift`, `host-app/src-tauri/gen/apple/Sources/quest-hub/main.mm`, `host-app/src-tauri/gen/apple/Sources/quest-hub/bindings/bindings.h` | `ExternalDisplayManager`, `WeakScriptMessageHandler`, `@_cdecl("open_ios_projector_view")`, `@_cdecl("is_external_screen_connected")` (note: there is no separate `AirPlayManager.swift`; AirPlay & HDMI screens both go through `ExternalDisplayManager`) |
-| Hooks / services | `host-app/src/hooks/useProjectorSync.ts` | `useProjectorSync`, `ProjectorSyncState`, `window.webkit.messageHandlers.projectorSync` / `requestProjectorSync`, `window.__PROJECTOR_LAST_STATE__` |
-| Components | `host-app/src/components/ProjectorView.tsx`, `host-app/src/components/ProjectorView/projector-header.tsx`, `host-app/src/components/Sidebar/sidebar-port-section.tsx`, `host-app/src/components/modes/*/presenter-view.tsx` | Spectator shell, header banner, launcher button & external display status check, 11 per-mode `PresenterView` components |
+| Hooks / services | `host-app/src/hooks/useProjectorSync.ts`, `host-app/src/hooks/useProjectorSettings.ts` | `useProjectorSync`, `useProjectorSettings` (5 synced `StorageKey.Projector*` settings), `ProjectorSyncState`, `window.webkit.messageHandlers.projectorSync` / `requestProjectorSync`, `window.__PROJECTOR_LAST_STATE__` |
+| Components | `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/components/ProjectorView.tsx`, `host-app/src/components/ProjectorView/projector-header.tsx`, `host-app/src/components/Sidebar/sidebar-port-section.tsx`, `host-app/src/components/modes/*/presenter-view.tsx` | Spectator root & shell, header banner, launcher button & external display status check, 11 per-mode `PresenterView` components |
 | Styling | `host-app/src/index.css` | `html.projector-view` / `html[data-view="projector"]` (`font-size: 200%`), `.projector-canvas` (`transform: scale(var(--projector-scale, 1))`) |
 | Enums / types | `host-app/src/types/enums.ts`, `host-app/src/modes/types.ts` | `ProjectorZoomPreset` (`Fit = 1.0`, `Normal = 1.5`, `Fill = 2.0`), `ProjectorTauriEvent`, `GameStateSync` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `openProjector*`, `projector*`, `presetFit`, `preset100`, `presetFill`, `externalDisplay*`, `gamePaused*` |
-| Persistence | `localStorage` | `quest_hub_projector_zoom`, `quest_hub_projector_title`, `quest_hub_projector_bg`, `quest_hub_projector_show_header`, `quest_hub_projector_show_footer` |
-| Tests | — | None yet |
+| Persistence | `localStorage` (`useProjectorSettings`) | `StorageKey.ProjectorZoom`, `StorageKey.ProjectorTitle`, `StorageKey.ProjectorBg`, `StorageKey.ProjectorShowHeader`, `StorageKey.ProjectorShowFooter` |
+| Tests | `host-app/src/test/usePersistentState.test.ts` | `useProjectorSettings` default/persistence/legacy tests |
 
 ## 3. Key Flows
 
@@ -62,4 +62,4 @@ Spectator-only companion screen (`index.html?view=projector`) rendering live mod
 ## 7. Extension Points
 - **Adding mode-specific projector state:** Add optional fields to `GameStateSync` (`host-app/src/modes/types.ts`), emit them via `onGameStateChange` in the mode's `AdminControls`, pass them through `ProjectorView.tsx`, and render them in `host-app/src/components/modes/<slug>/presenter-view.tsx` (no changes needed in `useProjectorSync.ts` or `ExternalDisplayManager.swift` since `gameState` is serialized as a single object).
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-13 (UI-T-020 persistent state & projector settings)_

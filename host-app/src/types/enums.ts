@@ -173,3 +173,75 @@ export enum SettingsTabId {
   Audio     = "audio"
 }
 
+export enum StorageKey {
+  Lang                 = "quest_hub_lang",
+  TestMode             = "quest_hub_test_mode",
+  ConnectionMode       = "quest_hub_connection_mode",
+  SelectedPalette      = "quest_hub_selected_palette",
+  SelectedAnimation    = "quest_hub_selected_animation",
+  ProjectorZoom        = "quest_hub_projector_zoom",
+  ProjectorTitle       = "quest_hub_projector_title",
+  ProjectorBg          = "quest_hub_projector_bg",
+  ProjectorShowHeader  = "quest_hub_projector_show_header",
+  ProjectorShowFooter  = "quest_hub_projector_show_footer",
+  AutoAdvanceTurns     = "quest_hub_auto_advance_turns",
+  RosterTemplates      = "quest_hub_roster_templates_v2",
+  ActiveTemplateId     = "quest_hub_active_template_id_v2",
+  SessionTeams         = "quest_hub_session_teams_v2",
+  BoxAssignments       = "quest_hub_box_assignments_v2",
+  GameFormat           = "quest_hub_game_format_v2",
+  ScoringMode          = "quest_hub_scoring_mode_v2",
+  GuessMovies          = "quest_hub_guess_movies_v2",
+  MovieLists           = "quest_hub_movie_lists_v1",
+  GuessPictureSets     = "quest_hub_guess_picture_sets_v1",
+  SoundPreset          = "quest_hub_sound_preset",
+  SoundMasterVolume    = "quest_hub_sound_master_volume",
+  SoundIsMuted         = "quest_hub_sound_is_muted",
+  CustomSoundFiles     = "quest_hub_custom_sound_files",
+  PictureDbName        = "quest_hub_picture_db",
+  SoundDbName          = "quest_hub_sound_db"
+}
+
+export enum ModalId {
+  Teams       = "teams",
+  Settings    = "settings",
+  Leaderboard = "leaderboard"
+}
+
+export enum ManagerTabId {
+  Movies = "movies",
+  Lists  = "lists"
+}
+
+export enum TeamManagerTabId {
+  Session   = "session",
+  Templates = "templates"
+}
+
+export enum DeviceFlashType {
+  Pressed = "pressed",
+  Danger  = "danger"
+}
+
+export enum ConfirmVariant {
+  Danger  = "danger",
+  Warning = "warning",
+  Primary = "primary"
+}
+
+export enum SyncMessageType {
+  StateSync   = "STATE_SYNC",
+  RequestSync = "REQUEST_SYNC"
+}
+
+export enum TauriEventName {
+  ButtonEvent        = "button-event",
+  SerialRx           = "serial-rx",
+  SerialDisconnected = "serial-disconnected"
+}
+
+export enum AppView {
+  Operator  = "operator",
+  Projector = "projector"
+}
+

@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { serialReceiver, ConnectionMode, BleDeviceInfo, isTauriRuntime } from "../services/serialReceiver";
+import { StorageKey } from "../types/enums";
+import { enumCodec } from "../lib/storage";
+import { usePersistentState } from "./infra/usePersistentState";
 import { getCurrentLanguage, getTranslation, TranslateFn, TranslationKey } from "./useI18n";
 
 const MAX_SERIAL_LOGS = 300;
@@ -12,6 +15,11 @@ const isIosDevice = () => {
   return /iPad|iPhone|iPod/.test(ua) || isTouchMac;
 };
 
+const CONNECTION_MODE_CODEC = enumCodec(
+  Object.values(ConnectionMode),
+  ConnectionMode.Serial
+);
+
 export function useSerialConnection(tProp?: TranslateFn) {
   const tr = useCallback(
     (key: TranslationKey): string => (tProp ? tProp(key) : getTranslation(getCurrentLanguage(), key)),
@@ -20,11 +28,11 @@ export function useSerialConnection(tProp?: TranslateFn) {
 
   const [isIos, setIsIos] = useState<boolean>(isIosDevice());
 
-  const [connectionMode, setConnectionModeState] = useState<ConnectionMode>(() => {
-    if (isIosDevice()) return ConnectionMode.Ble;
-    const saved = localStorage.getItem("quest_hub_connection_mode");
-    return saved === ConnectionMode.Ble ? ConnectionMode.Ble : ConnectionMode.Serial;
-  });
+  const [persistedConnectionMode, setPersistedConnectionMode] = usePersistentState(
+    StorageKey.ConnectionMode,
+    CONNECTION_MODE_CODEC
+  );
+  const connectionMode = isIos ? ConnectionMode.Ble : persistedConnectionMode;
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -32,11 +40,10 @@ export function useSerialConnection(tProp?: TranslateFn) {
       .then((ios) => {
         if (ios) {
           setIsIos(true);
-          setConnectionModeState(ConnectionMode.Ble);
           serialReceiver.setConnectionMode(ConnectionMode.Ble);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const [ports, setPorts] = useState<string[]>([]);
@@ -70,12 +77,11 @@ export function useSerialConnection(tProp?: TranslateFn) {
   const setConnectionMode = useCallback(
     (mode: ConnectionMode) => {
       const targetMode = isIos ? ConnectionMode.Ble : mode;
-      setConnectionModeState(targetMode);
+      setPersistedConnectionMode(targetMode);
       serialReceiver.setConnectionMode(targetMode);
-      localStorage.setItem("quest_hub_connection_mode", targetMode);
       setSelectedPort("");
     },
-    [isIos]
+    [isIos, setPersistedConnectionMode]
   );
 
   const scanPorts = useCallback(async () => {

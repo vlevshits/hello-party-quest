@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/input/switch";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { RoundStatus } from "../../modes/types";
+import { StorageKey } from "../../types/enums";
 import { TranslateFn } from "../../hooks/useI18n";
 
 interface TeamTurnBannerProps {
@@ -35,12 +36,12 @@ export function TeamTurnBanner({
   } = teamManager;
 
   const [autoAdvanceTurns, setAutoAdvanceTurnsState] = useState<boolean>(() => {
-    return localStorage.getItem("quest_hub_auto_advance_turns") === "true";
+    return localStorage.getItem(StorageKey.AutoAdvanceTurns) === "true";
   });
 
   const setAutoAdvanceTurns = useCallback((val: boolean) => {
     setAutoAdvanceTurnsState(val);
-    localStorage.setItem("quest_hub_auto_advance_turns", val ? "true" : "false");
+    localStorage.setItem(StorageKey.AutoAdvanceTurns, val ? "true" : "false");
   }, []);
 
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -152,8 +153,8 @@ export function TeamTurnBanner({
               data-active={isActive ? "true" : "false"}
               onClick={() => setTeamTurnIndex(idx)}
               className={`min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 border active:scale-[0.98] ${isActive
-                  ? "bg-zinc-800 text-zinc-100 shadow-md ring-1 ring-white/20"
-                  : "bg-zinc-950/60 text-zinc-400 border-zinc-800/80 hover:border-zinc-700 hover:text-zinc-300"
+                ? "bg-zinc-800 text-zinc-100 shadow-md ring-1 ring-white/20"
+                : "bg-zinc-950/60 text-zinc-400 border-zinc-800/80 hover:border-zinc-700 hover:text-zinc-300"
                 }`}
               style={{
                 borderColor: isActive ? activeTeam.color : undefined,

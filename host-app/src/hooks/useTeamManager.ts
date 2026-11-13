@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo, useRef } from "react";
 import { Team, TeamRosterTemplate, TeamStats, StageLeaderboardEntry } from "../types/team";
-import { GameFormat, ScoringMode } from "../types/enums";
+import { GameFormat, ScoringMode, StorageKey } from "../types/enums";
 
 import { DEFAULT_ROSTER_TEMPLATES } from "../data/defaultRosters";
 import { getActivePaletteColors } from "../data/palettes";
@@ -91,7 +91,7 @@ export interface TeamManagerHook {
 export function useTeamManager(): TeamManagerHook {
   // 1. Persistent Roster Templates
   const [rosterTemplates, setRosterTemplatesState] = useState<TeamRosterTemplate[]>(() => {
-    const saved = localStorage.getItem("quest_hub_roster_templates_v2");
+    const saved = localStorage.getItem(StorageKey.RosterTemplates);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -105,25 +105,25 @@ export function useTeamManager(): TeamManagerHook {
 
   const saveRosterTemplates = useCallback((templates: TeamRosterTemplate[]) => {
     setRosterTemplatesState(templates);
-    localStorage.setItem("quest_hub_roster_templates_v2", JSON.stringify(templates));
+    localStorage.setItem(StorageKey.RosterTemplates, JSON.stringify(templates));
   }, []);
 
   const [activeTemplateId, setActiveTemplateIdState] = useState<string | null>(() => {
-    return localStorage.getItem("quest_hub_active_template_id_v2") || "template-standard-4";
+    return localStorage.getItem(StorageKey.ActiveTemplateId) || "template-standard-4";
   });
 
   const setActiveTemplateId = useCallback((id: string | null) => {
     setActiveTemplateIdState(id);
     if (id) {
-      localStorage.setItem("quest_hub_active_template_id_v2", id);
+      localStorage.setItem(StorageKey.ActiveTemplateId, id);
     } else {
-      localStorage.removeItem("quest_hub_active_template_id_v2");
+      localStorage.removeItem(StorageKey.ActiveTemplateId);
     }
   }, []);
 
   // 2. Active Match Session Teams
   const [sessionTeams, setSessionTeamsState] = useState<Team[]>(() => {
-    const saved = localStorage.getItem("quest_hub_session_teams_v2");
+    const saved = localStorage.getItem(StorageKey.SessionTeams);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -149,12 +149,12 @@ export function useTeamManager(): TeamManagerHook {
 
   const saveSessionTeams = useCallback((teams: Team[]) => {
     setSessionTeamsState(teams);
-    localStorage.setItem("quest_hub_session_teams_v2", JSON.stringify(teams));
+    localStorage.setItem(StorageKey.SessionTeams, JSON.stringify(teams));
   }, []);
 
   // 3. Box Assignments: boxId -> teamId
   const [boxAssignments, setBoxAssignmentsState] = useState<Record<number, string>>(() => {
-    const saved = localStorage.getItem("quest_hub_box_assignments_v2");
+    const saved = localStorage.getItem(StorageKey.BoxAssignments);
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -167,7 +167,7 @@ export function useTeamManager(): TeamManagerHook {
 
   const saveBoxAssignments = useCallback((assignments: Record<number, string>) => {
     setBoxAssignmentsState(assignments);
-    localStorage.setItem("quest_hub_box_assignments_v2", JSON.stringify(assignments));
+    localStorage.setItem(StorageKey.BoxAssignments, JSON.stringify(assignments));
   }, []);
 
   // Buzz-to-Assign temporary state
@@ -175,24 +175,24 @@ export function useTeamManager(): TeamManagerHook {
 
   // 4. Game Format: Solo vs Team
   const [gameFormat, setGameFormatState] = useState<GameFormat>(() => {
-    const saved = localStorage.getItem("quest_hub_game_format_v2");
+    const saved = localStorage.getItem(StorageKey.GameFormat);
     return saved === GameFormat.Solo ? GameFormat.Solo : GameFormat.Team;
   });
 
   const setGameFormat = useCallback((format: GameFormat) => {
     setGameFormatState(format);
-    localStorage.setItem("quest_hub_game_format_v2", format);
+    localStorage.setItem(StorageKey.GameFormat, format);
   }, []);
 
   // 4.1 Scoring Mode: Raw vs Grand Prix Tiers
   const [scoringMode, setScoringModeState] = useState<ScoringMode>(() => {
-    const saved = localStorage.getItem("quest_hub_scoring_mode_v2");
+    const saved = localStorage.getItem(StorageKey.ScoringMode);
     return saved === ScoringMode.GrandPrixTiers ? ScoringMode.GrandPrixTiers : ScoringMode.Raw;
   });
 
   const setScoringMode = useCallback((mode: ScoringMode) => {
     setScoringModeState(mode);
-    localStorage.setItem("quest_hub_scoring_mode_v2", mode);
+    localStorage.setItem(StorageKey.ScoringMode, mode);
   }, []);
 
   const calculateGrandPrixPoints = useCallback((rank: number): number => {
@@ -245,7 +245,7 @@ export function useTeamManager(): TeamManagerHook {
             score: Math.max(0, t.score + lb.stageScore),
           };
         });
-        localStorage.setItem("quest_hub_session_teams_v2", JSON.stringify(next));
+        localStorage.setItem(StorageKey.SessionTeams, JSON.stringify(next));
         return next;
       });
     },
@@ -382,7 +382,7 @@ export function useTeamManager(): TeamManagerHook {
       const trimmed = name.trim();
       if (!trimmed || members.length === 0) return;
 
-      const paletteColors = getActivePaletteColors(localStorage.getItem("quest_hub_selected_palette"));
+      const paletteColors = getActivePaletteColors(localStorage.getItem(StorageKey.SelectedPalette));
       const newTemplate: TeamRosterTemplate = {
         id: `template-${Date.now()}`,
         name: trimmed,
@@ -450,7 +450,7 @@ export function useTeamManager(): TeamManagerHook {
     (name: string, color?: string, icon?: string) => {
       const trimmed = name.trim();
       const count = sessionTeams.length;
-      const paletteColors = getActivePaletteColors(localStorage.getItem("quest_hub_selected_palette"));
+      const paletteColors = getActivePaletteColors(localStorage.getItem(StorageKey.SelectedPalette));
       const assignedColor = color || paletteColors[count % paletteColors.length];
       const newTeam: Team = {
         id: `team-${Date.now()}`,
@@ -540,7 +540,7 @@ export function useTeamManager(): TeamManagerHook {
         resetAllScores();
       }
       setBoxAssignmentsState({});
-      localStorage.removeItem("quest_hub_box_assignments_v2");
+      localStorage.removeItem(StorageKey.BoxAssignments);
     },
     [activeTemplateId, rosterTemplates, loadRosterTemplate, resetAllScores]
   );
@@ -574,7 +574,7 @@ export function useTeamManager(): TeamManagerHook {
           };
         });
 
-        localStorage.setItem("quest_hub_session_teams_v2", JSON.stringify(next));
+        localStorage.setItem(StorageKey.SessionTeams, JSON.stringify(next));
         return next;
       });
     },

@@ -1,10 +1,11 @@
 import { PictureSet } from "../modes/types";
+import { StorageKey } from "../types/enums";
 
-const DB_NAME = "quest_hub_picture_db";
+const DB_NAME = StorageKey.PictureDbName;
 const DB_VERSION = 1;
 const STORE_NAME = "picture_store";
 const SETS_KEY = "picture_sets_v1";
-const LEGACY_STORAGE_KEY = "quest_hub_guess_picture_sets_v1";
+const LEGACY_STORAGE_KEY = StorageKey.GuessPictureSets;
 
 /**
  * Opens and returns the IndexedDB instance for Picture Storage.

@@ -1,4 +1,5 @@
-import { Radio, Pause } from "lucide-react";
+import { Radio, Pause, AlertTriangle, RotateCcw } from "lucide-react";
+import { Button, ErrorBoundary } from "@/components/ui";
 import {
   ButtonBox,
   OperatingMode,
@@ -194,123 +195,141 @@ export function ProjectorView(props: ProjectorViewProps) {
 
       {/* Main Content Area */}
       <main className="projector-canvas flex-1 min-h-0 flex flex-col justify-center items-center relative z-10 py-6 w-full">
-        {mode === OperatingMode.GuessMovie ? (
-          <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} language={language} t={t} />
-        ) : mode === OperatingMode.GuessPicture ? (
-          <ProjectorGuessPictureView guessPictureState={guessPictureState} boxes={boxes} language={language} t={t} />
-        ) : boxes.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 border border-dashed border-zinc-800/80 rounded-3xl bg-zinc-900/10 max-w-xl text-center animate-in zoom-in duration-300">
-            <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-6 text-zinc-500 shadow-inner">
-              <Radio className="w-8 h-8 animate-pulse text-zinc-400" />
+        <ErrorBoundary
+          resetKeys={[mode]}
+          onError={(error, info) => console.error("[ProjectorPresenterError]", error, info)}
+          fallback={(_error, reset) => (
+            <div className="flex flex-col items-center justify-center p-10 border border-red-500/30 rounded-3xl bg-zinc-900/60 max-w-lg text-center backdrop-blur-md">
+              <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center mb-4 text-red-400">
+                <AlertTriangle className="w-7 h-7" />
+              </div>
+              <h3 className="text-zinc-100 font-semibold text-lg">{t("errorProjectorTitle")}</h3>
+              <p className="text-zinc-400 text-sm mt-2">{t("errorGeneric")}</p>
+              <Button onClick={reset} variant="outline" className="mt-5 min-h-11 gap-2">
+                <RotateCcw className="w-4 h-4" />
+                {t("errorRetry")}
+              </Button>
             </div>
-            <h3 className="text-zinc-300 font-semibold text-lg">{t("awaitingConnections")}</h3>
-            <p className="text-zinc-500 text-sm mt-3 leading-relaxed">
-              {t("noBoxesRegistered")}
-            </p>
-          </div>
-        ) : (
-          <div className="w-full h-full flex flex-col justify-center items-center">
-            {mode === OperatingMode.Simple && <ProjectorSimpleView boxes={boxes} t={t} />}
-            {mode === OperatingMode.FirstWin && (
-              <ProjectorFirstWinView
-                roundStatus={roundStatus}
-                winnerId={winnerId}
-                boxes={boxes}
-                timers={timers}
-                t={t}
-                assignmentMode={assignmentMode}
-                boxAssignments={boxAssignments}
-                sessionTeams={sessionTeams}
-                gameFormat={gameFormat}
-              />
-            )}
-            {mode === OperatingMode.PressAll && (
-              <ProjectorPressAllView
-                roundStatus={roundStatus}
-                boxes={boxes}
-                timers={timers}
-                t={t}
-              />
-            )}
-            {mode === OperatingMode.ColorMatch && (
-              <ProjectorColorMatchView
-                roundStatus={roundStatus}
-                targetBoxId={targetBoxId}
-                boxColors={boxColors}
-                roundResult={roundResult}
-                boxes={boxes}
-                language={language}
-                t={t}
-                currentRound={colorMatchCurrentRound}
-                roundsLimit={colorMatchRoundsLimit}
-                score={colorMatchScore}
-                misses={colorMatchMisses}
-              />
-            )}
-            {mode === OperatingMode.Simon && (
-              <ProjectorSimonView
-                roundStatus={roundStatus}
-                roundResult={roundResult}
-                simonSequence={simonSequence}
-                simonCurrentStep={simonCurrentStep}
-                simonPhase={simonPhase}
-                simonRound={simonRound}
-                boxes={boxes}
-                boxColors={boxColors}
-                t={t}
-              />
-            )}
-            {mode === OperatingMode.HotPotato && (
-              <ProjectorHotPotatoView
-                roundStatus={roundStatus}
-                winnerId={winnerId}
-                hotBoxId={hotBoxId}
-                roundResult={roundResult}
-                boxes={boxes}
-                t={t}
-              />
-            )}
-            {mode === OperatingMode.FastestFinger && (
-              <ProjectorFastestFingerView
-                ffPhase={ffPhase}
-                ffDisqualified={ffDisqualified}
-                ffReactionMs={ffReactionMs}
-                winnerId={winnerId}
-                boxes={boxes}
-                timers={timers}
-                t={t}
-                currentRound={ffCurrentRound}
-                roundsLimit={ffRoundsLimit}
-                scores={ffScores}
-                bestReactions={ffBestReactions}
-              />
-            )}
-            {mode === OperatingMode.WhackMole && (
-              <ProjectorWhackMoleView
-                roundStatus={roundStatus}
-                moleBoxId={moleBoxId}
-                moleScore={moleScore}
-                moleMisses={moleMisses}
-                moleScoreLimit={moleScoreLimit}
-                moleTimeLimit={moleTimeLimit}
-                moleTimeRemaining={moleTimeRemaining}
-                boxes={boxes}
-                t={t}
-              />
-            )}
-            {mode === OperatingMode.Elimination && (
-              <ProjectorEliminationView
-                roundStatus={roundStatus}
-                elimPressTimestamps={elimPressTimestamps}
-                elimEliminatedIds={elimEliminatedIds}
-                elimRound={elimRound}
-                elimWinnerId={elimWinnerId}
-                boxes={boxes}
-                t={t}
-              />
-            )}
-          </div>
-        )}
+          )}
+        >
+          {mode === OperatingMode.GuessMovie ? (
+            <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} language={language} t={t} />
+          ) : mode === OperatingMode.GuessPicture ? (
+            <ProjectorGuessPictureView guessPictureState={guessPictureState} boxes={boxes} language={language} t={t} />
+          ) : boxes.length === 0 ? (
+            <div className="flex flex-col items-center justify-center p-12 border border-dashed border-zinc-800/80 rounded-3xl bg-zinc-900/10 max-w-xl text-center animate-in zoom-in duration-300">
+              <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-6 text-zinc-500 shadow-inner">
+                <Radio className="w-8 h-8 animate-pulse text-zinc-400" />
+              </div>
+              <h3 className="text-zinc-300 font-semibold text-lg">{t("awaitingConnections")}</h3>
+              <p className="text-zinc-500 text-sm mt-3 leading-relaxed">
+                {t("noBoxesRegistered")}
+              </p>
+            </div>
+          ) : (
+            <div className="w-full h-full flex flex-col justify-center items-center">
+              {mode === OperatingMode.Simple && <ProjectorSimpleView boxes={boxes} t={t} />}
+              {mode === OperatingMode.FirstWin && (
+                <ProjectorFirstWinView
+                  roundStatus={roundStatus}
+                  winnerId={winnerId}
+                  boxes={boxes}
+                  timers={timers}
+                  t={t}
+                  assignmentMode={assignmentMode}
+                  boxAssignments={boxAssignments}
+                  sessionTeams={sessionTeams}
+                  gameFormat={gameFormat}
+                />
+              )}
+              {mode === OperatingMode.PressAll && (
+                <ProjectorPressAllView
+                  roundStatus={roundStatus}
+                  boxes={boxes}
+                  timers={timers}
+                  t={t}
+                />
+              )}
+              {mode === OperatingMode.ColorMatch && (
+                <ProjectorColorMatchView
+                  roundStatus={roundStatus}
+                  targetBoxId={targetBoxId}
+                  boxColors={boxColors}
+                  roundResult={roundResult}
+                  boxes={boxes}
+                  language={language}
+                  t={t}
+                  currentRound={colorMatchCurrentRound}
+                  roundsLimit={colorMatchRoundsLimit}
+                  score={colorMatchScore}
+                  misses={colorMatchMisses}
+                />
+              )}
+              {mode === OperatingMode.Simon && (
+                <ProjectorSimonView
+                  roundStatus={roundStatus}
+                  roundResult={roundResult}
+                  simonSequence={simonSequence}
+                  simonCurrentStep={simonCurrentStep}
+                  simonPhase={simonPhase}
+                  simonRound={simonRound}
+                  boxes={boxes}
+                  boxColors={boxColors}
+                  t={t}
+                />
+              )}
+              {mode === OperatingMode.HotPotato && (
+                <ProjectorHotPotatoView
+                  roundStatus={roundStatus}
+                  winnerId={winnerId}
+                  hotBoxId={hotBoxId}
+                  roundResult={roundResult}
+                  boxes={boxes}
+                  t={t}
+                />
+              )}
+              {mode === OperatingMode.FastestFinger && (
+                <ProjectorFastestFingerView
+                  ffPhase={ffPhase}
+                  ffDisqualified={ffDisqualified}
+                  ffReactionMs={ffReactionMs}
+                  winnerId={winnerId}
+                  boxes={boxes}
+                  timers={timers}
+                  t={t}
+                  currentRound={ffCurrentRound}
+                  roundsLimit={ffRoundsLimit}
+                  scores={ffScores}
+                  bestReactions={ffBestReactions}
+                />
+              )}
+              {mode === OperatingMode.WhackMole && (
+                <ProjectorWhackMoleView
+                  roundStatus={roundStatus}
+                  moleBoxId={moleBoxId}
+                  moleScore={moleScore}
+                  moleMisses={moleMisses}
+                  moleScoreLimit={moleScoreLimit}
+                  moleTimeLimit={moleTimeLimit}
+                  moleTimeRemaining={moleTimeRemaining}
+                  boxes={boxes}
+                  t={t}
+                />
+              )}
+              {mode === OperatingMode.Elimination && (
+                <ProjectorEliminationView
+                  roundStatus={roundStatus}
+                  elimPressTimestamps={elimPressTimestamps}
+                  elimEliminatedIds={elimEliminatedIds}
+                  elimRound={elimRound}
+                  elimWinnerId={elimWinnerId}
+                  boxes={boxes}
+                  t={t}
+                />
+              )}
+            </div>
+          )}
+        </ErrorBoundary>
       </main>
 
       {/* Footer */}
