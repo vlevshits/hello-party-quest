@@ -1,14 +1,13 @@
 import { Trophy, Timer, Target } from "lucide-react";
 import { ButtonBox, RoundStatus, ButtonAssignmentMode, Team, GameFormat, OperatingMode } from "../../../modes/types";
 import { getButtonDisplayLabel } from "../../../modes/config";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface FirstWinPresenterViewProps {
   roundStatus: RoundStatus;
   winnerId: number | null;
   boxes: ButtonBox[];
   timers: Record<number, number>;
-  t: TranslateFn;
   assignmentMode?: ButtonAssignmentMode;
   boxAssignments?: Record<number, string>;
   sessionTeams?: Team[];
@@ -20,11 +19,11 @@ export function FirstWinPresenterView({
   winnerId,
   boxes,
   timers,
-  t,
   gameFormat = GameFormat.Team,
   boxAssignments = {},
   sessionTeams = [],
 }: FirstWinPresenterViewProps) {
+  const t = useT();
   const winnerIndex = winnerId !== null ? boxes.findIndex((b) => b.id === winnerId) : -1;
   const winnerBox = winnerIndex !== -1 ? boxes[winnerIndex] : undefined;
   const assignedTeamId = winnerId !== null ? boxAssignments[winnerId] : undefined;

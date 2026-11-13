@@ -1,6 +1,6 @@
 import { Target, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface WhackMolePresenterViewProps {
   roundStatus: RoundStatus;
@@ -11,7 +11,6 @@ interface WhackMolePresenterViewProps {
   moleTimeLimit: number;
   moleTimeRemaining: number;
   boxes: ButtonBox[];
-  t: TranslateFn;
 }
 
 export function WhackMolePresenterView({
@@ -23,8 +22,8 @@ export function WhackMolePresenterView({
   moleTimeLimit,
   moleTimeRemaining,
   boxes,
-  t,
 }: WhackMolePresenterViewProps) {
+  const t = useT();
   if (roundStatus === RoundStatus.Finished) {
     return (
       <div className="flex flex-col items-center animate-in zoom-in duration-300">

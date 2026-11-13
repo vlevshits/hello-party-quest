@@ -1,20 +1,19 @@
 import { CheckCircle2, UserCheck } from "lucide-react";
 import { ButtonBox, RoundStatus, BoxEventStatus } from "../../../modes/types";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface PressAllPresenterViewProps {
   roundStatus: RoundStatus;
   boxes: ButtonBox[];
   timers: Record<number, number>;
-  t: TranslateFn;
 }
 
 export function PressAllPresenterView({
   roundStatus,
   boxes,
   timers,
-  t,
 }: PressAllPresenterViewProps) {
+  const t = useT();
   const totalPlayers = boxes.length;
   const isBoxPressed = (b: ButtonBox) =>
     b.isLocked ||

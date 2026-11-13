@@ -1,6 +1,6 @@
 import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu } from "lucide-react";
 import { Button, Tabs, TabsList, TabsTrigger, StatusBadge, Select } from "@/components/ui";
-import { Language, TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 import { usePlatform } from "../../hooks/infra/usePlatform";
 import { useExternalDisplay } from "../../hooks/infra/useExternalDisplay";
 import { useNow } from "../../hooks/infra/useNow";
@@ -19,8 +19,6 @@ interface SidebarPortSectionProps {
   toggleConnection: () => void;
   scanPorts: () => void;
   lastPingTime: number | null;
-  language: Language;
-  t: TranslateFn;
 }
 
 export function SidebarPortSection({
@@ -36,8 +34,8 @@ export function SidebarPortSection({
   toggleConnection,
   scanPorts,
   lastPingTime,
-  t,
 }: SidebarPortSectionProps) {
+  const t = useT();
   const { isIos } = usePlatform();
   const { hasExternalDisplay, openProjector } = useExternalDisplay();
   const now = useNow(1000, lastPingTime !== null);

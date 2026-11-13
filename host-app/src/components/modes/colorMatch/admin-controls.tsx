@@ -3,12 +3,10 @@ import { Palette, Play, SkipForward, RotateCcw, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { useColorMatchMode } from "../../../modes/colorMatch";
 import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
-import { Language, TranslateFn } from "../../../hooks/useI18n";
+import { Language, useI18n } from "../../../hooks/useI18n";
 
 interface ColorMatchAdminControlsProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
-  language: Language;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -32,12 +30,11 @@ function getColorName(hex: string, lang: Language): string {
 
 export function ColorMatchAdminControls({
   boxes,
-  t,
-  language,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: ColorMatchAdminControlsProps) {
+  const { language, t } = useI18n();
   const {
     roundStatus,
     targetBoxId,

@@ -21,7 +21,7 @@ import {
   MovieCategory,
   getBilingualText,
 } from "../../../modes/types";
-import { Language, TranslateFn } from "../../../hooks/useI18n";
+import { useI18n } from "../../../hooks/useI18n";
 import { TeamManagerHook } from "../../../hooks/useTeamManager";
 
 const MovieManagerModal = lazy(() =>
@@ -32,8 +32,6 @@ const MovieManagerModal = lazy(() =>
 
 interface GuessMovieAdminControlsProps {
   boxes?: ButtonBox[];
-  t: TranslateFn;
-  language: Language;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -42,13 +40,12 @@ interface GuessMovieAdminControlsProps {
 
 export function GuessMovieAdminControls({
   boxes = [],
-  t,
-  language,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
   teamManager,
 }: GuessMovieAdminControlsProps) {
+  const { language, t } = useI18n();
   const {
     gameState,
     currentMovie,
@@ -372,7 +369,6 @@ export function GuessMovieAdminControls({
         <Scoreboard
           teams={Object.values(teams)}
           activeTeamId={activeTeamId}
-          t={t}
           showReset={false}
         />
       )}
@@ -392,8 +388,6 @@ export function GuessMovieAdminControls({
             onDeleteCustomList={deleteCustomList}
             onExportJson={exportMoviesToJson}
             onImportJson={importMoviesFromJson}
-            t={t}
-            language={language}
           />
         </Suspense>
       )}

@@ -3,11 +3,10 @@ import { Target, Play, RotateCcw, Trophy } from "lucide-react";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 import { useWhackMoleMode } from "../../../modes/whackMole";
 import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface WhackMoleAdminControlsProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -15,11 +14,11 @@ interface WhackMoleAdminControlsProps {
 
 export function WhackMoleAdminControls({
   boxes,
-  t,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: WhackMoleAdminControlsProps) {
+  const t = useT();
   const {
     roundStatus,
     moleBoxId,

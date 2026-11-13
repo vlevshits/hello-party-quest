@@ -1,11 +1,10 @@
 import { Radio } from "lucide-react";
 import { OperatingMode, ButtonAssignmentMode } from "../../modes/types";
 import { Team } from "../../types/team";
-import { TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
 interface ProjectorHeaderProps {
   mode: OperatingMode;
-  t: TranslateFn;
   projectorTitle?: string;
   activeTeam?: Team | null;
   assignmentMode?: ButtonAssignmentMode;
@@ -13,11 +12,11 @@ interface ProjectorHeaderProps {
 
 export function ProjectorHeader({
   mode,
-  t,
   projectorTitle,
   activeTeam = null,
   assignmentMode = ButtonAssignmentMode.DirectEmulation,
 }: ProjectorHeaderProps) {
+  const t = useT();
   const modeInfo = {
     [OperatingMode.Simple]: { label: t("modeSimple"), color: "from-amber-500 to-yellow-600" },
     [OperatingMode.FirstWin]: { label: t("modeFirstWin"), color: "from-green-500 to-emerald-600" },

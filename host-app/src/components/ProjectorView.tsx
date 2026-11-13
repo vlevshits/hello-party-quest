@@ -14,7 +14,7 @@ import {
   FastestFingerPhase,
   GameStateSync,
 } from "../modes/types";
-import { Language, TranslateFn } from "../hooks/useI18n";
+import { useT } from "../contexts/I18nContext";
 import { ProjectorHeader } from "./ProjectorView/projector-header";
 import { PresenterView as ProjectorSimpleView } from "./modes/simple/presenter-view";
 import { PresenterView as ProjectorFirstWinView } from "./modes/firstWin/presenter-view";
@@ -31,8 +31,6 @@ import { PresenterView as ProjectorGuessPictureView } from "./modes/guessPicture
 interface ProjectorViewProps {
   mode: OperatingMode;
   boxes: ButtonBox[];
-  language: Language;
-  t: TranslateFn;
   isConnected: boolean;
   projectorZoom?: number;
   projectorTitle?: string;
@@ -85,11 +83,10 @@ interface ProjectorViewProps {
 
 
 export function ProjectorView(props: ProjectorViewProps) {
+  const t = useT();
   const {
     mode,
     boxes,
-    language,
-    t,
     isConnected,
     projectorTitle,
     projectorBgImage = null,
@@ -186,7 +183,6 @@ export function ProjectorView(props: ProjectorViewProps) {
       {projectorShowHeader && (
         <ProjectorHeader
           mode={mode}
-          t={t}
           projectorTitle={projectorTitle}
           activeTeam={activeTeam}
           assignmentMode={assignmentMode}
@@ -213,9 +209,9 @@ export function ProjectorView(props: ProjectorViewProps) {
           )}
         >
           {mode === OperatingMode.GuessMovie ? (
-            <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} language={language} t={t} />
+            <ProjectorGuessMovieView guessMovieState={guessMovieState} boxes={boxes} />
           ) : mode === OperatingMode.GuessPicture ? (
-            <ProjectorGuessPictureView guessPictureState={guessPictureState} boxes={boxes} language={language} t={t} />
+            <ProjectorGuessPictureView guessPictureState={guessPictureState} boxes={boxes} />
           ) : boxes.length === 0 ? (
             <EmptyState
               icon={<Radio className="w-8 h-8 animate-pulse text-zinc-400" />}
@@ -225,14 +221,13 @@ export function ProjectorView(props: ProjectorViewProps) {
             />
           ) : (
             <div className="w-full h-full flex flex-col justify-center items-center">
-              {mode === OperatingMode.Simple && <ProjectorSimpleView boxes={boxes} t={t} />}
+              {mode === OperatingMode.Simple && <ProjectorSimpleView boxes={boxes} />}
               {mode === OperatingMode.FirstWin && (
                 <ProjectorFirstWinView
                   roundStatus={roundStatus}
                   winnerId={winnerId}
                   boxes={boxes}
                   timers={timers}
-                  t={t}
                   assignmentMode={assignmentMode}
                   boxAssignments={boxAssignments}
                   sessionTeams={sessionTeams}
@@ -244,7 +239,6 @@ export function ProjectorView(props: ProjectorViewProps) {
                   roundStatus={roundStatus}
                   boxes={boxes}
                   timers={timers}
-                  t={t}
                 />
               )}
               {mode === OperatingMode.ColorMatch && (
@@ -254,8 +248,6 @@ export function ProjectorView(props: ProjectorViewProps) {
                   boxColors={boxColors}
                   roundResult={roundResult}
                   boxes={boxes}
-                  language={language}
-                  t={t}
                   currentRound={colorMatchCurrentRound}
                   roundsLimit={colorMatchRoundsLimit}
                   score={colorMatchScore}
@@ -272,7 +264,6 @@ export function ProjectorView(props: ProjectorViewProps) {
                   simonRound={simonRound}
                   boxes={boxes}
                   boxColors={boxColors}
-                  t={t}
                 />
               )}
               {mode === OperatingMode.HotPotato && (
@@ -282,7 +273,6 @@ export function ProjectorView(props: ProjectorViewProps) {
                   hotBoxId={hotBoxId}
                   roundResult={roundResult}
                   boxes={boxes}
-                  t={t}
                 />
               )}
               {mode === OperatingMode.FastestFinger && (
@@ -293,7 +283,6 @@ export function ProjectorView(props: ProjectorViewProps) {
                   winnerId={winnerId}
                   boxes={boxes}
                   timers={timers}
-                  t={t}
                   currentRound={ffCurrentRound}
                   roundsLimit={ffRoundsLimit}
                   scores={ffScores}
@@ -310,7 +299,6 @@ export function ProjectorView(props: ProjectorViewProps) {
                   moleTimeLimit={moleTimeLimit}
                   moleTimeRemaining={moleTimeRemaining}
                   boxes={boxes}
-                  t={t}
                 />
               )}
               {mode === OperatingMode.Elimination && (
@@ -321,7 +309,6 @@ export function ProjectorView(props: ProjectorViewProps) {
                   elimRound={elimRound}
                   elimWinnerId={elimWinnerId}
                   boxes={boxes}
-                  t={t}
                 />
               )}
             </div>

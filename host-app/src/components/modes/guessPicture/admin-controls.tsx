@@ -19,7 +19,7 @@ import {
   GameStateSync,
   ButtonBox,
 } from "../../../modes/types";
-import { Language, TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 import { TeamManagerHook } from "../../../hooks/useTeamManager";
 
 const PictureManagerModal = lazy(() =>
@@ -30,8 +30,6 @@ const PictureManagerModal = lazy(() =>
 
 interface GuessPictureAdminControlsProps {
   boxes?: ButtonBox[];
-  t: TranslateFn;
-  language: Language;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -40,13 +38,12 @@ interface GuessPictureAdminControlsProps {
 
 export function GuessPictureAdminControls({
   boxes = [],
-  t,
-  language,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
   teamManager,
 }: GuessPictureAdminControlsProps) {
+  const t = useT();
   const {
     gameState,
     syncState,
@@ -383,7 +380,6 @@ export function GuessPictureAdminControls({
         <Scoreboard
           teams={Object.values(teams)}
           activeTeamId={activeTeamId}
-          t={t}
           showReset={false}
         />
       )}
@@ -403,8 +399,6 @@ export function GuessPictureAdminControls({
             onRemovePicture={removePictureFromSet}
             onExportJson={exportSetsToJson}
             onImportJson={importSetsFromJson}
-            t={t}
-            language={language}
           />
         </Suspense>
       )}

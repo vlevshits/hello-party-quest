@@ -14,22 +14,19 @@ import {
   ButtonBox,
   getBilingualText,
 } from "../../../modes/types";
-import { Language, TranslateFn } from "../../../hooks/useI18n";
+import { useI18n } from "../../../hooks/useI18n";
 import { LanguageCode } from "../../../types/enums";
 
 interface GuessMoviePresenterViewProps {
   guessMovieState?: GameStateSync["guessMovieState"];
   boxes?: ButtonBox[];
-  language?: Language;
-  t: TranslateFn;
 }
 
 export function GuessMoviePresenterView({
   guessMovieState,
   boxes: _boxes = [],
-  language = LanguageCode.Ru,
-  t
 }: GuessMoviePresenterViewProps) {
+  const { language, t } = useI18n();
   if (!guessMovieState) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-zinc-500 font-mono">

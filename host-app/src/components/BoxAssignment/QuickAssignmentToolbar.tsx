@@ -3,19 +3,18 @@ import { Zap, Radio, Trash2, X } from "lucide-react";
 import { Button, Badge, Select } from "@/components/ui";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { ButtonBox } from "../../modes/types";
-import { TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
 interface QuickAssignmentToolbarProps {
   teamManager: TeamManagerHook;
   boxes: ButtonBox[];
-  t: TranslateFn;
 }
 
 export function QuickAssignmentToolbar({
   teamManager,
   boxes,
-  t,
 }: QuickAssignmentToolbarProps) {
+  const t = useT();
   const {
     sessionTeams,
     boxAssignments,

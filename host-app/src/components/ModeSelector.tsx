@@ -18,21 +18,20 @@ import {
 import { OperatingMode } from "../modes/types";
 import { ConfirmVariant } from "../types/enums";
 import { BentoGrid, BentoItem, ConfirmDialog, Button } from "@/components/ui";
-import { TranslateFn } from "../hooks/useI18n";
+import { useT } from "../contexts/I18nContext";
 
 interface ModeSelectorProps {
   mode: OperatingMode;
   handleModeChange: (mode: OperatingMode) => void;
   isGameActive?: boolean;
-  t: TranslateFn;
 }
 
 export function ModeSelector({
   mode,
   handleModeChange,
   isGameActive = false,
-  t,
 }: ModeSelectorProps) {
+  const t = useT();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
   const [pendingMode, setPendingMode] = useState<OperatingMode | null>(null);
 

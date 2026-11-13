@@ -1,12 +1,15 @@
 import { useEffect } from "react";
 import { useI18n } from "../../hooks/useI18n";
 import { useProjectorReceiver } from "../../hooks/projector/useProjectorReceiver";
-import { useProjectorSettings } from "../../hooks/useProjectorSettings";
+import {
+  SettingsProvider,
+  useProjectorSettingsContext,
+} from "../../contexts/SettingsContext";
 import { ProjectorView } from "../ProjectorView";
 
-export default function ProjectorApp() {
-  const { language: storedLanguage, setLanguage, t } = useI18n();
-  const settings = useProjectorSettings();
+function ProjectorAppContent() {
+  const { language: storedLanguage, setLanguage } = useI18n();
+  const settings = useProjectorSettingsContext();
 
   const synced = useProjectorReceiver({
     language: storedLanguage,
@@ -39,8 +42,6 @@ export default function ProjectorApp() {
     <ProjectorView
       mode={synced.mode}
       boxes={synced.boxes}
-      language={synced.language}
-      t={t}
       isConnected={synced.isConnected}
       projectorZoom={synced.projectorZoom}
       projectorTitle={synced.projectorTitle}
@@ -49,5 +50,13 @@ export default function ProjectorApp() {
       projectorShowFooter={synced.projectorShowFooter}
       {...synced.gameState}
     />
+  );
+}
+
+export default function ProjectorApp() {
+  return (
+    <SettingsProvider>
+      <ProjectorAppContent />
+    </SettingsProvider>
   );
 }

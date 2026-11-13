@@ -1,6 +1,6 @@
 import { Timer, AlertTriangle, Trophy, XCircle, Medal } from "lucide-react";
 import { ButtonBox, FastestFingerPhase } from "../../../modes/types";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface FastestFingerPresenterViewProps {
   ffPhase: FastestFingerPhase | `${FastestFingerPhase}`;
@@ -9,7 +9,6 @@ interface FastestFingerPresenterViewProps {
   winnerId: number | null;
   boxes: ButtonBox[];
   timers?: Record<number, number>;
-  t: TranslateFn;
   currentRound?: number;
   roundsLimit?: number;
   scores?: Record<number, number>;
@@ -23,12 +22,12 @@ export function FastestFingerPresenterView({
   winnerId,
   boxes,
   timers = {},
-  t,
   currentRound = 0,
   roundsLimit = 5,
   scores = {},
   bestReactions = {},
 }: FastestFingerPresenterViewProps) {
+  const t = useT();
   const isGameCompleted = ffPhase === FastestFingerPhase.Finished && currentRound >= roundsLimit;
 
   // Sorted boxes for overall match standings

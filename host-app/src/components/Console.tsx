@@ -1,15 +1,15 @@
 import { ConsoleViewer } from "@/components/ui";
-import { TranslateFn } from "../hooks/useI18n";
+import { useT } from "../contexts/I18nContext";
 
 interface ConsoleProps {
   logs: string[];
   showRawLogs: boolean;
   setShowRawLogs: (val: boolean) => void;
-  t: TranslateFn;
   className?: string;
 }
 
-export function Console({ logs, showRawLogs, setShowRawLogs, t, className }: ConsoleProps) {
+export function Console({ logs, showRawLogs, setShowRawLogs, className }: ConsoleProps) {
+  const t = useT();
   return (
     <ConsoleViewer
       logs={logs}

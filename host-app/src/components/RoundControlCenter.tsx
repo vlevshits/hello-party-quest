@@ -17,13 +17,12 @@ import { AdminControls as GuessMovieControls } from "./modes/guessMovie/admin-co
 import { AdminControls as GuessPictureControls } from "./modes/guessPicture/admin-controls";
 import { TeamManagerHook } from "../hooks/useTeamManager";
 import { ButtonAssignmentMode } from "../types/enums";
-import { Language, TranslateFn } from "../hooks/useI18n";
+import { useT } from "../contexts/I18nContext";
+import { useLatest } from "../hooks/infra/useLatest";
 
 interface RoundControlCenterProps {
   mode: OperatingMode;
   boxes: ButtonBox[];
-  t: TranslateFn;
-  language: Language;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -82,8 +81,6 @@ const MODE_ACCENT_STYLES: Record<OperatingMode, { border: string; glow: string }
 export function RoundControlCenter({
   mode,
   boxes,
-  t,
-  language,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
@@ -91,13 +88,13 @@ export function RoundControlCenter({
   teamManager,
   assignmentMode,
 }: RoundControlCenterProps) {
+  const t = useT();
   const accent = MODE_ACCENT_STYLES[mode] || MODE_ACCENT_STYLES[OperatingMode.Simple];
   const { toast } = useToast();
   const lastRecordedTurnSignatureRef = useRef<string | null>(null);
   const teamManagerRef = useRef(teamManager);
   teamManagerRef.current = teamManager;
-  const tRef = useRef(t);
-  tRef.current = t;
+  const tRef = useLatest(t);
 
   const handleModeStateChange = useCallback(
     (state: GameStateSync) => {
@@ -247,7 +244,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.Simple && (
           <SimpleControls
             boxes={boxes}
-            t={t}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
             onResetPressed={onResetPressed}
@@ -256,7 +252,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.FirstWin && (
           <FirstWinControls
             boxes={boxes}
-            t={t}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -265,7 +260,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.PressAll && (
           <PressAllControls
             boxes={boxes}
-            t={t}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -274,8 +268,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.ColorMatch && (
           <ColorMatchControls
             boxes={boxes}
-            t={t}
-            language={language}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -284,7 +276,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.Simon && (
           <SimonControls
             boxes={boxes}
-            t={t}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -293,7 +284,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.HotPotato && (
           <HotPotatoControls
             boxes={boxes}
-            t={t}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -302,7 +292,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.FastestFinger && (
           <FastestFingerControls
             boxes={boxes}
-            t={t}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -311,7 +300,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.WhackMole && (
           <WhackMoleControls
             boxes={boxes}
-            t={t}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -320,7 +308,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.Elimination && (
           <EliminationControls
             boxes={boxes}
-            t={t}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -329,8 +316,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.GuessMovie && (
           <GuessMovieControls
             boxes={boxes}
-            t={t}
-            language={language}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}
@@ -340,8 +325,6 @@ export function RoundControlCenter({
         {mode === OperatingMode.GuessPicture && (
           <GuessPictureControls
             boxes={boxes}
-            t={t}
-            language={language}
             isMasterPaused={isMasterPaused}
             onRoundActiveChange={onRoundActiveChange}
             onGameStateChange={handleModeStateChange}

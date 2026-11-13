@@ -2,38 +2,33 @@ import React, { useRef, useState } from "react";
 import { Minus, Plus, Upload, Trash2, Image as ImageIcon } from "lucide-react";
 import { Button, Input, Switch, SegmentedControl, SettingsRow } from "@/components/ui";
 import { optimizeImageFile } from "../../../lib/imageOptimizer";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
+import {
+  useProjectorSettingsContext,
+  useSettingsActions,
+} from "../../../contexts/SettingsContext";
 import { ProjectorZoomPreset } from "../../../types/enums";
 
 interface ProjectorTabProps {
-  projectorZoom: number;
-  onProjectorZoomChange: (zoom: number) => void;
-  projectorTitle: string;
-  onProjectorTitleChange: (title: string) => void;
-  projectorBgImage: string | null;
-  onProjectorBgImageChange: (bg: string | null) => void;
-  projectorShowHeader: boolean;
-  onProjectorShowHeaderChange: (show: boolean) => void;
-  projectorShowFooter: boolean;
-  onProjectorShowFooterChange: (show: boolean) => void;
   onShowNotification: (msg: string) => void;
-  t: TranslateFn;
 }
 
-export function ProjectorTab({
-  projectorZoom,
-  onProjectorZoomChange,
-  projectorTitle,
-  onProjectorTitleChange,
-  projectorBgImage,
-  onProjectorBgImageChange,
-  projectorShowHeader,
-  onProjectorShowHeaderChange,
-  projectorShowFooter,
-  onProjectorShowFooterChange,
-  onShowNotification,
-  t,
-}: ProjectorTabProps) {
+export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
+  const t = useT();
+  const {
+    zoom: projectorZoom,
+    title: projectorTitle,
+    bgImage: projectorBgImage,
+    showHeader: projectorShowHeader,
+    showFooter: projectorShowFooter,
+  } = useProjectorSettingsContext();
+  const {
+    setProjectorZoom: onProjectorZoomChange,
+    setProjectorTitle: onProjectorTitleChange,
+    setProjectorBgImage: onProjectorBgImageChange,
+    setProjectorShowHeader: onProjectorShowHeaderChange,
+    setProjectorShowFooter: onProjectorShowFooterChange,
+  } = useSettingsActions();
   const [isUploadingBg, setIsUploadingBg] = useState<boolean>(false);
   const bgFileInputRef = useRef<HTMLInputElement>(null);
 

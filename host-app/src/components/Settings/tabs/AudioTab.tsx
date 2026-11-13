@@ -10,7 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button, Badge, Input, SettingsRow } from "@/components/ui";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 import { useTransientMessage } from "../../../hooks/infra/useTransientMessage";
 import { useSoundEffects } from "../../../hooks/useSoundEffects";
 import { SoundEffectType, SoundPackId } from "../../../types/enums";
@@ -18,10 +18,10 @@ import { SOUND_PRESETS, SOUND_EVENTS } from "../../../types/sound";
 
 interface AudioTabProps {
   onShowNotification: (msg: string) => void;
-  t: TranslateFn;
 }
 
-export function AudioTab({ onShowNotification, t }: AudioTabProps) {
+export function AudioTab({ onShowNotification }: AudioTabProps) {
+  const t = useT();
   const { message: playingSfxType, show: showPlayingSfx } = useTransientMessage<SoundEffectType>(600);
   const audioFileInputRefs = useRef<Partial<Record<SoundEffectType, HTMLInputElement | null>>>({});
 

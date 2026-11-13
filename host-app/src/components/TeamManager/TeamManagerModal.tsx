@@ -27,24 +27,21 @@ import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { getActivePaletteColors } from "../../data/palettes";
 import { generateRandomTeamName } from "../../lib/nameGenerator";
-import { Language, TranslateFn } from "../../hooks/useI18n";
+import { useI18n } from "../../hooks/useI18n";
 import { ScoringMode, GameFormat } from "../../types/enums";
 
 interface TeamManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   teamManager: TeamManagerHook;
-  language: Language;
-  t: TranslateFn;
 }
 
 export function TeamManagerModal({
   isOpen,
   onClose,
   teamManager,
-  language,
-  t,
 }: TeamManagerModalProps) {
+  const { language, t } = useI18n();
   const activePaletteColors = getActivePaletteColors(
     typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
   );

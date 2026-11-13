@@ -23,7 +23,7 @@ import {
 import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
 import { ManagerTabId } from "@/types/enums";
 import { MovieItem, MovieCategory, MovieCategoryValue, MovieList, getBilingualText } from "../../modes/types";
-import { Language, TranslateFn } from "../../hooks/useI18n";
+import { useI18n } from "../../hooks/useI18n";
 
 export { getBilingualText } from "../../modes/types";
 
@@ -40,8 +40,6 @@ interface MovieManagerModalProps {
   onDeleteCustomList: (id: string) => void;
   onExportJson: () => void;
   onImportJson: (jsonString: string) => boolean;
-  t: TranslateFn;
-  language: Language;
 }
 
 export function MovieManagerModal({
@@ -57,9 +55,8 @@ export function MovieManagerModal({
   onDeleteCustomList,
   onExportJson,
   onImportJson,
-  t,
-  language,
 }: MovieManagerModalProps) {
+  const { language, t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<string>(ManagerTabId.Movies);

@@ -1,15 +1,14 @@
 import { AlertBanner, Button } from "@/components/ui";
-import { TranslateFn } from "../hooks/useI18n";
+import { useT } from "../contexts/I18nContext";
 
 interface AccessibilityPermissionBannerProps {
   onGrantPermission: () => void;
-  t: TranslateFn;
 }
 
 export function AccessibilityPermissionBanner({
   onGrantPermission,
-  t,
 }: AccessibilityPermissionBannerProps) {
+  const t = useT();
   return (
     <div className="p-4 border-b border-amber-900/60 bg-amber-950/20 backdrop-blur-md">
       <AlertBanner

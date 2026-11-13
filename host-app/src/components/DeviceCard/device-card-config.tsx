@@ -1,6 +1,6 @@
 import { Sliders, Keyboard } from "lucide-react";
 import { ColorPicker, KeybindingInput } from "@/components/ui";
-import { TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
 interface DeviceCardConfigProps {
   boxId: number;
@@ -8,7 +8,6 @@ interface DeviceCardConfigProps {
   hotkey: string;
   onColorChange: (boxId: number, hexColor: string) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
-  t: TranslateFn;
 }
 
 export function DeviceCardConfig({
@@ -17,8 +16,8 @@ export function DeviceCardConfig({
   hotkey,
   onColorChange,
   onSaveHotkey,
-  t,
 }: DeviceCardConfigProps) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-3.5 border-t border-zinc-800/80 pt-4">
       {/* Color picker */}

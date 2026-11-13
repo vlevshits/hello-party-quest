@@ -3,11 +3,10 @@ import { Swords, RotateCcw, Play, UserX } from "lucide-react";
 import { ButtonBox, GameStateSync, FastestFingerPhase } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
 import { Button, MonospaceReadout } from "@/components/ui";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface EliminationAdminControlsProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -15,11 +14,11 @@ interface EliminationAdminControlsProps {
 
 export function EliminationAdminControls({
   boxes,
-  t,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: EliminationAdminControlsProps) {
+  const t = useT();
   const {
     roundStatus,
     elimPressTimestamps,

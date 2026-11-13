@@ -4,11 +4,10 @@ import { ButtonBox, GameStateSync, FastestFingerPhase, RoundStatus } from "../..
 import { useFastestFingerMode } from "../../../modes/fastestFinger";
 import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
 import { cn } from "../../../lib/utils";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface FastestFingerAdminControlsProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -16,11 +15,11 @@ interface FastestFingerAdminControlsProps {
 
 export function FastestFingerAdminControls({
   boxes,
-  t,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: FastestFingerAdminControlsProps) {
+  const t = useT();
   const {
     roundStatus,
     winnerId,

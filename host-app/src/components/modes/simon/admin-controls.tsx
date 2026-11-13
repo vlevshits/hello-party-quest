@@ -3,11 +3,10 @@ import { BrainCircuit, Play, RotateCcw, ChevronRight } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync, SimonPhase, RoundResult } from "../../../modes/types";
 import { useSimonMode } from "../../../modes/simon";
 import { Button, Stepper, Switch, MonospaceReadout } from "@/components/ui";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface SimonAdminControlsProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -15,11 +14,11 @@ interface SimonAdminControlsProps {
 
 export function SimonAdminControls({
   boxes,
-  t,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: SimonAdminControlsProps) {
+  const t = useT();
   const {
     roundStatus,
     roundResult,

@@ -16,7 +16,7 @@ import { GlassCard, GlassCardBody, Button } from "@/components/ui";
 import { DeviceCardHeader } from "./DeviceCard/device-card-header";
 import { DeviceCardStatus } from "./DeviceCard/device-card-status";
 import { DeviceCardConfig } from "./DeviceCard/device-card-config";
-import { Language, TranslateFn } from "../hooks/useI18n";
+import { useT } from "../contexts/I18nContext";
 import { DeviceFlashType } from "../types/enums";
 
 interface DeviceCardProps {
@@ -27,8 +27,6 @@ interface DeviceCardProps {
   onToggleLock: (boxId: number) => void;
   onSaveHotkey: (boxId: number, hotkey: string) => void;
   onRenameBox?: (boxId: number, newName: string) => void;
-  t: TranslateFn;
-  language?: Language;
   mode: OperatingMode;
   gameFormat?: GameFormat;
   roundStatus?: RoundStatus;
@@ -60,8 +58,6 @@ export function DeviceCard({
   onToggleLock,
   onSaveHotkey,
   onRenameBox,
-  t,
-  language,
   mode,
   gameFormat = GameFormat.Team,
   roundStatus,
@@ -82,6 +78,7 @@ export function DeviceCard({
   onProbe,
   isProbing = false,
 }: DeviceCardProps) {
+  const t = useT();
   const [flashType, setFlashType] = useState<DeviceFlashType | null>(null);
 
   useEffect(() => {
@@ -162,7 +159,6 @@ export function DeviceCard({
         onUnregister={onUnregister}
         onRenameBox={onRenameBox}
         onColorChange={onColorChange}
-        t={t}
         assignmentMode={assignmentMode}
         assignedTeam={assignedTeam}
         sessionTeams={sessionTeams}
@@ -182,8 +178,6 @@ export function DeviceCard({
           isSuccess={isSuccess}
           isMole={isMole}
           assignedColor={assignedColor}
-          language={language}
-          t={t}
         />
 
         <DeviceCardConfig
@@ -192,7 +186,6 @@ export function DeviceCard({
           hotkey={hotkey}
           onColorChange={onColorChange}
           onSaveHotkey={onSaveHotkey}
-          t={t}
         />
       </GlassCardBody>
 

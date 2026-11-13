@@ -1,5 +1,5 @@
 import { Trophy, Lock } from "lucide-react";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 export interface ScoreboardTeam {
   id: string | number;
@@ -14,7 +14,6 @@ export interface ScoreboardTeam {
 export interface ScoreboardProps {
   teams: ScoreboardTeam[];
   activeTeamId?: string | number | null;
-  t: TranslateFn;
   onResetGame?: () => void;
   title?: string;
   showReset?: boolean;
@@ -24,12 +23,12 @@ export interface ScoreboardProps {
 export function Scoreboard({
   teams,
   activeTeamId,
-  t,
   onResetGame,
   title,
   showReset = true,
   className = ""
 }: ScoreboardProps) {
+  const t = useT();
   if (!teams || teams.length === 0) return null;
 
   return (

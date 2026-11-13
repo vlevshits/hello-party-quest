@@ -1,6 +1,7 @@
 import { PanelLeft, PanelLeftClose, Languages, FlaskConical, Radio, Wifi, Pause, Play } from "lucide-react";
 import { Button, Separator, Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui";
-import { Language, TranslateFn } from "../hooks/useI18n";
+import { useI18n } from "../hooks/useI18n";
+import { useSettingsActions, useSettingsState } from "../contexts/SettingsContext";
 import { LanguageCode } from "../types/enums";
 
 interface IpadToolbarProps {
@@ -8,13 +9,8 @@ interface IpadToolbarProps {
   onToggleSidebar: () => void;
   isConnected: boolean;
   isConnecting: boolean;
-  isTestMode: boolean;
-  onToggleTestMode: (val: boolean) => void;
   isMasterPaused?: boolean;
   onToggleMasterPause?: () => void;
-  language: Language;
-  onLanguageChange: (lang: Language) => void;
-  t: TranslateFn;
 }
 
 export function IpadToolbar({
@@ -22,14 +18,12 @@ export function IpadToolbar({
   onToggleSidebar,
   isConnected,
   isConnecting,
-  isTestMode,
-  onToggleTestMode,
   isMasterPaused = false,
   onToggleMasterPause,
-  language,
-  onLanguageChange,
-  t,
 }: IpadToolbarProps) {
+  const { language, setLanguage, t } = useI18n();
+  const { isTestMode } = useSettingsState();
+  const { setTestMode: onToggleTestMode } = useSettingsActions();
   return (
     <TooltipProvider delayDuration={300}>
       <header
@@ -170,7 +164,7 @@ export function IpadToolbar({
                   variant="outline"
                   size="sm"
                   onClick={() =>
-                    onLanguageChange(language === LanguageCode.En ? LanguageCode.Ru : LanguageCode.En)
+                    setLanguage(language === LanguageCode.En ? LanguageCode.Ru : LanguageCode.En)
                   }
                   className="font-mono gap-1.5 text-foreground"
                 >

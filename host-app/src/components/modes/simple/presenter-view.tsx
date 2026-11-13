@@ -1,13 +1,13 @@
 import { Zap } from "lucide-react";
 import { ButtonBox, BoxEventStatus } from "../../../modes/types";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface SimplePresenterViewProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
 }
 
-export function SimplePresenterView({ boxes, t }: SimplePresenterViewProps) {
+export function SimplePresenterView({ boxes }: SimplePresenterViewProps) {
+  const t = useT();
   return (
     <div className="w-full max-w-6xl grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 animate-in fade-in duration-300">
       {boxes.map((box) => {

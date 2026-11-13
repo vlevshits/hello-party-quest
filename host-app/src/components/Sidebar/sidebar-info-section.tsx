@@ -1,11 +1,8 @@
 import { MonospaceReadout } from "@/components/ui";
-import { TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
-interface SidebarInfoSectionProps {
-  t: TranslateFn;
-}
-
-export function SidebarInfoSection({ t }: SidebarInfoSectionProps) {
+export function SidebarInfoSection() {
+  const t = useT();
   return (
     <div className="flex flex-col gap-2.5 text-xs text-zinc-400">
       <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">

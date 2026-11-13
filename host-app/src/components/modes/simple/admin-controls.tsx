@@ -2,11 +2,10 @@ import { useEffect } from "react";
 import { Zap, RotateCcw } from "lucide-react";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 import { Button } from "@/components/ui";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface SimpleAdminControlsProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
   onResetPressed?: () => void;
@@ -14,11 +13,11 @@ interface SimpleAdminControlsProps {
 
 export function SimpleAdminControls({
   boxes: _boxes,
-  t,
   onRoundActiveChange,
   onGameStateChange,
   onResetPressed,
 }: SimpleAdminControlsProps) {
+  const t = useT();
   useEffect(() => {
     onRoundActiveChange?.(false);
   }, [onRoundActiveChange]);

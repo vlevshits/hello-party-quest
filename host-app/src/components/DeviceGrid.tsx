@@ -16,7 +16,8 @@ import { TeamManagerHook } from "../hooks/useTeamManager";
 import { getAssignmentMode } from "../modes/config";
 import { QuickAssignmentToolbar } from "./BoxAssignment/QuickAssignmentToolbar";
 import { TeamTurnBanner } from "./RoundControlCenter/TeamTurnBanner";
-import { Language, TranslateFn } from "../hooks/useI18n";
+import { useT } from "../contexts/I18nContext";
+import { useSettingsState } from "../contexts/SettingsContext";
 
 const StageLeaderboardModal = lazy(() =>
   import("./RoundControlCenter/StageLeaderboardModal").then((m) => ({
@@ -33,8 +34,6 @@ interface DeviceGridProps {
   onRenameBox?: (boxId: number, newName: string) => void;
   unregisterDevice: (boxId: number) => void;
   onResetAllDevices?: () => void;
-  t: TranslateFn;
-  language: Language;
   mode: OperatingMode;
   handleModeChange: (mode: OperatingMode) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -46,7 +45,6 @@ interface DeviceGridProps {
   moleBoxId?: number | null;
   targetBoxId?: number | null;
   hotBoxId?: number | null;
-  isTestMode?: boolean;
   isConnected?: boolean;
   isMasterPaused?: boolean;
   onEmulateClick?: (boxId: number) => void;
@@ -65,8 +63,6 @@ export function DeviceGrid({
   onRenameBox,
   unregisterDevice,
   onResetAllDevices,
-  t,
-  language,
   mode,
   handleModeChange,
   onGameStateChange,
@@ -78,7 +74,6 @@ export function DeviceGrid({
   moleBoxId = null,
   targetBoxId = null,
   hotBoxId = null,
-  isTestMode = false,
   isConnected = false,
   isMasterPaused = false,
   onEmulateClick,
@@ -87,6 +82,8 @@ export function DeviceGrid({
   onProbe,
   probingBoxId = null,
 }: DeviceGridProps) {
+  const t = useT();
+  const { isTestMode } = useSettingsState();
   const [isGameActive, setIsGameActive] = useState<boolean>(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
 
@@ -113,14 +110,11 @@ export function DeviceGrid({
         mode={mode}
         handleModeChange={onModeChange}
         isGameActive={isGameActive}
-        t={t}
       />
 
       <RoundControlCenter
         mode={mode}
         boxes={boxes}
-        t={t}
-        language={language}
         isMasterPaused={isMasterPaused}
         onRoundActiveChange={setIsGameActive}
         onGameStateChange={onGameStateChange}
@@ -133,14 +127,13 @@ export function DeviceGrid({
         <TeamTurnBanner
           teamManager={teamManager}
           onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
-          t={t}
           roundStatus={roundStatus}
           onResetRound={onResetPressed}
         />
       )}
 
       {isDedicatedMode && teamManager && (
-        <QuickAssignmentToolbar teamManager={teamManager} boxes={boxes} t={t} />
+        <QuickAssignmentToolbar teamManager={teamManager} boxes={boxes} />
       )}
 
       <div className="flex justify-between items-center mb-4 mt-2">
@@ -186,8 +179,6 @@ export function DeviceGrid({
                 onToggleLock={onToggleLock}
                 onSaveHotkey={onSaveHotkey}
                 onRenameBox={onRenameBox}
-                t={t}
-                language={language}
                 mode={mode}
                 gameFormat={teamManager?.gameFormat}
                 roundStatus={roundStatus}
@@ -221,7 +212,6 @@ export function DeviceGrid({
             isOpen={isLeaderboardOpen}
             onClose={() => setIsLeaderboardOpen(false)}
             teamManager={teamManager}
-            t={t}
           />
         </Suspense>
       )}

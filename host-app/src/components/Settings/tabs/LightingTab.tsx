@@ -11,7 +11,12 @@ import {
 } from "lucide-react";
 import { Badge, Button, SettingsRow } from "@/components/ui";
 import { COLOR_PALETTES, normalizePaletteId } from "../../../data/palettes";
-import { TranslateFn, TranslationKey } from "../../../hooks/useI18n";
+import { TranslationKey } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
+import {
+  useLightingActions,
+  useLightingSettings,
+} from "../../../contexts/SettingsContext";
 import { ButtonAnimationMode } from "../../../types/enums";
 import { PALETTE_OFF_ID } from "../../../constants";
 
@@ -29,23 +34,14 @@ const ANIMATION_MODES: Array<{
     { id: ButtonAnimationMode.Pulse, titleKey: "animPulse", descKey: "animPulseDesc", icon: Activity },
   ];
 
-interface LightingTabProps {
-  selectedPaletteId: string | null;
-  onSelectPalette: (paletteId: string) => void;
-  onTurnOffAll: () => void;
-  selectedAnimationMode: ButtonAnimationMode;
-  onSelectAnimationMode: (mode: ButtonAnimationMode) => void;
-  t: TranslateFn;
-}
-
-export function LightingTab({
-  selectedPaletteId,
-  onSelectPalette,
-  onTurnOffAll,
-  selectedAnimationMode,
-  onSelectAnimationMode,
-  t,
-}: LightingTabProps) {
+export function LightingTab() {
+  const t = useT();
+  const { selectedPaletteId, selectedAnimationMode } = useLightingSettings();
+  const {
+    selectPalette: onSelectPalette,
+    selectAnimationMode: onSelectAnimationMode,
+    turnOffAllStandbyColors: onTurnOffAll,
+  } = useLightingActions();
   const handlePaletteSelect = (paletteId: string) => {
     if (paletteId === PALETTE_OFF_ID) {
       onTurnOffAll();

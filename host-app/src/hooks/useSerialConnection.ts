@@ -4,7 +4,7 @@ import { StorageKey } from "../types/enums";
 import { enumCodec } from "../lib/storage";
 import { usePersistentState } from "./infra/usePersistentState";
 import { usePlatform } from "./infra/usePlatform";
-import { getCurrentLanguage, getTranslation, TranslateFn, TranslationKey } from "./useI18n";
+import { useI18n } from "./useI18n";
 
 const MAX_SERIAL_LOGS = 300;
 
@@ -13,11 +13,8 @@ const CONNECTION_MODE_CODEC = enumCodec(
   ConnectionMode.Serial
 );
 
-export function useSerialConnection(tProp?: TranslateFn) {
-  const tr = useCallback(
-    (key: TranslationKey): string => (tProp ? tProp(key) : getTranslation(getCurrentLanguage(), key)),
-    [tProp]
-  );
+export function useSerialConnection() {
+  const { t: tr } = useI18n();
 
   const { isIos } = usePlatform();
 
@@ -48,10 +45,7 @@ export function useSerialConnection(tProp?: TranslateFn) {
     showRawLogsRef.current = showRawLogs;
   }, [showRawLogs]);
 
-  const [logs, setLogs] = useState<string[]>(() => {
-    const lang = getCurrentLanguage();
-    return [getTranslation(lang, "logWelcome"), getTranslation(lang, "logReady")];
-  });
+  const [logs, setLogs] = useState<string[]>(() => [tr("logWelcome"), tr("logReady")]);
 
   const addLog = useCallback((msg: string) => {
     const timestamp = new Date().toLocaleTimeString();

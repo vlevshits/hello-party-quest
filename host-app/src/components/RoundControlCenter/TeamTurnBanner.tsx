@@ -4,12 +4,11 @@ import { Button, Badge, Switch } from "@/components/ui";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { RoundStatus } from "../../modes/types";
 import { StorageKey } from "../../types/enums";
-import { TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
 interface TeamTurnBannerProps {
   teamManager: TeamManagerHook;
   onOpenLeaderboard: () => void;
-  t: TranslateFn;
   roundStatus?: RoundStatus;
   onResetRound?: () => void;
 }
@@ -17,10 +16,10 @@ interface TeamTurnBannerProps {
 export function TeamTurnBanner({
   teamManager,
   onOpenLeaderboard,
-  t,
   roundStatus,
   onResetRound,
 }: TeamTurnBannerProps) {
+  const t = useT();
   const {
     sessionTeams,
     activeTeam,

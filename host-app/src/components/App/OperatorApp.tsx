@@ -6,10 +6,12 @@ import { useProjectorBroadcaster } from "../../hooks/projector/useProjectorBroad
 import { useAccessibilityPermission } from "../../hooks/useAccessibilityPermission";
 import { useI18n } from "../../hooks/useI18n";
 import { useTeamManager } from "../../hooks/useTeamManager";
-import { usePersistentState } from "../../hooks/infra/usePersistentState";
 import { useGlobalHotkeys } from "../../hooks/infra/useGlobalHotkeys";
-import { useProjectorSettings } from "../../hooks/useProjectorSettings";
-import { booleanCodec } from "../../lib/storage";
+import {
+  SettingsLightingProvider,
+  SettingsProvider,
+  useSettingsState,
+} from "../../contexts/SettingsContext";
 import { serialReceiver, isTauriRuntime } from "../../services/serialReceiver";
 import { Sidebar } from "../Sidebar";
 import { DeviceGrid } from "../DeviceGrid";
@@ -17,7 +19,7 @@ import { AccessibilityPermissionBanner } from "../AccessibilityPermissionBanner"
 import { Console } from "../Console";
 import { IpadToolbar } from "../IpadToolbar";
 import { GameStateSync, OperatingMode, ButtonAssignmentMode } from "../../modes/types";
-import { SoundEffectType, StorageKey } from "../../types/enums";
+import { SoundEffectType } from "../../types/enums";
 import { soundEngine } from "../../services/soundEngine";
 import { getAssignmentMode } from "../../modes/config";
 
@@ -28,14 +30,11 @@ const GeneralSettingsModal = lazy(() =>
   import("../Settings/GeneralSettingsModal").then((m) => ({ default: m.GeneralSettingsModal }))
 );
 
-export default function OperatorApp() {
-  const { language, setLanguage, t } = useI18n();
-  const [isTestMode, setIsTestMode] = usePersistentState(
-    StorageKey.TestMode,
-    booleanCodec(false)
-  );
+function OperatorAppContent() {
+  const { language } = useI18n();
+  const { projector, isTestMode } = useSettingsState();
 
-  const connection = useSerialConnection(t);
+  const connection = useSerialConnection();
   const teamManager = useTeamManager();
 
   const handlePhysicalPress = useCallback(
@@ -120,19 +119,6 @@ export default function OperatorApp() {
     setIsSidebarOpen((prev) => !prev);
   }, []);
 
-  const {
-    zoom: projectorZoom,
-    setZoom: setProjectorZoom,
-    title: projectorTitle,
-    setTitle: setProjectorTitle,
-    bgImage: projectorBgImage,
-    setBgImage: setProjectorBgImage,
-    showHeader: projectorShowHeader,
-    setShowHeader: setProjectorShowHeader,
-    showFooter: projectorShowFooter,
-    setShowFooter: setProjectorShowFooter,
-  } = useProjectorSettings();
-
   const handleEmulateClick = useCallback(
     async (boxId: number) => {
       const wasBuzzAssigning = Boolean(teamManager.buzzToAssignTeamId);
@@ -180,11 +166,11 @@ export default function OperatorApp() {
       isConnecting: connection.isConnecting,
       gameState: fullSyncedState,
       language,
-      projectorZoom,
-      projectorTitle,
-      projectorBgImage,
-      projectorShowHeader,
-      projectorShowFooter,
+      projectorZoom: projector.zoom,
+      projectorTitle: projector.title,
+      projectorBgImage: projector.bgImage,
+      projectorShowHeader: projector.showHeader,
+      projectorShowFooter: projector.showFooter,
     }),
     [
       buttonBox.mode,
@@ -193,11 +179,11 @@ export default function OperatorApp() {
       connection.isConnecting,
       fullSyncedState,
       language,
-      projectorZoom,
-      projectorTitle,
-      projectorBgImage,
-      projectorShowHeader,
-      projectorShowFooter,
+      projector.zoom,
+      projector.title,
+      projector.bgImage,
+      projector.showHeader,
+      projector.showFooter,
     ]
   );
 
@@ -240,26 +226,28 @@ export default function OperatorApp() {
   );
 
   return (
-    <div
-      style={{
-        paddingLeft: "env(safe-area-inset-left, 0px)",
-        paddingRight: "env(safe-area-inset-right, 0px)",
-      }}
-      className="flex flex-col h-screen min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden"
+    <SettingsLightingProvider
+      selectedPaletteId={buttonBox.selectedPaletteId}
+      selectedAnimationMode={buttonBox.selectedAnimationMode}
+      onSelectPalette={buttonBox.selectPalette}
+      onSelectAnimationMode={buttonBox.selectAnimationMode}
+      onTurnOffAll={buttonBox.turnOffAllStandbyColors}
     >
-      <IpadToolbar
-        isSidebarOpen={isSidebarOpen}
-        onToggleSidebar={toggleSidebar}
-        isConnected={connection.isConnected}
-        isConnecting={connection.isConnecting}
-        isTestMode={isTestMode}
-        onToggleTestMode={setIsTestMode}
-        isMasterPaused={isMasterPaused}
-        onToggleMasterPause={toggleMasterPause}
-        language={language}
-        onLanguageChange={setLanguage}
-        t={t}
-      />
+      <div
+        style={{
+          paddingLeft: "env(safe-area-inset-left, 0px)",
+          paddingRight: "env(safe-area-inset-right, 0px)",
+        }}
+        className="flex flex-col h-screen min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden"
+      >
+        <IpadToolbar
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={toggleSidebar}
+          isConnected={connection.isConnected}
+          isConnecting={connection.isConnecting}
+          isMasterPaused={isMasterPaused}
+          onToggleMasterPause={toggleMasterPause}
+        />
 
       <div className="flex flex-1 min-h-0 w-full overflow-hidden relative">
         <div
@@ -281,8 +269,6 @@ export default function OperatorApp() {
             toggleConnection={connection.toggleConnection}
             scanPorts={connection.scanPorts}
             lastPingTime={connection.lastPingTime}
-            language={language}
-            t={t}
             teamManager={teamManager}
             onOpenTeamManager={() => setIsTeamManagerOpen(true)}
             onOpenGeneralSettings={() => setIsGeneralSettingsOpen(true)}
@@ -293,7 +279,6 @@ export default function OperatorApp() {
           {accessibility.hasAccessibilityPermission === false && (
             <AccessibilityPermissionBanner
               onGrantPermission={accessibility.openAccessibilitySettings}
-              t={t}
             />
           )}
 
@@ -306,8 +291,6 @@ export default function OperatorApp() {
             onRenameBox={buttonBox.renameBox}
             unregisterDevice={buttonBox.unregisterDevice}
             onResetAllDevices={buttonBox.resetAllDevices}
-            t={t}
-            language={language}
             mode={buttonBox.mode}
             handleModeChange={handleModeChange}
             onGameStateChange={handleGameStateChange}
@@ -318,7 +301,6 @@ export default function OperatorApp() {
             moleBoxId={gameState.moleBoxId}
             targetBoxId={gameState.targetBoxId}
             hotBoxId={gameState.hotBoxId}
-            isTestMode={isTestMode}
             isConnected={connection.isConnected}
             isMasterPaused={isMasterPaused}
             onEmulateClick={handleEmulateClick}
@@ -336,8 +318,6 @@ export default function OperatorApp() {
             isOpen={isTeamManagerOpen}
             onClose={() => setIsTeamManagerOpen(false)}
             teamManager={teamManager}
-            language={language}
-            t={t}
           />
         </Suspense>
       )}
@@ -347,23 +327,6 @@ export default function OperatorApp() {
           <GeneralSettingsModal
             isOpen={isGeneralSettingsOpen}
             onClose={() => setIsGeneralSettingsOpen(false)}
-            projectorZoom={projectorZoom}
-            onProjectorZoomChange={setProjectorZoom}
-            projectorTitle={projectorTitle}
-            onProjectorTitleChange={setProjectorTitle}
-            projectorBgImage={projectorBgImage}
-            onProjectorBgImageChange={setProjectorBgImage}
-            projectorShowHeader={projectorShowHeader}
-            onProjectorShowHeaderChange={setProjectorShowHeader}
-            projectorShowFooter={projectorShowFooter}
-            onProjectorShowFooterChange={setProjectorShowFooter}
-            selectedPaletteId={buttonBox.selectedPaletteId}
-            onSelectPalette={buttonBox.selectPalette}
-            onTurnOffAll={buttonBox.turnOffAllStandbyColors}
-            selectedAnimationMode={buttonBox.selectedAnimationMode}
-            onSelectAnimationMode={buttonBox.selectAnimationMode}
-            language={language}
-            t={t}
           />
         </Suspense>
       )}
@@ -372,9 +335,17 @@ export default function OperatorApp() {
         logs={connection.logs}
         showRawLogs={connection.showRawLogs}
         setShowRawLogs={connection.setShowRawLogs}
-        t={t}
       />
-    </div>
+      </div>
+    </SettingsLightingProvider>
+  );
+}
+
+export default function OperatorApp() {
+  return (
+    <SettingsProvider>
+      <OperatorAppContent />
+    </SettingsProvider>
   );
 }
 

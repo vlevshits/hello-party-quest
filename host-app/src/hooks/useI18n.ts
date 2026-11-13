@@ -1,7 +1,6 @@
-import { useCallback, useMemo } from "react";
+import { useI18nContext } from "../contexts/I18nContext";
 import { LanguageCode, StorageKey } from "../types/enums";
 import { enumCodec, readStorage } from "../lib/storage";
-import { usePersistentState } from "./infra/usePersistentState";
 
 export type Language = `${LanguageCode}`;
 
@@ -1285,13 +1284,19 @@ export const translations = {
 export type TranslationKey = keyof typeof translations.en;
 export type TranslateFn = (key: TranslationKey) => string;
 
+export interface I18nContextValue {
+  language: Language;
+  setLanguage: (value: Language | ((prev: Language) => Language)) => void;
+  t: TranslateFn;
+}
+
 export function getTranslation(lang: Language, key: TranslationKey): string {
   return translations[lang][key] || translations.en[key] || key;
 }
 
-const LANGUAGE_CODES: readonly Language[] = [LanguageCode.En, LanguageCode.Ru];
+export const LANGUAGE_CODES: readonly Language[] = [LanguageCode.En, LanguageCode.Ru];
 
-function getDefaultLanguage(): Language {
+export function getDefaultLanguage(): Language {
   if (typeof navigator === "undefined") return LanguageCode.En;
   return navigator.language.startsWith(LanguageCode.Ru) ? LanguageCode.Ru : LanguageCode.En;
 }
@@ -1300,26 +1305,6 @@ export function getCurrentLanguage(): Language {
   return enumCodec(LANGUAGE_CODES, getDefaultLanguage()).parse(readStorage(StorageKey.Lang));
 }
 
-const LANG_SYNC_OPTS = { sync: true };
-
 export function useI18n() {
-  const langCodec = useMemo(() => enumCodec(LANGUAGE_CODES, getDefaultLanguage()), []);
-  const [language, setLanguage] = usePersistentState<Language>(
-    StorageKey.Lang,
-    langCodec,
-    LANG_SYNC_OPTS
-  );
-
-  const t = useCallback<TranslateFn>(
-    (key: TranslationKey): string => {
-      return translations[language][key] || translations[LanguageCode.En][key] || key;
-    },
-    [language]
-  );
-
-  return {
-    language,
-    setLanguage,
-    t
-  };
+  return useI18nContext();
 }

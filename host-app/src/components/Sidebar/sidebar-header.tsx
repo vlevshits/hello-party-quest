@@ -1,13 +1,13 @@
 import { Zap, PanelLeftClose } from "lucide-react";
 import { Button } from "@/components/ui";
-import { TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
 interface SidebarHeaderProps {
-  t: TranslateFn;
   onCloseSidebar?: () => void;
 }
 
-export function SidebarHeader({ t, onCloseSidebar }: SidebarHeaderProps) {
+export function SidebarHeader({ onCloseSidebar }: SidebarHeaderProps) {
+  const t = useT();
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2.5 min-w-0">

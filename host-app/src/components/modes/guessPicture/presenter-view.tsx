@@ -17,21 +17,18 @@ import {
   ButtonBox,
   GuessPictureSyncItem,
 } from "../../../modes/types";
-import { Language, TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface GuessPicturePresenterViewProps {
   guessPictureState?: GameStateSync["guessPictureState"];
   boxes?: ButtonBox[];
-  language?: Language;
-  t: TranslateFn;
 }
 
 export function PresenterView({
   guessPictureState,
   boxes: _boxes = [],
-  language: _language,
-  t,
 }: GuessPicturePresenterViewProps) {
+  const t = useT();
   const status = guessPictureState?.status;
   const stageStartedAt = guessPictureState?.stageStartedAt ?? null;
   const pausedElapsedMs = guessPictureState?.pausedElapsedMs ?? 0;

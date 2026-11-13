@@ -3,7 +3,7 @@ import { Trash2, Check, X, Pencil } from "lucide-react";
 import { GlassCardHeader, StatusBadge, Button, Input, Badge, Select } from "@/components/ui";
 import { ButtonAssignmentMode } from "../../types/enums";
 import { Team } from "../../types/team";
-import { TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
 interface DeviceCardHeaderProps {
   displayName: string;
@@ -15,7 +15,6 @@ interface DeviceCardHeaderProps {
   onUnregister: (boxId: number) => void;
   onRenameBox?: (boxId: number, newName: string) => void;
   onColorChange?: (boxId: number, hexColor: string) => void;
-  t: TranslateFn;
   assignmentMode?: ButtonAssignmentMode;
   assignedTeam?: Team | null;
   sessionTeams?: Team[];
@@ -33,13 +32,13 @@ export function DeviceCardHeader({
   onUnregister,
   onRenameBox,
   onColorChange,
-  t,
   assignmentMode = ButtonAssignmentMode.DirectEmulation,
   assignedTeam = null,
   sessionTeams = [],
   onAssignTeam,
   isBuzzToAssignTarget = false,
 }: DeviceCardHeaderProps) {
+  const t = useT();
   const [showConfirm, setShowConfirm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(displayName);

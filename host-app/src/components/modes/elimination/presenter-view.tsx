@@ -1,6 +1,6 @@
 import { Trophy, AlertTriangle, Radio, UserCheck, Target, Zap } from "lucide-react";
 import { ButtonBox, RoundStatus } from "../../../modes/types";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface EliminationPresenterViewProps {
   roundStatus: RoundStatus;
@@ -9,7 +9,6 @@ interface EliminationPresenterViewProps {
   elimRound: number;
   elimWinnerId: number | null;
   boxes: ButtonBox[];
-  t: TranslateFn;
 }
 
 export function EliminationPresenterView({
@@ -19,8 +18,8 @@ export function EliminationPresenterView({
   elimRound,
   elimWinnerId,
   boxes,
-  t,
 }: EliminationPresenterViewProps) {
+  const t = useT();
   const activeCount = boxes.filter((b) => !elimEliminatedIds.includes(b.id)).length;
   const pressedEntries = Object.entries(elimPressTimestamps)
     .map(([id, ts]) => ({ id: Number(id), ts }))

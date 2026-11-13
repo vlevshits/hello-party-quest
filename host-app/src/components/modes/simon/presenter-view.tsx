@@ -1,6 +1,6 @@
 import { CheckCircle2, XCircle, Target } from "lucide-react";
 import { ButtonBox, RoundStatus, RoundResult, RoundResultType, SimonPhase } from "../../../modes/types";
-import { Language, TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface SimonPresenterViewProps {
   roundStatus: RoundStatus;
@@ -11,8 +11,6 @@ interface SimonPresenterViewProps {
   simonRound: number;
   boxes: ButtonBox[];
   boxColors?: Record<number, string>;
-  language?: Language;
-  t: TranslateFn;
 }
 
 export function SimonPresenterView({
@@ -24,8 +22,8 @@ export function SimonPresenterView({
   simonRound,
   boxes,
   boxColors = {},
-  t,
 }: SimonPresenterViewProps) {
+  const t = useT();
   if (roundStatus === RoundStatus.Finished) {
     const success = roundResult === RoundResult.Success;
     return (

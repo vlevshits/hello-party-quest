@@ -1,6 +1,6 @@
 import { CheckCircle2, XCircle, Target, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus, RoundResult, RoundResultType } from "../../../modes/types";
-import { Language, TranslateFn } from "../../../hooks/useI18n";
+import { Language, useI18n } from "../../../hooks/useI18n";
 
 interface ColorMatchPresenterViewProps {
   roundStatus: RoundStatus;
@@ -8,8 +8,6 @@ interface ColorMatchPresenterViewProps {
   boxColors?: Record<number, string>;
   roundResult: RoundResultType;
   boxes: ButtonBox[];
-  language: Language;
-  t: TranslateFn;
   currentRound?: number;
   roundsLimit?: number;
   score?: number;
@@ -38,13 +36,12 @@ export function ColorMatchPresenterView({
   boxColors = {},
   roundResult,
   boxes,
-  language,
-  t,
   currentRound = 0,
   roundsLimit = 5,
   score = 0,
   misses = 0,
 }: ColorMatchPresenterViewProps) {
+  const { language, t } = useI18n();
   const targetBox = boxes.find((b) => b.id === targetBoxId);
   const targetColorHex = targetBoxId !== null ? (boxColors[targetBoxId] || targetBox?.color || "#FF0000") : null;
 

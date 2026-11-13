@@ -1,7 +1,7 @@
 import { Lock, Unlock, Timer, Palette, WifiOff } from "lucide-react";
 import { MonospaceReadout } from "@/components/ui";
 import { OperatingMode, BoxEventStatus } from "../../modes/types";
-import { Language, TranslateFn } from "../../hooks/useI18n";
+import { Language, useI18n } from "../../hooks/useI18n";
 import { LanguageCode } from "../../types/enums";
 
 interface DeviceCardStatusProps {
@@ -15,8 +15,6 @@ interface DeviceCardStatusProps {
   isSuccess: boolean;
   isMole?: boolean;
   assignedColor?: string;
-  language?: Language;
-  t: TranslateFn;
 }
 
 function getColorName(hex: string, lang?: Language): string {
@@ -46,9 +44,8 @@ export function DeviceCardStatus({
   isSuccess,
   isMole,
   assignedColor,
-  language,
-  t,
 }: DeviceCardStatusProps) {
+  const { language, t } = useI18n();
   const getEventText = () => {
     switch (lastEvent) {
       case BoxEventStatus.Idle:

@@ -3,11 +3,10 @@ import { CheckSquare, Play, RotateCcw, UserX } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync, BoxEventStatus } from "../../../modes/types";
 import { usePressAllMode } from "../../../modes/pressAll";
 import { Button } from "@/components/ui";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface PressAllAdminControlsProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -15,11 +14,11 @@ interface PressAllAdminControlsProps {
 
 export function PressAllAdminControls({
   boxes,
-  t,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: PressAllAdminControlsProps) {
+  const t = useT();
   const { roundStatus, timers, excludedBoxIds, excludeBoxFromRound, startRound, resetRound } =
     usePressAllMode({ boxes, isMasterPaused });
   const activeBoxes = boxes.filter((b) => !excludedBoxIds.includes(b.id));

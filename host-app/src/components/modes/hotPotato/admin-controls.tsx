@@ -3,11 +3,10 @@ import { Flame, Play, RotateCcw } from "lucide-react";
 import { useHotPotatoMode } from "../../../modes/hotPotato";
 import { Button, MonospaceReadout } from "@/components/ui";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface HotPotatoAdminControlsProps {
   boxes: ButtonBox[];
-  t: TranslateFn;
   isMasterPaused?: boolean;
   onRoundActiveChange?: (isActive: boolean) => void;
   onGameStateChange?: (state: GameStateSync) => void;
@@ -15,11 +14,11 @@ interface HotPotatoAdminControlsProps {
 
 export function HotPotatoAdminControls({
   boxes,
-  t,
   isMasterPaused = false,
   onRoundActiveChange,
   onGameStateChange,
 }: HotPotatoAdminControlsProps) {
+  const t = useT();
   const { roundStatus, hotBoxId, winnerId, roundResult, startRound, resetRound } = useHotPotatoMode(
     { boxes, isMasterPaused }
   );

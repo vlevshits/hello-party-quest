@@ -1,6 +1,6 @@
 import { Trophy, Flame, CheckCircle2 } from "lucide-react";
 import { ButtonBox, RoundStatus, RoundResult, RoundResultType, BoxEventStatus } from "../../../modes/types";
-import { TranslateFn } from "../../../hooks/useI18n";
+import { useT } from "../../../contexts/I18nContext";
 
 interface HotPotatoPresenterViewProps {
   roundStatus: RoundStatus;
@@ -8,7 +8,6 @@ interface HotPotatoPresenterViewProps {
   hotBoxId: number | null;
   roundResult?: RoundResultType;
   boxes: ButtonBox[];
-  t: TranslateFn;
 }
 
 export function HotPotatoPresenterView({
@@ -16,8 +15,8 @@ export function HotPotatoPresenterView({
   hotBoxId,
   roundResult,
   boxes,
-  t,
 }: HotPotatoPresenterViewProps) {
+  const t = useT();
   if (roundStatus === RoundStatus.Finished) {
     const isExploded = roundResult === RoundResult.Failed;
     const explodedBox = isExploded ? boxes.find((b) => b.id === hotBoxId) : null;

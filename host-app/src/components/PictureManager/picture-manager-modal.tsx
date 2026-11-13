@@ -22,7 +22,7 @@ import {
 import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
 import { PictureSet, PictureItem, MovieCategory } from "../../modes/types";
 import { optimizeImageFile, optimizeImageFiles } from "../../lib/imageOptimizer";
-import { Language, TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
 export interface PictureManagerModalProps {
   isOpen: boolean;
@@ -41,8 +41,6 @@ export interface PictureManagerModalProps {
   onRemovePicture: (setId: string, pictureId: string) => void;
   onExportJson: () => void;
   onImportJson: (jsonString: string) => boolean;
-  t: TranslateFn;
-  language: Language;
 }
 
 export function PictureManagerModal({
@@ -58,8 +56,8 @@ export function PictureManagerModal({
   onRemovePicture,
   onExportJson,
   onImportJson,
-  t,
 }: PictureManagerModalProps) {
+  const t = useT();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addImageFileInputRef = useRef<HTMLInputElement>(null);
 

@@ -1,7 +1,7 @@
 import { Users, SlidersHorizontal } from "lucide-react";
 import { SidebarActionButton } from "@/components/ui";
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
-import { Language, TranslateFn } from "../hooks/useI18n";
+import { useT } from "../contexts/I18nContext";
 import { ConnectionMode, BleDeviceInfo } from "../services/serialReceiver";
 import { TeamManagerHook } from "../hooks/useTeamManager";
 
@@ -18,8 +18,6 @@ interface SidebarProps {
   toggleConnection: () => void;
   scanPorts: () => void;
   lastPingTime?: number | null;
-  language: Language;
-  t: TranslateFn;
   teamManager?: TeamManagerHook;
   onOpenTeamManager?: () => void;
   onOpenGeneralSettings?: () => void;
@@ -38,12 +36,11 @@ export function Sidebar({
   toggleConnection,
   scanPorts,
   lastPingTime = null,
-  language,
-  t,
   teamManager,
   onOpenTeamManager = () => { },
   onOpenGeneralSettings = () => { },
 }: SidebarProps) {
+  const t = useT();
   return (
     <aside className="w-80 h-full flex flex-col shrink-0 border-r border-zinc-800/80 glass overflow-y-auto p-5 pb-24 gap-5 custom-scrollbar transition-all duration-300">
       <SidebarPortSection
@@ -59,8 +56,6 @@ export function Sidebar({
         toggleConnection={toggleConnection}
         scanPorts={scanPorts}
         lastPingTime={lastPingTime}
-        language={language}
-        t={t}
       />
 
       <hr className="border-zinc-800/80" />

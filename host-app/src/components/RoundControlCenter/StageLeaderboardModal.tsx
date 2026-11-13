@@ -6,21 +6,20 @@ import {
 } from "@/components/ui";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { ScoringMode } from "../../types/enums";
-import { TranslateFn } from "../../hooks/useI18n";
+import { useT } from "../../contexts/I18nContext";
 
 interface StageLeaderboardModalProps {
   isOpen: boolean;
   onClose: () => void;
   teamManager: TeamManagerHook;
-  t: TranslateFn;
 }
 
 export function StageLeaderboardModal({
   isOpen,
   onClose,
   teamManager,
-  t,
 }: StageLeaderboardModalProps) {
+  const t = useT();
   const {
     sessionTeams,
     stageLeaderboard,
