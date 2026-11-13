@@ -1,5 +1,5 @@
-import { Users, SlidersHorizontal, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Users, SlidersHorizontal } from "lucide-react";
+import { SidebarActionButton } from "@/components/ui";
 import { SidebarPortSection } from "./Sidebar/sidebar-port-section";
 import { Language, TranslateFn } from "../hooks/useI18n";
 import { ConnectionMode, BleDeviceInfo } from "../services/serialReceiver";
@@ -75,32 +75,20 @@ export function Sidebar({
 
         <div className="flex flex-col gap-2">
           {teamManager && (
-            <Button
-              type="button"
-              variant="secondary"
+            <SidebarActionButton
+              icon={<Users className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
+              label={t("teamsTitle")}
               onClick={onOpenTeamManager}
-              className="w-full justify-between text-xs font-semibold gap-2 bg-card/60 border border-border/80 hover:text-sky-300 rounded-xl px-3 group"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <Users className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span className="truncate">{t("teamsTitle")}</span>
-              </span>
-              <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 group-hover:translate-x-0.5 transition-all shrink-0" />
-            </Button>
+              hoverTone="sky"
+            />
           )}
 
-          <Button
-            type="button"
-            variant="secondary"
+          <SidebarActionButton
+            icon={<SlidersHorizontal className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+            label={t("appearanceSettingsTitle")}
             onClick={onOpenGeneralSettings}
-            className="w-full justify-between text-xs font-semibold gap-2 bg-card/60 border border-border/80 hover:text-amber-300 rounded-xl px-3 group"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="truncate">{t("appearanceSettingsTitle")}</span>
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 group-hover:translate-x-0.5 transition-all shrink-0" />
-          </Button>
+            hoverTone="amber"
+          />
         </div>
       </div>
     </aside>

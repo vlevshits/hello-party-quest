@@ -13,15 +13,15 @@ All mode indices, FSM statuses, phases, assignment models, scoring systems, soun
 
 - Every user-visible string in `host-app/src/` must come from `t("key")` returned by `useI18n` (`host-app/src/hooks/useI18n.ts`).
 - `translations.en` and `translations.ru` must contain identical keys (enforced by `host-app/src/test/useI18n.test.ts`); `TranslateFn` is strictly typed as `(key: TranslationKey) => string` and falls back `translations[language][key] || translations.en[key] || key`.
-- Cross-window sync: `useI18n` persists via `usePersistentState(StorageKey.Lang, ..., { sync: true })` (`host-app/src/hooks/infra/usePersistentState.ts`), and `useProjectorSync` (`host-app/src/hooks/useProjectorSync.ts`) explicitly mirrors `language` into the projector webview.
+- Cross-window sync: `useI18n` persists via `usePersistentState(StorageKey.Lang, ..., { sync: true })` (`host-app/src/hooks/infra/usePersistentState.ts`), and `useProjectorBroadcaster` (`host-app/src/hooks/projector/useProjectorBroadcaster.ts`) → `useProjectorReceiver` (`host-app/src/hooks/projector/useProjectorReceiver.ts`) explicitly mirrors `language` into the projector webview.
 
 ## 3. Game Mode Module Contract (Headless Hook ↔ Admin Controls ↔ Presenter View)
 
 Each game mode separates state/hardware effects from operator and spectator rendering:
 1. **Metadata (`host-app/src/modes/config.ts`)**: Entry in `MODE_METADATA_CONFIG` declaring `nameKey`, `descKey`, `supportsTeamMode`, `supportsSoloMode`, `defaultFormat`, and `assignmentStrategy` (`DedicatedPerTeam`, `SharedTeamRotation`, `SoloIndividual`, or `DirectEmulation`). Labels always resolve through `getButtonDisplayLabel(...)`.
 2. **Headless Hook (`host-app/src/modes/<mode>/index.ts`)**: Custom hook `use<Mode>Mode({ boxes, ... })` (e.g., `useFirstWinMode` in `host-app/src/modes/firstWin/index.ts`) that:
-   - Keeps `boxesRef.current = boxes` in a `useEffect` so event callbacks never read stale closures.
-   - Subscribes to `serialReceiver.onButtonEvent` inside `useEffect` and cleans up the `UnlistenFn` on unmount.
+   - Holds live `boxes` (and mutable mode state needed in callbacks) via `useLatest(boxes)` (`host-app/src/hooks/infra/useLatest.ts`) so event callbacks never read stale closures and refs are never mutated during render.
+   - Subscribes to physical/mock button presses via `useButtonEvent` (`host-app/src/hooks/infra/useButtonEvent.ts`) with race-safe async `UnlistenFn` cleanup and a stable callback identity.
    - Drives hardware LEDs/locks via `serialReceiver` (`unlockAll`, `lockOthers`, `setHexColor`, `soloActive`, `highlightWinner`) and audio via `soundEngine.playSfx(SoundEffectType.*)`.
 3. **Admin Controls (`host-app/src/components/modes/<mode>/admin-controls.tsx`)**: Instantiates `use<Mode>Mode`, pushes projector-relevant fields upward via `onGameStateChange(partialSync)` (`GameStateSync`), reports active-round status via `onRoundActiveChange(bool)` (which gates mode-switching confirmation in `ModeSelector.tsx`), and renders operator buttons.
 4. **Presenter View (`host-app/src/components/modes/<mode>/presenter-view.tsx`)**: Purely presentational spectator view rendered inside `ProjectorView.tsx` from synced `GameStateSync` props — never invokes `serialReceiver` or mutates hardware state.
@@ -53,8 +53,9 @@ Each game mode separates state/hardware effects from operator and spectator rend
 ## 8. Error Boundaries, Toast Surface & Automated Checks (`host-app/`)
 
 - **Error Boundaries & Toasts:** Wrap crash-prone subtrees with `ErrorBoundary` (`host-app/src/components/ui/composite/error-boundary.tsx`), currently mounted at root (`App.tsx`), projector presenter (`ProjectorView.tsx`), and mode admin (`RoundControlCenter.tsx`). Surface non-blocking errors/confirmations via `useToast()` (`host-app/src/contexts/ToastContext.tsx`, rendered by `ToastViewport` in `host-app/src/components/ui/composite/toast.tsx`).
-- **Unit Tests (`npm test`):** Vitest + React Testing Library (`host-app/vite.config.ts` `test` block, `jsdom` environment, `@tauri-apps/api/{core,event}` mocked in `host-app/src/test/setup.ts`).
-- **Lint (`npm run lint`):** ESLint flat config (`host-app/eslint.config.js`) using `@babel/eslint-parser` (`ADR-018`) with `react-hooks`, `jsx-a11y`, and `no-restricted-syntax` rules; `./scripts/check-ui-gates.sh` enforces UI ratchet gates (`scripts/ui-gates-baseline.txt`).
+- **UI Barrel, Touch Targets & Localization Props:** Import all UI components outside `host-app/src/components/ui/**` from the `@/components/ui` barrel (`host-app/src/components/ui/index.ts`, enforced by `no-restricted-imports` in `host-app/eslint.config.js`). Interactive primitives and composites (`Button`, `Select`, `Input`, `Checkbox`, `SegmentedControl` `size="md"`, `DialogContent`/`SheetContent` close buttons, `ModalShell` tabs, `SidebarActionButton`) enforce `min-h-11` (`44pt` iPad touch target); `DialogContent`/`SheetContent` accept `closeLabel?: string` and `ConfirmDialog` requires `confirmLabel`/`cancelLabel`.
+- **Unit Tests (`npm test`):** Vitest + React Testing Library (`host-app/vite.config.ts` `test` block, `jsdom` environment, `@tauri-apps/api/{core,event}` mocked in `host-app/src/test/setup.ts`; `8` test files, `69` tests including `uiComposites.test.tsx`).
+- **Lint & Ratchet Gates (`npm run lint`, `./scripts/check-ui-gates.sh`):** ESLint flat config (`host-app/eslint.config.js`) using `@babel/eslint-parser` (`ADR-018`) with `react-hooks`, `jsx-a11y`, `no-restricted-syntax`, and `no-restricted-imports`; `./scripts/check-ui-gates.sh` enforces UI ratchet gates (`scripts/ui-gates-baseline.txt`, with `G2_raw_elements=0` and `G9_ui_name_collisions=0`).
 
 ## 9. Typed `localStorage` Persistence (`usePersistentState` & `StorageCodec<T>`)
 
@@ -62,4 +63,10 @@ Each game mode separates state/hardware effects from operator and spectator rend
 - Pass `{ sync: true }` when changes must propagate across same-origin windows via `StorageEvent` (used by `useI18n` and `useProjectorSettings`).
 - Group related keys into domain hooks such as `useProjectorSettings` (`host-app/src/hooks/useProjectorSettings.ts`) rather than duplicating `localStorage` state across `OperatorApp.tsx` and `ProjectorApp.tsx`.
 
-_Last curated: 2026-11-13 (UI-T-020 persistent state & projector settings)_
+## 10. Shared Infrastructure Hooks & Ref Safety (`host-app/src/hooks/infra/`)
+
+- **Event & callback stability**: `useLatest(value)` updates `ref.current` inside `useInsertionEffect` (never during render); `useEventCallback(fn)` wraps `useLatest` + `useCallback` for stable handler identity. Always include `useLatest` refs in `useEffect`/`useCallback` dependency arrays so `eslint-plugin-react-hooks` `exhaustive-deps` passes cleanly.
+- **Event subscriptions**: Use `useTauriEvent(eventName, handler, enabled)` for Tauri backend events and `useButtonEvent(handler, enabled)` for `serialReceiver.onButtonEvent` — both handle `disposed` flags across async `listen()` resolution.
+- **Platform, display & UI utilities**: Use `usePlatform()` (module-cached `is_ios` IPC), `useExternalDisplay()` (`hasExternalDisplay`, `openProjector`), `useGlobalHotkeys(handlers, enabled)` (ignores `INPUT`/`TEXTAREA`/`SELECT`/`contentEditable`), `useTransientMessage(ms)` (auto-clearing feedback with unmount cleanup), `useDisclosure()`, `useAsyncAction()`, and `useNow(intervalMs, enabled)`.
+
+_Last curated: 2026-11-13 (Phase 1 UI-T-010..012 UI consolidation)_

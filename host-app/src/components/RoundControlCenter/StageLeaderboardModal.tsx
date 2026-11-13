@@ -1,13 +1,9 @@
 import { Trophy, Medal, CheckCircle2, RotateCcw } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+  ModalShell,
+  Badge,
+  Button,
+} from "@/components/ui";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { ScoringMode } from "../../types/enums";
 import { TranslateFn } from "../../hooks/useI18n";
@@ -51,46 +47,43 @@ export function StageLeaderboardModal({
     .sort((a, b) => b.totalScore - a.totalScore);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl bg-zinc-950/95 border-zinc-800/80 backdrop-blur-2xl text-zinc-100 rounded-3xl p-6 shadow-2xl">
-        <DialogHeader className="flex flex-row items-center justify-between pb-3 border-b border-zinc-800/80">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-              <Trophy className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <DialogTitle className="text-lg font-bold tracking-tight">
-                  {t("stageLeaderboardTitle")}
-                </DialogTitle>
-                <Badge
-                  variant="outline"
-                  className={`text-[10px] py-0 px-2 font-mono ${scoringMode === ScoringMode.GrandPrixTiers
-                      ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                      : "bg-zinc-900 text-zinc-400 border-zinc-700"
-                    }`}
-                >
-                  {scoringMode === ScoringMode.GrandPrixTiers
-                    ? t("grandPrixTiersShort")
-                    : t("scoringModeRaw")}
-                </Badge>
-                {stagePointsFinalized && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] py-0 px-2 font-mono bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                  >
-                    {t("stagePointsAwarded")}
-                  </Badge>
-                )}
-              </div>
-              <DialogDescription className="text-xs text-zinc-400 mt-0.5">
-                {scoringMode === ScoringMode.GrandPrixTiers
-                  ? t("grandPrixTiersInfo")
-                  : t("totalTournamentScore")}
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
+    <ModalShell
+      open={isOpen}
+      onClose={onClose}
+      closeLabel={t("close")}
+      icon={<Trophy className="w-5 h-5" />}
+      tone="amber"
+      size="md"
+      title={t("stageLeaderboardTitle")}
+      titleBadge={
+        <>
+          <Badge
+            variant="outline"
+            className={`text-[10px] py-0 px-2 font-mono ${scoringMode === ScoringMode.GrandPrixTiers
+                ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                : "bg-zinc-900 text-zinc-400 border-zinc-700"
+              }`}
+          >
+            {scoringMode === ScoringMode.GrandPrixTiers
+              ? t("grandPrixTiersShort")
+              : t("scoringModeRaw")}
+          </Badge>
+          {stagePointsFinalized && (
+            <Badge
+              variant="outline"
+              className="text-[10px] py-0 px-2 font-mono bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+            >
+              {t("stagePointsAwarded")}
+            </Badge>
+          )}
+        </>
+      }
+      description={
+        scoringMode === ScoringMode.GrandPrixTiers
+          ? t("grandPrixTiersInfo")
+          : t("totalTournamentScore")
+      }
+    >
 
         <div className="mt-4 space-y-2 max-h-[60vh] overflow-y-auto pr-1 custom-scrollbar">
           {sortedEntries.length === 0 ? (
@@ -204,7 +197,6 @@ export function StageLeaderboardModal({
             {t("close")}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </ModalShell>
   );
 }

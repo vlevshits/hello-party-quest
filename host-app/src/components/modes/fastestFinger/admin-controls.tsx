@@ -2,10 +2,7 @@ import { useEffect } from "react";
 import { Timer, Play, RotateCcw, Trophy, AlertTriangle } from "lucide-react";
 import { ButtonBox, GameStateSync, FastestFingerPhase, RoundStatus } from "../../../modes/types";
 import { useFastestFingerMode } from "../../../modes/fastestFinger";
-import { Button } from "../../ui/button/button";
-import { Stepper } from "../../ui/button/stepper";
-import { Progress } from "../../ui/display/progress";
-import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
 import { cn } from "../../../lib/utils";
 import { TranslateFn } from "../../../hooks/useI18n";
 

@@ -15,7 +15,7 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 | Left collapsible rail | `host-app/src/components/Sidebar.tsx`, `host-app/src/components/Sidebar/sidebar-port-section.tsx` | `w-80` hardware connection panel (USB Serial / BLE tabs, port/device selector, rescan, connect, ping age, Open Projector) + quick modal triggers (Teams, Settings) |
 | Legacy unused sidebar files | `host-app/src/components/Sidebar/sidebar-header.tsx`, `host-app/src/components/Sidebar/sidebar-info-section.tsx` | Unreferenced leftovers on disk after header/controls moved into `IpadToolbar` |
 | Central workspace | `host-app/src/components/AccessibilityPermissionBanner.tsx`, `host-app/src/components/DeviceGrid.tsx` | Scrollable operator canvas (`ModeSelector`, `RoundControlCenter`, `TeamTurnBanner` / `QuickAssignmentToolbar`, 3-col `DeviceCard` grid) |
-| Bottom console dock | `host-app/src/components/Console.tsx`, `host-app/src/components/ui/display/console-viewer.tsx` | Collapsible terminal log (`defaultCollapsed = true`), log count badge, `Verbose Logs` filter (`showRawLogs`), Clear action |
+| Bottom console dock | `host-app/src/components/Console.tsx`, `host-app/src/components/ui/composite/console-viewer.tsx` | Collapsible terminal log (`defaultCollapsed = true`), log count badge, `Verbose Logs` filter (`showRawLogs`), Clear action |
 | Modals | `host-app/src/components/TeamManager/TeamManagerModal.tsx`, `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/components/RoundControlCenter/StageLeaderboardModal.tsx` | Portal/fixed overlays triggered from `Sidebar` and `RoundControlCenter` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `questHub`, `appSubtitle`, `toggleSidebar`, `pauseGame`/`resumeGame`, `testMode`, `usbSerial`, `bluetoothLe`, `liveSerialConsole`, `verboseLogs` |
 | Tests | — | None yet |
@@ -51,4 +51,4 @@ Single-bundle React 19 + Tauri v2 host shell (`main.tsx` → `App.tsx`) serving 
 ## 7. Extension Points
 - **Clean up dead sidebar files & raise default desktop window dimensions:** Remove `sidebar-header.tsx` / `sidebar-info-section.tsx` and bump `tauri.conf.json` `"main"` default size (e.g., `1280×820`, `minWidth: 960`).
 
-_Last curated: 2026-11-13 (Phase 0 UI refactoring guardrails)_
+_Last curated: 2026-11-13 (Phase 1 UI-T-010..012 UI consolidation)_

@@ -3,6 +3,8 @@ import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus, FastestFingerPha
 import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
 export interface EliminationModeOptions {
   boxes: ButtonBox[];
@@ -51,15 +53,8 @@ export function useEliminationMode({
   const roundStatusRef = useRef<RoundStatus>(RoundStatus.Idle);
   const isMasterPausedRef = useRef<boolean>(isMasterPaused);
 
-  const boxesRef = useRef(boxes);
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
-
-  const elimEliminatedIdsRef = useRef<number[]>(elimEliminatedIds);
-  useEffect(() => {
-    elimEliminatedIdsRef.current = elimEliminatedIds;
-  }, [elimEliminatedIds]);
+  const boxesRef = useLatest(boxes);
+  const elimEliminatedIdsRef = useLatest(elimEliminatedIds);
 
   const clearAllTimers = useCallback(() => {
     if (elimGoTimerRef.current) {
@@ -272,84 +267,76 @@ export function useEliminationMode({
   }, [elimStartNextRound]);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status !== BoxEventStatus.Pressed) return;
-        if (isMasterPausedRef.current) return;
+    return () => clearAllTimers();
+  }, [clearAllTimers]);
 
-        const currentEliminated = elimEliminatedIdsRef.current;
-        if (currentEliminated.includes(payload.box_id) || excludedBoxIdsRef.current.has(payload.box_id)) {
-          return;
+  useButtonEvent((payload) => {
+    if (payload.status !== BoxEventStatus.Pressed) return;
+    if (isMasterPausedRef.current) return;
+
+    const currentEliminated = elimEliminatedIdsRef.current;
+    if (currentEliminated.includes(payload.box_id) || excludedBoxIdsRef.current.has(payload.box_id)) {
+      return;
+    }
+
+    const currentStatus = roundStatusRef.current;
+
+    if (currentStatus === RoundStatus.Waiting) {
+      if (stoppedTimersRef.current[payload.box_id] !== undefined) return;
+      // Play FalseStart penalty cue on early press (`FE-06`)
+      soundEngine.playSfx(SoundEffectType.FalseStart);
+
+      const penaltyMs = 999999;
+      stoppedTimersRef.current[payload.box_id] = penaltyMs;
+      setTimers((prev) => ({ ...prev, [payload.box_id]: penaltyMs }));
+      setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: penaltyMs }));
+      serialReceiver.lockBox(payload.box_id).catch(console.error);
+
+      const activeBoxes = boxesRef.current.filter(
+        (b) => !b.isOffline && !currentEliminated.includes(b.id) && !excludedBoxIdsRef.current.has(b.id)
+      );
+      const allFinished = activeBoxes.every((b) => stoppedTimersRef.current[b.id] !== undefined);
+      if (allFinished && activeBoxes.length > 0) {
+        clearAllTimers();
+        roundStatusRef.current = RoundStatus.Finished;
+        setElimPhase(FastestFingerPhase.Finished);
+        setRoundStatus(RoundStatus.Finished);
+        evaluateSlowestAndEliminate(stoppedTimersRef.current, currentEliminated).catch(console.error);
+      }
+      return;
+    }
+
+    if (currentStatus === RoundStatus.Active) {
+      if (stoppedTimersRef.current[payload.box_id] !== undefined) {
+        return;
+      }
+
+      soundEngine.playSfx(SoundEffectType.Buzzer);
+      const elapsed = elimGoStartRef.current > 0 ? Math.max(0, Date.now() - elimGoStartRef.current) : 0;
+      stoppedTimersRef.current[payload.box_id] = elapsed;
+
+      serialReceiver.lockBox(payload.box_id).catch(console.error);
+
+      setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
+      setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: elapsed }));
+
+      const activeBoxes = boxesRef.current.filter(
+        (b) => !b.isOffline && !currentEliminated.includes(b.id) && !excludedBoxIdsRef.current.has(b.id)
+      );
+      const allFinished = activeBoxes.every((b) => stoppedTimersRef.current[b.id] !== undefined);
+
+      if (allFinished && activeBoxes.length > 0) {
+        if (tickerIntervalRef.current) {
+          clearInterval(tickerIntervalRef.current);
+          tickerIntervalRef.current = null;
         }
-
-        const currentStatus = roundStatusRef.current;
-
-        if (currentStatus === RoundStatus.Waiting) {
-          if (stoppedTimersRef.current[payload.box_id] !== undefined) return;
-          // Play FalseStart penalty cue on early press (`FE-06`)
-          soundEngine.playSfx(SoundEffectType.FalseStart);
-
-          const penaltyMs = 999999;
-          stoppedTimersRef.current[payload.box_id] = penaltyMs;
-          setTimers((prev) => ({ ...prev, [payload.box_id]: penaltyMs }));
-          setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: penaltyMs }));
-          serialReceiver.lockBox(payload.box_id).catch(console.error);
-
-          const activeBoxes = boxesRef.current.filter(
-            (b) => !b.isOffline && !currentEliminated.includes(b.id) && !excludedBoxIdsRef.current.has(b.id)
-          );
-          const allFinished = activeBoxes.every((b) => stoppedTimersRef.current[b.id] !== undefined);
-          if (allFinished && activeBoxes.length > 0) {
-            clearAllTimers();
-            roundStatusRef.current = RoundStatus.Finished;
-            setElimPhase(FastestFingerPhase.Finished);
-            setRoundStatus(RoundStatus.Finished);
-            evaluateSlowestAndEliminate(stoppedTimersRef.current, currentEliminated).catch(console.error);
-          }
-          return;
-        }
-
-        if (currentStatus === RoundStatus.Active) {
-          if (stoppedTimersRef.current[payload.box_id] !== undefined) {
-            return;
-          }
-
-          soundEngine.playSfx(SoundEffectType.Buzzer);
-          const elapsed = elimGoStartRef.current > 0 ? Math.max(0, Date.now() - elimGoStartRef.current) : 0;
-          stoppedTimersRef.current[payload.box_id] = elapsed;
-
-          serialReceiver.lockBox(payload.box_id).catch(console.error);
-
-          setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
-          setElimPressTimestamps((prev) => ({ ...prev, [payload.box_id]: elapsed }));
-
-          const activeBoxes = boxesRef.current.filter(
-            (b) => !b.isOffline && !currentEliminated.includes(b.id) && !excludedBoxIdsRef.current.has(b.id)
-          );
-          const allFinished = activeBoxes.every((b) => stoppedTimersRef.current[b.id] !== undefined);
-
-          if (allFinished && activeBoxes.length > 0) {
-            if (tickerIntervalRef.current) {
-              clearInterval(tickerIntervalRef.current);
-              tickerIntervalRef.current = null;
-            }
-            roundStatusRef.current = RoundStatus.Finished;
-            setElimPhase(FastestFingerPhase.Finished);
-            setRoundStatus(RoundStatus.Finished);
-            evaluateSlowestAndEliminate(stoppedTimersRef.current, currentEliminated).catch(console.error);
-          }
-        }
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
-
-    return () => {
-      clearAllTimers();
-      if (unlisten) unlisten();
-    };
-  }, [clearAllTimers, evaluateSlowestAndEliminate]);
+        roundStatusRef.current = RoundStatus.Finished;
+        setElimPhase(FastestFingerPhase.Finished);
+        setRoundStatus(RoundStatus.Finished);
+        evaluateSlowestAndEliminate(stoppedTimersRef.current, currentEliminated).catch(console.error);
+      }
+    }
+  });
 
   return {
     mode: OperatingMode.Elimination,

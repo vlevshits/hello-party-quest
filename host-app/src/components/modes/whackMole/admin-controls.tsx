@@ -2,10 +2,7 @@ import { useEffect } from "react";
 import { Target, Play, RotateCcw, Trophy } from "lucide-react";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 import { useWhackMoleMode } from "../../../modes/whackMole";
-import { Button } from "../../ui/button/button";
-import { Stepper } from "../../ui/button/stepper";
-import { Progress } from "../../ui/display/progress";
-import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
 import { TranslateFn } from "../../../hooks/useI18n";
 
 interface WhackMoleAdminControlsProps {

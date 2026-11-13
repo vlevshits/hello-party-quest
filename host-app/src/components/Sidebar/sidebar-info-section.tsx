@@ -1,4 +1,4 @@
-import { MonospaceReadout } from "../ui/display/monospace-readout";
+import { MonospaceReadout } from "@/components/ui";
 import { TranslateFn } from "../../hooks/useI18n";
 
 interface SidebarInfoSectionProps {

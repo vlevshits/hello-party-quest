@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { Flame, Play, RotateCcw } from "lucide-react";
 import { useHotPotatoMode } from "../../../modes/hotPotato";
-import { Button } from "../../ui/button/button";
-import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { Button, MonospaceReadout } from "@/components/ui";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
 import { TranslateFn } from "../../../hooks/useI18n";
 

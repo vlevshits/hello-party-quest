@@ -19,6 +19,8 @@ import { soundEngine } from "../../services/soundEngine";
 import { loadPictureSets, savePictureSets } from "../../services/pictureStorage";
 import { validateImportedPictureSets } from "../../lib/jsonValidators";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 import {
   syncHardwareForGuessingTeams,
   syncHardwareOnTeamBuzz,
@@ -149,26 +151,10 @@ export function useGuessPictureMode({
   const [teams, setTeams] = useState<Record<string, Team>>({});
 
   const elapsedMsRef = useRef<number>(0);
-  const statusRef = useRef<GuessPictureStatus>(status);
-  const teamsRef = useRef<Record<string, Team>>(teams);
-  const boxesRef = useRef<ButtonBox[]>(boxes);
-  const isMasterPausedRef = useRef<boolean>(isMasterPaused);
-
-  useEffect(() => {
-    statusRef.current = status;
-  }, [status]);
-
-  useEffect(() => {
-    teamsRef.current = teams;
-  }, [teams]);
-
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
-
-  useEffect(() => {
-    isMasterPausedRef.current = isMasterPaused;
-  }, [isMasterPaused]);
+  const statusRef = useLatest<GuessPictureStatus>(status);
+  const teamsRef = useLatest<Record<string, Team>>(teams);
+  const boxesRef = useLatest<ButtonBox[]>(boxes);
+  const isMasterPausedRef = useLatest<boolean>(isMasterPaused);
 
   const [activeItems, setActiveItems] = useState<PictureItem[]>([]);
 
@@ -319,36 +305,24 @@ export function useGuessPictureMode({
     [teamManager]
   );
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status === BoxEventStatus.Pressed || payload.status === BoxEventStatus.PressedDown) {
-          let teamId: string | null = null;
-          if (teamManager) {
-            teamId = teamManager.boxAssignments[payload.box_id] || null;
-            if (!teamId) {
-              const matched = teamManager.sessionTeams.find((t: Team) => t.id === `box-${payload.box_id}`);
-              teamId = matched ? matched.id : `box-${payload.box_id}`;
-            }
-          } else {
-            teamId = `box-${payload.box_id}`;
-          }
-
-          if (teamId) {
-            handleTeamBuzz(teamId);
-          }
+  useButtonEvent((payload) => {
+    if (payload.status === BoxEventStatus.Pressed || payload.status === BoxEventStatus.PressedDown) {
+      let teamId: string | null = null;
+      if (teamManager) {
+        teamId = teamManager.boxAssignments[payload.box_id] || null;
+        if (!teamId) {
+          const matched = teamManager.sessionTeams.find((t: Team) => t.id === `box-${payload.box_id}`);
+          teamId = matched ? matched.id : `box-${payload.box_id}`;
         }
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
+      } else {
+        teamId = `box-${payload.box_id}`;
+      }
 
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, [handleTeamBuzz, teamManager]);
+      if (teamId) {
+        handleTeamBuzz(teamId);
+      }
+    }
+  });
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

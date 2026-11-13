@@ -4,7 +4,7 @@
 **Chapters:** [01 Architecture](../../en/01_architecture.md) · [04 Setup & Build](../../en/04_setup_and_build.md) · [06 Troubleshooting](../../en/06_troubleshooting.md) · **Status:** partial
 
 ## 1. Summary
-Desktop OS keystroke emulation in the Tauri Rust backend that turns physical button box presses (and Test Mode emulated presses) into synthetic keyboard shortcuts (`enigo`) for third-party presentation or quiz software (e.g., PowerPoint, Keynote, Kahoot, OBS). Includes macOS `AXIsProcessTrusted()` preflight checks and a polling React warning banner (`AccessibilityPermissionBanner`) with a direct deep link to System Settings. Marked `partial` because custom hotkey persistence from React calls an unregistered Tauri command name (`set_hotkey` vs `update_hotkey_map`), arrow keys recorded by `KeybindingInput` do not match Rust parser tokens, and Rust fires macros across all `OperatingMode` values rather than gating on `OperatingMode.Simple`.
+Desktop OS keystroke emulation in the Tauri Rust backend that turns physical button box presses (and Test Mode emulated presses) into synthetic keyboard shortcuts (`enigo`) for third-party presentation or quiz software (e.g., PowerPoint, Keynote, Kahoot, OBS). Includes macOS `AXIsProcessTrusted()` preflight checks and a polling React warning banner (`AccessibilityPermissionBanner`) with a direct deep link to System Settings. Marked `partial` because custom hotkey persistence from React calls an unregistered Tauri command name (`set_hotkey` vs `update_hotkey_map`) and Rust fires macros across all `OperatingMode` values rather than gating on `OperatingMode.Simple`.
 
 ## 2. Code Map
 | Layer | Location | Key symbols / notes |
@@ -13,7 +13,7 @@ Desktop OS keystroke emulation in the Tauri Rust backend that turns physical but
 | Native (Rust — macro engine) | `host-app/src-tauri/src/macros.rs` | `trigger_macro` (`#[cfg(not(target_os = "ios"))]`, no-op stub on iOS), `char_to_key` (Carbon `Key::Raw` map on macOS), `parse_special_key` |
 | Native (Rust — state & IPC) | `host-app/src-tauri/src/serial.rs`, `host-app/src-tauri/src/lib.rs` | `AppState.hotkeys` (`Arc<Mutex<HashMap<u8, String>>>`), `handle_serial_line`, `update_hotkey_map`, `get_hotkey_map`, `has_accessibility_permission`, `open_accessibility_settings` |
 | Hooks / services | `host-app/src/hooks/useAccessibilityPermission.ts`, `host-app/src/hooks/useButtonBox.ts` | `useAccessibilityPermission` (3 s poll + deep-link opener), `hotkeys`, `loadHotkeys`, `saveHotkey` |
-| Components | `host-app/src/components/AccessibilityPermissionBanner.tsx`, `host-app/src/components/DeviceCard.tsx`, `host-app/src/components/DeviceCard/device-card-config.tsx`, `host-app/src/components/ui/input/keybinding-input.tsx` | Top warning banner on macOS; per-box `KeybindingInput` capture inside `DeviceCardConfig` |
+| Components | `host-app/src/components/AccessibilityPermissionBanner.tsx`, `host-app/src/components/DeviceCard.tsx`, `host-app/src/components/DeviceCard/device-card-config.tsx`, `host-app/src/components/ui/composite/keybinding-input.tsx` | Top warning banner on macOS; per-box `KeybindingInput` capture inside `DeviceCardConfig` |
 | Enums / types | `host-app/src/types/enums.ts` | `OperatingMode.Simple` (`0`), `ButtonAssignmentMode.DirectEmulation` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `accessibilityTitle`, `accessibilityDesc`, `grantPermission`, `macroAction`, `pressHotkey`, `recordKey` |
 | Persistence | Ephemeral (`AppState.hotkeys` in Rust RAM) | Not persisted to `localStorage` or disk; resets on Tauri process restart |
@@ -48,11 +48,11 @@ Desktop OS keystroke emulation in the Tauri Rust backend that turns physical but
 ## 6. Gotchas & Known Limitations
 - **Broken `saveHotkey` Tauri command name:** `saveHotkey` in `host-app/src/hooks/useButtonBox.ts` calls `invoke("set_hotkey", { boxId, hotkey })`, whereas the Rust command registered in `host-app/src-tauri/src/lib.rs` and `host-app/src-tauri/src/serial.rs` is `update_hotkey_map(state, box_id, hotkey)`. Editing a hotkey in `DeviceCardConfig` logs `Failed to save hotkey:` and never updates Rust `AppState.hotkeys` (see [`gotchas.md`](../gotchas.md)).
 - **Macros fire in ALL game modes (including Test Mode):** Rust `AppState` has no awareness of `OperatingMode`. Every `PRESSED` packet—and every `emulate_button_press` click—types digits `"1"`–`"9"` into the active foreground window even during `FirstWin`, `WhackMole`, or `Simon`.
-- **Arrow key token mismatch:** `KeybindingInput` (`host-app/src/components/ui/input/keybinding-input.tsx`) records DOM `e.key.toUpperCase()`, producing `"ARROWUP"`, `"ARROWDOWN"`, `"ARROWLEFT"`, `"ARROWRIGHT"`, while `parse_special_key` in `host-app/src-tauri/src/macros.rs` only matches `"up"` / `"uparrow"` (etc.), silently dropping arrow keys.
+- **Arrow & Space token normalization:** `KeybindingInput` (`host-app/src/components/ui/composite/keybinding-input.tsx`) normalizes `" "` to `"SPACE"` and `"ArrowUp"`..`"ArrowRight"` to `"ARROWUP"`..`"ARROWRIGHT"`, matching `parse_special_key` in `host-app/src-tauri/src/macros.rs`.
 - **Ephemeral hotkey storage & always-visible input:** `AppState.hotkeys` is an in-memory `HashMap` lost on app restart, and `DeviceCard` renders `DeviceCardConfig` (`KeybindingInput`) in all 11 modes rather than scoping it to `OperatingMode.Simple`.
 
 ## 7. Extension Points
 - **Fix IPC wiring & persist hotkeys:** Point `saveHotkey` at `update_hotkey_map`, persist custom bindings in `localStorage` (hydrating Rust on startup), and add `"arrowup"`/`"arrowdown"`/`"arrowleft"`/`"arrowright"` + `"delete"`/`"pageup"`/`"pagedown"` to `parse_special_key`.
 - **Gate macro execution by mode:** Sync `macro_enabled: AtomicBool` (`currentMode === OperatingMode.Simple && !isMasterPaused`) from React to Rust so quiz/arcade modes stop emitting stray OS keystrokes.
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-13 (Phase 1 UI-T-010..012 UI consolidation)_

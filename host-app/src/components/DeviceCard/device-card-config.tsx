@@ -1,6 +1,5 @@
 import { Sliders, Keyboard } from "lucide-react";
-import { ColorPicker } from "../ui/input/color-picker";
-import { KeybindingInput } from "../ui/input/keybinding-input";
+import { ColorPicker, KeybindingInput } from "@/components/ui";
 import { TranslateFn } from "../../hooks/useI18n";
 
 interface DeviceCardConfigProps {

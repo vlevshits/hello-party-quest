@@ -8,21 +8,18 @@ import {
   Upload,
   Edit3,
   Check,
-  AlertCircle,
   FolderHeart,
-  ChevronDown,
 } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+  ModalShell,
+  Button,
+  Input,
+  Badge,
+  TabsContent,
+  Select,
+  Field,
+} from "@/components/ui";
+import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
 import { PictureSet, PictureItem, MovieCategory } from "../../modes/types";
 import { optimizeImageFile, optimizeImageFiles } from "../../lib/imageOptimizer";
 import { Language, TranslateFn } from "../../hooks/useI18n";
@@ -68,7 +65,10 @@ export function PictureManagerModal({
 
   const [activeTab, setActiveTab] = useState<string>("pictures");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>(MovieCategory.All);
-  const [feedback, setFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
+  const { message: feedback, show: showTransientFeedback } = useTransientMessage<{
+    text: string;
+    isError?: boolean;
+  }>(3500);
 
   // Picture editing & adding state
   const [editingPicture, setEditingPicture] = useState<{ setId: string; picture: PictureItem } | null>(null);
@@ -85,8 +85,7 @@ export function PictureManagerModal({
   const [categoryName, setCategoryName] = useState("");
 
   const showFeedback = (text: string, isError = false) => {
-    setFeedback({ text, isError });
-    setTimeout(() => setFeedback(null), 3500);
+    showTransientFeedback({ text, isError });
   };
 
   const totalPicturesCount = sets.reduce((acc, s) => acc + s.items.length, 0);
@@ -233,10 +232,26 @@ export function PictureManagerModal({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[90vh] bg-zinc-950 border-border/80 p-6 flex flex-col overflow-hidden sm:rounded-3xl shadow-2xl">
-        {/* Loading Overlay during Image Optimization */}
-        {isOptimizing && (
+    <ModalShell
+      open={isOpen}
+      onClose={onClose}
+      closeLabel={t("close")}
+      icon={<ImageIcon className="w-5 h-5" />}
+      tone="cyan"
+      size="xl"
+      title={t("manageSets")}
+      titleBadge={
+        <Badge variant="outline" className="text-[10px] border-cyan-500/30 text-cyan-400">
+          {totalPicturesCount} {t("itemsCountSuffix")}
+        </Badge>
+      }
+      description={t("pictureSetsDescription")}
+      feedback={{
+        message: feedback?.text,
+        tone: feedback?.isError ? "error" : "success",
+      }}
+      overlay={
+        isOptimizing ? (
           <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-md rounded-3xl flex flex-col items-center justify-center gap-3 p-6 animate-in fade-in duration-200">
             <div className="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
               <Sparkles className="w-6 h-6 animate-spin" />
@@ -252,102 +267,74 @@ export function PictureManagerModal({
               )}
             </div>
           </div>
-        )}
+        ) : undefined
+      }
+      headerActions={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onExportJson}
+            className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+          >
+            <Download className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{t("exportPictures")}</span>
+          </Button>
 
-        {/* Modal Header */}
-        <DialogHeader className="pb-3 border-b border-border/60">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
-                <ImageIcon className="w-5 h-5" />
-              </div>
-              <div className="text-left">
-                <DialogTitle className="text-base font-bold text-zinc-100 flex items-center gap-2">
-                  {t("manageSets")}
-                  <Badge variant="outline" className="text-[10px] border-cyan-500/30 text-cyan-400">
-                    {totalPicturesCount} {t("itemsCountSuffix")}
-                  </Badge>
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  {t("pictureSetsDescription")}
-                </DialogDescription>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pr-6">
-              {feedback && (
-                <Badge
-                  variant="outline"
-                  className={`text-xs animate-in fade-in ${feedback.isError
-                      ? "bg-red-500/10 text-red-400 border-red-500/30"
-                      : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                    }`}
-                >
-                  {feedback.isError ? (
-                    <AlertCircle className="w-3 h-3 mr-1" />
-                  ) : (
-                    <Check className="w-3 h-3 mr-1" />
-                  )}
-                  {feedback.text}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+          >
+            <Upload className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{t("importPictures")}</span>
+          </Button>
+          <Input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleImportFileUpload}
+            accept=".json"
+            className="hidden"
+          />
+        </>
+      }
+      tabs={{
+        value: activeTab,
+        onValueChange: (val) => {
+          setActiveTab(val);
+          resetPictureForm();
+          resetCategoryForm();
+        },
+        gridColsClassName: "grid-cols-2 self-start mb-3",
+        items: [
+          {
+            value: "pictures",
+            label: (
+              <>
+                <span>{t("picturesTab")}</span>
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
+                  {totalPicturesCount}
                 </Badge>
-              )}
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onExportJson}
-                className="gap-1.5 text-xs text-zinc-300 hover:text-white"
-              >
-                <Download className="w-3.5 h-3.5 text-cyan-400" />
-                <span>{t("exportPictures")}</span>
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                className="gap-1.5 text-xs text-zinc-300 hover:text-white"
-              >
-                <Upload className="w-3.5 h-3.5 text-cyan-400" />
-                <span>{t("importPictures")}</span>
-              </Button>
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleImportFileUpload}
-                accept=".json"
-                className="hidden"
-              />
-            </div>
-          </div>
-        </DialogHeader>
-
-        {/* Tabs Interface */}
-        <Tabs
-          value={activeTab}
-          onValueChange={(val) => {
-            setActiveTab(val);
-            resetPictureForm();
-            resetCategoryForm();
-          }}
-          className="flex-1 flex flex-col overflow-hidden pt-2"
-        >
-          <TabsList className="self-start mb-3 h-auto p-1">
-            <TabsTrigger value="pictures" className="min-h-11 gap-1.5 text-xs">
-              <ImageIcon className="w-3.5 h-3.5" />
-              <span>{t("picturesTab")}</span>
-              <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
-                {totalPicturesCount}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="categories" className="min-h-11 gap-1.5 text-xs">
-              <FolderHeart className="w-3.5 h-3.5" />
-              <span>{t("categoriesTab")}</span>
-              <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
-                {sets.length}
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
+              </>
+            ),
+            icon: <ImageIcon className="w-3.5 h-3.5" />,
+          },
+          {
+            value: "categories",
+            label: (
+              <>
+                <span>{t("categoriesTab")}</span>
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
+                  {sets.length}
+                </Badge>
+              </>
+            ),
+            icon: <FolderHeart className="w-3.5 h-3.5" />,
+          },
+        ],
+      }}
+    >
 
           {/* TAB 1: PICTURES CATALOGUE */}
           <TabsContent value="pictures" className="flex-1 flex flex-col overflow-hidden m-0">
@@ -357,21 +344,20 @@ export function PictureManagerModal({
                 <span className="text-xs font-semibold text-zinc-400 font-sans whitespace-nowrap">
                   {t("selectCategoryForPicture")}:
                 </span>
-                <div className="relative flex-1">
-                  <select
-                    value={selectedCategoryFilter}
-                    onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                    className="w-full min-h-11 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all cursor-pointer"
-                  >
-                    <option value={MovieCategory.All}>{t("allCategories")}</option>
-                    {sets.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.items.length})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
+                <Select
+                  wrapperClassName="flex-1"
+                  value={selectedCategoryFilter}
+                  onChange={(e) => setSelectedCategoryFilter(e.target.value)}
+                  aria-label={t("selectCategoryForPicture")}
+                  className="bg-muted/40 border-border/80 focus:border-cyan-500/60 focus:ring-cyan-500/40"
+                >
+                  <option value={MovieCategory.All}>{t("allCategories")}</option>
+                  {sets.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.items.length})
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               {!isAddPictureOpen && !editingPicture && (
@@ -418,25 +404,20 @@ export function PictureManagerModal({
                     />
                   </div>
 
-                  <div className="flex flex-col">
-                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
-                      {t("selectCategoryForPicture")}
-                    </label>
-                    <div className="relative w-full">
-                      <select
-                        value={targetSetId}
-                        onChange={(e) => setTargetSetId(e.target.value)}
-                        className="w-full min-h-11 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 transition-all cursor-pointer"
-                      >
-                        {sets.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-                  </div>
+                  <Field label={t("selectCategoryForPicture")}>
+                    <Select
+                      value={targetSetId}
+                      onChange={(e) => setTargetSetId(e.target.value)}
+                      aria-label={t("selectCategoryForPicture")}
+                      className="bg-muted/40 border-border/80 focus:border-cyan-500/60 focus:ring-cyan-500/40"
+                    >
+                      {sets.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
 
                   <div className="flex flex-col">
                     <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">
@@ -452,7 +433,7 @@ export function PictureManagerModal({
                       <Upload className="w-3.5 h-3.5 text-cyan-400" />
                       <span>{t("uploadPictures")}</span>
                     </Button>
-                    <input
+                    <Input
                       type="file"
                       ref={addImageFileInputRef}
                       onChange={editingPicture ? handleSingleImageUpload : handleBulkImageUpload}
@@ -664,10 +645,9 @@ export function PictureManagerModal({
               ))}
             </div>
           </TabsContent>
-        </Tabs>
 
         {/* Footer */}
-        <div className="pt-3 mt-2 border-t border-border/60 flex justify-end">
+        <div className="pt-3 mt-2 border-t border-border/60 flex justify-end shrink-0">
           <Button
             type="button"
             variant="secondary"
@@ -676,7 +656,6 @@ export function PictureManagerModal({
             {t("close")}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </ModalShell>
   );
 }

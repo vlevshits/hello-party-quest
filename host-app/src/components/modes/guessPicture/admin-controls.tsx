@@ -10,11 +10,9 @@ import {
   Sparkles,
   FolderHeart,
   Eye,
-  ChevronDown,
 } from "lucide-react";
 import { useGuessPictureMode } from "../../../modes/guessPicture";
-import { Button } from "../../ui/button/button";
-import { Scoreboard } from "../../ui/display/scoreboard";
+import { Button, Scoreboard, Select } from "@/components/ui";
 import {
   GuessPictureStatus,
   PictureRevealMode,
@@ -188,20 +186,18 @@ export function GuessPictureAdminControls({
                     <FolderHeart className="w-3.5 h-3.5 text-cyan-400" />
                     {t("primaryCategoryLabel")}
                   </label>
-                  <div className="relative w-full">
-                    <select
-                      value={primarySetId}
-                      onChange={(e) => setPrimarySetId(e.target.value)}
-                      className="w-full min-h-11 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 cursor-pointer transition-all"
-                    >
-                      {sets.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({s.items.length} {t("picsCount")})
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                  <Select
+                    value={primarySetId}
+                    onChange={(e) => setPrimarySetId(e.target.value)}
+                    aria-label={t("primaryCategoryLabel")}
+                    className="focus:border-cyan-500/60 focus:ring-cyan-500/40"
+                  >
+                    {sets.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.items.length} {t("picsCount")})
+                      </option>
+                    ))}
+                  </Select>
                 </div>
 
                 <div className="flex flex-col gap-1">
@@ -209,60 +205,54 @@ export function GuessPictureAdminControls({
                     <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
                     {t("secondaryCategoryLabel")}
                   </label>
-                  <div className="relative w-full">
-                    <select
-                      value={secondarySetId}
-                      onChange={(e) => setSecondarySetId(e.target.value)}
-                      className="w-full min-h-11 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
-                    >
-                      {sets.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({s.items.length} {t("picsCount")})
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                  <Select
+                    value={secondarySetId}
+                    onChange={(e) => setSecondarySetId(e.target.value)}
+                    aria-label={t("secondaryCategoryLabel")}
+                    className="focus:border-rose-500/60 focus:ring-rose-500/40"
+                  >
+                    {sets.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.items.length} {t("picsCount")})
+                      </option>
+                    ))}
+                  </Select>
                 </div>
 
                 <div className="flex flex-col gap-1">
                   <label className="text-xs text-zinc-300 font-sans font-medium">
                     {t("revealEffectMode")}
                   </label>
-                  <div className="relative w-full">
-                    <select
-                      value={revealMode}
-                      onChange={(e) => setRevealMode(e.target.value as PictureRevealMode)}
-                      className="w-full min-h-11 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 cursor-pointer transition-all"
-                    >
-                      <option value={PictureRevealMode.Zoom}>{t("zoomMode")}</option>
-                      <option value={PictureRevealMode.Blur}>{t("blurMode")}</option>
-                      <option value={PictureRevealMode.Random}>{t("randomMode")}</option>
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                  <Select
+                    value={revealMode}
+                    onChange={(e) => setRevealMode(e.target.value as PictureRevealMode)}
+                    aria-label={t("revealEffectMode")}
+                    className="focus:border-cyan-500/60 focus:ring-cyan-500/40"
+                  >
+                    <option value={PictureRevealMode.Zoom}>{t("zoomMode")}</option>
+                    <option value={PictureRevealMode.Blur}>{t("blurMode")}</option>
+                    <option value={PictureRevealMode.Random}>{t("randomMode")}</option>
+                  </Select>
                 </div>
 
                 <div className="flex flex-col gap-1">
                   <label className="text-xs text-zinc-300 font-sans font-medium">
                     {t("totalRounds")}
                   </label>
-                  <div className="relative w-full">
-                    <select
-                      value={activeItems.length}
-                      onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
-                      className="w-full min-h-11 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-cyan-500/60 focus:ring-1 focus:ring-cyan-500/40 font-mono cursor-pointer transition-all"
-                    >
-                      <option value={5}>5 {t("rounds")}</option>
-                      <option value={10}>10 {t("rounds")}</option>
-                      <option value={15}>15 {t("rounds")}</option>
-                      <option value={20}>20 {t("rounds")}</option>
-                      <option value={availablePicturesCount}>
-                        {t("catAll")} ({availablePicturesCount})
-                      </option>
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                  <Select
+                    value={activeItems.length}
+                    onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
+                    aria-label={t("totalRounds")}
+                    className="font-mono focus:border-cyan-500/60 focus:ring-cyan-500/40"
+                  >
+                    <option value={5}>5 {t("rounds")}</option>
+                    <option value={10}>10 {t("rounds")}</option>
+                    <option value={15}>15 {t("rounds")}</option>
+                    <option value={20}>20 {t("rounds")}</option>
+                    <option value={availablePicturesCount}>
+                      {t("catAll")} ({availablePicturesCount})
+                    </option>
+                  </Select>
                 </div>
               </div>
 

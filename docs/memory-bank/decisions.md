@@ -21,7 +21,7 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 
 ### ADR-004: Single-Entrypoint Projector View with Dual `BroadcastChannel` + WebKit Bridge Sync
 - **Context:** Spectators need a clean, zero-chrome presentation screen (`?view=projector`) on both macOS secondary windows and iPadOS USB-C/HDMI/AirPlay displays (`ExternalDisplayManager.swift`), including offline/standalone iPad preview.
-- **Decision:** Render `ProjectorView` from `host-app/src/App.tsx` when `?view=projector` is present. On macOS, spawn a second Tauri `WebviewWindow`; on iPadOS, call C FFI `open_ios_projector_view` (`host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift`) to attach a `UIWindow` + `WKWebView` to an external `UIScreen` (with a full-screen modal `UIViewController` fallback when no external screen is attached). Synchronize state in `host-app/src/hooks/useProjectorSync.ts` over **both** `BroadcastChannel("quest-hub-sync")` and WebKit `WKScriptMessageHandler` (`projectorSync` / `requestProjectorSync` → base64 `window.postMessage`).
+- **Decision:** Render `ProjectorView` from `host-app/src/App.tsx` when `?view=projector` is present. On macOS, spawn a second Tauri `WebviewWindow`; on iPadOS, call C FFI `open_ios_projector_view` (`host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift`) to attach a `UIWindow` + `WKWebView` to an external `UIScreen` (with a full-screen modal `UIViewController` fallback when no external screen is attached). Synchronize state across `host-app/src/hooks/projector/{syncChannel,useProjectorBroadcaster,useProjectorReceiver}.ts` over **both** a single long-lived `BroadcastChannel("quest-hub-sync")` (`<= 10 Hz` / `100 ms` trailing throttle on broadcaster, `useReducer` on receiver) and WebKit `WKScriptMessageHandler` (`projectorSync` / `requestProjectorSync` → base64 `window.postMessage`).
 - **Consequences:** Works identically across desktop multi-window and iOS file-URL `WKWebView` sandboxes where `BroadcastChannel` does not cross separate `WKWebView` instances.
 
 ### ADR-005: Client-Side Canvas Image Compression + IndexedDB Media Persistence
@@ -56,7 +56,7 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 
 ### ADR-011: Mount-Scoped Mode Plugin Hooks (`RoundControlCenter` + `GameStateSync`)
 - **Context:** Running all 11 game mode hooks simultaneously in `App.tsx` would subscribe 11 concurrent `serialReceiver.onButtonEvent` listeners, intervals, and hardware command side effects on every physical buzz.
-- **Decision:** Conditionally mount only the active `OperatingMode`'s `<AdminControls />` inside `host-app/src/components/RoundControlCenter.tsx`, which instantiates that mode's headless `use<Mode>Mode` hook (`host-app/src/modes/`), notifies round liveness via `onRoundActiveChange`, and pushes shallow-merged `GameStateSync` snapshots (`host-app/src/modes/types.ts`) upward to `App.tsx` → `useProjectorSync` → `host-app/src/components/ProjectorView.tsx`.
+- **Decision:** Conditionally mount only the active `OperatingMode`'s `<AdminControls />` inside `host-app/src/components/RoundControlCenter.tsx`, which instantiates that mode's headless `use<Mode>Mode` hook (`host-app/src/modes/`), notifies round liveness via `onRoundActiveChange`, and pushes shallow-merged `GameStateSync` snapshots (`host-app/src/modes/types.ts`) upward to `OperatorApp.tsx` → `useProjectorBroadcaster` → `useProjectorReceiver` → `host-app/src/components/ProjectorView.tsx`.
 - **Consequences:** Switching modes unmounts the prior mode's timers and `onButtonEvent` subscription automatically; ephemeral round state resets on mode change unless stored in `localStorage` or IndexedDB.
 
 ### ADR-012: Software-Only Team Lockouts in Multi-Stage Trivia Modes (`GuessMovie` & `GuessPicture`)
@@ -74,13 +74,13 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 - **Decision (confirmed by user 2026-11-13):** Split shared UI state into frequency-separated React Contexts (state context + identity-stable actions context) and use a single `useSyncExternalStore` external store (`useGameState(selector)`) for high-frequency live `gameState` updates (up to 10 Hz) instead of adding Zustand.
 - **Consequences:** Eliminates prop drilling and unrelated re-renders while staying strictly within the React 19 + ADR-010 dependency stack.
 
-### ADR-015: Canonical `Switch` (`checked`/`onCheckedChange`) and `Input` (`ui/input.tsx`) Primitive APIs
-- **Context:** `host-app/src/components/ui/` contains duplicate primitives with incompatible APIs and visuals (`ui/switch.tsx` with `checked`/`onCheckedChange` vs `ui/input/switch.tsx` with `onChange`/`label`; `ui/input.tsx` shadcn style vs `ui/input/input.tsx`).
-- **Decision (confirmed by user 2026-11-13):** Standardize `Switch` on the `checked`/`onCheckedChange` API (`host-app/src/components/ui/switch.tsx`) and `Input` on the `host-app/src/components/ui/input.tsx` visual style when consolidating `components/ui/` in Phase 1.
-- **Consequences:** Single Radix-compatible API and consistent dark zinc styling across all feature forms.
+### ADR-015: Canonical `Switch` (`checked`/`onCheckedChange`) and `Input` (`primitives/input.tsx`) Primitive APIs
+- **Context:** `host-app/src/components/ui/` previously contained duplicate primitives with incompatible APIs and visuals (`Switch` with `checked`/`onCheckedChange` vs `onChange`/`label`; bare vs labeled `Input`; `Dialog` vs custom `Modal`).
+- **Decision (confirmed by user 2026-11-13):** Standardize `Switch` on the `checked`/`onCheckedChange` API (`host-app/src/components/ui/primitives/switch.tsx`), `Input` on `host-app/src/components/ui/primitives/input.tsx`, and confirmation dialogs on Radix `ConfirmDialog` (`host-app/src/components/ui/composite/confirm-dialog.tsx`), consolidating all UI modules into `primitives/`, `composite/`, and `layout/` re-exported via `host-app/src/components/ui/index.ts`.
+- **Consequences:** Single Radix-compatible API, zero UI name collisions (`G9_ui_name_collisions = 0`), and consistent dark zinc styling across all feature forms.
 
 ### ADR-016: Versioned, Per-Mode-Namespaced `GameStateSync` (`v: 2`) Over `BroadcastChannel`/WebKit Bridge
-- **Context:** `GameStateSync` (`host-app/src/modes/types.ts`) is currently a flat ~55-field union of all 11 modes, and `useProjectorSync` (`host-app/src/hooks/useProjectorSync.ts`) re-creates `BroadcastChannel` on state updates.
+- **Context:** `GameStateSync` (`host-app/src/modes/types.ts`) is currently a flat ~55-field union of all 11 modes; the channel lifecycle has already been split into `host-app/src/hooks/projector/{syncChannel,useProjectorBroadcaster,useProjectorReceiver}.ts` (single long-lived `BroadcastChannel` per mount).
 - **Decision (confirmed by user 2026-11-13):** Evolve `GameStateSync` to a versioned, per-mode-namespaced payload (`v: 2`) transmitted over `BroadcastChannel(SYNC_CHANNEL_NAME)` and the iOS WebKit `postMessage` bridge (`ADR-004`).
 - **Consequences:** Mode presenter props become strongly typed per mode and decoupled from unrelated modes' fields.
 
@@ -91,7 +91,12 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 
 ### ADR-018: ESLint `@babel/eslint-parser` for TypeScript `~7.0.2` (`host-app/eslint.config.js`)
 - **Context:** `host-app/package.json` uses `typescript@~7.0.2` (`1d0549c`), which `typescript-eslint` 8.x rejects at load time.
-- **Decision:** Configure ESLint flat config (`host-app/eslint.config.js`) with `@babel/eslint-parser` (`@babel/preset-react` automatic runtime + `@babel/preset-typescript`), `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y` (warn-only baseline), and `no-restricted-syntax` guards banning direct `localStorage` access and raw `"quest_hub_*"` string literals outside `enums.ts`.
+- **Decision:** Configure ESLint flat config (`host-app/eslint.config.js`) with `@babel/eslint-parser` (`@babel/preset-react` automatic runtime + `@babel/preset-typescript`), `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y` (warn-only baseline), `no-restricted-syntax` guards banning direct `localStorage` access and raw `"quest_hub_*"` string literals outside `enums.ts`, and `no-restricted-imports` (`warn`) enforcing `@/components/ui` barrel imports outside `src/components/ui/**`.
 - **Consequences:** `npm run lint` enforces React Hooks, accessibility, and `StorageKey` discipline without downgrading TypeScript 7.
 
-_Last curated: 2026-11-13 (Phase 0 UI refactoring guardrails & approved ADRs)_
+### ADR-019: Shared Infra Hooks with `useInsertionEffect`-Backed `useLatest`
+- **Context:** Game modes and UI components previously duplicated render-time `boxesRef` writes, async `listen`/`onButtonEvent` cleanup, `is_ios` / external display IPC, global `keydown` listeners, and `setTimeout` feedback timers.
+- **Decision:** Centralize these primitives in `host-app/src/hooks/infra/` (`useLatest`, `useEventCallback`, `useTauriEvent`, `useButtonEvent`, `usePlatform`, `useExternalDisplay`, `useGlobalHotkeys`, `useDisclosure`, `useTransientMessage`, `useAsyncAction`, `useNow`), with `useLatest` updating `.current` inside `useInsertionEffect`.
+- **Consequences:** Eliminates render-time ref mutation and async `unlisten` unmount races; `eslint-plugin-react-hooks` requires `useLatest` refs in `useEffect`/`useCallback` dependency arrays.
+
+_Last curated: 2026-11-13 (Phase 1 UI-T-010..012 UI consolidation)_

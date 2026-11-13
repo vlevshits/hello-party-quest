@@ -3,6 +3,8 @@ import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus } from "../types"
 import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
 export interface PressAllModeOptions {
   boxes: ButtonBox[];
@@ -26,15 +28,11 @@ export function usePressAllMode({ boxes, isMasterPaused = false }: PressAllModeO
 
   const startTimeRef = useRef<number | null>(null);
   const pausedAtRef = useRef<number | null>(null);
-  const roundStatusRef = useRef<RoundStatus>(RoundStatus.Idle);
+  const roundStatusRef = useLatest(roundStatus);
   const isMasterPausedRef = useRef<boolean>(isMasterPaused);
   const pressedBoxesRef = useRef<Set<number>>(new Set());
   const excludedBoxIdsRef = useRef<Set<number>>(new Set());
-  const boxesRef = useRef(boxes);
-
-  useEffect(() => {
-    roundStatusRef.current = roundStatus;
-  }, [roundStatus]);
+  const boxesRef = useLatest(boxes);
 
   useEffect(() => {
     if (isMasterPaused && !isMasterPausedRef.current) {
@@ -47,8 +45,6 @@ export function usePressAllMode({ boxes, isMasterPaused = false }: PressAllModeO
   }, [isMasterPaused]);
 
   useEffect(() => {
-    boxesRef.current = boxes;
-
     if (roundStatusRef.current === RoundStatus.Active && pressedBoxesRef.current.size > 0) {
       const activeUnpressed = boxes.filter(
         (b) => !b.isOffline && !excludedBoxIdsRef.current.has(b.id) && !pressedBoxesRef.current.has(b.id)
@@ -59,7 +55,7 @@ export function usePressAllMode({ boxes, isMasterPaused = false }: PressAllModeO
         setRoundStatus(RoundStatus.AllPressed);
       }
     }
-  }, [boxes]);
+  }, [boxes, roundStatusRef]);
 
   const excludeBoxFromRound = useCallback((boxId: number) => {
     if (excludedBoxIdsRef.current.has(boxId)) return;
@@ -124,46 +120,35 @@ export function usePressAllMode({ boxes, isMasterPaused = false }: PressAllModeO
     return () => clearInterval(interval);
   }, [roundStatus, isMasterPaused]);
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status !== BoxEventStatus.Pressed) return;
-        if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
-        if (pressedBoxesRef.current.has(payload.box_id) || excludedBoxIdsRef.current.has(payload.box_id)) {
-          return;
-        }
+  useButtonEvent((payload) => {
+    if (payload.status !== BoxEventStatus.Pressed) return;
+    if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
+    if (pressedBoxesRef.current.has(payload.box_id) || excludedBoxIdsRef.current.has(payload.box_id)) {
+      return;
+    }
 
-        const pressTime = startTimeRef.current ? Math.max(0, Date.now() - startTimeRef.current) : 0;
-        pressedBoxesRef.current.add(payload.box_id);
-        setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
-        serialReceiver.lockBox(payload.box_id).catch(console.error);
+    const pressTime = startTimeRef.current ? Math.max(0, Date.now() - startTimeRef.current) : 0;
+    pressedBoxesRef.current.add(payload.box_id);
+    setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
+    serialReceiver.lockBox(payload.box_id).catch(console.error);
 
-        const remainingUnpressed = boxesRef.current.filter(
-          (b) =>
-            b.id !== payload.box_id &&
-            !b.isOffline &&
-            !excludedBoxIdsRef.current.has(b.id) &&
-            !b.isLocked &&
-            !pressedBoxesRef.current.has(b.id)
-        );
+    const remainingUnpressed = boxesRef.current.filter(
+      (b) =>
+        b.id !== payload.box_id &&
+        !b.isOffline &&
+        !excludedBoxIdsRef.current.has(b.id) &&
+        !b.isLocked &&
+        !pressedBoxesRef.current.has(b.id)
+    );
 
-        if (remainingUnpressed.length === 0) {
-          roundStatusRef.current = RoundStatus.AllPressed;
-          soundEngine.playSfx(SoundEffectType.RoundWin);
-          setRoundStatus(RoundStatus.AllPressed);
-        } else {
-          soundEngine.playSfx(SoundEffectType.Buzzer);
-        }
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
-
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, []);
+    if (remainingUnpressed.length === 0) {
+      roundStatusRef.current = RoundStatus.AllPressed;
+      soundEngine.playSfx(SoundEffectType.RoundWin);
+      setRoundStatus(RoundStatus.AllPressed);
+    } else {
+      soundEngine.playSfx(SoundEffectType.Buzzer);
+    }
+  });
 
   return {
     mode: OperatingMode.PressAll,

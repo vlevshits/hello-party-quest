@@ -5,6 +5,8 @@ import { DEFAULT_TARGET_COLOR_HEX } from "../config";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
 import { getActivePaletteColors } from "../../data/palettes";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
 export interface ColorMatchModeOptions {
   boxes: ButtonBox[];
@@ -54,35 +56,12 @@ export function useColorMatchMode({
   const deferredNextRoundRef = useRef<boolean>(false);
   const isMasterPausedRef = useRef<boolean>(isMasterPaused);
 
-  const boxesRef = useRef(boxes);
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
-
-  const targetBoxIdRef = useRef(targetBoxId);
-  useEffect(() => {
-    targetBoxIdRef.current = targetBoxId;
-  }, [targetBoxId]);
-
-  const roundsLimitRef = useRef(roundsLimit);
-  useEffect(() => {
-    roundsLimitRef.current = roundsLimit;
-  }, [roundsLimit]);
-
-  const autoNextDelayRef = useRef(autoNextDelay);
-  useEffect(() => {
-    autoNextDelayRef.current = autoNextDelay;
-  }, [autoNextDelay]);
-
-  const currentRoundRef = useRef(currentRound);
-  useEffect(() => {
-    currentRoundRef.current = currentRound;
-  }, [currentRound]);
-
-  const roundStatusRef = useRef(roundStatus);
-  useEffect(() => {
-    roundStatusRef.current = roundStatus;
-  }, [roundStatus]);
+  const boxesRef = useLatest(boxes);
+  const targetBoxIdRef = useLatest(targetBoxId);
+  const roundsLimitRef = useLatest(roundsLimit);
+  const autoNextDelayRef = useLatest(autoNextDelay);
+  const currentRoundRef = useLatest(currentRound);
+  const roundStatusRef = useLatest(roundStatus);
 
   const clearAutoTimer = useCallback(() => {
     if (autoNextTimerRef.current) {
@@ -212,47 +191,39 @@ export function useColorMatchMode({
   }, [clearAutoTimer]);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status !== BoxEventStatus.Pressed) return;
-        if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
+    return () => clearAutoTimer();
+  }, [clearAutoTimer]);
 
-        const target = targetBoxIdRef.current;
-        const isCorrect = target !== null && payload.box_id === target;
-        roundStatusRef.current = RoundStatus.Finished;
-        setWinnerId(payload.box_id);
-        setRoundResult(isCorrect ? RoundResult.Success : RoundResult.Failed);
+  useButtonEvent((payload) => {
+    if (payload.status !== BoxEventStatus.Pressed) return;
+    if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
 
-        if (isCorrect) {
-          soundEngine.playSfx(SoundEffectType.Correct);
-          setScore((prev) => prev + 1);
-        } else {
-          soundEngine.playSfx(SoundEffectType.Incorrect);
-          setMisses((prev) => prev + 1);
-        }
+    const target = targetBoxIdRef.current;
+    const isCorrect = target !== null && payload.box_id === target;
+    roundStatusRef.current = RoundStatus.Finished;
+    setWinnerId(payload.box_id);
+    setRoundResult(isCorrect ? RoundResult.Success : RoundResult.Failed);
 
-        serialReceiver.lockAll().catch(console.error);
+    if (isCorrect) {
+      soundEngine.playSfx(SoundEffectType.Correct);
+      setScore((prev) => prev + 1);
+    } else {
+      soundEngine.playSfx(SoundEffectType.Incorrect);
+      setMisses((prev) => prev + 1);
+    }
 
-        const isFinalRound = currentRoundRef.current >= roundsLimitRef.current;
-        setRoundStatus(RoundStatus.Finished);
+    serialReceiver.lockAll().catch(console.error);
 
-        if (!isFinalRound) {
-          clearAutoTimer();
-          autoNextTimerRef.current = setTimeout(() => {
-            proceedToNextRound();
-          }, autoNextDelayRef.current * 1000);
-        }
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
+    const isFinalRound = currentRoundRef.current >= roundsLimitRef.current;
+    setRoundStatus(RoundStatus.Finished);
 
-    return () => {
+    if (!isFinalRound) {
       clearAutoTimer();
-      if (unlisten) unlisten();
-    };
-  }, [clearAutoTimer, proceedToNextRound]);
+      autoNextTimerRef.current = setTimeout(() => {
+        proceedToNextRound();
+      }, autoNextDelayRef.current * 1000);
+    }
+  });
 
   return {
     mode: OperatingMode.ColorMatch,

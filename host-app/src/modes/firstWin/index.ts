@@ -3,6 +3,8 @@ import { OperatingMode, RoundStatus, BoxEventStatus, ButtonBox } from "../types"
 import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
 export interface FirstWinModeOptions {
   boxes?: ButtonBox[];
@@ -28,17 +30,9 @@ export function useFirstWinMode({
 
   const startTimeRef = useRef<number | null>(null);
   const pausedAtRef = useRef<number | null>(null);
-  const roundStatusRef = useRef<RoundStatus>(RoundStatus.Idle);
+  const roundStatusRef = useLatest(roundStatus);
   const isMasterPausedRef = useRef<boolean>(isMasterPaused);
-  const boxesRef = useRef(boxes);
-
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
-
-  useEffect(() => {
-    roundStatusRef.current = roundStatus;
-  }, [roundStatus]);
+  const boxesRef = useLatest(boxes);
 
   useEffect(() => {
     if (isMasterPaused && !isMasterPausedRef.current) {
@@ -89,30 +83,19 @@ export function useFirstWinMode({
     return () => clearInterval(interval);
   }, [roundStatus, isMasterPaused]);
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status !== BoxEventStatus.Pressed) return;
-        if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
+  useButtonEvent((payload) => {
+    if (payload.status !== BoxEventStatus.Pressed) return;
+    if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
 
-        roundStatusRef.current = RoundStatus.Checking;
-        const pressTime = startTimeRef.current ? Math.max(0, Date.now() - startTimeRef.current) : 0;
+    roundStatusRef.current = RoundStatus.Checking;
+    const pressTime = startTimeRef.current ? Math.max(0, Date.now() - startTimeRef.current) : 0;
 
-        soundEngine.playSfx(SoundEffectType.Buzzer);
-        setWinnerId(payload.box_id);
-        setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
-        setRoundStatus(RoundStatus.Checking);
-        serialReceiver.lockOthers(payload.box_id).catch(console.error);
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
-
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, []);
+    soundEngine.playSfx(SoundEffectType.Buzzer);
+    setWinnerId(payload.box_id);
+    setTimers((prev) => ({ ...prev, [payload.box_id]: pressTime }));
+    setRoundStatus(RoundStatus.Checking);
+    serialReceiver.lockOthers(payload.box_id).catch(console.error);
+  });
 
   return {
     mode: OperatingMode.FirstWin,

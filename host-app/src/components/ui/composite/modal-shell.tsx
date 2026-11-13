@@ -1,0 +1,146 @@
+import * as React from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "../primitives/dialog";
+import { Tabs, TabsList, TabsTrigger } from "../primitives/tabs";
+import { IconTile, IconTileTone } from "./icon-tile";
+import { FeedbackBadge, FeedbackTone } from "./feedback-badge";
+import { cn } from "@/lib/utils";
+
+export type ModalShellSize = "md" | "lg" | "xl";
+
+const SIZE_CLASSES: Record<ModalShellSize, string> = {
+  md: "max-w-xl",
+  lg: "max-w-2xl h-[85vh] max-h-[85vh]",
+  xl: "max-w-3xl max-h-[90vh]",
+};
+
+export interface ModalShellTabItem<T extends string = string> {
+  value: T;
+  label: React.ReactNode;
+  icon?: React.ReactNode;
+}
+
+export interface ModalShellTabsConfig<T extends string = string> {
+  value: T;
+  onValueChange: (value: T) => void;
+  items: ModalShellTabItem<T>[];
+  gridColsClassName?: string;
+}
+
+export interface ModalShellFeedback {
+  message: string | null | undefined;
+  tone?: FeedbackTone;
+}
+
+export interface ModalShellProps<T extends string = string> {
+  open: boolean;
+  onClose: () => void;
+  closeLabel?: string;
+  icon: React.ReactNode;
+  tone?: IconTileTone;
+  title: React.ReactNode;
+  titleBadge?: React.ReactNode;
+  description?: React.ReactNode;
+  feedback?: ModalShellFeedback;
+  headerActions?: React.ReactNode;
+  size?: ModalShellSize;
+  tabs?: ModalShellTabsConfig<T>;
+  overlay?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}
+
+export function ModalShell<T extends string = string>({
+  open,
+  onClose,
+  closeLabel,
+  icon,
+  tone = "sky",
+  title,
+  titleBadge,
+  description,
+  feedback,
+  headerActions,
+  size = "lg",
+  tabs,
+  overlay,
+  className,
+  children,
+}: ModalShellProps<T>) {
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent
+        closeLabel={closeLabel}
+        className={cn(
+          "flex flex-col min-h-0 bg-zinc-950/95 border-zinc-800/80 backdrop-blur-2xl text-zinc-100 rounded-3xl sm:rounded-3xl p-6 shadow-2xl overflow-hidden",
+          SIZE_CLASSES[size],
+          className
+        )}
+      >
+        {overlay}
+
+        <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3 border-b border-zinc-800/80 shrink-0 pr-8 text-left space-y-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <IconTile tone={tone} size="md">
+              {icon}
+            </IconTile>
+            <div className="min-w-0">
+              <DialogTitle className="text-lg font-bold tracking-tight flex items-center gap-2 flex-wrap">
+                <span>{title}</span>
+                {titleBadge}
+              </DialogTitle>
+              {description && (
+                <DialogDescription className="text-xs text-zinc-400 mt-0.5">
+                  {description}
+                </DialogDescription>
+              )}
+            </div>
+          </div>
+
+          {(feedback?.message || headerActions) && (
+            <div className="flex items-center gap-2 shrink-0">
+              {feedback && (
+                <FeedbackBadge message={feedback.message} tone={feedback.tone} />
+              )}
+              {headerActions}
+            </div>
+          )}
+        </DialogHeader>
+
+        {tabs ? (
+          <Tabs
+            value={tabs.value}
+            onValueChange={(val) => tabs.onValueChange(val as T)}
+            className="flex-1 flex flex-col min-h-0 mt-3 overflow-hidden"
+          >
+            <TabsList
+              className={cn(
+                "grid h-auto bg-zinc-900/60 p-1 rounded-2xl border border-zinc-800/80 shrink-0",
+                tabs.gridColsClassName ?? (tabs.items.length === 2 ? "grid-cols-2" : "grid-cols-3")
+              )}
+            >
+              {tabs.items.map((item) => (
+                <TabsTrigger
+                  key={item.value}
+                  value={item.value}
+                  className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100 gap-1.5"
+                >
+                  {item.icon}
+                  {item.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {children}
+          </Tabs>
+        ) : (
+          children
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

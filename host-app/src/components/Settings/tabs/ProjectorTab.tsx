@@ -1,8 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Minus, Plus, Upload, Trash2, Image as ImageIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Button, Input, Switch, SegmentedControl, SettingsRow } from "@/components/ui";
 import { optimizeImageFile } from "../../../lib/imageOptimizer";
 import { TranslateFn } from "../../../hooks/useI18n";
 import { ProjectorZoomPreset } from "../../../types/enums";
@@ -60,134 +58,104 @@ export function ProjectorTab({
   return (
     <div className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 divide-y divide-zinc-800/60 shadow-sm overflow-hidden shrink-0">
       {/* Zoom Stepper */}
-      <div className="p-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h4 className="text-sm font-semibold text-zinc-200">{t("projectorZoom")}</h4>
-          <p className="text-xs text-zinc-400 mt-0.5">{t("projectorCompanionScreen")}</p>
-        </div>
+      <SettingsRow
+        title={t("projectorZoom")}
+        description={t("projectorCompanionScreen")}
+        control={
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl<ProjectorZoomPreset>
+              size="md"
+              value={projectorZoom as ProjectorZoomPreset}
+              onChange={onProjectorZoomChange}
+              options={[
+                { value: ProjectorZoomPreset.Fit, label: t("presetFit") },
+                { value: ProjectorZoomPreset.Normal, label: t("presetNormal") },
+                { value: ProjectorZoomPreset.Fill, label: t("presetFill") },
+              ]}
+              className="bg-zinc-950/80 border-zinc-800 p-1 font-mono"
+            />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl p-1 shadow-inner">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onProjectorZoomChange(ProjectorZoomPreset.Fit)}
-              className={`min-h-11 px-3 text-xs rounded-lg font-mono ${
-                projectorZoom === ProjectorZoomPreset.Fit
-                  ? "bg-sky-500/20 text-sky-300 font-bold"
-                  : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              {t("presetFit")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onProjectorZoomChange(ProjectorZoomPreset.Normal)}
-              className={`min-h-11 px-3 text-xs rounded-lg font-mono ${
-                projectorZoom === ProjectorZoomPreset.Normal
-                  ? "bg-sky-500/20 text-sky-300 font-bold"
-                  : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              {t("presetNormal")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onProjectorZoomChange(ProjectorZoomPreset.Fill)}
-              className={`min-h-11 px-3 text-xs rounded-lg font-mono ${
-                projectorZoom === ProjectorZoomPreset.Fill
-                  ? "bg-sky-500/20 text-sky-300 font-bold"
-                  : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              {t("presetFill")}
-            </Button>
+            <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl p-1 shadow-inner">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() =>
+                  onProjectorZoomChange(Math.max(1, Number((projectorZoom - 0.25).toFixed(2))))
+                }
+                disabled={projectorZoom <= 1}
+                className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
+                title={t("zoomOut")}
+              >
+                <Minus className="w-4 h-4" />
+              </Button>
+              <span className="font-mono text-sm font-bold text-sky-400 w-16 text-center select-none tabular-nums">
+                {projectorZoom % 1 === 0 ? `${projectorZoom}.0x` : `${projectorZoom}x`}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() =>
+                  onProjectorZoomChange(Math.min(3, Number((projectorZoom + 0.25).toFixed(2))))
+                }
+                disabled={projectorZoom >= 3}
+                className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
+                title={t("zoomIn")}
+              >
+                <Plus className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
-
-          <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl p-1 shadow-inner">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() =>
-                onProjectorZoomChange(Math.max(1, Number((projectorZoom - 0.25).toFixed(2))))
-              }
-              disabled={projectorZoom <= 1}
-              className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
-              title={t("zoomOut")}
-            >
-              <Minus className="w-4 h-4" />
-            </Button>
-            <span className="font-mono text-sm font-bold text-sky-400 w-16 text-center select-none tabular-nums">
-              {projectorZoom % 1 === 0 ? `${projectorZoom}.0x` : `${projectorZoom}x`}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() =>
-                onProjectorZoomChange(Math.min(3, Number((projectorZoom + 0.25).toFixed(2))))
-              }
-              disabled={projectorZoom >= 3}
-              className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
-              title={t("zoomIn")}
-            >
-              <Plus className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Custom Projector Title */}
-      <div className="p-4 flex flex-col gap-2">
-        <label className="text-sm font-semibold text-zinc-200">{t("projectorTitleSetting")}</label>
+      <SettingsRow
+        orientation="vertical"
+        title={t("projectorTitleSetting")}
+        className="gap-2"
+      >
         <Input
           value={projectorTitle}
           onChange={(e) => onProjectorTitleChange(e.target.value)}
           placeholder={t("projectorTitlePlaceholder")}
+          aria-label={t("projectorTitleSetting")}
           className="font-mono text-sm bg-zinc-950/80 border-zinc-700/60 rounded-xl min-h-11"
         />
-      </div>
+      </SettingsRow>
 
       {/* Show Header Toggle */}
-      <div className="p-4 flex items-center justify-between gap-4">
-        <div>
-          <h4 className="text-sm font-semibold text-zinc-200">{t("projectorShowHeader")}</h4>
-          <p className="text-xs text-zinc-400 mt-0.5">{t("projectorShowHeaderDesc")}</p>
-        </div>
-        <Switch checked={projectorShowHeader} onCheckedChange={onProjectorShowHeaderChange} />
-      </div>
+      <SettingsRow
+        title={t("projectorShowHeader")}
+        description={t("projectorShowHeaderDesc")}
+        control={
+          <Switch checked={projectorShowHeader} onCheckedChange={onProjectorShowHeaderChange} />
+        }
+      />
 
       {/* Show Footer Toggle */}
-      <div className="p-4 flex items-center justify-between gap-4">
-        <div>
-          <h4 className="text-sm font-semibold text-zinc-200">{t("projectorShowFooter")}</h4>
-          <p className="text-xs text-zinc-400 mt-0.5">{t("projectorShowFooterDesc")}</p>
-        </div>
-        <Switch checked={projectorShowFooter} onCheckedChange={onProjectorShowFooterChange} />
-      </div>
+      <SettingsRow
+        title={t("projectorShowFooter")}
+        description={t("projectorShowFooterDesc")}
+        control={
+          <Switch checked={projectorShowFooter} onCheckedChange={onProjectorShowFooterChange} />
+        }
+      />
 
       {/* Background Wallpaper */}
-      <div className="p-4 flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h4 className="text-sm font-semibold text-zinc-200">{t("projectorBgImage")}</h4>
-            <p className="text-xs text-zinc-400 mt-0.5">{t("wallpaperResolutionHint")}</p>
-          </div>
-
-          <input
-            type="file"
-            ref={bgFileInputRef}
-            accept="image/*"
-            className="hidden"
-            onChange={handleBgFileSelect}
-          />
-        </div>
+      <SettingsRow
+        orientation="vertical"
+        title={t("projectorBgImage")}
+        description={t("wallpaperResolutionHint")}
+      >
+        <Input
+          type="file"
+          ref={bgFileInputRef}
+          accept="image/*"
+          className="hidden"
+          onChange={handleBgFileSelect}
+        />
 
         {projectorBgImage ? (
           <div className="flex items-center gap-3 p-2.5 bg-zinc-950/60 border border-zinc-800 rounded-xl">
@@ -237,7 +205,7 @@ export function ProjectorTab({
             {isUploadingBg ? t("waiting") : t("uploadBgImage")}
           </Button>
         )}
-      </div>
+      </SettingsRow>
     </div>
   );
 }

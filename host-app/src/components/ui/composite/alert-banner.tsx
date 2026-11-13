@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertTriangle, Info, CheckCircle2, AlertOctagon } from "lucide-react";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertTitle, AlertDescription } from "../primitives/alert";
 import { cn } from "@/lib/utils";
 
 export interface AlertBannerProps {

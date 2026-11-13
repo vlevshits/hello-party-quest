@@ -16,9 +16,8 @@ import {
   Layers,
 } from "lucide-react";
 import { OperatingMode } from "../modes/types";
-import { BentoGrid, BentoItem } from "./ui/layout/bento-grid";
-import { Modal } from "./ui/display/modal";
-import { Button } from "@/components/ui/button";
+import { ConfirmVariant } from "../types/enums";
+import { BentoGrid, BentoItem, ConfirmDialog, Button } from "@/components/ui";
 import { TranslateFn } from "../hooks/useI18n";
 
 interface ModeSelectorProps {
@@ -259,7 +258,7 @@ export function ModeSelector({
       )}
 
       {/* Confirmation Window Modal when game is active */}
-      <Modal
+      <ConfirmDialog
         isOpen={pendingMode !== null}
         onClose={() => setPendingMode(null)}
         onConfirm={handleConfirmModeChange}
@@ -267,7 +266,8 @@ export function ModeSelector({
         description={t("confirmModeChangeDesc")}
         confirmLabel={t("confirmChangeMode")}
         cancelLabel={t("cancel")}
-        variant="warning"
+        closeLabel={t("close")}
+        variant={ConfirmVariant.Warning}
       />
     </section>
   );

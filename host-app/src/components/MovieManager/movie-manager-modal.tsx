@@ -8,21 +8,19 @@ import {
   Upload,
   Edit3,
   Check,
-  AlertCircle,
   FolderHeart,
-  ChevronDown,
 } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+  ModalShell,
+  Button,
+  Input,
+  Badge,
+  TabsContent,
+  Select,
+  Checkbox,
+  Field,
+} from "@/components/ui";
+import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
 import { ManagerTabId } from "@/types/enums";
 import { MovieItem, MovieCategory, MovieCategoryValue, MovieList, getBilingualText } from "../../modes/types";
 import { Language, TranslateFn } from "../../hooks/useI18n";
@@ -67,7 +65,10 @@ export function MovieManagerModal({
   const [activeTab, setActiveTab] = useState<string>(ManagerTabId.Movies);
   const [editingMovieId, setEditingMovieId] = useState<string | null>(null);
   const [editingListId, setEditingListId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
+  const { message: feedback, show: showTransientFeedback } = useTransientMessage<{
+    text: string;
+    isError?: boolean;
+  }>(3500);
 
   // Form expansion visibility states
   const [isAddMovieOpen, setIsAddMovieOpen] = useState(false);
@@ -90,8 +91,7 @@ export function MovieManagerModal({
   const [selectedMovieIds, setSelectedMovieIds] = useState<string[]>([]);
 
   const showFeedback = (text: string, isError = false) => {
-    setFeedback({ text, isError });
-    setTimeout(() => setFeedback(null), 3500);
+    showTransientFeedback({ text, isError });
   };
 
   const resetMovieForm = () => {
@@ -244,102 +244,90 @@ export function MovieManagerModal({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[90vh] bg-zinc-950 border-border/80 p-6 flex flex-col overflow-hidden sm:rounded-3xl shadow-2xl">
-        {/* Modal Header */}
-        <DialogHeader className="pb-3 border-b border-border/60">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
-                <Film className="w-5 h-5" />
-              </div>
-              <div className="text-left">
-                <DialogTitle className="text-base font-bold text-zinc-100 flex items-center gap-2">
-                  {t("manageMovies")}
-                  <Badge variant="outline" className="text-[10px] border-rose-500/30 text-rose-400">
-                    {movies.length} {t("moviesTab")}
-                  </Badge>
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  {t("moviesDescription")}
-                </DialogDescription>
-              </div>
-            </div>
+    <ModalShell
+      open={isOpen}
+      onClose={onClose}
+      closeLabel={t("close")}
+      icon={<Film className="w-5 h-5" />}
+      tone="rose"
+      size="xl"
+      title={t("manageMovies")}
+      titleBadge={
+        <Badge variant="outline" className="text-[10px] border-rose-500/30 text-rose-400">
+          {movies.length} {t("moviesTab")}
+        </Badge>
+      }
+      description={t("moviesDescription")}
+      feedback={{
+        message: feedback?.text,
+        tone: feedback?.isError ? "error" : "success",
+      }}
+      headerActions={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onExportJson}
+            className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+          >
+            <Download className="w-3.5 h-3.5 text-rose-400" />
+            <span>{t("exportMovies")}</span>
+          </Button>
 
-            <div className="flex items-center gap-2 pr-6">
-              {feedback && (
-                <Badge
-                  variant="outline"
-                  className={`text-xs animate-in fade-in ${feedback.isError
-                    ? "bg-red-500/10 text-red-400 border-red-500/30"
-                    : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                    }`}
-                >
-                  {feedback.isError ? (
-                    <AlertCircle className="w-3 h-3 mr-1" />
-                  ) : (
-                    <Check className="w-3 h-3 mr-1" />
-                  )}
-                  {feedback.text}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+          >
+            <Upload className="w-3.5 h-3.5 text-rose-400" />
+            <span>{t("importMovies")}</span>
+          </Button>
+          <Input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileUpload}
+            accept=".json"
+            className="hidden"
+          />
+        </>
+      }
+      tabs={{
+        value: activeTab,
+        onValueChange: (val) => {
+          setActiveTab(val);
+          resetMovieForm();
+          resetListForm();
+        },
+        gridColsClassName: "grid-cols-2 self-start mb-3",
+        items: [
+          {
+            value: ManagerTabId.Movies,
+            label: (
+              <>
+                <span>{t("moviesTab")}</span>
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
+                  {movies.length}
                 </Badge>
-              )}
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onExportJson}
-                className="gap-1.5 text-xs text-zinc-300 hover:text-white"
-              >
-                <Download className="w-3.5 h-3.5 text-rose-400" />
-                <span>{t("exportMovies")}</span>
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                className="gap-1.5 text-xs text-zinc-300 hover:text-white"
-              >
-                <Upload className="w-3.5 h-3.5 text-rose-400" />
-                <span>{t("importMovies")}</span>
-              </Button>
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileUpload}
-                accept=".json"
-                className="hidden"
-              />
-            </div>
-          </div>
-        </DialogHeader>
-
-        {/* Tabs */}
-        <Tabs
-          value={activeTab}
-          onValueChange={(val) => {
-            setActiveTab(val);
-            resetMovieForm();
-            resetListForm();
-          }}
-          className="flex-1 flex flex-col overflow-hidden pt-2"
-        >
-          <TabsList className="self-start mb-3 h-auto p-1">
-            <TabsTrigger value={ManagerTabId.Movies} className="min-h-11 gap-1.5 text-xs">
-              <Film className="w-3.5 h-3.5" />
-              <span>{t("moviesTab")}</span>
-              <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
-                {movies.length}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value={ManagerTabId.Lists} className="min-h-11 gap-1.5 text-xs">
-              <FolderHeart className="w-3.5 h-3.5" />
-              <span>{t("listsTab")}</span>
-              <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
-                {customLists.length}
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
+              </>
+            ),
+            icon: <Film className="w-3.5 h-3.5" />,
+          },
+          {
+            value: ManagerTabId.Lists,
+            label: (
+              <>
+                <span>{t("listsTab")}</span>
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 h-4">
+                  {customLists.length}
+                </Badge>
+              </>
+            ),
+            icon: <FolderHeart className="w-3.5 h-3.5" />,
+          },
+        ],
+      }}
+    >
 
           {/* TAB 1: MOVIES LIBRARY */}
           <TabsContent value={ManagerTabId.Movies} className="flex-1 flex flex-col overflow-hidden m-0">
@@ -389,21 +377,18 @@ export function MovieManagerModal({
                     />
                   </div>
 
-                  <div className="flex flex-col">
-                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5">{t("mediaType")}</label>
-                    <div className="relative w-full">
-                      <select
-                        value={mediaType}
-                        onChange={(e) => setMediaType(e.target.value as MovieCategory)}
-                        className="w-full min-h-11 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
-                      >
-                        <option value={MovieCategory.Movie}>{t("catMovies")}</option>
-                        <option value={MovieCategory.Series}>{t("catSeries")}</option>
-                        <option value={MovieCategory.Cartoon}>{t("catCartoons")}</option>
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-                  </div>
+                  <Field label={t("mediaType")}>
+                    <Select
+                      value={mediaType}
+                      onChange={(e) => setMediaType(e.target.value as MovieCategory)}
+                      aria-label={t("mediaType")}
+                      className="bg-muted/40 border-border/80 focus:border-rose-500/60 focus:ring-rose-500/40"
+                    >
+                      <option value={MovieCategory.Movie}>{t("catMovies")}</option>
+                      <option value={MovieCategory.Series}>{t("catSeries")}</option>
+                      <option value={MovieCategory.Cartoon}>{t("catCartoons")}</option>
+                    </Select>
+                  </Field>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -574,7 +559,7 @@ export function MovieManagerModal({
                     {movies.map((m) => {
                       const isChecked = selectedMovieIds.includes(m.id);
                       return (
-                        <label
+                        <div
                           key={m.id}
                           onClick={() => toggleMovieInList(m.id)}
                           className={`min-h-11 flex items-center justify-between px-3 py-1.5 rounded-xl border text-xs cursor-pointer transition-all ${isChecked
@@ -583,18 +568,19 @@ export function MovieManagerModal({
                             }`}
                         >
                           <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               checked={isChecked}
-                              onChange={() => { }}
-                              className="w-4 h-4 rounded border-border text-rose-500 focus:ring-rose-500"
+                              onChange={() => toggleMovieInList(m.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              labelClassName="min-h-0"
+                              className="text-rose-500 accent-rose-500"
                             />
                             <span className="text-xs font-semibold text-zinc-200">
                               {getBilingualText(m.title_en || m.title, m.title_ru, language)}
                             </span>
                           </div>
                           <span className="text-base">{m.emojis.slice(0, 3).join("")}</span>
-                        </label>
+                        </div>
                       );
                     })}
                   </div>
@@ -665,10 +651,9 @@ export function MovieManagerModal({
               ))}
             </div>
           </TabsContent>
-        </Tabs>
 
         {/* Footer */}
-        <div className="pt-3 mt-2 border-t border-border/60 flex justify-end">
+        <div className="pt-3 mt-2 border-t border-border/60 flex justify-end shrink-0">
           <Button
             type="button"
             variant="secondary"
@@ -677,7 +662,6 @@ export function MovieManagerModal({
             {t("close")}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </ModalShell>
   );
 }

@@ -1,5 +1,4 @@
-import { AlertBanner } from "./ui/display/alert-banner";
-import { Button } from "./ui/button/button";
+import { AlertBanner, Button } from "@/components/ui";
 import { TranslateFn } from "../hooks/useI18n";
 
 interface AccessibilityPermissionBannerProps {

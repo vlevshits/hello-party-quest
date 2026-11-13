@@ -3,6 +3,8 @@ import { OperatingMode, RoundStatus, ButtonBox, RoundResult, FastestFingerPhase,
 import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
 export interface FastestFingerModeOptions {
   boxes: ButtonBox[];
@@ -56,25 +58,10 @@ export function useFastestFingerMode({
   const roundStatusRef = useRef<RoundStatus>(RoundStatus.Idle);
   const isMasterPausedRef = useRef<boolean>(isMasterPaused);
 
-  const boxesRef = useRef(boxes);
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
-
-  const ffDisqualifiedRef = useRef<number[]>(ffDisqualified);
-  useEffect(() => {
-    ffDisqualifiedRef.current = ffDisqualified;
-  }, [ffDisqualified]);
-
-  const roundsLimitRef = useRef(roundsLimit);
-  useEffect(() => {
-    roundsLimitRef.current = roundsLimit;
-  }, [roundsLimit]);
-
-  const currentRoundRef = useRef(currentRound);
-  useEffect(() => {
-    currentRoundRef.current = currentRound;
-  }, [currentRound]);
+  const boxesRef = useLatest(boxes);
+  const ffDisqualifiedRef = useLatest(ffDisqualified);
+  const roundsLimitRef = useLatest(roundsLimit);
+  const currentRoundRef = useLatest(currentRound);
 
   const clearAllTimers = useCallback(() => {
     if (ffGoTimerRef.current) {
@@ -242,88 +229,80 @@ export function useFastestFingerMode({
   }, [clearAllTimers]);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status !== BoxEventStatus.Pressed) return;
-        if (isMasterPausedRef.current) return;
-
-        const currentStatus = roundStatusRef.current;
-
-        if (currentStatus === RoundStatus.Waiting) {
-          if (ffDisqualifiedRef.current.includes(payload.box_id)) return;
-          const nextDisq = [...ffDisqualifiedRef.current, payload.box_id];
-          ffDisqualifiedRef.current = nextDisq;
-
-          soundEngine.playSfx(SoundEffectType.FalseStart);
-          setFfDisqualified(nextDisq);
-          serialReceiver.lockBox(payload.box_id).catch(console.error);
-          return;
-        }
-
-        if (currentStatus === RoundStatus.Active || currentStatus === RoundStatus.Finished) {
-          if (
-            ffDisqualifiedRef.current.includes(payload.box_id) ||
-            stoppedTimersRef.current[payload.box_id] !== undefined
-          ) {
-            return;
-          }
-
-          const elapsed = ffGoStartRef.current > 0 ? Math.max(0, Date.now() - ffGoStartRef.current) : 0;
-          stoppedTimersRef.current[payload.box_id] = elapsed;
-
-          serialReceiver.lockBox(payload.box_id).catch(console.error);
-
-          setBestReactions((prev) => ({
-            ...prev,
-            [payload.box_id]:
-              prev[payload.box_id] !== undefined ? Math.min(prev[payload.box_id], elapsed) : elapsed,
-          }));
-
-          if (winnerIdRef.current === null) {
-            winnerIdRef.current = payload.box_id;
-            soundEngine.playSfx(SoundEffectType.Buzzer);
-            setWinnerId(payload.box_id);
-            setFfReactionMs(elapsed);
-            setRoundResult(RoundResult.Success);
-            setFfPhase(FastestFingerPhase.Finished);
-            setScores((prev) => ({
-              ...prev,
-              [payload.box_id]: (prev[payload.box_id] || 0) + 1,
-            }));
-          }
-
-          setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
-
-          const activeEligibleBoxes = boxesRef.current.filter(
-            (b) => !b.isOffline && !ffDisqualifiedRef.current.includes(b.id)
-          );
-          const allPressed = activeEligibleBoxes.every(
-            (b) => stoppedTimersRef.current[b.id] !== undefined
-          );
-
-          if (allPressed && activeEligibleBoxes.length > 0) {
-            if (tickerIntervalRef.current) {
-              clearInterval(tickerIntervalRef.current);
-              tickerIntervalRef.current = null;
-            }
-            soundEngine.playSfx(SoundEffectType.RoundWin);
-            serialReceiver.lockAll().catch(console.error);
-          }
-
-          roundStatusRef.current = RoundStatus.Finished;
-          setRoundStatus(RoundStatus.Finished);
-        }
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
-
-    return () => {
-      clearAllTimers();
-      if (unlisten) unlisten();
-    };
+    return () => clearAllTimers();
   }, [clearAllTimers]);
+
+  useButtonEvent((payload) => {
+    if (payload.status !== BoxEventStatus.Pressed) return;
+    if (isMasterPausedRef.current) return;
+
+    const currentStatus = roundStatusRef.current;
+
+    if (currentStatus === RoundStatus.Waiting) {
+      if (ffDisqualifiedRef.current.includes(payload.box_id)) return;
+      const nextDisq = [...ffDisqualifiedRef.current, payload.box_id];
+      ffDisqualifiedRef.current = nextDisq;
+
+      soundEngine.playSfx(SoundEffectType.FalseStart);
+      setFfDisqualified(nextDisq);
+      serialReceiver.lockBox(payload.box_id).catch(console.error);
+      return;
+    }
+
+    if (currentStatus === RoundStatus.Active || currentStatus === RoundStatus.Finished) {
+      if (
+        ffDisqualifiedRef.current.includes(payload.box_id) ||
+        stoppedTimersRef.current[payload.box_id] !== undefined
+      ) {
+        return;
+      }
+
+      const elapsed = ffGoStartRef.current > 0 ? Math.max(0, Date.now() - ffGoStartRef.current) : 0;
+      stoppedTimersRef.current[payload.box_id] = elapsed;
+
+      serialReceiver.lockBox(payload.box_id).catch(console.error);
+
+      setBestReactions((prev) => ({
+        ...prev,
+        [payload.box_id]:
+          prev[payload.box_id] !== undefined ? Math.min(prev[payload.box_id], elapsed) : elapsed,
+      }));
+
+      if (winnerIdRef.current === null) {
+        winnerIdRef.current = payload.box_id;
+        soundEngine.playSfx(SoundEffectType.Buzzer);
+        setWinnerId(payload.box_id);
+        setFfReactionMs(elapsed);
+        setRoundResult(RoundResult.Success);
+        setFfPhase(FastestFingerPhase.Finished);
+        setScores((prev) => ({
+          ...prev,
+          [payload.box_id]: (prev[payload.box_id] || 0) + 1,
+        }));
+      }
+
+      setTimers((prev) => ({ ...prev, [payload.box_id]: elapsed }));
+
+      const activeEligibleBoxes = boxesRef.current.filter(
+        (b) => !b.isOffline && !ffDisqualifiedRef.current.includes(b.id)
+      );
+      const allPressed = activeEligibleBoxes.every(
+        (b) => stoppedTimersRef.current[b.id] !== undefined
+      );
+
+      if (allPressed && activeEligibleBoxes.length > 0) {
+        if (tickerIntervalRef.current) {
+          clearInterval(tickerIntervalRef.current);
+          tickerIntervalRef.current = null;
+        }
+        soundEngine.playSfx(SoundEffectType.RoundWin);
+        serialReceiver.lockAll().catch(console.error);
+      }
+
+      roundStatusRef.current = RoundStatus.Finished;
+      setRoundStatus(RoundStatus.Finished);
+    }
+  });
 
   return {
     mode: OperatingMode.FastestFinger,

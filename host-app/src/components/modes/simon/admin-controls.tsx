@@ -2,10 +2,7 @@ import { useEffect } from "react";
 import { BrainCircuit, Play, RotateCcw, ChevronRight } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync, SimonPhase, RoundResult } from "../../../modes/types";
 import { useSimonMode } from "../../../modes/simon";
-import { Button } from "../../ui/button/button";
-import { Stepper } from "../../ui/button/stepper";
-import { Switch } from "../../ui/input/switch";
-import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { Button, Stepper, Switch, MonospaceReadout } from "@/components/ui";
 import { TranslateFn } from "../../../hooks/useI18n";
 
 interface SimonAdminControlsProps {
@@ -82,7 +79,7 @@ export function SimonAdminControls({
         <div className="flex flex-col gap-1 justify-center">
           <Switch
             checked={simonGrowSteps}
-            onChange={(checked) => setSimonGrowSteps(checked)}
+            onCheckedChange={(checked) => setSimonGrowSteps(checked)}
             label={t("simonGrowSteps")}
             disabled={simonPhase !== SimonPhase.Idle}
           />

@@ -1,7 +1,5 @@
 import { PanelLeft, PanelLeftClose, Languages, FlaskConical, Radio, Wifi, Pause, Play } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
+import { Button, Separator, Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui";
 import { Language, TranslateFn } from "../hooks/useI18n";
 import { LanguageCode } from "../types/enums";
 

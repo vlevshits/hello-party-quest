@@ -11,11 +11,9 @@ import {
   Sparkles,
   FolderHeart,
   Eye,
-  ChevronDown,
 } from "lucide-react";
 import { useGuessMovieMode } from "../../../modes/guessMovie";
-import { Button } from "../../ui/button/button";
-import { Scoreboard } from "../../ui/display/scoreboard";
+import { Button, Scoreboard, Select } from "@/components/ui";
 import {
   GuessMovieStatus,
   GameStateSync,
@@ -178,64 +176,58 @@ export function GuessMovieAdminControls({
                 <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
                 {t("selectList")}
               </label>
-              <div className="relative w-full">
-                <select
-                  value={selectedListId || MovieCategory.All}
-                  onChange={(e) =>
-                    setSelectedListId(e.target.value === MovieCategory.All ? null : e.target.value)
-                  }
-                  className="w-full min-h-11 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
-                >
-                  <option value={MovieCategory.All}>{t("allMoviesList")}</option>
-                  {customLists.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {getBilingualText(l.name, l.name_ru, language)} ({l.movieIds.length})
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <Select
+                value={selectedListId || MovieCategory.All}
+                onChange={(e) =>
+                  setSelectedListId(e.target.value === MovieCategory.All ? null : e.target.value)
+                }
+                aria-label={t("selectList")}
+                className="focus:border-rose-500/60 focus:ring-rose-500/40"
+              >
+                <option value={MovieCategory.All}>{t("allMoviesList")}</option>
+                {customLists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {getBilingualText(l.name, l.name_ru, language)} ({l.movieIds.length})
+                  </option>
+                ))}
+              </Select>
             </div>
 
             <div className="flex flex-col gap-1">
               <label className="text-xs text-zinc-300 font-sans font-medium">
                 {t("categoryFilter")}
               </label>
-              <div className="relative w-full">
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value as MovieCategory)}
-                  className="w-full min-h-11 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 cursor-pointer transition-all"
-                >
-                  <option value={MovieCategory.All}>{t("catAll")}</option>
-                  <option value={MovieCategory.Movie}>{t("catMovies")}</option>
-                  <option value={MovieCategory.Series}>{t("catSeries")}</option>
-                  <option value={MovieCategory.Cartoon}>{t("catCartoons")}</option>
-                </select>
-                <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <Select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value as MovieCategory)}
+                aria-label={t("categoryFilter")}
+                className="focus:border-rose-500/60 focus:ring-rose-500/40"
+              >
+                <option value={MovieCategory.All}>{t("catAll")}</option>
+                <option value={MovieCategory.Movie}>{t("catMovies")}</option>
+                <option value={MovieCategory.Series}>{t("catSeries")}</option>
+                <option value={MovieCategory.Cartoon}>{t("catCartoons")}</option>
+              </Select>
             </div>
 
             <div className="flex flex-col gap-1">
               <label className="text-xs text-zinc-300 font-sans font-medium">
                 {t("totalRounds")}
               </label>
-              <div className="relative w-full">
-                <select
-                  value={totalRounds}
-                  onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
-                  className="w-full min-h-11 pl-3 pr-8 bg-zinc-950 border border-zinc-800 rounded-xl text-xs text-zinc-200 appearance-none focus:outline-none focus:border-rose-500/60 focus:ring-1 focus:ring-rose-500/40 font-mono cursor-pointer transition-all"
-                >
-                  <option value={5}>5 {t("rounds")}</option>
-                  <option value={10}>10 {t("rounds")}</option>
-                  <option value={15}>15 {t("rounds")}</option>
-                  <option value={20}>20 {t("rounds")}</option>
-                  <option value={allMovies.length}>
-                    {t("catAll")} ({allMovies.length})
-                  </option>
-                </select>
-                <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <Select
+                value={totalRounds}
+                onChange={(e) => setTotalRounds(parseInt(e.target.value, 10))}
+                aria-label={t("totalRounds")}
+                className="font-mono focus:border-rose-500/60 focus:ring-rose-500/40"
+              >
+                <option value={5}>5 {t("rounds")}</option>
+                <option value={10}>10 {t("rounds")}</option>
+                <option value={15}>15 {t("rounds")}</option>
+                <option value={20}>20 {t("rounds")}</option>
+                <option value={allMovies.length}>
+                  {t("catAll")} ({allMovies.length})
+                </option>
+              </Select>
             </div>
           </div>
 

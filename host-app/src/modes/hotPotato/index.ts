@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { OperatingMode, RoundStatus, RoundResult, ButtonBox, RoundResultType, BoxEventStatus } from "../types";
 import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
 export interface HotPotatoModeOptions {
   boxes: ButtonBox[];
@@ -28,23 +30,11 @@ export function useHotPotatoMode({
   const [winnerId, setWinnerId] = useState<number | null>(null);
   const [roundResult, setRoundResult] = useState<RoundResultType>(null);
 
-  const boxesRef = useRef(boxes);
+  const boxesRef = useLatest(boxes);
   const hotBoxIdRef = useRef<number | null>(null);
-  const roundStatusRef = useRef<RoundStatus>(RoundStatus.Idle);
-  const isMasterPausedRef = useRef<boolean>(isMasterPaused);
+  const roundStatusRef = useLatest(roundStatus);
+  const isMasterPausedRef = useLatest(isMasterPaused);
   const pressedSafeBoxIdsRef = useRef<Set<number>>(new Set());
-
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
-
-  useEffect(() => {
-    roundStatusRef.current = roundStatus;
-  }, [roundStatus]);
-
-  useEffect(() => {
-    isMasterPausedRef.current = isMasterPaused;
-  }, [isMasterPaused]);
 
   const startRound = useCallback(async () => {
     const list = boxesRef.current.filter((b) => !b.isOffline);
@@ -76,51 +66,40 @@ export function useHotPotatoMode({
     await serialReceiver.unlockAll().catch(console.error);
   }, []);
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status !== BoxEventStatus.Pressed) return;
-        if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
+  useButtonEvent((payload) => {
+    if (payload.status !== BoxEventStatus.Pressed) return;
+    if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
 
-        const hotId = hotBoxIdRef.current;
-        if (hotId !== null && payload.box_id === hotId) {
-          roundStatusRef.current = RoundStatus.Finished;
-          soundEngine.playSfx(SoundEffectType.Explosion);
-          setWinnerId(null);
-          setRoundResult(RoundResult.Failed);
-          setRoundStatus(RoundStatus.Finished);
-          serialReceiver.lockAll().catch(console.error);
-          return;
-        }
+    const hotId = hotBoxIdRef.current;
+    if (hotId !== null && payload.box_id === hotId) {
+      roundStatusRef.current = RoundStatus.Finished;
+      soundEngine.playSfx(SoundEffectType.Explosion);
+      setWinnerId(null);
+      setRoundResult(RoundResult.Failed);
+      setRoundStatus(RoundStatus.Finished);
+      serialReceiver.lockAll().catch(console.error);
+      return;
+    }
 
-        if (pressedSafeBoxIdsRef.current.has(payload.box_id)) return;
-        pressedSafeBoxIdsRef.current.add(payload.box_id);
-        serialReceiver.lockBox(payload.box_id).catch(console.error);
+    if (pressedSafeBoxIdsRef.current.has(payload.box_id)) return;
+    pressedSafeBoxIdsRef.current.add(payload.box_id);
+    serialReceiver.lockBox(payload.box_id).catch(console.error);
 
-        const allSafeIds = boxesRef.current
-          .filter((b) => !b.isOffline && b.id !== hotId)
-          .map((b) => b.id);
+    const allSafeIds = boxesRef.current
+      .filter((b) => !b.isOffline && b.id !== hotId)
+      .map((b) => b.id);
 
-        if (allSafeIds.length > 0 && allSafeIds.every((id) => pressedSafeBoxIdsRef.current.has(id))) {
-          roundStatusRef.current = RoundStatus.Finished;
-          soundEngine.playSfx(SoundEffectType.RoundWin);
-          setWinnerId(null);
-          setRoundResult(RoundResult.Success);
-          setRoundStatus(RoundStatus.Finished);
-          serialReceiver.lockAll().catch(console.error);
-        } else {
-          soundEngine.playSfx(SoundEffectType.Buzzer);
-        }
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
-
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, []);
+    if (allSafeIds.length > 0 && allSafeIds.every((id) => pressedSafeBoxIdsRef.current.has(id))) {
+      roundStatusRef.current = RoundStatus.Finished;
+      soundEngine.playSfx(SoundEffectType.RoundWin);
+      setWinnerId(null);
+      setRoundResult(RoundResult.Success);
+      setRoundStatus(RoundStatus.Finished);
+      serialReceiver.lockAll().catch(console.error);
+    } else {
+      soundEngine.playSfx(SoundEffectType.Buzzer);
+    }
+  });
 
   return {
     mode: OperatingMode.HotPotato,

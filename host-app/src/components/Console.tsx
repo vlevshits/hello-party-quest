@@ -1,4 +1,4 @@
-import { ConsoleViewer } from "./ui/display/console-viewer";
+import { ConsoleViewer } from "@/components/ui";
 import { TranslateFn } from "../hooks/useI18n";
 
 interface ConsoleProps {

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Trophy, Play, RotateCcw } from "lucide-react";
 import { useFirstWinMode } from "../../../modes/firstWin";
-import { Button } from "../../ui/button/button";
+import { Button } from "@/components/ui";
 import { RoundStatus, GameStateSync, ButtonBox } from "../../../modes/types";
 import { TranslateFn } from "../../../hooks/useI18n";
 

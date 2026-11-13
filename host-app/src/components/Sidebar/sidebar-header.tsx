@@ -1,4 +1,5 @@
 import { Zap, PanelLeftClose } from "lucide-react";
+import { Button } from "@/components/ui";
 import { TranslateFn } from "../../hooks/useI18n";
 
 interface SidebarHeaderProps {
@@ -25,14 +26,16 @@ export function SidebarHeader({ t, onCloseSidebar }: SidebarHeaderProps) {
       </div>
 
       {onCloseSidebar && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           onClick={onCloseSidebar}
-          className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer shrink-0"
+          className="bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200 shrink-0"
           title={t("toggleSidebar")}
         >
           <PanelLeftClose className="w-4 h-4 text-zinc-400 hover:text-amber-400" />
-        </button>
+        </Button>
       )}
     </div>
   );

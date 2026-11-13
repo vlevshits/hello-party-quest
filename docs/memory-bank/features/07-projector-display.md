@@ -12,13 +12,13 @@ Spectator-only companion screen (`index.html?view=projector`) rendering live mod
 | Firmware | — | None |
 | Native (Rust) | `host-app/src-tauri/src/lib.rs` | `open_projector_window`, `has_external_display`, `is_ios`; FFI imports `open_ios_projector_view`, `is_external_screen_connected` |
 | Native (Swift/ObjC++) | `host-app/src-tauri/gen/apple/Sources/quest-hub/ExternalDisplayManager.swift`, `host-app/src-tauri/gen/apple/Sources/quest-hub/main.mm`, `host-app/src-tauri/gen/apple/Sources/quest-hub/bindings/bindings.h` | `ExternalDisplayManager`, `WeakScriptMessageHandler`, `@_cdecl("open_ios_projector_view")`, `@_cdecl("is_external_screen_connected")` (note: there is no separate `AirPlayManager.swift`; AirPlay & HDMI screens both go through `ExternalDisplayManager`) |
-| Hooks / services | `host-app/src/hooks/useProjectorSync.ts`, `host-app/src/hooks/useProjectorSettings.ts` | `useProjectorSync`, `useProjectorSettings` (5 synced `StorageKey.Projector*` settings), `ProjectorSyncState`, `window.webkit.messageHandlers.projectorSync` / `requestProjectorSync`, `window.__PROJECTOR_LAST_STATE__` |
+| Hooks / services | `host-app/src/hooks/projector/syncChannel.ts`, `host-app/src/hooks/projector/useProjectorBroadcaster.ts`, `host-app/src/hooks/projector/useProjectorReceiver.ts`, `host-app/src/hooks/useProjectorSettings.ts`, `host-app/src/hooks/infra/useExternalDisplay.ts` | `ProjectorSyncPayload`, `useProjectorBroadcaster`, `useProjectorReceiver`, `createSyncChannel`, `postWebKitProjectorSync`, `postWebKitRequestSync`, `useProjectorSettings` (5 synced `StorageKey.Projector*` settings), `useExternalDisplay`, `window.webkit.messageHandlers.projectorSync` / `requestProjectorSync`, `window.__PROJECTOR_LAST_STATE__` |
 | Components | `host-app/src/components/App/ProjectorApp.tsx`, `host-app/src/components/ProjectorView.tsx`, `host-app/src/components/ProjectorView/projector-header.tsx`, `host-app/src/components/Sidebar/sidebar-port-section.tsx`, `host-app/src/components/modes/*/presenter-view.tsx` | Spectator root & shell, header banner, launcher button & external display status check, 11 per-mode `PresenterView` components |
 | Styling | `host-app/src/index.css` | `html.projector-view` / `html[data-view="projector"]` (`font-size: 200%`), `.projector-canvas` (`transform: scale(var(--projector-scale, 1))`) |
 | Enums / types | `host-app/src/types/enums.ts`, `host-app/src/modes/types.ts` | `ProjectorZoomPreset` (`Fit = 1.0`, `Normal = 1.5`, `Fill = 2.0`), `ProjectorTauriEvent`, `GameStateSync` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `openProjector*`, `projector*`, `presetFit`, `preset100`, `presetFill`, `externalDisplay*`, `gamePaused*` |
 | Persistence | `localStorage` (`useProjectorSettings`) | `StorageKey.ProjectorZoom`, `StorageKey.ProjectorTitle`, `StorageKey.ProjectorBg`, `StorageKey.ProjectorShowHeader`, `StorageKey.ProjectorShowFooter` |
-| Tests | `host-app/src/test/usePersistentState.test.ts` | `useProjectorSettings` default/persistence/legacy tests |
+| Tests | `host-app/src/test/usePersistentState.test.ts`, `host-app/src/test/useProjectorSync.test.tsx`, `host-app/src/test/useInfraUi.test.tsx` | `useProjectorSettings` persistence/legacy tests, broadcaster/receiver `BroadcastChannel` + throttle + WebKit bridge tests, `useExternalDisplay` tests |
 
 ## 3. Key Flows
 
@@ -31,9 +31,9 @@ Spectator-only companion screen (`index.html?view=projector`) rendering live mod
    - **External HDMI/AirPlay found:** Creates a borderless `UIWindow` bound to the external `UIWindowScene`/`UIScreen` and loads `index.html?view=projector` (via dev HTTP URL in dev mode or `loadFileURL` on bundled `dist/index.html` in release).
    - **No external screen:** Presents a `.fullScreen` modal `UIViewController` on the iPad with a floating native `"✕ Close Projector"` button.
 
-### 3.2. Cross-Window State Synchronization (`useProjectorSync`)
-1. **Desktop path:** Host `App.tsx` (`isProjector === false`) posts `{ type: "STATE_SYNC", state: payload }` on `BroadcastChannel("quest-hub-sync")` whenever mode, boxes, connection, language, projector settings, or `fullSyncedState` changes. When the projector window mounts, it posts `{ type: "REQUEST_SYNC" }` on the same channel to hydrate immediately.
-2. **iPadOS native bridge path:** Separate `WKWebView` instances (especially under `file://` in release builds) cannot rely on `BroadcastChannel`. Host `useProjectorSync` caches `window.__PROJECTOR_LAST_STATE__ = payload` and calls `window.webkit.messageHandlers.projectorSync.postMessage(JSON.stringify(payload))`.
+### 3.2. Cross-Window State Synchronization (`useProjectorBroadcaster` / `useProjectorReceiver`)
+1. **Desktop path:** `OperatorApp.tsx` calls `useProjectorBroadcaster(syncPayload)` (`host-app/src/hooks/projector/useProjectorBroadcaster.ts`), which opens one long-lived `BroadcastChannel("quest-hub-sync")` (`createSyncChannel` in `host-app/src/hooks/projector/syncChannel.ts`) on mount and posts `{ type: SyncMessageType.StateSync, state: payload }` whenever mode, boxes, connection, language, projector settings, or `gameState` changes — throttled to `<= 10 Hz` (`100 ms` trailing edge). When `ProjectorApp.tsx` mounts `useProjectorReceiver`, it posts `{ type: SyncMessageType.RequestSync }` and `useProjectorBroadcaster` replies immediately with `latestPayloadRef.current` (`useLatest`), updating receiver state via `useReducer`.
+2. **iPadOS native bridge path:** Separate `WKWebView` instances (especially under `file://` in release builds) cannot rely on `BroadcastChannel`. `postWebKitProjectorSync` (`host-app/src/hooks/projector/syncChannel.ts`) caches `window.__PROJECTOR_LAST_STATE__ = payload` and calls `window.webkit.messageHandlers.projectorSync.postMessage(JSON.stringify(payload))`, while `useProjectorReceiver` calls `postWebKitRequestSync()` and listens on `window.addEventListener("message", ...)`.
 3. `ExternalDisplayManager` caches `lastStateJson`, base64-encodes the UTF-8 JSON, and evaluates JS inside `externalWebView` that decodes it (`decodeURIComponent(escape(window.atob(...)))`) and dispatches `window.postMessage({ type: 'STATE_SYNC', state }, '*')`.
 4. On initial projector load (`didFinish navigation` or `requestProjectorSync`), `ExternalDisplayManager` replays `lastStateJson` (or pulls `window.__PROJECTOR_LAST_STATE__` from the main `WKWebView`).
 
@@ -46,7 +46,7 @@ Spectator-only companion screen (`index.html?view=projector`) rendering live mod
 - **Single bundle, URL-switched root:** `App.tsx` checks `new URLSearchParams(window.location.search).get("view") === "projector"`. When `true`, it renders `<ProjectorView />` exclusively (no `IpadToolbar`, `Sidebar`, `Console`, or operator modals) while still running hooks in receiver mode.
 - **Dual-layer zoom scaling:** In projector mode, `App.tsx` sets both `document.documentElement.style.fontSize = "${projectorZoom * 100}%"` (scaling `rem` units; default `projectorZoom = 2` → `200%`) **and** `--projector-scale: ${projectorZoom}` on `.projector-canvas` (`transform: scale(...)`), compounding layout and `rem` scale!
 - **Safe-area & overscan padding:** `ProjectorView` pads all four edges with `max(2rem, env(safe-area-inset-*, 0px))`.
-- **Capabilities Note:** Tauri ACL `host-app/src-tauri/capabilities/default.json` scopes permissions to `"windows": ["main"]`; the projector window therefore must not invoke privileged Tauri commands directly and receives all state passively via `useProjectorSync`.
+- **Capabilities Note:** Tauri ACL `host-app/src-tauri/capabilities/default.json` scopes permissions to `"windows": ["main"]`; the projector window therefore must not invoke privileged Tauri commands directly and receives all state passively via `useProjectorReceiver`.
 
 ## 5. Decisions
 - **`WeakScriptMessageHandler` wrapper in Swift:** `WKUserContentController.add(_:name:)` strongly retains its handler; wrapping `ExternalDisplayManager` in `WeakScriptMessageHandler` prevents retain cycles and removes duplicate handlers cleanly on re-open (see [`decisions.md`](../decisions.md)).
@@ -60,6 +60,6 @@ Spectator-only companion screen (`index.html?view=projector`) rendering live mod
 - **Unlocalized Swift close button:** `ExternalDisplayManager.swift` hardcodes `"✕ Close Projector"` on the iPad modal fallback button.
 
 ## 7. Extension Points
-- **Adding mode-specific projector state:** Add optional fields to `GameStateSync` (`host-app/src/modes/types.ts`), emit them via `onGameStateChange` in the mode's `AdminControls`, pass them through `ProjectorView.tsx`, and render them in `host-app/src/components/modes/<slug>/presenter-view.tsx` (no changes needed in `useProjectorSync.ts` or `ExternalDisplayManager.swift` since `gameState` is serialized as a single object).
+- **Adding mode-specific projector state:** Add optional fields to `GameStateSync` (`host-app/src/modes/types.ts`), emit them via `onGameStateChange` in the mode's `AdminControls`, pass them through `ProjectorView.tsx`, and render them in `host-app/src/components/modes/<slug>/presenter-view.tsx` (no changes needed in `host-app/src/hooks/projector/syncChannel.ts` or `ExternalDisplayManager.swift` since `gameState` is serialized as a single object).
 
-_Last curated: 2026-11-13 (UI-T-020 persistent state & projector settings)_
+_Last curated: 2026-11-13 (Phase 2 UI-T-021..023 infra & projector hooks)_

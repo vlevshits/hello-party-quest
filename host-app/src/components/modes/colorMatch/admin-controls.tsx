@@ -2,10 +2,7 @@ import { useEffect } from "react";
 import { Palette, Play, SkipForward, RotateCcw, Trophy } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync } from "../../../modes/types";
 import { useColorMatchMode } from "../../../modes/colorMatch";
-import { Button } from "../../ui/button/button";
-import { Stepper } from "../../ui/button/stepper";
-import { Progress } from "../../ui/display/progress";
-import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { Button, Stepper, Progress, MonospaceReadout } from "@/components/ui";
 import { Language, TranslateFn } from "../../../hooks/useI18n";
 
 interface ColorMatchAdminControlsProps {

@@ -1,11 +1,11 @@
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
   label: string;
 }
 
-export interface SegmentedButtonProps<T extends string | number> {
+export interface SegmentedControlProps<T extends string | number> {
   options: SegmentedOption<T>[];
   value: T;
   onChange: (val: T) => void;
@@ -13,13 +13,15 @@ export interface SegmentedButtonProps<T extends string | number> {
   size?: "sm" | "md";
 }
 
-export function SegmentedButton<T extends string | number>({
+export type SegmentedButtonProps<T extends string | number> = SegmentedControlProps<T>;
+
+export function SegmentedControl<T extends string | number>({
   options,
   value,
   onChange,
   className,
   size = "sm",
-}: SegmentedButtonProps<T>) {
+}: SegmentedControlProps<T>) {
   return (
     <div
       className={cn(
@@ -33,10 +35,11 @@ export function SegmentedButton<T extends string | number>({
           <button
             key={String(opt.value)}
             type="button"
+            aria-pressed={isSelected}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "rounded-lg transition-all duration-200 cursor-pointer font-semibold hover:scale-[1.02] active:scale-[0.98]",
-              size === "sm" ? "px-2.5 py-1 text-[10px]" : "px-3.5 py-1.5 text-xs",
+              "rounded-lg transition-all duration-200 cursor-pointer font-semibold hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              size === "sm" ? "px-2.5 py-1 text-[10px]" : "min-h-11 px-3.5 py-1.5 text-xs",
               isSelected
                 ? "bg-zinc-800 text-sky-400 font-bold shadow shadow-black/30 border border-zinc-700/50"
                 : "text-zinc-500 hover:text-zinc-300"
@@ -49,3 +52,5 @@ export function SegmentedButton<T extends string | number>({
     </div>
   );
 }
+
+export const SegmentedButton = SegmentedControl;

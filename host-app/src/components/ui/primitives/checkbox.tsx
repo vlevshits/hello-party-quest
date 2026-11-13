@@ -1,14 +1,20 @@
 import * as React from "react";
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 export interface CheckboxProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
+  labelClassName?: string;
 }
 
 export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
-  ({ className, label, checked, onChange, ...props }, ref) => {
+  ({ className, labelClassName, label, checked, onChange, ...props }, ref) => {
     return (
-      <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-zinc-400 hover:text-zinc-200 font-sans transition-colors select-none">
+      <label
+        className={cn(
+          "inline-flex items-center gap-2 min-h-11 cursor-pointer text-xs text-zinc-400 hover:text-zinc-200 font-sans transition-colors select-none",
+          labelClassName
+        )}
+      >
         <input
           type="checkbox"
           ref={ref}

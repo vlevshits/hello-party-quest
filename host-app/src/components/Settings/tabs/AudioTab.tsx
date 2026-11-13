@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 import {
   Volume2,
   VolumeX,
@@ -9,9 +9,9 @@ import {
   Upload,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Button, Badge, Input, SettingsRow } from "@/components/ui";
 import { TranslateFn } from "../../../hooks/useI18n";
+import { useTransientMessage } from "../../../hooks/infra/useTransientMessage";
 import { useSoundEffects } from "../../../hooks/useSoundEffects";
 import { SoundEffectType, SoundPackId } from "../../../types/enums";
 import { SOUND_PRESETS, SOUND_EVENTS } from "../../../types/sound";
@@ -22,7 +22,7 @@ interface AudioTabProps {
 }
 
 export function AudioTab({ onShowNotification, t }: AudioTabProps) {
-  const [playingSfxType, setPlayingSfxType] = useState<SoundEffectType | null>(null);
+  const { message: playingSfxType, show: showPlayingSfx } = useTransientMessage<SoundEffectType>(600);
   const audioFileInputRefs = useRef<Partial<Record<SoundEffectType, HTMLInputElement | null>>>({});
 
   const {
@@ -37,11 +37,8 @@ export function AudioTab({ onShowNotification, t }: AudioTabProps) {
   } = useSoundEffects();
 
   const handlePreviewSfx = (type: SoundEffectType) => {
-    setPlayingSfxType(type);
+    showPlayingSfx(type);
     previewSfx(type);
-    setTimeout(() => {
-      setPlayingSfxType((prev) => (prev === type ? null : prev));
-    }, 600);
   };
 
   const handleCustomAudioUpload = async (
@@ -62,13 +59,12 @@ export function AudioTab({ onShowNotification, t }: AudioTabProps) {
   return (
     <div className="space-y-4">
       {/* Master Volume & Global Mute Card */}
-      <div className="bg-zinc-900/30 rounded-2xl p-4 border border-zinc-800/80 flex flex-col gap-3 shadow-sm shrink-0">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h4 className="text-sm font-semibold text-zinc-200">{t("masterVolume")}</h4>
-            <p className="text-xs text-zinc-400 mt-0.5">{t("masterVolumeDesc")}</p>
-          </div>
-
+      <SettingsRow
+        orientation="vertical"
+        title={t("masterVolume")}
+        description={t("masterVolumeDesc")}
+        className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 shadow-sm shrink-0"
+        control={
           <Button
             type="button"
             variant="outline"
@@ -92,11 +88,11 @@ export function AudioTab({ onShowNotification, t }: AudioTabProps) {
               </>
             )}
           </Button>
-        </div>
-
+        }
+      >
         <div className="flex items-center gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-800/80">
           <Volume1 className="w-4 h-4 text-zinc-400 shrink-0" />
-          <input
+          <Input
             type="range"
             min="0"
             max="1"
@@ -109,13 +105,13 @@ export function AudioTab({ onShowNotification, t }: AudioTabProps) {
                 toggleMute();
               }
             }}
-            className="flex-1 accent-emerald-500 h-2 bg-zinc-800 rounded-lg cursor-pointer transition-all"
+            className="flex-1 accent-emerald-500 h-2 bg-zinc-800 rounded-lg"
           />
           <span className="font-mono text-xs font-bold text-emerald-400 w-12 text-right select-none tabular-nums">
             {soundSettings.isMuted ? "0%" : `${Math.round(soundSettings.masterVolume * 100)}%`}
           </span>
         </div>
-      </div>
+      </SettingsRow>
 
       {/* Sound Presets Selector Grid */}
       <div className="flex flex-col gap-2.5 shrink-0">
@@ -131,13 +127,14 @@ export function AudioTab({ onShowNotification, t }: AudioTabProps) {
           {SOUND_PRESETS.map((preset) => {
             const isSelected = soundSettings.currentPresetId === preset.id;
             return (
-              <button
+              <Button
                 key={preset.id}
                 type="button"
+                variant="ghost"
                 onClick={() => setPreset(preset.id)}
-                className={`min-h-11 p-3 rounded-2xl border text-left flex flex-col gap-1 transition-all cursor-pointer active:scale-[0.98] ${
+                className={`h-auto min-h-11 p-3 rounded-2xl border text-left flex flex-col items-stretch justify-start gap-1 whitespace-normal ${
                   isSelected
-                    ? "border-emerald-500/80 bg-emerald-500/10 shadow-[0_0_20px_rgba(16,185,129,0.2)] ring-1 ring-emerald-500/40 text-emerald-200"
+                    ? "border-emerald-500/80 bg-emerald-500/10 shadow-[0_0_20px_rgba(16,185,129,0.2)] ring-1 ring-emerald-500/40 text-emerald-200 hover:bg-emerald-500/15 hover:text-emerald-100"
                     : "bg-zinc-900/50 hover:bg-zinc-800/80 border-zinc-800/80 hover:border-emerald-500/40 text-zinc-300"
                 }`}
               >
@@ -152,10 +149,10 @@ export function AudioTab({ onShowNotification, t }: AudioTabProps) {
                     </Badge>
                   )}
                 </div>
-                <span className="text-[11px] text-zinc-400 leading-tight">
+                <span className="text-[11px] text-zinc-400 leading-tight font-normal">
                   {t(preset.descriptionKey)}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -239,7 +236,7 @@ export function AudioTab({ onShowNotification, t }: AudioTabProps) {
 
                   {(isCustomPreset || isCustom) && (
                     <>
-                      <input
+                      <Input
                         type="file"
                         accept="audio/*"
                         ref={(el) => {

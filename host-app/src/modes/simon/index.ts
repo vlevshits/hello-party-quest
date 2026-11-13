@@ -5,6 +5,8 @@ import { DEFAULT_SIMON_COLOR_HEX } from "../config";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
 import { getActivePaletteColors } from "../../data/palettes";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
 export interface SimonModeOptions {
   boxes: ButtonBox[];
@@ -55,40 +57,13 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
     return initialColors;
   });
 
-  const boxesRef = useRef(boxes);
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
-
-  const isMasterPausedRef = useRef(isMasterPaused);
-  useEffect(() => {
-    isMasterPausedRef.current = isMasterPaused;
-  }, [isMasterPaused]);
-
-  const simonSequenceRef = useRef(simonSequence);
-  useEffect(() => {
-    simonSequenceRef.current = simonSequence;
-  }, [simonSequence]);
-
-  const simonCurrentStepRef = useRef(simonCurrentStep);
-  useEffect(() => {
-    simonCurrentStepRef.current = simonCurrentStep;
-  }, [simonCurrentStep]);
-
-  const simonPhaseRef = useRef(simonPhase);
-  useEffect(() => {
-    simonPhaseRef.current = simonPhase;
-  }, [simonPhase]);
-
-  const roundStatusRef = useRef(roundStatus);
-  useEffect(() => {
-    roundStatusRef.current = roundStatus;
-  }, [roundStatus]);
-
-  const boxColorsRef = useRef(boxColors);
-  useEffect(() => {
-    boxColorsRef.current = boxColors;
-  }, [boxColors]);
+  const boxesRef = useLatest(boxes);
+  const isMasterPausedRef = useLatest(isMasterPaused);
+  const simonSequenceRef = useLatest(simonSequence);
+  const simonCurrentStepRef = useLatest(simonCurrentStep);
+  const simonPhaseRef = useLatest(simonPhase);
+  const roundStatusRef = useLatest(roundStatus);
+  const boxColorsRef = useLatest(boxColors);
 
   useEffect(() => {
     const list = boxes;
@@ -263,55 +238,44 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
     }
   }, []);
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status !== BoxEventStatus.Pressed) return;
-        if (
-          isMasterPausedRef.current ||
-          simonPhaseRef.current !== SimonPhase.Player ||
-          roundStatusRef.current !== RoundStatus.Active ||
-          Date.now() < playerPhaseStartTimestampRef.current
-        ) {
-          return;
-        }
+  useButtonEvent((payload) => {
+    if (payload.status !== BoxEventStatus.Pressed) return;
+    if (
+      isMasterPausedRef.current ||
+      simonPhaseRef.current !== SimonPhase.Player ||
+      roundStatusRef.current !== RoundStatus.Active ||
+      Date.now() < playerPhaseStartTimestampRef.current
+    ) {
+      return;
+    }
 
-        const expectedBox = simonSequenceRef.current[simonCurrentStepRef.current];
-        if (payload.box_id === expectedBox) {
-          soundEngine.playSimonTone(payload.box_id);
-          const nextStep = simonCurrentStepRef.current + 1;
-          if (nextStep >= simonSequenceRef.current.length) {
-            soundEngine.playSfx(SoundEffectType.RoundWin);
-            roundStatusRef.current = RoundStatus.Finished;
-            simonPhaseRef.current = SimonPhase.Idle;
-            setRoundResult(RoundResult.Success);
-            setRoundStatus(RoundStatus.Finished);
-            setSimonPhase(SimonPhase.Idle);
-            applyColorsToHardware(boxColorsRef.current);
-          } else {
-            simonCurrentStepRef.current = nextStep;
-            setSimonCurrentStep(nextStep);
-          }
-        } else {
-          soundEngine.playSfx(SoundEffectType.Incorrect);
-          roundStatusRef.current = RoundStatus.Finished;
-          simonPhaseRef.current = SimonPhase.Idle;
-          setRoundResult(RoundResult.Failed);
-          setRoundStatus(RoundStatus.Finished);
-          setSimonPhase(SimonPhase.Idle);
-          serialReceiver.lockAll().catch(console.error);
-          applyColorsToHardware(boxColorsRef.current);
-        }
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
-
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, [applyColorsToHardware]);
+    const expectedBox = simonSequenceRef.current[simonCurrentStepRef.current];
+    if (payload.box_id === expectedBox) {
+      soundEngine.playSimonTone(payload.box_id);
+      const nextStep = simonCurrentStepRef.current + 1;
+      if (nextStep >= simonSequenceRef.current.length) {
+        soundEngine.playSfx(SoundEffectType.RoundWin);
+        roundStatusRef.current = RoundStatus.Finished;
+        simonPhaseRef.current = SimonPhase.Idle;
+        setRoundResult(RoundResult.Success);
+        setRoundStatus(RoundStatus.Finished);
+        setSimonPhase(SimonPhase.Idle);
+        applyColorsToHardware(boxColorsRef.current);
+      } else {
+        simonCurrentStepRef.current = nextStep;
+        setSimonCurrentStep(nextStep);
+      }
+    } else {
+      soundEngine.playSfx(SoundEffectType.Incorrect);
+      roundStatusRef.current = RoundStatus.Finished;
+      simonPhaseRef.current = SimonPhase.Idle;
+      setRoundResult(RoundResult.Failed);
+      setRoundStatus(RoundStatus.Finished);
+      setSimonPhase(SimonPhase.Idle);
+      serialReceiver.lockAll().catch(console.error);
+      applyColorsToHardware(boxColorsRef.current);
+    }
+  });
 
   return {
     mode: OperatingMode.Simon,

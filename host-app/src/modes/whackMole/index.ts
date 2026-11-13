@@ -3,6 +3,8 @@ import { OperatingMode, RoundStatus, ButtonBox, BoxEventStatus, RoundResult, Rou
 import { SoundEffectType } from "../../types/enums";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
+import { useLatest } from "../../hooks/infra/useLatest";
+import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
 export interface WhackMoleModeOptions {
   boxes: ButtonBox[];
@@ -50,32 +52,12 @@ export function useWhackMoleMode({
 
   const moleScoreRef = useRef<number>(0);
   const moleTimeRemainingRef = useRef<number>(60);
-  const moleIntervalRef = useRef(moleInterval);
-  const moleScoreLimitRef = useRef(moleScoreLimit);
-  const moleBoxIdRef = useRef<number | null>(moleBoxId);
-  const roundStatusRef = useRef<RoundStatus>(roundStatus);
+  const moleIntervalRef = useLatest(moleInterval);
+  const moleScoreLimitRef = useLatest(moleScoreLimit);
+  const moleBoxIdRef = useLatest<number | null>(moleBoxId);
+  const roundStatusRef = useLatest<RoundStatus>(roundStatus);
   const isMasterPausedRef = useRef<boolean>(isMasterPaused);
-  const boxesRef = useRef(boxes);
-
-  useEffect(() => {
-    moleIntervalRef.current = moleInterval;
-  }, [moleInterval]);
-
-  useEffect(() => {
-    moleScoreLimitRef.current = moleScoreLimit;
-  }, [moleScoreLimit]);
-
-  useEffect(() => {
-    moleBoxIdRef.current = moleBoxId;
-  }, [moleBoxId]);
-
-  useEffect(() => {
-    roundStatusRef.current = roundStatus;
-  }, [roundStatus]);
-
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
+  const boxesRef = useLatest(boxes);
 
   const clearMoleSpawnTimers = useCallback(() => {
     if (molePerMoleTimerRef.current) {
@@ -240,57 +222,49 @@ export function useWhackMoleMode({
   }, [spawnMole]);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    serialReceiver
-      .onButtonEvent((payload) => {
-        if (payload.status !== BoxEventStatus.Pressed) return;
-        if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
+    return () => clearAllTimers();
+  }, [clearAllTimers]);
 
-        if (moleBoxIdRef.current === payload.box_id) {
-          const hitBoxId = payload.box_id;
-          moleBoxIdRef.current = null;
-          const nextScore = moleScoreRef.current + 1;
-          moleScoreRef.current = nextScore;
-          const limit = moleScoreLimitRef.current;
-          const reachedLimit = limit > 0 && nextScore >= limit;
+  useButtonEvent((payload) => {
+    if (payload.status !== BoxEventStatus.Pressed) return;
+    if (isMasterPausedRef.current || roundStatusRef.current !== RoundStatus.Active) return;
 
-          setMoleBoxId(null);
-          setMoleScore(nextScore);
+    if (moleBoxIdRef.current === payload.box_id) {
+      const hitBoxId = payload.box_id;
+      moleBoxIdRef.current = null;
+      const nextScore = moleScoreRef.current + 1;
+      moleScoreRef.current = nextScore;
+      const limit = moleScoreLimitRef.current;
+      const reachedLimit = limit > 0 && nextScore >= limit;
 
-          if (molePerMoleTimerRef.current) {
-            clearTimeout(molePerMoleTimerRef.current);
-            molePerMoleTimerRef.current = null;
-          }
+      setMoleBoxId(null);
+      setMoleScore(nextScore);
 
-          soundEngine.playSfx(SoundEffectType.Correct);
-          serialReceiver.setColor(hitBoxId, 0, 255, 0).catch(console.error);
+      if (molePerMoleTimerRef.current) {
+        clearTimeout(molePerMoleTimerRef.current);
+        molePerMoleTimerRef.current = null;
+      }
 
-          hitFlashTimerRef.current = setTimeout(() => {
-            if (!isMasterPausedRef.current) {
-              serialReceiver.setColor(hitBoxId, 0, 0, 0).catch(console.error);
-            }
-          }, 300);
+      soundEngine.playSfx(SoundEffectType.Correct);
+      serialReceiver.setColor(hitBoxId, 0, 255, 0).catch(console.error);
 
-          if (reachedLimit) {
-            roundStatusRef.current = RoundStatus.Finished;
-            clearAllTimers();
-            soundEngine.playSfx(SoundEffectType.RoundWin);
-            setRoundResult(RoundResult.Success);
-            setRoundStatus(RoundStatus.Finished);
-          } else {
-            scheduleNextMole();
-          }
+      hitFlashTimerRef.current = setTimeout(() => {
+        if (!isMasterPausedRef.current) {
+          serialReceiver.setColor(hitBoxId, 0, 0, 0).catch(console.error);
         }
-      })
-      .then((unsub) => {
-        unlisten = unsub;
-      });
+      }, 300);
 
-    return () => {
-      clearAllTimers();
-      if (unlisten) unlisten();
-    };
-  }, [scheduleNextMole, clearAllTimers]);
+      if (reachedLimit) {
+        roundStatusRef.current = RoundStatus.Finished;
+        clearAllTimers();
+        soundEngine.playSfx(SoundEffectType.RoundWin);
+        setRoundResult(RoundResult.Success);
+        setRoundStatus(RoundStatus.Finished);
+      } else {
+        scheduleNextMole();
+      }
+    }
+  });
 
   return {
     mode: OperatingMode.WhackMole,

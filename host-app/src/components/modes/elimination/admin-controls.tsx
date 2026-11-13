@@ -2,8 +2,7 @@ import { useEffect } from "react";
 import { Swords, RotateCcw, Play, UserX } from "lucide-react";
 import { ButtonBox, GameStateSync, FastestFingerPhase } from "../../../modes/types";
 import { useEliminationMode } from "../../../modes/elimination";
-import { Button } from "../../ui/button/button";
-import { MonospaceReadout } from "../../ui/display/monospace-readout";
+import { Button, MonospaceReadout } from "@/components/ui";
 import { TranslateFn } from "../../../hooks/useI18n";
 
 interface EliminationAdminControlsProps {
@@ -112,14 +111,16 @@ export function EliminationAdminControls({
                 />
                 <span>#{box.id}</span>
                 {!isPressed && !isEliminated && !isExcluded && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => excludeBoxFromRound(box.id)}
                     title={t("excludeFromRound")}
-                    className="ml-1 min-h-9 min-w-9 flex items-center justify-center text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    className="ml-1 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg"
                   >
                     <UserX className="w-3.5 h-3.5" />
-                  </button>
+                  </Button>
                 )}
               </div>
             );

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Zap, RotateCcw } from "lucide-react";
 import { ButtonBox, GameStateSync, RoundStatus } from "../../../modes/types";
-import { Button } from "../../ui/button/button";
+import { Button } from "@/components/ui";
 import { TranslateFn } from "../../../hooks/useI18n";
 
 interface SimpleAdminControlsProps {

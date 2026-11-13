@@ -26,10 +26,15 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+interface DialogContentProps
+  extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
+  closeLabel?: string;
+}
+
 const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+  DialogContentProps
+>(({ className, children, closeLabel, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -41,9 +46,12 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-xl p-1.5 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring disabled:pointer-events-none cursor-pointer">
+      <DialogPrimitive.Close
+        aria-label={closeLabel}
+        className="absolute right-3 top-3 rounded-xl min-h-11 min-w-11 flex items-center justify-center text-muted-foreground opacity-70 transition-opacity hover:opacity-100 hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring disabled:pointer-events-none cursor-pointer"
+      >
         <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
+        {closeLabel && <span className="sr-only">{closeLabel}</span>}
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>

@@ -48,12 +48,14 @@ const sheetVariants = cva(
 
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  closeLabel?: string;
+}
 
 const SheetContent = React.forwardRef<
   React.ComponentRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, ...props }, ref) => (
+>(({ side = "right", className, children, closeLabel, ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay />
     <SheetPrimitive.Content
@@ -62,9 +64,12 @@ const SheetContent = React.forwardRef<
       {...props}
     >
       {children}
-      <SheetPrimitive.Close className="absolute right-4 top-4 rounded-xl p-1.5 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer">
+      <SheetPrimitive.Close
+        aria-label={closeLabel}
+        className="absolute right-3 top-3 rounded-xl min-h-11 min-w-11 flex items-center justify-center text-muted-foreground opacity-70 transition-opacity hover:opacity-100 hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+      >
         <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
+        {closeLabel && <span className="sr-only">{closeLabel}</span>}
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>
   </SheetPortal>

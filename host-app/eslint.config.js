@@ -64,6 +64,34 @@ export default [
     },
   },
   {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/components/ui/**"],
+    rules: {
+      "no-restricted-imports": [
+        "warn",
+        {
+          patterns: [
+            {
+              group: [
+                "@/components/ui/*",
+                "@/components/ui/*/*",
+                "**/components/ui/*",
+                "**/components/ui/*/*",
+                "./ui/*",
+                "../ui/*",
+                "../../ui/*",
+                "./ui/*/*",
+                "../ui/*/*",
+                "../../ui/*/*",
+              ],
+              message: "Import UI components from '@/components/ui' barrel instead of deep paths.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["src/types/enums.ts"],
     rules: {
       "no-restricted-syntax": "off",

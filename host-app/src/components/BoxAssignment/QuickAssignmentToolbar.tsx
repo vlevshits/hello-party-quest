@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Zap, Radio, Trash2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Button, Badge, Select } from "@/components/ui";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { ButtonBox } from "../../modes/types";
 import { TranslateFn } from "../../hooks/useI18n";
@@ -107,17 +106,17 @@ export function QuickAssignmentToolbar({
             {/* Buzz-to-Assign Selector & Button */}
             {sessionTeams.length > 0 && (
               <div className="flex items-center gap-1.5 bg-zinc-950/60 p-1 rounded-xl border border-zinc-800">
-                <select
+                <Select
+                  wrapperClassName="w-auto min-w-[130px] max-w-[200px]"
                   value={selectedBuzzTeamId}
                   onChange={(e) => setSelectedBuzzTeamId(e.target.value)}
-                  className="min-h-11 text-[11px] font-semibold bg-zinc-900 border-none text-zinc-200 rounded-xl px-2.5 focus:ring-1 focus:ring-sky-500 cursor-pointer min-w-[130px] max-w-[200px] truncate"
-                >
-                  {sessionTeams.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
+                  aria-label={t("buzzToAssign")}
+                  className="text-[11px] font-semibold bg-zinc-900 border-none text-zinc-200 pl-2.5 truncate"
+                  options={sessionTeams.map((team) => ({
+                    value: team.id,
+                    label: team.name,
+                  }))}
+                />
                 <Button
                   type="button"
                   variant="ghost"

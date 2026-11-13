@@ -9,16 +9,16 @@ Full English (`"en"`) and Russian (`"ru"`) UI localization across the operator d
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
 | Hooks / services | `host-app/src/hooks/useI18n.ts` | `Language` (`"en" \| "ru"`), `translations`, `useI18n()` returning `{ language, setLanguage, t }` |
-| Hooks / services | `host-app/src/hooks/useProjectorSync.ts` | Mirrors `language` into `ProjectorView` over `BroadcastChannel` + WebKit `projectorSync` |
+| Hooks / services | `host-app/src/hooks/projector/useProjectorBroadcaster.ts`, `host-app/src/hooks/projector/useProjectorReceiver.ts` | Mirrors `language` into `ProjectorView` over `BroadcastChannel` + WebKit `projectorSync` |
 | Helpers / data | `host-app/src/lib/nameGenerator.ts`, `host-app/src/data/defaultMovies.ts`, `host-app/src/data/palettes.ts` | Bilingual team/solo name generator (`en`/`ru`), movie `title_en`/`title_ru` & `category_ru`, palette `nameKey` |
 | Components | `host-app/src/components/IpadToolbar.tsx` | Top-right `EN`/`RU` language toggle button (`onLanguageChange`) |
 | Persistence | `localStorage` | `quest_hub_lang` (`"en"` or `"ru"`) |
-| Tests | — | None yet |
+| Tests | `host-app/src/test/useI18n.test.ts` | Verifies 1:1 `en`/`ru` key parity, fallback, and `StorageKey.Lang` sync |
 
 ## 3. Key Flows
 1. **Initial Locale Resolution**: On mount, `useI18n` reads `localStorage.getItem("quest_hub_lang")`; if absent or invalid, checks `navigator.language.startsWith("ru") ? "ru" : "en"`.
 2. **Operator Language Switch**: Clicking the language button in `host-app/src/components/IpadToolbar.tsx` calls `setLanguage(next)`, updating React state and writing `quest_hub_lang` to `localStorage`.
-3. **Cross-Window & iPad Projector Sync**: Same-origin desktop windows receive the `window` `"storage"` event (`handleStorageChange` in `useI18n.ts`), while `useProjectorSync` (`host-app/src/hooks/useProjectorSync.ts`) broadcasts `language` inside `STATE_SYNC` so iOS `WKWebView` projectors update immediately even when `storage` events do not cross webviews.
+3. **Cross-Window & iPad Projector Sync**: Same-origin desktop windows receive `StorageEvent` via `usePersistentState(StorageKey.Lang, ..., { sync: true })` (`host-app/src/hooks/useI18n.ts`), while `useProjectorBroadcaster` (`host-app/src/hooks/projector/useProjectorBroadcaster.ts`) → `useProjectorReceiver` (`host-app/src/hooks/projector/useProjectorReceiver.ts`) broadcasts `language` inside `StateSync` so iOS `WKWebView` projectors update immediately even when `storage` events do not cross webviews.
 
 ## 4. Invariants & Business Rules
 - Zero hardcoded user-facing strings in TSX components (enforced by `.agents/rules/code-standards.md`); all UI copy must resolve through `t("key")`.
@@ -39,4 +39,4 @@ Full English (`"en"`) and Russian (`"ru"`) UI localization across the operator d
 - Export `export type TranslationKey = keyof typeof translations.en` from `host-app/src/hooks/useI18n.ts` and replace `t: (key: any) => string` across component props for compile-time key checking.
 - To add a third language, widen `Language`, add the locale sub-object to `translations`, and update the cycler in `host-app/src/components/IpadToolbar.tsx` plus localized fields on `MovieItem` (`host-app/src/modes/types.ts`).
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-13 (Phase 2 UI-T-021..023 infra & projector hooks)_

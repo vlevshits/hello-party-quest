@@ -11,9 +11,7 @@ import {
   ButtonAssignmentMode,
   RoundResultType,
 } from "../modes/types";
-import { Grid } from "./ui/layout/grid";
-import { EmptyState } from "./ui/layout/empty-state";
-import { Button } from "./ui/button/button";
+import { Grid, EmptyState, Button } from "@/components/ui";
 import { TeamManagerHook } from "../hooks/useTeamManager";
 import { getAssignmentMode } from "../modes/config";
 import { QuickAssignmentToolbar } from "./BoxAssignment/QuickAssignmentToolbar";

@@ -6,6 +6,8 @@ import { ButtonAnimationMode, LanguageCode, StorageKey } from "../types/enums";
 import { DEFAULT_PALETTE_ID, PALETTE_OFF_ID } from "../constants";
 import { StorageCodec, enumCodec, readStorage } from "../lib/storage";
 import { usePersistentState } from "./infra/usePersistentState";
+import { useLatest } from "./infra/useLatest";
+import { useButtonEvent } from "./infra/useButtonEvent";
 import { Language, getCurrentLanguage, getTranslation } from "./useI18n";
 import {
   normalizePaletteId,
@@ -37,7 +39,7 @@ const ANIMATION_CODEC = enumCodec(
 );
 
 export function useButtonBox(
-  language: Language = LanguageCode.Ru,
+  _language: Language = LanguageCode.Ru,
   onPhysicalPress?: (boxId: number) => boolean,
   isTestMode?: boolean
 ) {
@@ -85,35 +87,11 @@ export function useButtonBox(
     }
   }, [isTestMode, selectedPaletteId]);
 
-  const selectedPaletteIdRef = useRef(selectedPaletteId);
-  useEffect(() => {
-    selectedPaletteIdRef.current = selectedPaletteId;
-  }, [selectedPaletteId]);
-
-  const selectedAnimationModeRef = useRef(selectedAnimationMode);
-  useEffect(() => {
-    selectedAnimationModeRef.current = selectedAnimationMode;
-  }, [selectedAnimationMode]);
-
-  const onPhysicalPressRef = useRef(onPhysicalPress);
-  useEffect(() => {
-    onPhysicalPressRef.current = onPhysicalPress;
-  }, [onPhysicalPress]);
-
-  const langRef = useRef(language);
-  useEffect(() => {
-    langRef.current = language;
-  }, [language]);
-
-  const modeRef = useRef(mode);
-  useEffect(() => {
-    modeRef.current = mode;
-  }, [mode]);
-
-  const boxesRef = useRef(boxes);
-  useEffect(() => {
-    boxesRef.current = boxes;
-  }, [boxes]);
+  const selectedPaletteIdRef = useLatest(selectedPaletteId);
+  const selectedAnimationModeRef = useLatest(selectedAnimationMode);
+  const onPhysicalPressRef = useLatest(onPhysicalPress);
+  const modeRef = useLatest(mode);
+  const boxesRef = useLatest(boxes);
 
   const isMasterPausedRef = useRef(false);
 
@@ -140,102 +118,103 @@ export function useButtonBox(
     );
   }, []);
 
+  useButtonEvent((payload) => {
+    const { box_id, status } = payload;
+    const time = new Date().toLocaleTimeString();
+    const now = Date.now();
+
+    // Check if Buzz-to-Assign intercepts this press
+    if (status === BoxEventStatus.Pressed && onPhysicalPressRef.current) {
+      const handled = onPhysicalPressRef.current(box_id);
+      if (handled) return;
+    }
+
+    if (status === BoxEventStatus.Unregistered) {
+      sessionSyncedBoxesRef.current.delete(box_id);
+      setBoxes((prev) => prev.filter((b) => b.id !== box_id));
+      return;
+    }
+
+    // Direct Emulation (Simple mode) auto-reset after 1 second
+    if (status === BoxEventStatus.Pressed && modeRef.current === OperatingMode.Simple) {
+      if (resetTimersRef.current[box_id]) {
+        clearTimeout(resetTimersRef.current[box_id]);
+      }
+      resetTimersRef.current[box_id] = setTimeout(() => {
+        setBoxes((prev) =>
+          prev.map((b) =>
+            b.id === box_id && b.lastEvent === BoxEventStatus.Pressed
+              ? { ...b, lastEvent: BoxEventStatus.Idle }
+              : b
+          )
+        );
+      }, 1000);
+    }
+
+    const isNewToSession = !sessionSyncedBoxesRef.current.has(box_id);
+    if (isNewToSession) {
+      sessionSyncedBoxesRef.current.add(box_id);
+      const currentBoxes = boxesRef.current;
+      const existingIndex = currentBoxes.findIndex((box) => box.id === box_id);
+      const ordinalIndex = existingIndex !== -1 ? existingIndex : currentBoxes.length;
+      const initialColor = getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
+      const initialAnim = selectedAnimationModeRef.current;
+      serialReceiver
+        .configBoxHex(box_id, initialColor, initialAnim, status === BoxEventStatus.Locked)
+        .catch((err) => console.error(`Failed to sync box ${box_id} on connect:`, err));
+    }
+
+    setBoxes((prev) => {
+      const existingIndex = prev.findIndex((box) => box.id === box_id);
+      const exists = existingIndex !== -1;
+      const ordinalIndex = exists ? existingIndex : prev.length;
+      const targetColor = getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
+
+      if (!exists) {
+        const nextOrdinal = prev.length + 1;
+        const newBox: ButtonBox = {
+          id: box_id,
+          name: `${getTranslation(getCurrentLanguage(), "buttonBoxPrefix")}${nextOrdinal}`,
+          color: targetColor,
+          isLocked: status === BoxEventStatus.Locked,
+          lastEvent: status,
+          lastEventTime: time,
+          lastSeen: now,
+          isOffline: false,
+        };
+        return [...prev, newBox];
+      }
+      return prev.map((box) =>
+        box.id === box_id
+          ? {
+            ...box,
+            color: isNewToSession ? targetColor : box.color,
+            isLocked:
+              status === BoxEventStatus.Locked
+                ? true
+                : status === BoxEventStatus.Idle
+                  ? false
+                  : box.isLocked,
+            lastEvent: status,
+            lastEventTime: time,
+            lastSeen: now,
+            isOffline: false,
+          }
+          : box
+      );
+    });
+  });
+
   useEffect(() => {
     loadHotkeys();
 
-    // NOTE: Fake offline-check timeout interval has been completely removed.
-    // Button state remains valid and ready (IDLE / REGISTERED) from discovery
-    // and changes only upon explicit hardware disconnection, manual removal, or hardware transmission errors.
+    let disposed = false;
+    let unlistenInfo: (() => void) | undefined;
+    let unlistenDisconnect: (() => void) | undefined;
 
     const setupListeners = async () => {
-      const unlistenButton = await serialReceiver.onButtonEvent((payload) => {
-        const { box_id, status } = payload;
-        const time = new Date().toLocaleTimeString();
-        const now = Date.now();
-
-        // Check if Buzz-to-Assign intercepts this press
-        if (status === BoxEventStatus.Pressed && onPhysicalPressRef.current) {
-          const handled = onPhysicalPressRef.current(box_id);
-          if (handled) return;
-        }
-
-        if (status === BoxEventStatus.Unregistered) {
-          sessionSyncedBoxesRef.current.delete(box_id);
-          setBoxes((prev) => prev.filter((b) => b.id !== box_id));
-          return;
-        }
-
-        // Direct Emulation (Simple mode) auto-reset after 1 second
-        if (status === BoxEventStatus.Pressed && modeRef.current === OperatingMode.Simple) {
-          if (resetTimersRef.current[box_id]) {
-            clearTimeout(resetTimersRef.current[box_id]);
-          }
-          resetTimersRef.current[box_id] = setTimeout(() => {
-            setBoxes((prev) =>
-              prev.map((b) =>
-                b.id === box_id && b.lastEvent === BoxEventStatus.Pressed
-                  ? { ...b, lastEvent: BoxEventStatus.Idle }
-                  : b
-              )
-            );
-          }, 1000);
-        }
-
-        const isNewToSession = !sessionSyncedBoxesRef.current.has(box_id);
-        if (isNewToSession) {
-          sessionSyncedBoxesRef.current.add(box_id);
-          const currentBoxes = boxesRef.current;
-          const existingIndex = currentBoxes.findIndex((box) => box.id === box_id);
-          const ordinalIndex = existingIndex !== -1 ? existingIndex : currentBoxes.length;
-          const initialColor = getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
-          const initialAnim = selectedAnimationModeRef.current;
-          serialReceiver
-            .configBoxHex(box_id, initialColor, initialAnim, status === BoxEventStatus.Locked)
-            .catch((err) => console.error(`Failed to sync box ${box_id} on connect:`, err));
-        }
-
-        setBoxes((prev) => {
-          const existingIndex = prev.findIndex((box) => box.id === box_id);
-          const exists = existingIndex !== -1;
-          const ordinalIndex = exists ? existingIndex : prev.length;
-          const targetColor = getColorForBoxIndex(ordinalIndex, selectedPaletteIdRef.current);
-
-          if (!exists) {
-            const nextOrdinal = prev.length + 1;
-            const newBox: ButtonBox = {
-              id: box_id,
-              name: `${getTranslation(getCurrentLanguage(), "buttonBoxPrefix")}${nextOrdinal}`,
-              color: targetColor,
-              isLocked: status === BoxEventStatus.Locked,
-              lastEvent: status,
-              lastEventTime: time,
-              lastSeen: now,
-              isOffline: false,
-            };
-            return [...prev, newBox];
-          }
-          return prev.map((box) =>
-            box.id === box_id
-              ? {
-                ...box,
-                color: isNewToSession ? targetColor : box.color,
-                isLocked:
-                  status === BoxEventStatus.Locked
-                    ? true
-                    : status === BoxEventStatus.Idle
-                      ? false
-                      : box.isLocked,
-                lastEvent: status,
-                lastEventTime: time,
-                lastSeen: now,
-                isOffline: false,
-              }
-              : box
-          );
-        });
-      });
-
-      const unlistenInfo = await serialReceiver.onSerialRx((rawLine: string) => {
+      const infoUnlisten = await serialReceiver.onSerialRx((rawLine: string) => {
+        if (disposed) return;
         const now = Date.now();
         if (rawLine.includes(":CONNECTED")) {
           const parts = rawLine.split(":");
@@ -268,27 +247,36 @@ export function useButtonBox(
         }
       });
 
-      const unlistenDisconnect = await serialReceiver.onDisconnected(() => {
+      if (disposed) {
+        infoUnlisten();
+      } else {
+        unlistenInfo = infoUnlisten;
+      }
+
+      const disconnectUnlisten = await serialReceiver.onDisconnected(() => {
+        if (disposed) return;
         sessionSyncedBoxesRef.current.clear();
         isMasterPausedRef.current = false;
         setProbingBoxId(null);
         setBoxes([]);
       });
 
-      return () => {
-        unlistenButton();
-        unlistenInfo();
-        unlistenDisconnect();
-      };
+      if (disposed) {
+        disconnectUnlisten();
+      } else {
+        unlistenDisconnect = disconnectUnlisten;
+      }
     };
 
-    const cleanupPromise = setupListeners();
+    setupListeners();
 
     return () => {
-      cleanupPromise.then((cleanup) => cleanup && cleanup());
+      disposed = true;
+      unlistenInfo?.();
+      unlistenDisconnect?.();
       Object.values(resetTimersRef.current).forEach((timer) => clearTimeout(timer));
     };
-  }, [loadHotkeys]);
+  }, [loadHotkeys, boxesRef, selectedPaletteIdRef, selectedAnimationModeRef]);
 
   const handleColorChange = useCallback(async (boxId: number, hexColor: string) => {
     try {

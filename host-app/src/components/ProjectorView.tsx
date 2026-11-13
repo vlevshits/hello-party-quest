@@ -1,5 +1,5 @@
 import { Radio, Pause, AlertTriangle, RotateCcw } from "lucide-react";
-import { Button, ErrorBoundary } from "@/components/ui";
+import { Button, EmptyState, ErrorBoundary } from "@/components/ui";
 import {
   ButtonBox,
   OperatingMode,
@@ -217,15 +217,12 @@ export function ProjectorView(props: ProjectorViewProps) {
           ) : mode === OperatingMode.GuessPicture ? (
             <ProjectorGuessPictureView guessPictureState={guessPictureState} boxes={boxes} language={language} t={t} />
           ) : boxes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-12 border border-dashed border-zinc-800/80 rounded-3xl bg-zinc-900/10 max-w-xl text-center animate-in zoom-in duration-300">
-              <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-6 text-zinc-500 shadow-inner">
-                <Radio className="w-8 h-8 animate-pulse text-zinc-400" />
-              </div>
-              <h3 className="text-zinc-300 font-semibold text-lg">{t("awaitingConnections")}</h3>
-              <p className="text-zinc-500 text-sm mt-3 leading-relaxed">
-                {t("noBoxesRegistered")}
-              </p>
-            </div>
+            <EmptyState
+              icon={<Radio className="w-8 h-8 animate-pulse text-zinc-400" />}
+              title={t("awaitingConnections")}
+              description={t("noBoxesRegistered")}
+              className="flex-none p-12 bg-zinc-900/10 max-w-xl animate-in zoom-in duration-300"
+            />
           ) : (
             <div className="w-full h-full flex flex-col justify-center items-center">
               {mode === OperatingMode.Simple && <ProjectorSimpleView boxes={boxes} t={t} />}

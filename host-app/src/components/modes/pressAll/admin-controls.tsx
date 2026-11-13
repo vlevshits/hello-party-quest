@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { CheckSquare, Play, RotateCcw, UserX } from "lucide-react";
 import { ButtonBox, RoundStatus, GameStateSync, BoxEventStatus } from "../../../modes/types";
 import { usePressAllMode } from "../../../modes/pressAll";
-import { Button } from "../../ui/button/button";
+import { Button } from "@/components/ui";
 import { TranslateFn } from "../../../hooks/useI18n";
 
 interface PressAllAdminControlsProps {
@@ -94,14 +94,16 @@ export function PressAllAdminControls({
                 />
                 <span>#{box.id}</span>
                 {!isPressed && !isExcluded && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => excludeBoxFromRound(box.id)}
                     title={t("excludeFromRound")}
-                    className="ml-1 min-h-9 min-w-9 flex items-center justify-center text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                    className="ml-1 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg"
                   >
                     <UserX className="w-3.5 h-3.5" />
-                  </button>
+                  </Button>
                 )}
               </div>
             );

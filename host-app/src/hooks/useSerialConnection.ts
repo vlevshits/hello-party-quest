@@ -1,19 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { serialReceiver, ConnectionMode, BleDeviceInfo, isTauriRuntime } from "../services/serialReceiver";
+import { serialReceiver, ConnectionMode, BleDeviceInfo } from "../services/serialReceiver";
 import { StorageKey } from "../types/enums";
 import { enumCodec } from "../lib/storage";
 import { usePersistentState } from "./infra/usePersistentState";
+import { usePlatform } from "./infra/usePlatform";
 import { getCurrentLanguage, getTranslation, TranslateFn, TranslationKey } from "./useI18n";
 
 const MAX_SERIAL_LOGS = 300;
-
-const isIosDevice = () => {
-  if (typeof window === "undefined") return false;
-  const ua = navigator.userAgent || "";
-  const isTouchMac = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  return /iPad|iPhone|iPod/.test(ua) || isTouchMac;
-};
 
 const CONNECTION_MODE_CODEC = enumCodec(
   Object.values(ConnectionMode),
@@ -26,7 +19,7 @@ export function useSerialConnection(tProp?: TranslateFn) {
     [tProp]
   );
 
-  const [isIos, setIsIos] = useState<boolean>(isIosDevice());
+  const { isIos } = usePlatform();
 
   const [persistedConnectionMode, setPersistedConnectionMode] = usePersistentState(
     StorageKey.ConnectionMode,
@@ -35,16 +28,10 @@ export function useSerialConnection(tProp?: TranslateFn) {
   const connectionMode = isIos ? ConnectionMode.Ble : persistedConnectionMode;
 
   useEffect(() => {
-    if (!isTauriRuntime()) return;
-    invoke<boolean>("is_ios")
-      .then((ios) => {
-        if (ios) {
-          setIsIos(true);
-          serialReceiver.setConnectionMode(ConnectionMode.Ble);
-        }
-      })
-      .catch(() => { });
-  }, []);
+    if (isIos) {
+      serialReceiver.setConnectionMode(ConnectionMode.Ble);
+    }
+  }, [isIos]);
 
   const [ports, setPorts] = useState<string[]>([]);
   const [bleDevices, setBleDevices] = useState<BleDeviceInfo[]>([]);

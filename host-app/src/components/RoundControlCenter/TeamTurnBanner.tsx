@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { ChevronLeft, ChevronRight, Trophy, Users, Timer, X, CheckCircle2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/input/switch";
+import { Button, Badge, Switch } from "@/components/ui";
 import { TeamManagerHook } from "../../hooks/useTeamManager";
 import { RoundStatus } from "../../modes/types";
 import { StorageKey } from "../../types/enums";
@@ -147,12 +145,13 @@ export function TeamTurnBanner({
           const hasScoreRecorded = recordedStageTeamIds.includes(team.id);
 
           return (
-            <button
+            <Button
               key={team.id}
               type="button"
+              variant="ghost"
               data-active={isActive ? "true" : "false"}
               onClick={() => setTeamTurnIndex(idx)}
-              className={`min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shrink-0 border active:scale-[0.98] ${isActive
+              className={`min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 border ${isActive
                 ? "bg-zinc-800 text-zinc-100 shadow-md ring-1 ring-white/20"
                 : "bg-zinc-950/60 text-zinc-400 border-zinc-800/80 hover:border-zinc-700 hover:text-zinc-300"
                 }`}
@@ -168,7 +167,7 @@ export function TeamTurnBanner({
               {hasScoreRecorded && (
                 <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
               )}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -197,7 +196,7 @@ export function TeamTurnBanner({
         <div className="flex items-center gap-2 min-h-11 px-3 py-1 bg-zinc-950/70 border border-zinc-800 rounded-xl">
           <Switch
             checked={autoAdvanceTurns}
-            onChange={(checked) => setAutoAdvanceTurns(checked)}
+            onCheckedChange={(checked) => setAutoAdvanceTurns(checked)}
             label={t("autoAdvanceTurns")}
           />
         </div>

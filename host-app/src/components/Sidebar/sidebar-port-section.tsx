@@ -1,13 +1,10 @@
-import { useState, useEffect } from "react";
 import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu } from "lucide-react";
-import { invoke } from "@tauri-apps/api/core";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { StatusBadge } from "../ui/display/status-badge";
+import { Button, Tabs, TabsList, TabsTrigger, StatusBadge, Select } from "@/components/ui";
 import { Language, TranslateFn } from "../../hooks/useI18n";
-import { ConnectionMode, BleDeviceInfo, isTauriRuntime } from "../../services/serialReceiver";
-import { ExternalDisplayEvent } from "../../types/enums";
-import { PROJECTOR_VIEW_QUERY } from "../../constants";
+import { usePlatform } from "../../hooks/infra/usePlatform";
+import { useExternalDisplay } from "../../hooks/infra/useExternalDisplay";
+import { useNow } from "../../hooks/infra/useNow";
+import { ConnectionMode, BleDeviceInfo } from "../../services/serialReceiver";
 
 interface SidebarPortSectionProps {
   connectionMode: ConnectionMode;
@@ -26,13 +23,6 @@ interface SidebarPortSectionProps {
   t: TranslateFn;
 }
 
-const isIosDevice = () => {
-  if (typeof window === "undefined") return false;
-  const ua = navigator.userAgent || "";
-  const isTouchMac = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  return /iPad|iPhone|iPod/.test(ua) || isTouchMac;
-};
-
 export function SidebarPortSection({
   connectionMode,
   setConnectionMode,
@@ -48,77 +38,11 @@ export function SidebarPortSection({
   lastPingTime,
   t,
 }: SidebarPortSectionProps) {
-  const [secondsSinceLastPing, setSecondsSinceLastPing] = useState<number | null>(null);
-  const [hasExternalDisplay, setHasExternalDisplay] = useState<boolean>(false);
-  const [isIos, setIsIos] = useState<boolean>(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setIsIos(isIosDevice());
-
-    if (isTauriRuntime()) {
-      invoke<boolean>("is_ios")
-        .then((res) => {
-          if (!cancelled) setIsIos(res);
-        })
-        .catch(() => { });
-    }
-
-    const checkDisplay = async () => {
-      if (!isTauriRuntime()) return;
-      try {
-        const connected = await invoke<boolean>("has_external_display");
-        if (!cancelled) setHasExternalDisplay(connected);
-      } catch (e) {
-        console.error("Failed to check external display status:", e);
-      }
-    };
-
-    checkDisplay();
-
-    const handleDisplayChange = (e: Event) => {
-      const customEvt = e as CustomEvent<{ connected: boolean; width?: number; height?: number }>;
-      if (customEvt.detail && typeof customEvt.detail.connected === "boolean") {
-        setHasExternalDisplay(customEvt.detail.connected);
-      } else {
-        checkDisplay();
-      }
-    };
-
-    window.addEventListener(ExternalDisplayEvent.Changed, handleDisplayChange);
-    window.addEventListener("resize", checkDisplay);
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener(ExternalDisplayEvent.Changed, handleDisplayChange);
-      window.removeEventListener("resize", checkDisplay);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (lastPingTime === null) {
-      setSecondsSinceLastPing(null);
-      return;
-    }
-    const interval = setInterval(() => {
-      setSecondsSinceLastPing(Math.round((Date.now() - lastPingTime) / 1000));
-    }, 1000);
-    setSecondsSinceLastPing(Math.round((Date.now() - lastPingTime) / 1000));
-    return () => clearInterval(interval);
-  }, [lastPingTime]);
-
-  const handleOpenProjector = async () => {
-    if (isIos && !hasExternalDisplay) return;
-    if (!isTauriRuntime()) {
-      window.open(PROJECTOR_VIEW_QUERY, "quest-projector", "width=1280,height=720");
-      return;
-    }
-    try {
-      await invoke("open_projector_window");
-    } catch (e) {
-      console.error("Failed to open projector window:", e);
-    }
-  };
+  const { isIos } = usePlatform();
+  const { hasExternalDisplay, openProjector } = useExternalDisplay();
+  const now = useNow(1000, lastPingTime !== null);
+  const secondsSinceLastPing =
+    lastPingTime !== null ? Math.max(0, Math.round((now - lastPingTime) / 1000)) : null;
 
   const getBadgeLabel = () => {
     if (!isConnected) return t("inactive");
@@ -196,20 +120,14 @@ export function SidebarPortSection({
         </Button>
       </div>
 
-      <div className="relative">
-        <select
-          value={selectedPort}
-          onChange={(e) => setSelectedPort(e.target.value)}
-          disabled={isConnected || isConnecting}
-          className="w-full min-h-11 pl-3 pr-8 bg-muted/40 border border-border/80 rounded-xl text-xs text-foreground appearance-none focus:outline-none focus:border-sky-500/60 focus:ring-1 focus:ring-sky-500/40 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {selectOptions.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Select
+        value={selectedPort}
+        onChange={(e) => setSelectedPort(e.target.value)}
+        disabled={isConnected || isConnecting}
+        aria-label={connectionMode === ConnectionMode.Ble ? t("bleReceiverDevice") : t("usbReceiverPort")}
+        options={selectOptions}
+        className="bg-muted/40 border-border/80 text-foreground focus:border-sky-500/60 focus:ring-sky-500/40"
+      />
 
       <Button
         variant={isConnected ? "destructive" : "default"}
@@ -260,7 +178,7 @@ export function SidebarPortSection({
 
         <Button
           variant="secondary"
-          onClick={handleOpenProjector}
+          onClick={openProjector}
           disabled={isIos && !hasExternalDisplay}
           className="w-full whitespace-nowrap gap-2 bg-card/60 border border-border/80 hover:text-sky-300 rounded-xl"
         >

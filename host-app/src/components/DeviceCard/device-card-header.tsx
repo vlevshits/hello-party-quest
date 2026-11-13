@@ -1,10 +1,6 @@
 import { useState, FormEvent } from "react";
 import { Trash2, Check, X, Pencil } from "lucide-react";
-import { GlassCardHeader } from "../ui/card/glass-card";
-import { StatusBadge } from "../ui/display/status-badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { GlassCardHeader, StatusBadge, Button, Input, Badge, Select } from "@/components/ui";
 import { ButtonAssignmentMode } from "../../types/enums";
 import { Team } from "../../types/team";
 import { TranslateFn } from "../../hooks/useI18n";
@@ -94,8 +90,10 @@ export function DeviceCardHeader({
           {isDedicated ? (
             /* DEDICATED PER TEAM: Team Selector Dropdown */
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <select
+              <Select
+                wrapperClassName="flex-1 min-w-0"
                 value={assignedTeam?.id || ""}
+                aria-label={t("unassignedBox")}
                 onChange={(e) => {
                   const newTeamId = e.target.value || null;
                   if (onAssignTeam) {
@@ -108,7 +106,7 @@ export function DeviceCardHeader({
                     }
                   }
                 }}
-                className={`min-h-11 text-xs font-bold rounded-xl px-2.5 border focus:ring-1 focus:ring-sky-500 cursor-pointer flex-1 min-w-0 truncate transition-all ${assignedTeam
+                className={`text-xs font-bold truncate ${assignedTeam
                     ? "bg-zinc-900/90 text-zinc-100 border-zinc-700 shadow-sm"
                     : "bg-zinc-950/70 text-zinc-500 border-dashed border-zinc-800"
                   }`}
@@ -122,7 +120,7 @@ export function DeviceCardHeader({
                     {team.name}
                   </option>
                 ))}
-              </select>
+              </Select>
 
               {assignedTeam && (
                 <div

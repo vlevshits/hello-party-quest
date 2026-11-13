@@ -9,7 +9,7 @@ import {
   Flame,
   Activity,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge, Button, SettingsRow } from "@/components/ui";
 import { COLOR_PALETTES, normalizePaletteId } from "../../../data/palettes";
 import { TranslateFn, TranslationKey } from "../../../hooks/useI18n";
 import { ButtonAnimationMode } from "../../../types/enums";
@@ -57,24 +57,25 @@ export function LightingTab({
   return (
     <div className="space-y-4">
       {/* LED Animation Mode Selection */}
-      <div className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 shadow-sm overflow-hidden flex flex-col p-4 gap-3.5 shrink-0">
-        <div>
-          <h4 className="text-sm font-semibold text-zinc-200">{t("buttonAnimationTitle")}</h4>
-          <p className="text-xs text-zinc-400 mt-0.5">{t("buttonAnimationDesc")}</p>
-        </div>
-
+      <SettingsRow
+        orientation="vertical"
+        title={t("buttonAnimationTitle")}
+        description={t("buttonAnimationDesc")}
+        className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 shadow-sm overflow-hidden gap-3.5 shrink-0"
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
           {ANIMATION_MODES.map((mode) => {
             const isSelected = selectedAnimationMode === mode.id;
             const Icon = mode.icon;
 
             return (
-              <button
+              <Button
                 key={mode.id}
                 type="button"
+                variant="ghost"
                 onClick={() => onSelectAnimationMode(mode.id)}
-                className={`min-h-11 p-3 rounded-xl border flex flex-col gap-2 transition-all cursor-pointer text-left group relative overflow-hidden active:scale-[0.98] ${isSelected
-                    ? "border-sky-500/80 bg-sky-500/10 shadow-[0_0_20px_rgba(14,165,233,0.2)] ring-1 ring-sky-500/40 text-sky-200 font-bold"
+                className={`h-auto min-h-11 p-3 rounded-xl border flex flex-col items-stretch justify-start gap-2 text-left group relative overflow-hidden whitespace-normal ${isSelected
+                    ? "border-sky-500/80 bg-sky-500/10 shadow-[0_0_20px_rgba(14,165,233,0.2)] ring-1 ring-sky-500/40 text-sky-200 font-bold hover:bg-sky-500/15 hover:text-sky-100"
                     : "bg-zinc-950/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-sky-500/40 text-zinc-300"
                   }`}
               >
@@ -106,19 +107,19 @@ export function LightingTab({
                 <p className="text-[11px] text-zinc-400 font-normal leading-tight line-clamp-2">
                   {t(mode.descKey)}
                 </p>
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </SettingsRow>
 
       {/* Color Palettes */}
-      <div className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 shadow-sm overflow-hidden flex flex-col p-4 gap-3.5 shrink-0">
-        <div>
-          <h4 className="text-sm font-semibold text-zinc-200">{t("globalColorPalette")}</h4>
-          <p className="text-xs text-zinc-400 mt-0.5">{t("globalColorPaletteDesc")}</p>
-        </div>
-
+      <SettingsRow
+        orientation="vertical"
+        title={t("globalColorPalette")}
+        description={t("globalColorPaletteDesc")}
+        className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 shadow-sm overflow-hidden gap-3.5 shrink-0"
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {COLOR_PALETTES.map((p) => {
             const isSelected =
@@ -128,12 +129,13 @@ export function LightingTab({
             const isOff = p.id === PALETTE_OFF_ID;
 
             return (
-              <button
+              <Button
                 key={p.id}
                 type="button"
+                variant="ghost"
                 onClick={() => handlePaletteSelect(p.id)}
-                className={`min-h-11 p-3.5 rounded-xl border flex flex-col gap-2.5 transition-all cursor-pointer text-left group active:scale-[0.98] ${isSelected
-                    ? "border-amber-500/80 bg-amber-500/10 shadow-[0_0_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/40 text-amber-200 font-bold"
+                className={`h-auto min-h-11 p-3.5 rounded-xl border flex flex-col items-stretch justify-start gap-2.5 text-left group whitespace-normal ${isSelected
+                    ? "border-amber-500/80 bg-amber-500/10 shadow-[0_0_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/40 text-amber-200 font-bold hover:bg-amber-500/15 hover:text-amber-100"
                     : "bg-zinc-950/60 hover:bg-zinc-900 border-zinc-800/80 hover:border-amber-500/40 text-zinc-300"
                   }`}
               >
@@ -177,11 +179,11 @@ export function LightingTab({
                     ))}
                   </div>
                 )}
-              </button>
+              </Button>
             );
           })}
         </div>
-      </div>
+      </SettingsRow>
     </div>
   );
 }

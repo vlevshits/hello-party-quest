@@ -1,5 +1,5 @@
 import { Lock, Unlock, Timer, Palette, WifiOff } from "lucide-react";
-import { MonospaceReadout } from "../ui/display/monospace-readout";
+import { MonospaceReadout } from "@/components/ui";
 import { OperatingMode, BoxEventStatus } from "../../modes/types";
 import { Language, TranslateFn } from "../../hooks/useI18n";
 import { LanguageCode } from "../../types/enums";

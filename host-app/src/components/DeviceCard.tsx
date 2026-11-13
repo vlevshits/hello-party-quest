@@ -12,8 +12,7 @@ import {
   GameFormat,
 } from "../modes/types";
 import { getButtonDisplayLabel } from "../modes/config";
-import { GlassCard, GlassCardBody } from "./ui/card/glass-card";
-import { Button } from "./ui/button/button";
+import { GlassCard, GlassCardBody, Button } from "@/components/ui";
 import { DeviceCardHeader } from "./DeviceCard/device-card-header";
 import { DeviceCardStatus } from "./DeviceCard/device-card-status";
 import { DeviceCardConfig } from "./DeviceCard/device-card-config";

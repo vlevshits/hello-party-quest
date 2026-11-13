@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
-import { cn } from "../../../lib/utils";
-import { Checkbox } from "../input/checkbox";
+import { cn } from "@/lib/utils";
+import { Checkbox } from "../primitives/checkbox";
 
 export interface ConsoleViewerProps {
   logs: string[];

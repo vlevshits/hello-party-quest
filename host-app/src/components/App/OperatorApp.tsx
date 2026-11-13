@@ -2,11 +2,12 @@ import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from "react
 import { invoke } from "@tauri-apps/api/core";
 import { useSerialConnection } from "../../hooks/useSerialConnection";
 import { useButtonBox } from "../../hooks/useButtonBox";
-import { useProjectorSync } from "../../hooks/useProjectorSync";
+import { useProjectorBroadcaster } from "../../hooks/projector/useProjectorBroadcaster";
 import { useAccessibilityPermission } from "../../hooks/useAccessibilityPermission";
 import { useI18n } from "../../hooks/useI18n";
 import { useTeamManager } from "../../hooks/useTeamManager";
 import { usePersistentState } from "../../hooks/infra/usePersistentState";
+import { useGlobalHotkeys } from "../../hooks/infra/useGlobalHotkeys";
 import { useProjectorSettings } from "../../hooks/useProjectorSettings";
 import { booleanCodec } from "../../lib/storage";
 import { serialReceiver, isTauriRuntime } from "../../services/serialReceiver";
@@ -99,33 +100,21 @@ export default function OperatorApp() {
   }, [isMasterPaused]);
 
   // Keyboard shortcut listener for Master Pause (Space / Esc) and iPadOS navigation (Cmd+B / Ctrl+B)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      const isInput =
-        target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
-        e.preventDefault();
-        setIsSidebarOpen((prev) => !prev);
-        return;
-      }
-
-      if (!isInput && (e.code === "Space" || e.key === " ")) {
-        e.preventDefault();
-        toggleMasterPause();
-        return;
-      }
-
-      if (!isInput && e.key === "Escape" && isMasterPaused) {
-        e.preventDefault();
-        toggleMasterPause();
-        return;
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [toggleMasterPause, isMasterPaused]);
+  useGlobalHotkeys({
+    "mod+b": (e) => {
+      e.preventDefault();
+      setIsSidebarOpen((prev) => !prev);
+    },
+    Space: (e) => {
+      e.preventDefault();
+      toggleMasterPause();
+    },
+    Escape: (e) => {
+      if (!isMasterPaused) return;
+      e.preventDefault();
+      toggleMasterPause();
+    },
+  });
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen((prev) => !prev);
@@ -183,30 +172,36 @@ export default function OperatorApp() {
     assignmentMode,
   ]);
 
-  useProjectorSync(false, {
-    mode: buttonBox.mode,
-    setMode: buttonBox.setMode,
-    boxes: buttonBox.boxes,
-    setBoxes: buttonBox.setBoxes,
-    isConnected: connection.isConnected,
-    setIsConnected: connection.setIsConnected,
-    isConnecting: connection.isConnecting,
-    setIsConnecting: connection.setIsConnecting,
-    gameState: fullSyncedState,
-    setGameState,
-    language,
-    setLanguage,
-    projectorZoom,
-    setProjectorZoom,
-    projectorTitle,
-    setProjectorTitle,
-    projectorBgImage,
-    setProjectorBgImage,
-    projectorShowHeader,
-    setProjectorShowHeader,
-    projectorShowFooter,
-    setProjectorShowFooter,
-  });
+  const syncPayload = useMemo(
+    () => ({
+      mode: buttonBox.mode,
+      boxes: buttonBox.boxes,
+      isConnected: connection.isConnected,
+      isConnecting: connection.isConnecting,
+      gameState: fullSyncedState,
+      language,
+      projectorZoom,
+      projectorTitle,
+      projectorBgImage,
+      projectorShowHeader,
+      projectorShowFooter,
+    }),
+    [
+      buttonBox.mode,
+      buttonBox.boxes,
+      connection.isConnected,
+      connection.isConnecting,
+      fullSyncedState,
+      language,
+      projectorZoom,
+      projectorTitle,
+      projectorBgImage,
+      projectorShowHeader,
+      projectorShowFooter,
+    ]
+  );
+
+  useProjectorBroadcaster(syncPayload);
 
   const handleGameStateChange = useCallback((newState: Partial<GameStateSync>) => {
     setGameState((prev) => {
