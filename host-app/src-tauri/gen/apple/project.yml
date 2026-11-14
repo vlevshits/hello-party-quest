@@ -62,8 +62,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.1.8
-        CFBundleVersion: "0.1.8"
+        CFBundleShortVersionString: 0.1.9
+        CFBundleVersion: "0.1.9"
         NSBluetoothAlwaysUsageDescription: "Hello Party Quest uses Bluetooth to discover and connect to QuestHub Interactive Button receivers."
         NSBluetoothPeripheralUsageDescription: "Hello Party Quest uses Bluetooth to discover and connect to QuestHub Interactive Button receivers."
         UIApplicationSceneManifest:

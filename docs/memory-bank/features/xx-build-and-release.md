@@ -17,7 +17,7 @@ Cross-platform build, version synchronization, code-signing, deployment, and pub
 | Validation | `scripts/check-memory-bank.sh` | Verifies inline repo paths and relative markdown links across `docs/memory-bank/` |
 
 ## 3. Six Lockstep Versioned Configuration Files
-Every version bump **must** keep these 6 files identical (currently `0.1.7`):
+Every version bump **must** keep these 6 files identical (currently `0.1.9`):
 1. `host-app/package.json` → `"version"`
 2. `host-app/package-lock.json` → root `"version"` and `packages[""].version`
 3. `host-app/src-tauri/tauri.conf.json` → `"version"`

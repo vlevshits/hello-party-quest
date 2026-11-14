@@ -82,7 +82,8 @@ Upon completion of `npx tauri ios build`, the following artifacts are generated:
 
 | Artifact | Path | Description |
 | :--- | :--- | :--- |
-| **Signed IPA** | `host-app/src-tauri/gen/apple/build/arm64/Hello Party Quest.ipa` | Standalone packaged app for distribution / AdHoc install |
+| **Signed IPA** | `host-app/src-tauri/gen/apple/build/arm64/Hello Party Quest.ipa` | Standalone packaged app from `tauri ios build` |
+| **App Store IPA** | `host-app/src-tauri/gen/apple/build/appstore/Hello Party Quest.ipa` | Mirrored `app-store-connect` export folder for Transporter / TestFlight upload |
 | **Xcode Archive** | `host-app/src-tauri/gen/apple/build/quest-hub_iOS.xcarchive` | Full archive with dSYMs and App Store Connect signing |
 | **Release App Bundle** | `~/Library/Developer/Xcode/DerivedData/quest-hub-*/Build/Products/release-iphoneos/Hello Party Quest.app` | Compiled release Mach-O app bundle |
 

@@ -1,6 +1,6 @@
 # Project Context — Quest Hub (Hello Party Quest)
 
-**Product Name:** `Hello Party Quest` (internal workspace / Cargo / npm name: `quest-hub`, bundle identifier: `com.levshitsvv.quest-hub`, version: `0.1.8`)  
+**Product Name:** `Hello Party Quest` (internal workspace / Cargo / npm name: `quest-hub`, bundle identifier: `com.levshitsvv.quest-hub`, version: `0.1.9`)  
 **Docs:** [Architecture](../en/01_architecture.md) · [Gameplay](../en/02_gameplay_mechanics.md) · [Protocol](../en/03_serial_protocol.md) · [Setup & Build](../en/04_setup_and_build.md)
 
 ## 1. Product Purpose

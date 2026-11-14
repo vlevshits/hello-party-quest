@@ -31,9 +31,25 @@ echo ""
 echo "🔨 Compiling signed iOS/iPad release (npx tauri ios build --export-method $EXPORT_METHOD)..."
 (cd "$HOST_APP_DIR" && npx tauri ios build --ignore-version-mismatches --export-method "$EXPORT_METHOD")
 
+# 5. Mirror App Store Connect export artifacts into build/appstore/ when applicable
+BUILD_DIR="$APPLE_GEN_DIR/build"
+if [ "$EXPORT_METHOD" = "app-store-connect" ] && [ -f "$BUILD_DIR/arm64/Hello Party Quest.ipa" ]; then
+  APPSTORE_DIR="$BUILD_DIR/appstore"
+  mkdir -p "$APPSTORE_DIR"
+  cp -f \
+    "$BUILD_DIR/arm64/Hello Party Quest.ipa" \
+    "$BUILD_DIR/DistributionSummary.plist" \
+    "$BUILD_DIR/ExportOptions.plist" \
+    "$BUILD_DIR/Packaging.log" \
+    "$APPSTORE_DIR/"
+fi
+
 echo ""
 echo "=================================================="
 echo "✅ iPad Release Build Completed Successfully!"
 echo "📦 IPA Output: $APPLE_GEN_DIR/build/arm64/Hello Party Quest.ipa"
+if [ "$EXPORT_METHOD" = "app-store-connect" ]; then
+  echo "📦 App Store:  $APPLE_GEN_DIR/build/appstore/Hello Party Quest.ipa"
+fi
 echo "📦 Archive:    $APPLE_GEN_DIR/build/quest-hub_iOS.xcarchive"
 echo "=================================================="
