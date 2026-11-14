@@ -49,7 +49,7 @@ export function ProjectorView({ snapshot, display }: ProjectorViewProps) {
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
-      className="min-h-[100dvh] h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between relative overflow-hidden select-none"
+      className="min-h-[100dvh] h-[100dvh] w-full bg-zinc-950 text-zinc-100 font-sans flex flex-col justify-between relative overflow-hidden select-none"
     >
       {isMasterPaused && (
         <div className="absolute inset-0 z-50 bg-zinc-950/85 backdrop-blur-2xl flex flex-col items-center justify-center animate-in fade-in duration-300">
@@ -114,7 +114,7 @@ export function ProjectorView({ snapshot, display }: ProjectorViewProps) {
       </main>
 
       {projectorShowFooter && (
-        <footer className="relative z-10 border-t border-zinc-900 pt-5 flex justify-between items-center text-xs text-zinc-500 font-mono">
+        <footer className="relative z-10 border-t border-zinc-900 pt-5 flex justify-between items-center text-xs text-zinc-400 font-mono">
           <span>© HELLO PARTY QUEST - {t("projectorCompanionScreen").toUpperCase()}</span>
           <div className="flex items-center gap-3">
             <span>{t("projectorStatus")}</span>

@@ -217,7 +217,7 @@ export function SessionTab({ form }: SessionTabProps) {
       <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-800/80 shrink-0">
         <div className="flex items-center gap-2">
           {state.showSaveTemplateForm ? (
-            <form onSubmit={handleSaveCurrentAsTemplate} className="flex items-center gap-1.5">
+            <form onSubmit={handleSaveCurrentAsTemplate} className="flex flex-wrap items-center gap-1.5">
               <Input
                 ref={templateInputRef}
                 type="text"
@@ -225,7 +225,7 @@ export function SessionTab({ form }: SessionTabProps) {
                 placeholder={t("presetName")}
                 value={state.saveTemplateName}
                 onChange={(e) => dispatch({ type: "SET_SAVE_TEMPLATE_NAME", name: e.target.value })}
-                className="h-8 text-xs w-48 bg-zinc-900 border-zinc-700 rounded-xl"
+                className="min-h-11 text-xs min-w-[180px] flex-1 sm:w-48 bg-zinc-900 border-zinc-700 rounded-xl"
               />
               <Button
                 type="submit"

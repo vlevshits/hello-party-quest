@@ -44,13 +44,14 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
             </span>
           </div>
 
-          <div className="flex gap-2 items-center">
+          <div className="flex flex-wrap gap-2 items-center">
             <Input
               required
+              aria-label={t("categoryNamePlaceholder")}
               placeholder={t("categoryNamePlaceholder")}
               value={state.categoryName}
               onChange={(e) => dispatch({ type: "SET_CATEGORY_NAME", name: e.target.value })}
-              className="flex-1 min-h-11"
+              className="flex-1 min-w-[180px] min-h-11"
             />
             <Button type="submit" className="gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-white">
               <Check className="w-4 h-4" />

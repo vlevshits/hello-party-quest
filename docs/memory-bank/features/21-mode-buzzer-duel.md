@@ -11,9 +11,9 @@ Buzzer Duel (`OperatingMode.FirstWin = 1`, UI: "Buzzer Duel" / "Дуэль кн�
 
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
-| Mode logic | `host-app/src/modes/firstWin/index.ts`, `host-app/src/modes/config.ts` | `useFirstWinMode` (`roundStatus`, `winnerId`, `timers`, `startRound`, `resetRound`), `MODE_CONFIGS[OperatingMode.FirstWin]` |
+| Mode logic | `host-app/src/modes/firstWin/index.ts`, `host-app/src/modes/config.ts`, `host-app/src/modes/registry.ts` | `useFirstWinMode` (`roundStatus`, `winnerId`, `timers`, `startRound`, `resetRound`), `MODE_METADATA_CONFIG[OperatingMode.FirstWin]`, `MODE_REGISTRY[OperatingMode.FirstWin]` |
 | Hooks / services | `host-app/src/services/serialReceiver.ts`, `host-app/src/services/soundEngine.ts` | `serialReceiver.lockOthers`, `serialReceiver.unlockAll`, `soundEngine.play(SoundEffectType.Buzzer)` |
-| Components | `host-app/src/components/modes/firstWin/admin-controls.tsx`, `host-app/src/components/modes/firstWin/presenter-view.tsx` | `FirstWinAdminControls` (green accent in `host-app/src/components/RoundControlCenter.tsx`), `FirstWinPresenterView` |
+| Components | `host-app/src/components/modes/firstWin/admin-controls.tsx`, `host-app/src/components/modes/firstWin/presenter-view.tsx`, `host-app/src/components/modes/shared/` | `FirstWinAdminControls` (uses `useModeBridge`, `ModeHeader`, `RoundActions`; green accent in `MODE_METADATA_CONFIG`), `FirstWinPresenterView` (`React.memo`; winner label `text-zinc-400`, waiting chips `text-zinc-300` without `opacity-60`, `UX-006`) |
 | Enums / types | `host-app/src/types/enums.ts`, `host-app/src/modes/types.ts` | `OperatingMode.FirstWin`, `RoundStatus` (`Idle`, `Active`, `Checking`), `BoxEventStatus.Pressed`, `BoxAssignmentStrategy` (`SoloIndividual`, `DedicatedPerTeam`) |
 | i18n | `host-app/src/hooks/useI18n.ts` | `modeFirstWin`, `modeFirstWinDesc`, `startRound`, `resetRound`, `waitingForPress`, `winner`, `firstToPressWins`, `pressYourButtons`, `awaitingFirstSignal` |
 | Persistence | None (ephemeral round state) | Team names/colors read from `useTeamManager` (`quest_hub_team_presets_v2` if Team format is active) |
@@ -30,8 +30,8 @@ Buzzer Duel (`OperatingMode.FirstWin = 1`, UI: "Buzzer Duel" / "Дуэль кн�
    - `useFirstWinMode` computes `pressTime = Math.max(0, Date.now() - startTimeRef.current)`, plays `SoundEffectType.Buzzer`, sets `winnerId = payload.box_id`, freezes `timers[payload.box_id] = pressTime`, sends `serialReceiver.lockOthers(payload.box_id)` (`LOCK_OTHERS:<id>`), and transitions `roundStatus` to `RoundStatus.Checking`.
    - Stopping `roundStatus === Active` automatically clears the `50ms` timer interval.
 3. **Projector Winner Reveal & Reset (`Checking` -> `Idle`):**
-   - `FirstWinAdminControls` syncs `{ roundStatus, winnerId, timers }` to the projector window via `onGameStateChange`.
-   - `FirstWinPresenterView` resolves the winner's label via `getButtonDisplayLabel(winnerBox, gameFormat, boxAssignments, sessionTeams, t)` and team color (`assignedTeam?.color || winnerBox?.color || "#10b981"`), rendering a bouncing `Trophy` card and `(winnerTime / 1000).toFixed(2)s`.
+   - `FirstWinAdminControls` reads `{ roundStatus, winnerId, timers }` via `useModeBridge`, while `useFirstWinMode` publishes `{ mode: OperatingMode.FirstWin, roundStatus, winnerId, timers }` (`FirstWinSyncState`, `GameStateSync` `v: 2`) for `ProjectorView`.
+   - `FirstWinPresenterView` resolves the winner's label via `getButtonDisplayLabel({ box, ordinal, mode, gameFormat, assignedTeam, t })` and team color (`assignedTeam?.color || winnerBox?.color || "#10b981"`), rendering a bouncing `Trophy` card, `(winnerTime / 1000).toFixed(2)s`, a `text-zinc-400` winner heading, and high-contrast `text-zinc-300` waiting chips (`UX-006`).
    - Host clicks `resetRound` to clear `winnerId` and `timers`, send `UNLOCK_ALL`, and return to `RoundStatus.Idle`.
 
 ## 4. Invariants & Business Rules
@@ -57,4 +57,4 @@ Buzzer Duel (`OperatingMode.FirstWin = 1`, UI: "Buzzer Duel" / "Дуэль кн�
 
 - **Host Adjudication Buttons (Correct / Wrong Re-Buzz):** Adding Correct/Incorrect buttons in `Checking` state could integrate directly with `teamManager.updateTeamScore` and optionally re-open the round (`LOCK:<failedId>` instead of `UNLOCK_ALL`) for rebound steals.
 
-_Last curated: 2026-11-11 (spec-writer memory notes sync)_
+_Last curated: 2026-11-14 (UX-006 / TD-017 contrast fix & shared mode kit sync)_

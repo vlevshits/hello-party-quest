@@ -10,7 +10,7 @@ Arduino/ESP-IDF firmware for the central **ESP32 (`esp32dev`) Receiver Hub** (`f
 | :--- | :--- | :--- |
 | Build config | `firmware-receiver/platformio.ini` | `board = esp32dev`, `huge_app.csv`, `-DCONFIG_ESP_COEX_SW_COEXIST_ENABLE=1`, `115200` baud |
 | Header / structs | `firmware-receiver/include/main.h` | `MAX_DEVICES` (`10`), `button_box_packet_t` (2B), `receiver_packet_t` (6B), `ButtonAnimMode`, `ButtonBoxDevice` |
-| Firmware main | `firmware-receiver/src/main.cpp` | `initWiFi`, `initESPNow`, `initBLE`, `loadRegistry`, `saveDevice`, `registerDevice`, `onDataRecv`, `sendConfigToBox`, `processCommand`, `saveBackupStates`, `restoreBackupStates` |
+| Firmware entry & modules | `firmware-receiver/src/main.cpp` (`52`L), `firmware-receiver/src/ble_nus.{h,cpp}` (`19`/`247`L), `firmware-receiver/src/device_registry.{h,cpp}` (`67`/`568`L), `firmware-receiver/src/espnow_transport.{h,cpp}` (`44`/`149`L), `firmware-receiver/src/serial_protocol.{h,cpp}` (`14`/`594`L) | Modular split (`TD-011` Resolved): `setup()`/`loop()` (`main.cpp`), BLE NUS (`initBLE`, `broadcastOutput`), NVS registry (`loadRegistry`, `saveDevice`, `registerDevice`, `saveBackupStates`, `restoreBackupStates`), ESP-NOW (`initWiFi`, `initESPNow`, `onDataRecv`, `sendConfigToBox`), and Serial/BLE ASCII handler (`processCommand`) |
 | Persistence | ESP32 Flash NVS (`Preferences` `"receiver-hub"`) | Keys per `box_id`: `act_<id>`, `mac_<id>`, `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`, `anim_<id>` |
 | Tests | `firmware-receiver/test/README` | No automated PlatformIO unit tests yet |
 
@@ -37,11 +37,10 @@ Arduino/ESP-IDF firmware for the central **ESP32 (`esp32dev`) Receiver Hub** (`f
 - **[GOT-006](../gotchas.md#got-006)**: `broadcastOutput` sleeps `delay(10)` per BLE notification line, and `MyRxCallbacks::onWrite` flushes partial non-`\n` buffers at the end of each GATT write.
 - **[GOT-007](../gotchas.md#got-007)**: First unconfigured box (`box_id = 0`) is assigned ID `0` when slot `0` is free.
 - **[GOT-008](../gotchas.md#got-008)**: `UNREGISTER:<id>` neither decrements `deviceCount` (`MAX_DEVICES = 10`) nor removes `r_`/`g_`/`b_`/`lock_` keys from NVS.
-- **Hotspot**: `firmware-receiver/src/main.cpp` is **990 lines** (above the 800-line ceiling in `.agents/rules/modular-architecture-and-file-size.md`); split into cohesive `.cpp`/`.h` modules before adding new subsystems.
+- **`TD-011` Resolved:** `firmware-receiver/src/main.cpp` (`52`L) is now split into cohesive `{ble_nus,device_registry,espnow_transport,serial_protocol}.{h,cpp}` modules, all below the 800-line ceiling.
 - `setup()` blocks on `while (!Serial) { delay(10); }` — harmless on ESP32 boards with UART0 bridge chips (`esp32dev`), but would hang on native USB-CDC boards if ported without care.
 
 ## 7. Extension Points
-- Split `firmware-receiver/src/main.cpp` into `ble_nus`, `registry_nvs`, `espnow_link`, and `serial_protocol` modules.
 - Send `packet.command = 1` (or update button-box `LOCK` handling) if distinct locked-state LED colors (such as `PAUSE_ALL` standby amber or dim red loser lights) are desired on physical hardware.
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-14 (TD-011 modular firmware split sync)_

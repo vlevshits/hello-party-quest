@@ -148,3 +148,13 @@ html.projector-view,
 html[data-view="projector"] {
   font-size: 200%;
 }
+
+/* Respect OS reduced-motion preference for continuous status animations (UX-005) */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-ping,
+  .animate-spin,
+  .animate-bounce {
+    animation: none !important;
+  }
+}

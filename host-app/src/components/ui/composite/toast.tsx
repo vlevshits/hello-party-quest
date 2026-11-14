@@ -33,11 +33,13 @@ export function ToastViewport({ toasts, onDismiss, dismissLabel }: ToastViewport
       role="status"
       aria-live="polite"
       aria-atomic="false"
-      className="pointer-events-none fixed bottom-4 right-4 z-[100] flex max-w-sm flex-col gap-2"
+      className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-[100] flex max-w-sm flex-col gap-2"
     >
       {toasts.map((item) => (
         <div
           key={item.id}
+          role={item.variant === "error" ? "alert" : undefined}
+          aria-live={item.variant === "error" ? "assertive" : undefined}
           className={cn(
             "pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200",
             VARIANT_STYLES[item.variant]
@@ -49,7 +51,7 @@ export function ToastViewport({ toasts, onDismiss, dismissLabel }: ToastViewport
             type="button"
             onClick={() => onDismiss(item.id)}
             aria-label={dismissLabel}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-3.5 w-3.5" />
           </button>

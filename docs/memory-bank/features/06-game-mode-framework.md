@@ -12,8 +12,8 @@ Plugin-style React architecture hosting 11 `OperatingMode` game modes (`0`–`10
 | Firmware | — | Executes LED/lock primitives (`UNLOCK_ALL`, `LOCK_OTHERS`, `SET_COLOR`, `PAUSE_ALL`, `RESUME_ALL`) |
 | Native (Rust/Swift) | `host-app/src-tauri/src/serial.rs` | Emits `button-event` (`{ box_id, status }`) consumed simultaneously by `useButtonBox` and active mode hooks |
 | Mode logic & registry | `host-app/src/modes/index.ts`, `host-app/src/modes/config.ts`, `host-app/src/modes/registry.ts`, `host-app/src/modes/types.ts`, `host-app/src/modes/*/index.ts` | Barrel re-exports, `MODE_METADATA_CONFIG` (with `border`/`glow`), `MODE_REGISTRY` (`ModeDefinition`, `ModeAdminProps`, lazy `Admin`/`Presenter`, `selectProjectorSlice`), `getAssignmentMode`, `getButtonDisplayLabel`, `CommonGameStateSync`, per-mode `*SyncState`, `GameStateSync` (`v: 2`), `ProjectorSnapshot`, 11 `use<Mode>Mode` hooks |
-| Hooks / services | `host-app/src/hooks/useButtonBox.ts`, `host-app/src/hooks/session/useStageTurnRecorder.ts`, `host-app/src/contexts/GameSessionContext.tsx`, `host-app/src/services/serialReceiver.ts`, `host-app/src/services/soundEngine.ts` | Global `mode` state, `useStageTurnRecorder` (shared-rotation turn scoring), `GameStateStore` (`v: 2`, merges `common`), hardware command facade, `playSfx` / `playSimonTone` |
-| Components | `host-app/src/components/ModeSelector.tsx`, `host-app/src/components/RoundControlCenter.tsx`, `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/ProjectorView.tsx`, `host-app/src/components/modes/shared/{index.ts,use-mode-bridge.ts,mode-header.tsx,round-actions.tsx}`, `host-app/src/components/modes/*` | Collapsible Bento mode picker, thin `RoundControlCenter` (`82` lines) & `ProjectorView` (`137` lines) dispatching via `MODE_REGISTRY`, shared mode kit (`useModeBridge` with `shallowEqualSync`, `ModeHeader`, `RoundActions`) |
+| Hooks / services | `host-app/src/hooks/useButtonBox.ts`, `host-app/src/hooks/session/{useStageTurnRecorder,useModeSwitch,useMasterPause,useMacroGate}.ts`, `host-app/src/contexts/GameSessionContext.tsx`, `host-app/src/services/serialReceiver.ts`, `host-app/src/services/soundEngine.ts` | Global `mode` state, `useStageTurnRecorder` (shared-rotation turn scoring), `useModeSwitch` (`restoreStandby` + standby/team colors), `useMasterPause` (`pauseAll`/`resumeAll`), `useMacroGate`, `GameStateStore` (`v: 2`, merges `common`), hardware command facade, `playSfx` / `playSimonTone` |
+| Components | `host-app/src/components/ModeSelector.tsx`, `host-app/src/components/RoundControlCenter.tsx`, `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/ProjectorView.tsx`, `host-app/src/components/modes/shared/{index.ts,use-mode-bridge.ts,mode-header.tsx,round-actions.tsx}`, `host-app/src/components/modes/*` | Collapsible Bento mode picker, thin `RoundControlCenter` (`82` lines) & `ProjectorView` (`137` lines) dispatching via `MODE_REGISTRY`, shared mode kit (`useModeBridge` with `shallowEqualSync`, `ModeHeader` enforcing uniform `min-h-11` height, `RoundActions`) |
 | Enums / types | `host-app/src/types/enums.ts` | `OperatingMode` (`0`..`10`), `RoundStatus`, `BoxEventStatus`, `RoundResult`, `SimonPhase`, `FastestFingerPhase`, `GuessMovieStatus`, `GuessPictureStatus` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `mode*`, `roundControl`, `startRound`, `resetRound`, `status*`, `confirmModeChange*`, `availableModes` |
 | Persistence | `localStorage` / `IndexedDB` | Global `mode` is ephemeral (defaults to `OperatingMode.Simple` on launch); only `GuessMovie` and `GuessPicture` persist media libraries |
@@ -24,8 +24,8 @@ Plugin-style React architecture hosting 11 `OperatingMode` game modes (`0`–`10
 ### 3.1. Mode Selection & Active-Round Guard
 1. Operator clicks a `BentoItem` in `host-app/src/components/ModeSelector.tsx` → `onSelectMode(targetMode)`.
 2. If `isGameActive` is `true` (reported upward from the mounted `AdminControls` via `onRoundActiveChange`), `ModeSelector` stores `pendingMode` and opens confirmation `Modal` (`confirmModeChangeTitle`).
-3. On confirm (or immediately when idle), `DeviceGrid.onModeChange` resets `isGameActive(false)` and calls `App.handleModeChange(newMode)`.
-4. `App.handleModeChange` clears `gameState` (`{}`), calls `buttonBox.handleModeChange(newMode)` (which updates `mode` and calls `reapplyStandbyColors()` if entering `OperatingMode.Simple`), and if the new `assignmentMode` is `DedicatedPerTeam`, pushes assigned team hex colors to each bound box via `serialReceiver.setHexColor`.
+3. On confirm (or immediately when idle), `ModeSelector` invokes `switchMode(newMode)` (`host-app/src/hooks/session/useModeSwitch.ts`).
+4. `useModeSwitch` sets `setRoundActive(false)`, clears `gameState` and `stageTurnResults`, updates `mode` (`setMode(newMode)`), calls `serialReceiver.restoreStandby()` + `reapplyStandbyColors()` + `clearAllPressedStates()`, and if the new `assignmentMode` is `DedicatedPerTeam`, pushes assigned team hex colors to each bound box via `serialReceiver.setHexColor`.
 5. When `isGameActive` transitions to `true`, `ModeSelector` auto-collapses into a compact active-mode pill.
 
 ### 3.2. Mode Lifecycle & Press Routing
@@ -36,8 +36,8 @@ Plugin-style React architecture hosting 11 `OperatingMode` game modes (`0`–`10
 3. `AdminControls` uses `useModeBridge` (`shallowEqualSync` 1-level nested check) to push `CommonGameStateSync` + per-mode `*SyncState` slices and `isRoundActive` into `GameSessionContext` (`GameStateStore` merges `common` and stamps `v: 2`), driving `DeviceGrid` (`useGameState`), `useStageTurnRecorder`, and `ProjectorSyncBridge` → `ProjectorView` (`Presenter` + `selectProjectorSlice(snapshot)`).
 
 ### 3.3. Master Pause Override
-1. Operator presses `Space` (outside inputs) or clicks Pause in `IpadToolbar` (`Escape` also resumes when paused) → `App.toggleMasterPause()`.
-2. Sends `PAUSE_ALL` / `RESUME_ALL` to firmware via `serialReceiver` and sets `isMasterPaused` in `fullSyncedState`, displaying a full-screen blur overlay on `ProjectorView`.
+1. Operator presses `Space` (outside inputs) or clicks Pause in `IpadToolbar` (`Escape` also resumes when paused) → `useMasterPause.toggleMasterPause()` (`host-app/src/hooks/session/useMasterPause.ts`).
+2. Sends `PAUSE_ALL` / `RESUME_ALL` to firmware via `serialReceiver` and sets `isMasterPaused` in `GameSessionContext` / `ProjectorSyncPayload`, displaying a full-screen blur overlay on `ProjectorView`.
 
 ## 4. Invariants & Business Rules
 - **11 canonical modes (`OperatingMode` enum indices `0`–`10`):**
@@ -52,7 +52,7 @@ Plugin-style React architecture hosting 11 `OperatingMode` game modes (`0`–`10
 
 ## 6. Gotchas & Known Limitations
 - **Buzz-to-Assign does NOT block active mode listeners:** `useButtonBox` and `use<X>Mode` register independent `listen("button-event")` handlers on Tauri's event bus. Returning `true` from `onPhysicalPress` in `useButtonBox` only skips `useButtonBox`'s state update; if a round is currently `Active`, the mode hook's own `onButtonEvent` listener still receives the `PRESSED` event (see [`gotchas.md`](../gotchas.md)).
-- **Browser-only fallback in `App.handleEmulateClick` bypasses mode hooks:** When `serialReceiver.emulateButtonPress` fails (e.g. pure Vite browser preview outside Tauri), the `catch` fallback in `App.tsx` mutates `buttonBox.boxes` directly without emitting `button-event`, so mode hooks subscribed to `serialReceiver.onButtonEvent` never see the press.
+- **Browser-only fallback in `emulateClick` bypasses mode hooks:** When `serialReceiver.emulateButtonPress` fails (e.g. pure Vite browser preview outside Tauri), the fallback in `host-app/src/hooks/useButtonBox.ts` / `useDeviceRegistry.ts` mutates `boxes` directly without emitting `button-event`, so mode hooks subscribed to `serialReceiver.onButtonEvent` never see the press.
 - **Master Pause does not freeze JS timers:** `toggleMasterPause` sends hardware `PAUSE_ALL`/`RESUME_ALL` and shows the projector overlay, but client-side `setInterval`/`setTimeout` timers inside mode hooks (`WhackMole`, `FastestFinger`, `FirstWin`, `GuessMovie`, `GuessPicture`) keep ticking unless paused by the mode itself.
 - **Selective `teamManager` plumbing:** `RoundControlCenter` only passes `teamManager` to `GuessMovieControls` and `GuessPictureControls`; the other 9 modes have no direct reference to `teamManager`.
 
@@ -64,4 +64,4 @@ Plugin-style React architecture hosting 11 `OperatingMode` game modes (`0`–`10
   4. Create `admin-controls.tsx` (using `useModeBridge`, `ModeHeader`, and optionally `RoundActions` from `host-app/src/components/modes/shared/`) and `presenter-view.tsx` under `host-app/src/components/modes/<slug>/`.
   5. Add a `*SyncState` slice on `GameStateSync` (`host-app/src/modes/types.ts`), register the `MODE_REGISTRY` entry (`Admin`, `Presenter`, `selectProjectorSlice`) in `host-app/src/modes/registry.ts`, and add EN/RU keys in `host-app/src/hooks/useI18n.ts`.
 
-_Last curated: 2026-11-13 (Phase 4 UI-T-040..042 mode kit, registry & GameStateSync v2)_
+_Last curated: 2026-11-14 (ModeHeader min-h-11 & useModeSwitch/useMasterPause context sync)_

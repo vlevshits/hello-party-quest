@@ -64,7 +64,7 @@ export const FirstWinPresenterView = memo(function FirstWinPresenterView({
             <Trophy className="w-16 h-16 text-zinc-950 fill-zinc-950 opacity-90" />
           </div>
         </div>
-        <h2 className="text-zinc-500 font-black tracking-widest text-lg uppercase">
+        <h2 className="text-zinc-400 font-black tracking-widest text-lg uppercase">
           {t("winnerLabel")}
         </h2>
         <h1
@@ -91,7 +91,7 @@ export const FirstWinPresenterView = memo(function FirstWinPresenterView({
       <h2 className="text-2xl font-black text-zinc-300 uppercase tracking-widest text-center">
         {roundStatus === RoundStatus.Active ? t("statusActive") : t("projectorWaiting")}
       </h2>
-      <div className="flex flex-wrap justify-center gap-4 mt-8 opacity-60">
+      <div className="flex flex-wrap justify-center gap-4 mt-8">
         {boxes.map((box, idx) => {
           const assignedTeamId = boxAssignments[box.id];
           const assignedTeam = assignedTeamId ? sessionTeams.find((t) => t.id === assignedTeamId) : null;
@@ -106,7 +106,7 @@ export const FirstWinPresenterView = memo(function FirstWinPresenterView({
           return (
             <div
               key={box.id}
-              className="px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-850 text-xs font-bold text-zinc-400"
+              className="px-4 py-2 rounded-xl bg-zinc-900/80 border border-zinc-800 text-xs font-bold text-zinc-300"
             >
               {label}
             </div>

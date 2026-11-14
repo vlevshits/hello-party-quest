@@ -1,9 +1,7 @@
 import * as React from "react";
 import { cn } from "../../../lib/utils";
 
-export interface BentoGridProps extends React.HTMLAttributes<HTMLDivElement> {
-  cols?: number;
-}
+export type BentoGridProps = React.HTMLAttributes<HTMLDivElement>;
 
 export function BentoGrid({ className, children, ...props }: BentoGridProps) {
   return (

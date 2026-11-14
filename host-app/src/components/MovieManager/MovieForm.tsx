@@ -141,7 +141,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         </div>
       </div>
 
-      <div className="flex gap-2 items-center mt-1">
+      <div className="flex flex-wrap gap-2 items-center mt-1">
         <Input
           required
           aria-label={t("movieEmojisPlaceholder")}
@@ -150,7 +150,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
           onChange={(e) =>
             dispatch({ type: "SET_MOVIE_FIELD", field: "emojisInput", value: e.target.value })
           }
-          className="flex-1 font-mono text-sm min-h-11"
+          className="flex-1 min-w-[180px] font-mono text-sm min-h-11"
         />
         <Button type="submit" className="gap-1.5 bg-rose-600 hover:bg-rose-500 text-white">
           <Check className="w-4 h-4" />

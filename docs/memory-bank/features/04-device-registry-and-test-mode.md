@@ -11,8 +11,8 @@ Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid 
 | Hooks / services | `host-app/src/hooks/useButtonBox.ts`, `host-app/src/hooks/devices/{useDeviceRegistry,deviceRegistryHelpers,useHotkeys,useStandbyLighting,useProbe}.ts`, `host-app/src/contexts/{DevicesContext,ConnectionContext}.tsx` | `useButtonBox` (`107`L facade) composing `useDeviceRegistry`, `deviceRegistryHelpers` (`createMockBoxes`), `useHotkeys`, `useStandbyLighting`, `useProbe`; `DevicesProvider` (layering `SettingsLightingProvider`, `useDevicesState`, `useDevicesActions`, `useBox`, `useBoxes`, `useBoxHotkey`, `useProbingBoxId`, `registerPhysicalPressInterceptor`); `ConnectionProvider` (`useConnectionState`, `useConnectionActions`) |
 | Hooks / services | `host-app/src/services/serialReceiver.ts`, `host-app/src/data/palettes.ts` | `configBoxHex`, `setAnimationAll`, `probeBox`, `unprobe`, `emulateButtonPress`; `COLOR_PALETTE_PRESETS`, `normalizePaletteId`, `getColorForBoxIndex` |
 | Native (Rust) | `host-app/src-tauri/src/serial.rs` | `emulate_button_press` (feeds `"BOX_ID:<id>:STATUS:PRESSED"` into `handle_serial_line`), `get_hotkey_map`, `update_hotkey_map` |
-| Components | `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/DeviceCard.tsx` | Prop-free `DeviceGrid` (`resetDevices`, empty state, 3-col `Grid`); `React.memo`-wrapped `DeviceCard` taking `{ boxId, ordinal }` and subscribing via `useBox`, `useBoxTeam`, `useGameState` selectors |
-| Components | `host-app/src/components/DeviceCard/device-card-header.tsx`, `host-app/src/components/DeviceCard/device-card-status.tsx`, `host-app/src/components/DeviceCard/device-card-config.tsx` | Ordinal badge (`#1..#N`), team selector or inline rename, two-step delete confirmation, lock/broadcast/timer readouts, `ColorPicker`, `KeybindingInput` |
+| Components | `host-app/src/components/DeviceGrid.tsx`, `host-app/src/components/DeviceCard.tsx` | Prop-free `DeviceGrid` (`resetDevices`, empty state, 3-col `Grid`); `React.memo`-wrapped `DeviceCard` taking `{ boxId, ordinal }` (`canProbe = isConnected || isTestMode`) and subscribing via `useBox`, `useBoxTeam`, `useGameState` selectors |
+| Components | `host-app/src/components/DeviceCard/device-card-header.tsx`, `host-app/src/components/DeviceCard/device-card-status.tsx`, `host-app/src/components/DeviceCard/device-card-config.tsx` | Ordinal badge (`#1..#N`) + inline rename or team selector (in `DedicatedPerTeam`, renders full-width team `<Select>` below top header row), two-step delete confirmation, lock (`t("locked")`)/broadcast/timer readouts, `ColorPicker`, `KeybindingInput` |
 | Components | `host-app/src/components/IpadToolbar.tsx`, `host-app/src/components/Settings/GeneralSettingsModal.tsx` | Top-bar `Test Mode` toggle (`FlaskConical`); `Backlight` tab for 9 palettes + `"off"` and 6 `ButtonAnimationMode` tiles |
 | Enums / types | `host-app/src/types/enums.ts`, `host-app/src/modes/types.ts`, `host-app/src/modes/config.ts` | `BoxEventStatus`, `ButtonAnimationMode`, `StorageKey.BoxCustomNames`, `ButtonBox` (`hasCustomName?: boolean`), `getButtonDisplayLabel` |
 | i18n | `host-app/src/hooks/useI18n.ts` | `interactiveDevices`, `testMode`, `emulateClick`, `probeButton`, `probingActive`, `anim*`, `palette*` |
@@ -23,9 +23,9 @@ Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid 
 1. **Dynamic Discovery & Session Sync (`useButtonBox.ts`)**:
    - When `serialReceiver.onButtonEvent` fires for a `box_id` not yet in `sessionSyncedBoxesRef`, `useButtonBox` computes `targetColor = getColorForBoxIndex(ordinalIndex, selectedPaletteId)` and `targetAnim = selectedAnimationMode`, sends `serialReceiver.configBoxHex(box_id, targetColor, targetAnim, isLocked)`, and appends/updates `ButtonBox` in `boxes[]`.
    - When `onSerialRx` sees `BOX_ID:<id>:CONNECTED` (box rebooted or woke after > 8 s), `useButtonBox` re-pushes `configBoxHex` so hardware LEDs match the active session.
-2. **Test Mode & Emulated Presses (`App.tsx` + `useButtonBox.ts`)**:
+2. **Test Mode & Emulated Presses (`SettingsContext` + `DevicesContext`)**:
    - Enabling `isTestMode` in `IpadToolbar` persists `quest_hub_test_mode = "true"` and populates 4 mock boxes (`id: 1..4`) via `createMockBoxes(4, selectedPaletteId)` whenever `boxes.length === 0`.
-   - Clicking `"Click"` (`emulateClick`) on a `DeviceCard` calls `handleEmulateClick(boxId)` in `App.tsx`, which invokes Rust `emulate_button_press` (triggering real `button-event` listeners across `useButtonBox`, `useTeamManager` Buzz-to-Assign, and the active game mode hook) or falls back to pure-JS state + `soundEngine.playSfx(SoundEffectType.Buzzer)` in browser-only environments.
+   - Clicking `"Click"` (`emulateClick`) on a `DeviceCard` calls `DevicesContext.emulateClick(boxId)`, which invokes Rust `emulate_button_press` (triggering real `button-event` listeners across `useButtonBox`, `TeamsContext` Buzz-to-Assign, and the active game mode hook) or falls back to pure-JS state + `soundEngine.playSfx(SoundEffectType.Buzzer)` in browser-only environments.
 3. **Hardware Button Probing (`probeBox` / `unprobeBox`)**:
    - Calling `probeBox(boxId)` sets `probingBoxId`, sends `PROBE:<boxId>` (strobing the target box in white `CIRCLE` while blacking out/locking all others on the hub), and starts a `6000 ms` auto-restore timer that calls `unprobeBox()` (`UNPROBE`). Clicking the same button again cancels probing early.
 
@@ -41,12 +41,9 @@ Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid 
 - [ADR-009](../decisions.md#adr-009): Hardware-free Test Mode routed through `emulate_button_press`.
 
 ## 6. Gotchas & Known Limitations
-- **[GOT-001](../gotchas.md#got-001)**: `saveHotkey` in `useButtonBox.ts` invokes `"set_hotkey"` instead of `"update_hotkey_map"`, so custom hotkeys fail to save.
-- **[GOT-009](../gotchas.md#got-009)**: The `"Identify Button"` (`probeButton`) button in `DeviceCard.tsx` is rendered inside `{isTestMode && onProbe && (...)}`, hiding physical probing unless Test Mode is toggled on.
-- **[GOT-011](../gotchas.md#got-011)**: `DeviceCardStatus` calls `t("statusLocked")` instead of `t("locked")`.
+- **Hardware keystroke normalization (`GOT-019`):** Verify `keybinding-input.tsx` token normalization against `macros.rs` key mappings; note `serial.rs` now handles `set_hotkey` / `update_hotkey_map` and gates macros via `macros_enabled`.
 
 ## 7. Extension Points
-- Move `{onProbe && (...)}` outside the `isTestMode` guard in `host-app/src/components/DeviceCard.tsx` (or gate on `isConnected || isTestMode`) so operators can probe real hardware boxes during live setup.
 - Wire `toggleSimulatedDisconnect` from `useButtonBox` into `DeviceCard` if QA needs per-box offline simulation in the UI.
 
-_Last curated: 2026-11-13 (Phase 5 UI-T-052 device hook decomposition)_
+_Last curated: 2026-11-14 (DedicatedPerTeam header Select layout & GOT-009/011 cleanup)_

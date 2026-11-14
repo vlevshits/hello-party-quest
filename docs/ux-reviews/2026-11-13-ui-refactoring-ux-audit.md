@@ -1,6 +1,6 @@
 # UX Review — Post-Refactoring UI/UX, iPadOS HIG & Accessibility Audit — 2026-11-13
 
-## Verdict: OK WITH ISSUES
+## Verdict: APPROVED (All UX-001..UX-009 resolved)
 - **Screens & Viewports Reviewed:** Code-level audit of refactored React 19 / Tailwind v4 components, primitives, composites, iPad toolbar, mode selector, manager modals, and projector view (`host-app/src/**`) against [2026-11-13-ui-refactoring-plan.md](../reviews/2026-11-13-ui-refactoring-plan.md) (Phases 0–6), iPadOS HIG (iPad Mini `744×1024` / `1024×768`, iPad Pro `1366×1024`, Slide Over `320–375 pt`), macOS desktop (`1440×900`), and Spectator Projector (`1920×1080`, `200%` root `fontSize`). *(Live dev server was offline during audit; all findings are verified directly against component JSX, Tailwind classes, and CSS.)*
 
 ## Status of Previous Tasks
@@ -16,8 +16,8 @@
 - **Evidence:** `host-app/src/components/ui/primitives/switch.tsx:31,51-61`; `host-app/src/components/Settings/tabs/ProjectorTab.tsx:133,142`.
 - **Proposed Fix:** Wrap or pad the `Switch` hit target to `min-h-11 min-w-11 inline-flex items-center justify-center` (or apply `min-h-11` on the `<label>` and an outer `min-h-11` hit wrapper when unlabelled while keeping the visual `h-6 w-11` track), and pass localized `aria-label={t("...")}` (or `label`) on both `ProjectorTab` switches.
 - **Acceptance Criteria:**
-  - [ ] Rendered hit area of `Switch` (with and without `label`) measures ≥ 44×44 px.
-  - [ ] Every `Switch` in `ProjectorTab.tsx` exposes a localized accessible name (`aria-label` or `aria-labelledby`).
+  - [x] Rendered hit area of `Switch` (with and without `label`) measures ≥ 44×44 px.
+  - [x] Every `Switch` in `ProjectorTab.tsx` exposes a localized accessible name (`aria-label` or `aria-labelledby`).
 - **Tags:** `a11y`, `layout`, `consistency`
 
 ### UX-002 [major] Add localized `aria-label` / `aria-pressed` and fix swatch overflow in `TeamManager`
@@ -29,9 +29,9 @@
   - Non-wrapping edit row: `host-app/src/components/TeamManager/TeamRow.tsx:46-84` (`flex items-center gap-2 flex-1` without `flex-wrap`).
 - **Proposed Fix:** Add localized `aria-label` (including team/template context where helpful) to all icon-only buttons, `aria-pressed` to color swatches and format/scoring toggles, and `flex-wrap` on the `TeamRow` editing container so swatches wrap cleanly below the name input on narrow viewports.
 - **Acceptance Criteria:**
-  - [ ] Zero unlabelled icon-only buttons in `TeamManager/*`.
-  - [ ] Format, scoring, and color swatch buttons expose `aria-pressed`.
-  - [ ] Editing a team row at `375px` width does not clip or collapse the name `<Input>`.
+  - [x] Zero unlabelled icon-only buttons in `TeamManager/*`.
+  - [x] Format, scoring, and color swatch buttons expose `aria-pressed`.
+  - [x] Editing a team row at `375px` width does not clip or collapse the name `<Input>`.
 - **Tags:** `a11y`, `layout`, `space`
 
 ### UX-003 [major] Require fallback `closeLabel`, mobile margins on `DialogContent`, and safe-area insets on `SheetContent`
@@ -40,8 +40,8 @@
 - **Evidence:** `host-app/src/components/ui/primitives/dialog.tsx:31,43,49-55`; `host-app/src/components/ui/primitives/sheet.tsx:30-46,52,67-73`; `host-app/src/components/ui/composite/confirm-dialog.tsx:22,48`.
 - **Proposed Fix:** Make `closeLabel` required (or default via `I18nContext` `t("close")`) on `DialogContent` and `SheetContent`, use `w-[calc(100%-2rem)] rounded-2xl` on `DialogContent`, and add `pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]` on `SheetContent`.
 - **Acceptance Criteria:**
-  - [ ] Every rendered `DialogContent` and `SheetContent` close button has a non-empty localized `aria-label`.
-  - [ ] Dialogs maintain ≥ 16px horizontal margin and `rounded-2xl` corners at `320px–375px` width.
+  - [x] Every rendered `DialogContent` and `SheetContent` close button has a non-empty localized `aria-label`.
+  - [x] Dialogs maintain ≥ 16px horizontal margin and `rounded-2xl` corners at `320px–375px` width.
 - **Tags:** `a11y`, `layout`, `consistency`
 
 ### UX-004 [major] Guard destructive delete and score-reset actions with `ConfirmDialog`
@@ -50,7 +50,7 @@
 - **Evidence:** `host-app/src/components/TeamManager/SessionTab.tsx:249`; `host-app/src/components/TeamManager/TeamRow.tsx:137`; `host-app/src/components/TeamManager/TemplatesTab.tsx:128`; `host-app/src/components/PictureManager/PictureGrid.tsx:50`; `host-app/src/components/PictureManager/SetsTab.tsx:103`; `host-app/src/components/MovieManager/MovieRow.tsx:69`; `host-app/src/components/MovieManager/ListsTab.tsx:159`.
 - **Proposed Fix:** Route destructive delete/reset actions through `ConfirmDialog` (`variant={ConfirmVariant.Danger}`) with localized confirmation copy before mutating state.
 - **Acceptance Criteria:**
-  - [ ] Tapping any delete or score-reset button opens a `ConfirmDialog` before removing data or zeroing scores.
+  - [x] Tapping any delete or score-reset button opens a `ConfirmDialog` before removing data or zeroing scores.
 - **Tags:** `hierarchy`, `states`, `a11y`
 
 ### UX-005 [minor] Respect `prefers-reduced-motion` for continuous status animations
@@ -59,7 +59,7 @@
 - **Evidence:** `host-app/src/index.css:1-150` (no `reduced-motion` rule); `host-app/src/components/IpadToolbar.tsx:45,76,80,112,147`; `host-app/src/components/ModeSelector.tsx:188`; `host-app/src/components/ProjectorView.tsx:57,101,128`; `host-app/src/components/ProjectorView/projector-header.tsx:41,48`.
 - **Proposed Fix:** Add a global `@media (prefers-reduced-motion: reduce)` block in `host-app/src/index.css` (or Tailwind `motion-reduce:animate-none`) disabling infinite pulse/ping/bounce/spin animations while preserving static state indicators.
 - **Acceptance Criteria:**
-  - [ ] Enabling `prefers-reduced-motion: reduce` halts continuous pulse/ping/bounce/spin animations across toolbar and projector views.
+  - [x] Enabling `prefers-reduced-motion: reduce` halts continuous pulse/ping/bounce/spin animations across toolbar and projector views.
 - **Tags:** `a11y`, `consistency`
 
 ### UX-006 [minor] Improve secondary text contrast and sizing on `ProjectorView`
@@ -68,8 +68,8 @@
 - **Evidence:** `host-app/src/components/ProjectorView.tsx:52,117`; `host-app/src/components/modes/firstWin/presenter-view.tsx:67,94,109`; `host-app/src/components/modes/guessMovie/presenter-view.tsx:33`.
 - **Proposed Fix:** Upgrade `text-zinc-500` to `text-zinc-400` (`#a1a1aa`, ~7.8:1 on `#09090b`), remove `opacity-60` on participant chips in favor of `bg-zinc-900/80 text-zinc-300`, and replace `w-screen` with `w-full` on `ProjectorView`.
 - **Acceptance Criteria:**
-  - [ ] All projector text tokens achieve ≥ 4.5:1 contrast against `bg-zinc-950` / `bg-zinc-900`.
-  - [ ] Zero horizontal overflow on `ProjectorView` at `1.0x–3.0x` zoom.
+  - [x] All projector text tokens achieve ≥ 4.5:1 contrast against `bg-zinc-950` / `bg-zinc-900`.
+  - [x] Zero horizontal overflow on `ProjectorView` at `1.0x–3.0x` zoom.
 - **Tags:** `projector`, `a11y`, `layout`
 
 ### UX-007 [minor] Wrap inline form action rows and label bare inputs in `SetsTab`, `MovieForm`, and `SessionTab`
@@ -78,8 +78,8 @@
 - **Evidence:** `host-app/src/components/PictureManager/SetsTab.tsx:45-64`; `host-app/src/components/MovieManager/MovieForm.tsx:144-162`; `host-app/src/components/TeamManager/SessionTab.tsx:202-228`.
 - **Proposed Fix:** Add `flex-wrap` (with `min-w-[180px]` on the `<Input>`) to these form rows and add `aria-label` (or `<Field label={...}>`) to the bare `<Input>` elements.
 - **Acceptance Criteria:**
-  - [ ] All `<Input>` fields in `SetsTab`, `MovieForm`, and `SessionTab` have a programmatic label (`<label>` or `aria-label`).
-  - [ ] Form action buttons wrap cleanly below the input on `320px–375px` widths in RU locale.
+  - [x] All `<Input>` fields in `SetsTab`, `MovieForm`, and `SessionTab` have a programmatic label (`<label>` or `aria-label`).
+  - [x] Form action buttons wrap cleanly below the input on `320px–375px` widths in RU locale.
 - **Tags:** `layout`, `a11y`, `copy`
 
 ### UX-008 [minor] Distinguish error live-region, safe-area inset, and focus ring in `ToastViewport`
@@ -88,8 +88,8 @@
 - **Evidence:** `host-app/src/components/ui/composite/toast.tsx:32-55`.
 - **Proposed Fix:** Render error toasts in an `aria-live="assertive"` (`role="alert"`) region (or set `role="alert"` on error items), add `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring` to the dismiss button, and apply `bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))]`.
 - **Acceptance Criteria:**
-  - [ ] Error toasts announce assertively; dismiss button displays a visible focus ring on keyboard navigation.
-  - [ ] Toast viewport clears iPadOS home indicator safe-area insets.
+  - [x] Error toasts announce assertively; dismiss button displays a visible focus ring on keyboard navigation.
+  - [x] Toast viewport clears iPadOS home indicator safe-area insets.
 - **Tags:** `a11y`, `layout`
 
 ### UX-009 [minor] Remove unused `cols` prop on `BentoGrid` or wire it up
@@ -98,7 +98,7 @@
 - **Evidence:** `host-app/src/components/ui/layout/bento-grid.tsx:4-19`; `host-app/src/components/ModeSelector.tsx:214-250`.
 - **Proposed Fix:** Either implement `cols` mapping in `BentoGrid` or remove the dead prop from `BentoGridProps` to keep the design-system API honest.
 - **Acceptance Criteria:**
-  - [ ] `BentoGridProps` has no unused props.
+  - [x] `BentoGridProps` has no unused props.
 - **Tags:** `consistency`, `layout`
 
 ## Positive Notes

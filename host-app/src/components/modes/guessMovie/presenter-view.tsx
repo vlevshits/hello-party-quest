@@ -30,8 +30,8 @@ export const GuessMoviePresenterView = memo(function GuessMoviePresenterView({
   const { language, t } = useI18n();
   if (!guessMovieState) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-zinc-500 font-mono">
-        <Film className="w-12 h-12 mb-3 animate-pulse text-zinc-600" />
+      <div className="flex flex-col items-center justify-center p-12 text-zinc-400 font-mono">
+        <Film className="w-12 h-12 mb-3 animate-pulse text-zinc-400" />
         <span>{t("projectorWaiting")}</span>
       </div>
     );

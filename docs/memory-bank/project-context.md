@@ -1,6 +1,6 @@
 # Project Context — Quest Hub (Hello Party Quest)
 
-**Product Name:** `Hello Party Quest` (internal workspace / Cargo / npm name: `quest-hub`, bundle identifier: `com.levshitsvv.quest-hub`, version: `0.1.7`)  
+**Product Name:** `Hello Party Quest` (internal workspace / Cargo / npm name: `quest-hub`, bundle identifier: `com.levshitsvv.quest-hub`, version: `0.1.8`)  
 **Docs:** [Architecture](../en/01_architecture.md) · [Gameplay](../en/02_gameplay_mechanics.md) · [Protocol](../en/03_serial_protocol.md) · [Setup & Build](../en/04_setup_and_build.md)
 
 ## 1. Product Purpose
@@ -13,7 +13,7 @@
 | :--- | :--- |
 | **Host / Game Master** | Operates the primary console (`host-app/src/App.tsx`) on Mac or iPad: connects the receiver, configures teams/rosters, selects 1 of 11 operating modes, adjudicates answers, controls master pause (`Space`), and launches the projector view. |
 | **Players / Teams** | Press physical wireless ESP32-C3 button boxes (32-LED WS2812 ring + arcade switch) in solo (`GameFormat.Solo`) or team (`GameFormat.Team`) formats across dedicated, shared-rotation, or solo-field assignments. |
-| **Spectators** | Watch the non-interactive `ProjectorView` (`?view=projector`) on a secondary macOS window or iPad external USB-C/HDMI/AirPlay display (`ExternalDisplayManager.swift`), showing timers, leaderboards, emoji/picture reveals, and winner animations. |
+| **Spectators** | Watch the non-interactive `ProjectorView` (`?view=projector` via `ProjectorApp.tsx`) on a secondary macOS window or iPad external USB-C/HDMI/AirPlay display (`ExternalDisplayManager.swift` + `ExternalDisplaySceneDelegate.swift`), showing timers, leaderboards, emoji/picture reveals, and winner animations. |
 | **Hardware Builder / Maintainer** | Flashes `firmware-receiver/` and `firmware-button-box/` via PlatformIO, builds desktop bundles via GitHub Actions, or ships signed iPadOS `.ipa` builds via `.agents/skills/release-ipad/SKILL.md`. |
 
 ## 3. Three Hardware & Software Tiers
@@ -41,4 +41,4 @@
 | **Receiver Firmware** | PlatformIO `espressif32` (`esp32dev`, Arduino, `huge_app.csv`) | `115200` baud, `-DCONFIG_ESP_COEX_SW_COEXIST_ENABLE=1` | `firmware-receiver/platformio.ini` |
 | **Button Box Firmware** | PlatformIO `espressif32` (`esp32-c3-devkitm-1`, Arduino, ESP-IDF `>=5.1`) | `fastled/FastLED @ ^3.6.0`, USB CDC on boot | `firmware-button-box/platformio.ini`, `firmware-button-box/src/idf_component.yml` |
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-14 (v0.1.8 & ExternalDisplaySceneDelegate/ProjectorApp sync)_
