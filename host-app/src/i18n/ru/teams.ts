@@ -22,6 +22,8 @@ export const ruTeams = {
   addTeam: "Добавить команду",
   teamName: "Название команды",
   teamColor: "Цвет команды",
+  customColor: "Свой цвет",
+  colorInUse: "Занят",
   editTeam: "Редактировать команду",
   deleteTeam: "Удалить команду",
   deleteTeamConfirm: "Удалить эту команду из текущей игровой сессии?",

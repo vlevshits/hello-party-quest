@@ -38,7 +38,7 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 | `quest_hub_lang` | `host-app/src/contexts/I18nContext.tsx` | `"en" \| "ru"` via `usePersistentState` (`enumCodec`, `{ sync: true }`, auto-detected from `navigator.language`) |
 | `quest_hub_connection_mode` | `host-app/src/hooks/useSerialConnection.ts` | `ConnectionMode` (`"serial" \| "ble"`) via `usePersistentState` (forced `"ble"` on iOS) |
 | `quest_hub_test_mode` | `host-app/src/contexts/SettingsContext.tsx` (`SettingsProvider`) | `"true" \| "false"` via `usePersistentState` (`booleanCodec(false)`) |
-| `quest_hub_selected_palette` | `host-app/src/hooks/useButtonBox.ts`, `TeamManagerModal.tsx`, `useTeamManager.ts`, `modes/simon/index.ts`, `modes/colorMatch/index.ts` | Canonical palette ID string via `usePersistentState` (default `"VIBRANT_NEON"`, or `"off"`) |
+| `quest_hub_selected_palette` | `host-app/src/hooks/devices/useStandbyLighting.ts`, `TeamManager/useTeamForm.ts` (via `useLightingSettings`), `hooks/teams/{useSessionTeams,useRosterTemplates}.ts`, `modes/{simon,colorMatch}/index.ts` | Canonical palette ID string via `usePersistentState` (default `"VIBRANT_NEON"`, or `"off"`; team/mode consumers resolve distinct colors via `getDistinctPaletteColors`) |
 | `quest_hub_selected_animation` | `host-app/src/hooks/useButtonBox.ts` | `ButtonAnimationMode` string enum via `usePersistentState` (`"BREATHING"` \| `"STILL"` \| `"CIRCLE"` \| `"RAINBOW"` \| `"SPARKLE"` \| `"PULSE"`; default `"BREATHING"`) |
 | `quest_hub_projector_zoom` | `host-app/src/contexts/SettingsContext.tsx` (`useProjectorSettings`) | Float string `"1"`..`"3"` via `usePersistentState` (`clampedNumberCodec(1, 3, 2)`, `{ sync: true }`) |
 | `quest_hub_projector_title` | `host-app/src/contexts/SettingsContext.tsx` (`useProjectorSettings`) | Custom spectator header string via `usePersistentState` (`stringCodec("")`, `{ sync: true }`) |
@@ -78,7 +78,7 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 - **Unpersisted custom box names & hotkeys:** `useButtonBox.renameBox` and `saveHotkey` do not persist to `localStorage`; custom box labels and keybindings reset on reload.
 
 ## 7. Extension Points
-- **Migrate remaining direct `localStorage` callers:** `useTeamManager.ts`, `TeamTurnBanner.tsx`, `soundEngine.ts`, `guessMovie/index.ts`, and `guessPicture/index.ts` still have direct `localStorage` reads/writes (`G3_direct_storage` baseline `53`) that can migrate to `usePersistentState` / `readStorage` + `writeStorage`.
+- **Migrate remaining direct `localStorage` callers:** `TeamTurnBanner.tsx`, `soundEngine.ts`, `customSoundStorage.ts`, `pictureStorage.ts`, `guessMovie/index.ts`, and `guessPicture/index.ts` still contain direct `localStorage` reads/writes (`G3_direct_storage` baseline `30`) that can migrate to `usePersistentState` / `readStorage` + `writeStorage`.
 - **Unified export helper:** Wrap `save_json_file` + iOS Web Share / Blob fallback in a shared `lib/fileExport.ts` utility used by Rosters, Guess the Movie, and Guess the Picture.
 
-_Last curated: 2026-11-14 (TD-011 SoundEngine/GeneralSettingsModal/firmware modularization sync)_
+_Last curated: 2026-11-21 (G3_direct_storage=30, palette readers sync)_

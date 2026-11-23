@@ -17,6 +17,7 @@ export * from "./primitives/tooltip";
 // Composite
 export * from "./composite/alert-banner";
 export * from "./composite/color-picker";
+export * from "./composite/color-swatch-picker";
 export * from "./composite/confirm-dialog";
 export * from "./composite/console-viewer";
 export * from "./composite/error-boundary";

@@ -1,16 +1,16 @@
-import { ChangeEvent, FormEvent, useReducer, useRef } from "react";
-import { StorageKey, TeamManagerTabId } from "@/types/enums";
-import { readStorage } from "@/lib/storage";
+import { ChangeEvent, FormEvent, useMemo, useReducer, useRef } from "react";
+import { TeamManagerTabId } from "@/types/enums";
 import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
-import { useTeamsActions } from "@/contexts/TeamsContext";
-import { getActivePaletteColors } from "@/data/palettes";
+import { useLightingSettings } from "@/contexts/SettingsContext";
+import { useTeamsActions, useTeamsState } from "@/contexts/TeamsContext";
+import { getDistinctPaletteColors, pickNextUnusedTeamColor } from "@/data/palettes";
 import { generateRandomTeamName } from "@/lib/nameGenerator";
 import { useI18n } from "@/hooks/useI18n";
 
 interface TeamFormState {
   activeTab: TeamManagerTabId;
   newTeamName: string;
-  newTeamColor: string;
+  manualNewTeamColor: string | null;
   saveTemplateName: string;
   showSaveTemplateForm: boolean;
   editingTeamId: string | null;
@@ -22,7 +22,7 @@ type TeamFormAction =
   | { type: "SET_TAB"; tab: TeamManagerTabId }
   | { type: "SET_NEW_NAME"; name: string }
   | { type: "SET_NEW_COLOR"; color: string }
-  | { type: "RESET_NEW_TEAM"; nextColor: string }
+  | { type: "RESET_NEW_TEAM" }
   | { type: "SET_SAVE_TEMPLATE_NAME"; name: string }
   | { type: "SET_SHOW_SAVE_TEMPLATE"; show: boolean }
   | { type: "RESET_SAVE_TEMPLATE" }
@@ -38,9 +38,9 @@ function teamFormReducer(state: TeamFormState, action: TeamFormAction): TeamForm
     case "SET_NEW_NAME":
       return { ...state, newTeamName: action.name };
     case "SET_NEW_COLOR":
-      return { ...state, newTeamColor: action.color };
+      return { ...state, manualNewTeamColor: action.color };
     case "RESET_NEW_TEAM":
-      return { ...state, newTeamName: "", newTeamColor: action.nextColor };
+      return { ...state, newTeamName: "", manualNewTeamColor: null };
     case "SET_SAVE_TEMPLATE_NAME":
       return { ...state, saveTemplateName: action.name };
     case "SET_SHOW_SAVE_TEMPLATE":
@@ -65,6 +65,8 @@ function teamFormReducer(state: TeamFormState, action: TeamFormAction): TeamForm
 
 export function useTeamForm() {
   const { language, t } = useI18n();
+  const { selectedPaletteId } = useLightingSettings();
+  const { sessionTeams } = useTeamsState();
   const {
     addSessionTeam,
     createRosterTemplate,
@@ -73,12 +75,25 @@ export function useTeamForm() {
     importRostersFromJson,
   } = useTeamsActions();
 
-  const activePaletteColors = getActivePaletteColors(readStorage(StorageKey.SelectedPalette));
+  const activePaletteColors = useMemo(
+    () => getDistinctPaletteColors(selectedPaletteId),
+    [selectedPaletteId]
+  );
+
+  const suggestedNextColor = useMemo(
+    () =>
+      pickNextUnusedTeamColor(
+        activePaletteColors,
+        sessionTeams.map((team) => team.color),
+        sessionTeams[sessionTeams.length - 1]?.color
+      ),
+    [activePaletteColors, sessionTeams]
+  );
 
   const [state, dispatch] = useReducer(teamFormReducer, {
     activeTab: TeamManagerTabId.Session,
     newTeamName: "",
-    newTeamColor: activePaletteColors[0] || "#38bdf8",
+    manualNewTeamColor: null,
     saveTemplateName: "",
     showSaveTemplateForm: false,
     editingTeamId: null,
@@ -86,19 +101,22 @@ export function useTeamForm() {
     editColorValue: "",
   });
 
+  const newTeamColor = state.manualNewTeamColor ?? suggestedNextColor;
+
   const { message: feedbackMessage, show: showNotification } = useTransientMessage(3000);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleAddTeam = (e: FormEvent) => {
     e.preventDefault();
-    const name = state.newTeamName.trim() || generateRandomTeamName(language);
-    addSessionTeam(name, state.newTeamColor);
-    const nextIdx = (activePaletteColors.indexOf(state.newTeamColor) + 1) % activePaletteColors.length;
-    dispatch({ type: "RESET_NEW_TEAM", nextColor: activePaletteColors[nextIdx] ?? state.newTeamColor });
+    const existingNames = sessionTeams.map((team) => team.name);
+    const name = state.newTeamName.trim() || generateRandomTeamName(language, existingNames);
+    addSessionTeam(name, newTeamColor);
+    dispatch({ type: "RESET_NEW_TEAM" });
   };
 
   const handleGenerateRandomName = () => {
-    dispatch({ type: "SET_NEW_NAME", name: generateRandomTeamName(language) });
+    const existingNames = sessionTeams.map((team) => team.name);
+    dispatch({ type: "SET_NEW_NAME", name: generateRandomTeamName(language, existingNames) });
   };
 
   const handleQuickPreset = (count: number) => {
@@ -113,7 +131,7 @@ export function useTeamForm() {
       `${count} ${t("teamsCount")}`,
       generated.map((name, idx) => ({
         name,
-        color: activePaletteColors[idx % activePaletteColors.length] ?? state.newTeamColor,
+        color: activePaletteColors[idx % activePaletteColors.length] ?? newTeamColor,
       }))
     );
     showNotification(t("templateSavedSuccess"));
@@ -154,6 +172,7 @@ export function useTeamForm() {
 
   return {
     state,
+    newTeamColor,
     dispatch,
     activePaletteColors,
     feedbackMessage,

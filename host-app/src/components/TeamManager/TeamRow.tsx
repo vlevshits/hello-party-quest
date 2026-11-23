@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 import { Check, Pencil, Trash2 } from "lucide-react";
-import { Button, Input } from "@/components/ui";
+import { Button, ColorSwatchPicker, Input } from "@/components/ui";
 import { useI18n } from "@/hooks/useI18n";
 import type { Team } from "@/types/team";
 
@@ -51,46 +51,37 @@ export const TeamRow = memo(function TeamRow({
 
         {isEditing ? (
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+            <ColorSwatchPicker
+              value={editColorValue}
+              colors={paletteColors}
+              onChange={onEditColorChange}
+              label={t("teamColor")}
+              customColorLabel={t("customColor")}
+              usedLabel={t("colorInUse")}
+            />
             <Input
               ref={editInputRef}
               type="text"
               aria-label={t("teamName")}
               value={editNameValue}
               onChange={(e) => onEditNameChange(e.target.value)}
-              className="h-8 min-w-[140px] flex-1 text-xs bg-zinc-900 border-zinc-700 rounded-xl"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onSaveEdit();
+                }
+              }}
+              className="h-11 min-w-[140px] flex-1 text-xs bg-zinc-900 border-zinc-700 rounded-xl"
             />
-            <div className="flex flex-wrap items-center gap-0.5">
-              {paletteColors.slice(0, 8).map((c, swatchIdx) => (
-                <Button
-                  key={`${c}-${swatchIdx}`}
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`${t("teamColor")} ${c}`}
-                  aria-pressed={editColorValue === c}
-                  onClick={() => onEditColorChange(c)}
-                  className="min-h-11 min-w-11 p-0 rounded-full hover:bg-zinc-800/40 shrink-0"
-                >
-                  <span
-                    style={{ backgroundColor: c }}
-                    className={`w-5 h-5 rounded-full block border ${
-                      editColorValue === c
-                        ? "scale-110 border-white ring-1 ring-white"
-                        : "border-black/40"
-                    }`}
-                  />
-                </Button>
-              ))}
-            </div>
             <Button
               type="button"
               size="icon"
               variant="secondary"
               aria-label={t("saveName")}
               onClick={onSaveEdit}
-              className="h-8 w-8 text-emerald-400"
+              className="text-emerald-400 shrink-0"
             >
-              <Check className="w-3.5 h-3.5" />
+              <Check className="w-4 h-4" />
             </Button>
           </div>
         ) : (

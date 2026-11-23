@@ -12,19 +12,19 @@ Simon Says (`OperatingMode.Simon = 4`, UI: "Simon Says" / "Саймон гово
 | Layer | Location | Key symbols / notes |
 | :--- | :--- | :--- |
 | Mode logic | `host-app/src/modes/simon/index.ts`, `host-app/src/modes/config.ts` | `useSimonMode` (`roundStatus`, `simonSequence`, `simonPhase`, `simonCurrentStep`, `simonRound`, `simonStartSteps`, `simonGrowSteps`, `boxColors`, `simonAdvance`, `startPlayerPhase`), `MODE_CONFIGS[OperatingMode.Simon]` |
-| Data / audio | `host-app/src/data/palettes.ts`, `host-app/src/services/soundEngine.ts` | `getActivePaletteColors`, `soundEngine.playSimonTone` (8-note pentatonic major `C4–E5`), `SoundEffectType.RoundWin`, `SoundEffectType.Incorrect` |
+| Data / audio | `host-app/src/data/palettes.ts`, `host-app/src/lib/storage.ts`, `host-app/src/services/soundEngine.ts` | `getDistinctPaletteColors`, `readStorage`, `soundEngine.playSimonTone` (8-note pentatonic major `C4–E5`), `SoundEffectType.RoundWin`, `SoundEffectType.Incorrect` |
 | Hooks / services | `host-app/src/services/serialReceiver.ts` | `setHexColor`, `setColor` (`RGB(255,0,0)` single-box error flash), `lockAll`, `unlockAll` |
 | Components | `host-app/src/components/modes/simon/admin-controls.tsx`, `host-app/src/components/modes/simon/presenter-view.tsx`, `host-app/src/components/RoundControlCenter/TeamTurnBanner.tsx` | `SimonAdminControls` (violet accent), `SimonPresenterView`, `TeamTurnBanner` (`SharedTeamRotation`) |
 | Enums / types | `host-app/src/types/enums.ts`, `host-app/src/modes/types.ts` | `OperatingMode.Simon`, `SimonPhase` (`Idle`, `Playback`, `Player`), `RoundStatus` (`Idle`, `Active`, `Finished`), `RoundResult` (`Success`, `Failed`) |
 | i18n | `host-app/src/hooks/useI18n.ts` | `modeSimon`, `modeSimonDesc`, `simonStartSteps`, `simonGrowSteps`, `simonPlayback`, `simonPlayerTurn`, `simonStepProgress`, `simonNextStep`, `simonStartInput`, `simonSequenceComplete`, `simonWrongPress`, `simonRoundLabel`, `simonWatchClosely`, `simonRepeatSequence`, `simonFailedAtStep`, `simonNextLevelBtn` |
-| Persistence | `localStorage` | Reads `quest_hub_selected_palette` on init/start; `quest_hub_auto_advance_turns` for `TeamTurnBanner` |
-| Tests | None yet | Manual / mock-box verification via Test Mode |
+| Persistence | `localStorage` | Reads `quest_hub_selected_palette` via `readStorage(StorageKey.SelectedPalette)` on init/start; `quest_hub_auto_advance_turns` for `TeamTurnBanner` |
+| Tests | None yet | Manual / mock-box verification via Test Mode (`palettes.test.ts` covers `getDistinctPaletteColors`) |
 
 ## 3. Key Flows
 
 1. **Sequence Generation & Manual Playback (`Idle` -> `Active` / `SimonPhase.Playback`):**
    - Host configures `simonStartSteps` (`Stepper` `1–10`, default `3`) and `simonGrowSteps` (`Switch`, default `true`) in `SimonAdminControls`.
-   - `startSimonRound()` computes `newRound` (`simonRound + 1` after `RoundResult.Success`, else `1`), applies palette `boxColors` via `applyColorsToHardware` (per-box `setHexColor`, **without** sending `SET_ANIM`), generates or extends `seq` up to `simonGrowSteps ? simonStartSteps + (newRound - 1) : simonStartSteps`, transitions to `RoundStatus.Active` + `SimonPhase.Playback` at `simonCurrentStep = 0`, calls `serialReceiver.lockAll()`, and plays step `0` (`setHexColor(seq[0], stepColor)` + `soundEngine.playSimonTone(seq[0])`).
+   - `startSimonRound()` computes `newRound` (`simonRound + 1` after `RoundResult.Success`, else `1`), resolves distinct box colors via `getDistinctPaletteColors(readStorage(StorageKey.SelectedPalette))` (falling back to `VIBRANT_NEON` on `MONO_*`/`"off"`), applies `boxColors` via `applyColorsToHardware` (per-box `setHexColor`, **without** sending `SET_ANIM`), generates or extends `seq` up to `simonGrowSteps ? simonStartSteps + (newRound - 1) : simonStartSteps`, transitions to `RoundStatus.Active` + `SimonPhase.Playback` at `simonCurrentStep = 0`, calls `serialReceiver.lockAll()`, and plays step `0` (`setHexColor(seq[0], stepColor)` + `soundEngine.playSimonTone(seq[0])`).
    - Host clicks `simonNextStep` (`simonAdvance()`) to play each subsequent step (`0 .. length - 1`); advancing past the final step (or clicking `simonStartInput` / `startPlayerPhase()` early) transitions to `SimonPhase.Player`.
 2. **Player Input & Validation (`SimonPhase.Player` -> `RoundStatus.Finished`):**
    - `startPlayerPhase()` resets `simonCurrentStep = 0`, arms a `50ms` debounce guard (`playerPhaseStartTimestampRef = Date.now() + 50`), reapplies `boxColors`, and sends `UNLOCK_ALL`.
@@ -55,4 +55,4 @@ Simon Says (`OperatingMode.Simon = 4`, UI: "Simon Says" / "Саймон гово
 
 - **Auto-Playback Mode & `SOLO_ACTIVE` Hardware Blink:** Add an optional auto-step interval (`400–800ms`) and dim non-step boxes (`RGB(0,0,0)` or `SOLO_ACTIVE`) during `SimonPhase.Playback` so Simon Says is playable eyes-free on physical boxes alone.
 
-_Last curated: 2026-11-11 (spec-writer memory notes sync)_
+_Last curated: 2026-11-21 (getDistinctPaletteColors + readStorage adoption in Simon)_

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderOpen, RotateCcw, Save, User, Users } from "lucide-react";
 import { Button, ConfirmDialog, Input, Select, TabsContent } from "@/components/ui";
 import { ConfirmVariant, GameFormat, ScoringMode, TeamManagerTabId } from "@/types/enums";
@@ -41,6 +41,11 @@ export function SessionTab({ form }: SessionTabProps) {
     { type: "resetScores" } | { type: "removeTeam"; teamId: string; teamName: string } | null
   >(null);
   const templateInputRef = useRef<HTMLInputElement>(null);
+
+  const usedTeamColors = useMemo(
+    () => sessionTeams.map((team) => team.color),
+    [sessionTeams]
+  );
 
   useEffect(() => {
     if (state.showSaveTemplateForm) {
@@ -178,8 +183,9 @@ export function SessionTab({ form }: SessionTabProps) {
 
       <TeamForm
         newTeamName={state.newTeamName}
-        newTeamColor={state.newTeamColor}
+        newTeamColor={form.newTeamColor}
         paletteColors={activePaletteColors}
+        usedColors={usedTeamColors}
         onNameChange={(name) => dispatch({ type: "SET_NEW_NAME", name })}
         onColorChange={(color) => dispatch({ type: "SET_NEW_COLOR", color })}
         onGenerateRandomName={handleGenerateRandomName}

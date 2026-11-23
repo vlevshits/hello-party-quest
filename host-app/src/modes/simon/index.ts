@@ -4,7 +4,8 @@ import { SoundEffectType, StorageKey } from "../../types/enums";
 import { DEFAULT_SIMON_COLOR_HEX } from "../config";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
-import { getActivePaletteColors } from "../../data/palettes";
+import { getDistinctPaletteColors } from "../../data/palettes";
+import { readStorage } from "../../lib/storage";
 import { useLatest } from "../../hooks/infra/useLatest";
 import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
@@ -47,8 +48,8 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
   const [simonGrowSteps, setSimonGrowSteps] = useState<boolean>(true);
   const [simonRound, setSimonRound] = useState<number>(0);
   const [boxColors, setBoxColors] = useState<Record<number, string>>(() => {
-    const paletteColors = getActivePaletteColors(
-      typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
+    const paletteColors = getDistinctPaletteColors(
+      readStorage(StorageKey.SelectedPalette)
     );
     const initialColors: Record<number, string> = {};
     boxes.forEach((box, i) => {
@@ -68,8 +69,8 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
   useEffect(() => {
     const list = boxes;
     if (list.length === 0) return;
-    const paletteColors = getActivePaletteColors(
-      typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
+    const paletteColors = getDistinctPaletteColors(
+      readStorage(StorageKey.SelectedPalette)
     );
     const newBoxColors: Record<number, string> = {};
     list.forEach((b, i) => {
@@ -99,8 +100,8 @@ export function useSimonMode({ boxes, isMasterPaused = false }: SimonModeOptions
 
     const list = boxesRef.current;
     const activeBoxIds = list.length > 0 ? list.map((b) => b.id) : [1, 2, 3, 4];
-    const paletteColors = getActivePaletteColors(
-      typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
+    const paletteColors = getDistinctPaletteColors(
+      readStorage(StorageKey.SelectedPalette)
     );
 
     const newBoxColors: Record<number, string> = {};

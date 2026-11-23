@@ -4,7 +4,8 @@ import { SoundEffectType, StorageKey } from "../../types/enums";
 import { DEFAULT_TARGET_COLOR_HEX } from "../config";
 import { serialReceiver } from "../../services/serialReceiver";
 import { soundEngine } from "../../services/soundEngine";
-import { getActivePaletteColors } from "../../data/palettes";
+import { getDistinctPaletteColors } from "../../data/palettes";
+import { readStorage } from "../../lib/storage";
 import { useLatest } from "../../hooks/infra/useLatest";
 import { useButtonEvent } from "../../hooks/infra/useButtonEvent";
 
@@ -73,8 +74,8 @@ export function useColorMatchMode({
 
   const assignPaletteAndPickTarget = useCallback(async () => {
     const list = boxesRef.current;
-    const activePaletteColors = getActivePaletteColors(
-      typeof window !== "undefined" ? localStorage.getItem(StorageKey.SelectedPalette) : null
+    const activePaletteColors = getDistinctPaletteColors(
+      readStorage(StorageKey.SelectedPalette)
     );
     const shuffled = [...activePaletteColors].sort(() => 0.5 - Math.random());
     const newBoxColors: Record<number, string> = {};

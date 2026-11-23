@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { DEFAULT_ROSTER_TEMPLATES } from "../../data/defaultRosters";
-import { getActivePaletteColors } from "../../data/palettes";
+import { getDistinctPaletteColors, pickNextUnusedTeamColor } from "../../data/palettes";
 import { readStorage, writeStorage } from "../../lib/storage";
 import { StorageKey } from "../../types/enums";
 import { Team, TeamStats } from "../../types/team";
@@ -50,8 +50,21 @@ export function useSessionTeams() {
 
   const addSessionTeam = useCallback(
     (name: string, color?: string, icon?: string) => {
-      const paletteColors = getActivePaletteColors(readStorage(StorageKey.SelectedPalette));
-      const newTeam = createNewSessionTeam(name, sessionTeams.length, paletteColors, color, icon);
+      const paletteColors = getDistinctPaletteColors(readStorage(StorageKey.SelectedPalette));
+      const resolvedColor =
+        color ||
+        pickNextUnusedTeamColor(
+          paletteColors,
+          sessionTeams.map((t) => t.color),
+          sessionTeams[sessionTeams.length - 1]?.color
+        );
+      const newTeam = createNewSessionTeam(
+        name,
+        sessionTeams.length,
+        paletteColors,
+        resolvedColor,
+        icon
+      );
       saveSessionTeams([...sessionTeams, newTeam]);
     },
     [sessionTeams, saveSessionTeams]

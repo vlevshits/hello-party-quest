@@ -178,3 +178,170 @@ export function getColorForBoxIndex(
   const colors = getActivePaletteColors(paletteId, customColors);
   return colors[index % colors.length] ?? "#000000";
 }
+
+const HEX_6_RE = /^#[0-9a-f]{6}$/;
+const HEX_3_RE = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/;
+const MIN_DISTINCT_RGB_DISTANCE = 110;
+
+interface RgbTuple {
+  r: number;
+  g: number;
+  b: number;
+}
+
+function parseNormalizedRgb(hex: string): RgbTuple {
+  return {
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16),
+  };
+}
+
+function rgbDistance(hexA: string, hexB: string): number {
+  const a = parseNormalizedRgb(hexA);
+  const b = parseNormalizedRgb(hexB);
+  const dr = a.r - b.r;
+  const dg = a.g - b.g;
+  const db = a.b - b.b;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+function minRgbDistance(candidate: string, usedList: readonly string[]): number {
+  let min = Infinity;
+  for (const used of usedList) {
+    const dist = rgbDistance(candidate, used);
+    if (dist < min) {
+      min = dist;
+    }
+  }
+  return min;
+}
+
+function dedupeValidHexColors(colors: Iterable<string>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of colors) {
+    const normalized = normalizeHexColor(raw, "");
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    result.push(normalized);
+  }
+  return result;
+}
+
+/**
+ * Normalizes a hex color string to lowercase `#rrggbb`.
+ * Expands `#rgb` shorthand; returns `fallback` for invalid inputs.
+ */
+export function normalizeHexColor(
+  hex: string | null | undefined,
+  fallback = "#38bdf8"
+): string {
+  if (typeof hex !== "string") return fallback;
+  const trimmed = hex.trim().toLowerCase();
+  if (HEX_6_RE.test(trimmed)) return trimmed;
+  if (HEX_3_RE.test(trimmed)) {
+    return trimmed.replace(HEX_3_RE, "#$1$1$2$2$3$3");
+  }
+  return fallback;
+}
+
+/**
+ * Returns true if the perceived luminance of the hex color exceeds the light threshold.
+ */
+export function isLightHexColor(hex: string): boolean {
+  const norm = normalizeHexColor(hex, "#000000");
+  const { r, g, b } = parseNormalizedRgb(norm);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 145;
+}
+
+/**
+ * Returns normalized, deduplicated distinct colors for team selection and multi-color games.
+ * Falls back to `COLOR_PALETTE_PRESETS[0].colors` (`VIBRANT_NEON`) for `off` or monochrome presets.
+ */
+export function getDistinctPaletteColors(
+  id: string | null | undefined,
+  customColors?: string[]
+): string[] {
+  if (customColors) {
+    const distinctCustom = dedupeValidHexColors(customColors);
+    if (distinctCustom.length >= 2) {
+      return distinctCustom;
+    }
+  }
+  const palette = getActivePalette(id);
+  if (palette.id !== PALETTE_OFF_ID) {
+    const distinctPalette = dedupeValidHexColors(palette.colors);
+    if (distinctPalette.length >= 2) {
+      return distinctPalette;
+    }
+  }
+  return dedupeValidHexColors(COLOR_PALETTE_PRESETS[0].colors);
+}
+
+/**
+ * Picks the next palette color that is unused and perceptually distinct from `usedColors`.
+ * Falls back gracefully when the palette is saturated while avoiding `excludeColor`.
+ */
+export function pickNextUnusedTeamColor(
+  paletteColors: string[],
+  usedColors: Iterable<string>,
+  excludeColor?: string
+): string {
+  const dedupedPalette = dedupeValidHexColors(paletteColors);
+  const palette =
+    dedupedPalette.length >= 2
+      ? dedupedPalette
+      : dedupeValidHexColors(COLOR_PALETTE_PRESETS[0].colors);
+
+  const usedSet = new Set<string>();
+  const usedList: string[] = [];
+  for (const raw of usedColors) {
+    const norm = normalizeHexColor(raw, "");
+    if (!norm) continue;
+    usedList.push(norm);
+    usedSet.add(norm);
+  }
+
+  const excludeNorm = excludeColor ? normalizeHexColor(excludeColor, "") : "";
+  if (excludeNorm) {
+    usedList.push(excludeNorm);
+    usedSet.add(excludeNorm);
+  }
+
+  const firstPaletteColor = palette[0] ?? "#ff0000";
+  if (usedList.length === 0) {
+    return firstPaletteColor;
+  }
+
+  // Pass 1: unused color with perceptual distance >= MIN_DISTINCT_RGB_DISTANCE
+  for (const candidate of palette) {
+    if (!usedSet.has(candidate) && minRgbDistance(candidate, usedList) >= MIN_DISTINCT_RGB_DISTANCE) {
+      return candidate;
+    }
+  }
+
+  // Pass 2: saturated fallback — avoid excludeColor, prefer unused, maximize min RGB distance
+  const nonExcluded = excludeNorm
+    ? palette.filter((candidate) => candidate !== excludeNorm)
+    : palette;
+  const unusedNonExcluded = nonExcluded.filter((candidate) => !usedSet.has(candidate));
+  const candidates =
+    unusedNonExcluded.length > 0
+      ? unusedNonExcluded
+      : nonExcluded.length > 0
+        ? nonExcluded
+        : palette;
+
+  let bestCandidate = candidates[0] ?? firstPaletteColor;
+  let bestDistance = -1;
+  for (const candidate of candidates) {
+    const dist = minRgbDistance(candidate, usedList);
+    if (dist > bestDistance) {
+      bestDistance = dist;
+      bestCandidate = candidate;
+    }
+  }
+
+  return bestCandidate;
+}

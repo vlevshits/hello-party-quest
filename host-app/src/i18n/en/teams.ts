@@ -22,6 +22,8 @@ export const enTeams = {
   addTeam: "Add Team",
   teamName: "Team Name",
   teamColor: "Brand Color",
+  customColor: "Custom Color",
+  colorInUse: "In use",
   editTeam: "Edit Team",
   deleteTeam: "Delete Team",
   deleteTeamConfirm: "Remove this team from the current match session?",

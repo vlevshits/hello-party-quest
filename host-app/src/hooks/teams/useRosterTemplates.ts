@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { DEFAULT_ROSTER_TEMPLATES } from "../../data/defaultRosters";
-import { getActivePaletteColors } from "../../data/palettes";
+import { getDistinctPaletteColors } from "../../data/palettes";
 import { exportJsonFile } from "../../lib/exportJson";
 import { validateImportedRostersPayload } from "../../lib/jsonValidators";
 import { readStorage, writeStorage } from "../../lib/storage";
@@ -55,7 +55,7 @@ export function useRosterTemplates() {
 
   const createRosterTemplate = useCallback(
     (name: string, members: Array<{ name: string; color: string; icon?: string }>) => {
-      const paletteColors = getActivePaletteColors(readStorage(StorageKey.SelectedPalette));
+      const paletteColors = getDistinctPaletteColors(readStorage(StorageKey.SelectedPalette));
       const newTemplate = buildRosterTemplate(name, members, paletteColors);
       if (!newTemplate) return;
 
