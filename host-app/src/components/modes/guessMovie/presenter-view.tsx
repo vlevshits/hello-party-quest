@@ -17,6 +17,7 @@ import {
 } from "../../../modes/types";
 import { useI18n } from "../../../hooks/useI18n";
 import { LanguageCode } from "../../../types/enums";
+import { ProjectorCardGrid } from "../../ProjectorView/projector-card-grid";
 
 interface GuessMoviePresenterViewProps {
   guessMovieState?: GameStateSync["guessMovie"];
@@ -186,11 +187,11 @@ export const GuessMoviePresenterView = memo(function GuessMoviePresenterView({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <ProjectorCardGrid defaultAutoMax={4} gap="md" className="w-full">
             {Object.values(teams).map((team) => (
               <div
                 key={team.id}
-                className="p-4 rounded-2xl bg-muted/50 dark:bg-zinc-950/80 border border-border flex flex-col items-center text-center gap-1 shadow-lg"
+                className="w-full h-full p-4 rounded-2xl bg-muted/50 dark:bg-zinc-950/80 border border-border flex flex-col items-center text-center gap-1 shadow-lg"
               >
                 <span className="text-xs font-bold text-foreground">{team.name}</span>
                 <span className="text-2xl font-black font-mono text-rose-600 dark:text-rose-400">
@@ -199,7 +200,7 @@ export const GuessMoviePresenterView = memo(function GuessMoviePresenterView({
                 <span className="text-xs text-muted-foreground font-sans">{t("points")}</span>
               </div>
             ))}
-          </div>
+          </ProjectorCardGrid>
         </div>
 
       </div>
@@ -271,11 +272,11 @@ export const GuessMoviePresenterView = memo(function GuessMoviePresenterView({
         </div>
       ) : (
         /* Team Lockout Status Badges */
-        <div className="w-full grid grid-cols-2 md:grid-cols-4 gap-3">
+        <ProjectorCardGrid defaultAutoMax={4} gap="sm" className="w-full">
           {Object.values(teams).map((team) => (
             <div
               key={team.id}
-              className={`p-3 rounded-2xl border flex items-center justify-between ${team.isLockedOut
+              className={`w-full h-full p-3 rounded-2xl border flex items-center justify-between ${team.isLockedOut
                   ? "bg-red-500/10 dark:bg-red-950/20 border-red-500/30 text-red-700 dark:text-red-400 opacity-60"
                   : "bg-card/80 dark:bg-zinc-900/30 border-border/80 text-foreground"
                 }`}
@@ -291,7 +292,7 @@ export const GuessMoviePresenterView = memo(function GuessMoviePresenterView({
               <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">{team.score} {t("points")}</span>
             </div>
           ))}
-        </div>
+        </ProjectorCardGrid>
       )}
 
     </div>

@@ -47,6 +47,7 @@ function ProjectorSyncBridge() {
       mode, boxes, isConnected, isConnecting, gameState: fullSyncedState, language, theme,
       projectorZoom: projector.zoom, projectorTitle: projector.title, projectorBgImage: projector.bgImage,
       projectorShowHeader: projector.showHeader, projectorShowFooter: projector.showFooter,
+      projectorColumns: projector.columns,
     }),
     [mode, boxes, isConnected, isConnecting, fullSyncedState, language, theme, projector]
   );

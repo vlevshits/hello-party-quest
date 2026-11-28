@@ -4,7 +4,7 @@ import { useProjectorBroadcaster } from "../hooks/projector/useProjectorBroadcas
 import { useProjectorReceiver } from "../hooks/projector/useProjectorReceiver";
 import { ProjectorSyncPayload } from "../hooks/projector/syncChannel";
 import { OperatingMode, RoundStatus, BoxEventStatus } from "../modes/types";
-import { LanguageCode, SyncMessageType, ThemeMode } from "../types/enums";
+import { LanguageCode, ProjectorColumns, SyncMessageType, ThemeMode } from "../types/enums";
 import { SYNC_CHANNEL_NAME } from "../constants";
 
 class MockBroadcastChannel {
@@ -56,6 +56,7 @@ function makePayload(overrides: Partial<ProjectorSyncPayload> = {}): ProjectorSy
     projectorBgImage: null,
     projectorShowHeader: true,
     projectorShowFooter: true,
+    projectorColumns: ProjectorColumns.Auto,
     ...overrides,
   };
 }
@@ -240,6 +241,7 @@ describe("useProjectorBroadcaster & useProjectorReceiver", () => {
       projectorBgImage: "data:image/png;base64,abc",
       projectorShowHeader: false,
       projectorShowFooter: false,
+      projectorColumns: ProjectorColumns.Two,
     };
 
     act(() => {

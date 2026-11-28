@@ -4,7 +4,7 @@ import { useEventCallback } from "@/hooks/infra/useEventCallback";
 import { usePersistentState } from "@/hooks/infra/usePersistentState";
 import { useProjectorSettings } from "@/hooks/useProjectorSettings";
 import { booleanCodec } from "@/lib/storage";
-import { ButtonAnimationMode, StorageKey } from "@/types/enums";
+import { ButtonAnimationMode, ProjectorColumns, StorageKey } from "@/types/enums";
 
 export interface ProjectorSettingsState {
   zoom: number;
@@ -12,6 +12,7 @@ export interface ProjectorSettingsState {
   bgImage: string | null;
   showHeader: boolean;
   showFooter: boolean;
+  columns: ProjectorColumns;
 }
 
 export interface SettingsStateValue {
@@ -25,6 +26,7 @@ export interface SettingsActionsValue {
   setProjectorBgImage: (bgImage: string | null) => void;
   setProjectorShowHeader: (show: boolean) => void;
   setProjectorShowFooter: (show: boolean) => void;
+  setProjectorColumns: (columns: ProjectorColumns) => void;
   setProjector: (partial: Partial<ProjectorSettingsState>) => void;
   setTestMode: (value: boolean) => void;
 }
@@ -87,12 +89,17 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     projectorSettings.setShowFooter(show);
   });
 
+  const setProjectorColumns = useEventCallback((columns: ProjectorColumns) => {
+    projectorSettings.setColumns(columns);
+  });
+
   const setProjector = useEventCallback((partial: Partial<ProjectorSettingsState>) => {
     if (partial.zoom !== undefined) projectorSettings.setZoom(partial.zoom);
     if (partial.title !== undefined) projectorSettings.setTitle(partial.title);
     if (partial.bgImage !== undefined) projectorSettings.setBgImage(partial.bgImage);
     if (partial.showHeader !== undefined) projectorSettings.setShowHeader(partial.showHeader);
     if (partial.showFooter !== undefined) projectorSettings.setShowFooter(partial.showFooter);
+    if (partial.columns !== undefined) projectorSettings.setColumns(partial.columns);
   });
 
   const setTestMode = useEventCallback((value: boolean) => {
@@ -107,6 +114,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         bgImage: projectorSettings.bgImage,
         showHeader: projectorSettings.showHeader,
         showFooter: projectorSettings.showFooter,
+        columns: projectorSettings.columns,
       },
       isTestMode,
     }),
@@ -116,6 +124,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       projectorSettings.bgImage,
       projectorSettings.showHeader,
       projectorSettings.showFooter,
+      projectorSettings.columns,
       isTestMode,
     ]
   );
@@ -127,6 +136,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setProjectorBgImage,
       setProjectorShowHeader,
       setProjectorShowFooter,
+      setProjectorColumns,
       setProjector,
       setTestMode,
     }),
@@ -136,6 +146,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setProjectorBgImage,
       setProjectorShowHeader,
       setProjectorShowFooter,
+      setProjectorColumns,
       setProjector,
       setTestMode,
     ]

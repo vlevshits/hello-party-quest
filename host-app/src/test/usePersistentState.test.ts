@@ -10,7 +10,7 @@ import {
 } from "@/lib/storage";
 import { usePersistentState } from "@/hooks/infra/usePersistentState";
 import { useProjectorSettings } from "@/hooks/useProjectorSettings";
-import { LanguageCode, StorageKey } from "@/types/enums";
+import { LanguageCode, ProjectorColumns, StorageKey } from "@/types/enums";
 
 describe("storage codecs", () => {
   it("booleanCodec round-trips and preserves exact 'true'/'false' format", () => {
@@ -154,6 +154,7 @@ describe("useProjectorSettings", () => {
     expect(result.current.bgImage).toBeNull();
     expect(result.current.showHeader).toBe(true);
     expect(result.current.showFooter).toBe(true);
+    expect(result.current.columns).toBe(ProjectorColumns.Auto);
 
     act(() => {
       result.current.setZoom(1.5);
@@ -161,6 +162,7 @@ describe("useProjectorSettings", () => {
       result.current.setBgImage("https://example.com/bg.jpg");
       result.current.setShowHeader(false);
       result.current.setShowFooter(false);
+      result.current.setColumns(ProjectorColumns.Three);
     });
 
     expect(window.localStorage.getItem(StorageKey.ProjectorZoom)).toBe("1.5");
@@ -168,6 +170,7 @@ describe("useProjectorSettings", () => {
     expect(window.localStorage.getItem(StorageKey.ProjectorBg)).toBe("https://example.com/bg.jpg");
     expect(window.localStorage.getItem(StorageKey.ProjectorShowHeader)).toBe("false");
     expect(window.localStorage.getItem(StorageKey.ProjectorShowFooter)).toBe("false");
+    expect(window.localStorage.getItem(StorageKey.ProjectorColumns)).toBe(ProjectorColumns.Three);
   });
 
   it("loads legacy seeded localStorage values unchanged", () => {
@@ -176,6 +179,7 @@ describe("useProjectorSettings", () => {
     window.localStorage.setItem(StorageKey.ProjectorBg, "");
     window.localStorage.setItem(StorageKey.ProjectorShowHeader, "false");
     window.localStorage.setItem(StorageKey.ProjectorShowFooter, "true");
+    window.localStorage.setItem(StorageKey.ProjectorColumns, "99");
 
     const { result } = renderHook(() => useProjectorSettings());
 
@@ -184,5 +188,6 @@ describe("useProjectorSettings", () => {
     expect(result.current.bgImage).toBeNull();
     expect(result.current.showHeader).toBe(false);
     expect(result.current.showFooter).toBe(true);
+    expect(result.current.columns).toBe(ProjectorColumns.Auto);
   });
 });

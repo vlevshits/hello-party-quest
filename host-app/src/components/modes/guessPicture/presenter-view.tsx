@@ -18,6 +18,7 @@ import {
   GuessPictureSyncItem,
 } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
+import { ProjectorCardGrid } from "../../ProjectorView/projector-card-grid";
 
 interface GuessPicturePresenterViewProps {
   guessPictureState?: GameStateSync["guessPicture"];
@@ -196,18 +197,18 @@ export const PresenterView = memo(function PresenterView({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <ProjectorCardGrid defaultAutoMax={4} gap="md" className="w-full">
             {Object.values(teams).map((team) => (
               <div
                 key={team.id}
-                className="p-4 rounded-2xl bg-muted/50 dark:bg-zinc-950/80 border border-border flex flex-col items-center text-center gap-1 shadow-lg"
+                className="w-full h-full p-4 rounded-2xl bg-muted/50 dark:bg-zinc-950/80 border border-border flex flex-col items-center text-center gap-1 shadow-lg"
               >
                 <span className="text-xs font-bold text-foreground">{team.name}</span>
                 <span className="text-2xl font-black font-mono text-cyan-700 dark:text-cyan-400">{team.score}</span>
                 <span className="text-xs text-muted-foreground font-sans">{t("points")}</span>
               </div>
             ))}
-          </div>
+          </ProjectorCardGrid>
         </div>
       </div>
     );
@@ -298,11 +299,11 @@ export const PresenterView = memo(function PresenterView({
           <h2 className="text-3xl md:text-4xl font-black text-foreground">{activeTeam.name}</h2>
         </div>
       ) : (
-        <div className="w-full grid grid-cols-2 md:grid-cols-4 gap-3">
+        <ProjectorCardGrid defaultAutoMax={4} gap="sm" className="w-full">
           {Object.values(teams).map((team) => (
             <div
               key={team.id}
-              className={`p-3 rounded-2xl border flex items-center justify-between ${team.isLockedOut
+              className={`w-full h-full p-3 rounded-2xl border flex items-center justify-between ${team.isLockedOut
                   ? "bg-red-500/10 dark:bg-red-950/20 border-red-500/30 text-red-700 dark:text-red-400 opacity-60"
                   : "bg-card/80 dark:bg-zinc-900/30 border-border/80 text-foreground"
                 }`}
@@ -320,7 +321,7 @@ export const PresenterView = memo(function PresenterView({
               </span>
             </div>
           ))}
-        </div>
+        </ProjectorCardGrid>
       )}
     </div>
   );

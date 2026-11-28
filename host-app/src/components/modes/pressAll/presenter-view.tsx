@@ -2,6 +2,7 @@ import { memo } from "react";
 import { CheckCircle2, UserCheck } from "lucide-react";
 import { ButtonBox, RoundStatus, BoxEventStatus } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
+import { ProjectorCardGrid } from "../../ProjectorView/projector-card-grid";
 
 interface PressAllPresenterViewProps {
   roundStatus: RoundStatus;
@@ -35,17 +36,17 @@ export const PressAllPresenterView = memo(function PressAllPresenterView({
         </h1>
         <p className="text-muted-foreground text-sm mt-3 uppercase tracking-wider">{t("statusSuccess")}</p>
 
-        <div className="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl w-full">
+        <ProjectorCardGrid defaultAutoMax={3} gap="md" className="mt-8 max-w-2xl w-full">
           {boxes.map((box) => (
             <div
               key={box.id}
-              className="p-4 rounded-2xl bg-card/80 dark:bg-zinc-900/60 border border-border flex justify-between items-center text-xs font-mono text-muted-foreground"
+              className="w-full h-full p-4 rounded-2xl bg-card/80 dark:bg-zinc-900/60 border border-border flex justify-between items-center text-xs font-mono text-muted-foreground"
             >
               <span>{box.name}</span>
               <span className="text-emerald-700 dark:text-emerald-400 font-bold">{formatMs(timers[box.id] || 0)}</span>
             </div>
           ))}
-        </div>
+        </ProjectorCardGrid>
       </div>
     );
   }
@@ -59,13 +60,13 @@ export const PressAllPresenterView = memo(function PressAllPresenterView({
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+      <ProjectorCardGrid defaultAutoMax={3} gap="lg" className="w-full">
         {boxes.map((box) => {
           const pressed = isBoxPressed(box);
           return (
             <div
               key={box.id}
-              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between ${pressed
+              className={`w-full h-full p-6 rounded-2xl border-2 transition-all flex items-center justify-between ${pressed
                   ? "border-emerald-500/40 bg-emerald-500/10 dark:bg-emerald-500/5 opacity-100"
                   : "border-border bg-card/80 dark:bg-zinc-950/60 opacity-75"
                 }`}
@@ -100,7 +101,7 @@ export const PressAllPresenterView = memo(function PressAllPresenterView({
             </div>
           );
         })}
-      </div>
+      </ProjectorCardGrid>
     </div>
   );
 });

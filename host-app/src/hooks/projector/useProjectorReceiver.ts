@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from "react";
 import { OperatingMode } from "../../modes/types";
-import { LanguageCode, SyncMessageType, ThemeMode } from "../../types/enums";
+import { LanguageCode, ProjectorColumns, SyncMessageType, ThemeMode } from "../../types/enums";
 import {
   ProjectorSyncPayload,
   createSyncChannel,
@@ -27,6 +27,7 @@ function createInitialState(initial?: Partial<ProjectorSyncPayload>): ProjectorS
     projectorBgImage: initial?.projectorBgImage ?? null,
     projectorShowHeader: initial?.projectorShowHeader ?? true,
     projectorShowFooter: initial?.projectorShowFooter ?? true,
+    projectorColumns: initial?.projectorColumns ?? ProjectorColumns.Auto,
   };
 }
 
@@ -50,6 +51,8 @@ function projectorReceiverReducer(
       s.projectorShowHeader !== undefined ? s.projectorShowHeader : state.projectorShowHeader,
     projectorShowFooter:
       s.projectorShowFooter !== undefined ? s.projectorShowFooter : state.projectorShowFooter,
+    projectorColumns:
+      s.projectorColumns !== undefined ? s.projectorColumns : state.projectorColumns,
   };
 }
 

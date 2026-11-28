@@ -1,8 +1,9 @@
 import { useMemo } from "react";
-import { StorageKey } from "../types/enums";
+import { ProjectorColumns, StorageKey } from "../types/enums";
 import {
   booleanCodec,
   clampedNumberCodec,
+  enumCodec,
   nullableStringCodec,
   stringCodec,
 } from "../lib/storage";
@@ -13,6 +14,7 @@ const TITLE_CODEC = stringCodec("");
 const BG_CODEC = nullableStringCodec();
 const SHOW_HEADER_CODEC = booleanCodec(true);
 const SHOW_FOOTER_CODEC = booleanCodec(true);
+const COLUMNS_CODEC = enumCodec(Object.values(ProjectorColumns), ProjectorColumns.Auto);
 const SYNC_OPTS = { sync: true } as const;
 
 export function useProjectorSettings() {
@@ -29,6 +31,11 @@ export function useProjectorSettings() {
     SHOW_FOOTER_CODEC,
     SYNC_OPTS
   );
+  const [columns, setColumns] = usePersistentState(
+    StorageKey.ProjectorColumns,
+    COLUMNS_CODEC,
+    SYNC_OPTS
+  );
 
   return useMemo(
     () => ({
@@ -42,6 +49,8 @@ export function useProjectorSettings() {
       setShowHeader,
       showFooter,
       setShowFooter,
+      columns,
+      setColumns,
     }),
     [
       zoom,
@@ -54,6 +63,8 @@ export function useProjectorSettings() {
       setShowHeader,
       showFooter,
       setShowFooter,
+      columns,
+      setColumns,
     ]
   );
 }

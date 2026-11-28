@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Zap } from "lucide-react";
 import { ButtonBox, BoxEventStatus } from "../../../modes/types";
 import { useT } from "../../../contexts/I18nContext";
+import { ProjectorCardGrid } from "../../ProjectorView/projector-card-grid";
 
 interface SimplePresenterViewProps {
   boxes: ButtonBox[];
@@ -10,7 +11,11 @@ interface SimplePresenterViewProps {
 export const SimplePresenterView = memo(function SimplePresenterView({ boxes }: SimplePresenterViewProps) {
   const t = useT();
   return (
-    <div className="w-full max-w-6xl grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 animate-in fade-in duration-300">
+    <ProjectorCardGrid
+      defaultAutoMax={4}
+      gap="lg"
+      className="w-full max-w-6xl animate-in fade-in duration-300"
+    >
       {boxes.map((box) => {
         const isPressed = box.lastEvent === BoxEventStatus.Pressed;
         return (
@@ -21,7 +26,7 @@ export const SimplePresenterView = memo(function SimplePresenterView({ boxes }: 
               boxShadow: isPressed ? `0 0 25px ${box.color}30` : undefined,
               background: isPressed ? `${box.color}12` : undefined,
             }}
-            className={`flex flex-col items-center justify-center p-8 rounded-3xl border-2 transition-all duration-150 ${isPressed
+            className={`w-full h-full flex flex-col items-center justify-center p-8 rounded-3xl border-2 transition-all duration-150 ${isPressed
                 ? "scale-105"
                 : "border-border bg-card/80 dark:bg-zinc-950/60 opacity-85"
               }`}
@@ -49,7 +54,7 @@ export const SimplePresenterView = memo(function SimplePresenterView({ boxes }: 
           </div>
         );
       })}
-    </div>
+    </ProjectorCardGrid>
   );
 });
 

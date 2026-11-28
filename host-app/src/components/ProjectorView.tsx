@@ -2,15 +2,18 @@ import { Suspense } from "react";
 import { Radio, Pause, AlertTriangle, RotateCcw } from "lucide-react";
 import { Button, EmptyState, ErrorBoundary } from "@/components/ui";
 import { ButtonAssignmentMode, OperatingMode, ProjectorSnapshot } from "../modes/types";
+import { ProjectorColumns } from "../types/enums";
 import { MODE_REGISTRY } from "../modes/registry";
 import { useT } from "../contexts/I18nContext";
 import { ProjectorHeader } from "./ProjectorView/projector-header";
+import { ProjectorLayoutProvider } from "./ProjectorView/projector-card-grid";
 
 export interface ProjectorDisplaySettings {
   title?: string;
   bgImage?: string | null;
   showHeader?: boolean;
   showFooter?: boolean;
+  columns?: ProjectorColumns;
 }
 
 export interface ProjectorViewProps {
@@ -105,9 +108,11 @@ export function ProjectorView({ snapshot, display }: ProjectorViewProps) {
             />
           ) : (
             <div className="w-full h-full flex flex-col justify-center items-center">
-              <Suspense fallback={null}>
-                <Presenter {...selectProjectorSlice(snapshot)} />
-              </Suspense>
+              <ProjectorLayoutProvider columns={display?.columns ?? ProjectorColumns.Auto}>
+                <Suspense fallback={null}>
+                  <Presenter {...selectProjectorSlice(snapshot)} />
+                </Suspense>
+              </ProjectorLayoutProvider>
             </div>
           )}
         </ErrorBoundary>

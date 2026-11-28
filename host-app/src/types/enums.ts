@@ -146,6 +146,15 @@ export enum ProjectorZoomPreset {
   Fill   = 2.0
 }
 
+export enum ProjectorColumns {
+  Auto  = "auto",
+  One   = "1",
+  Two   = "2",
+  Three = "3",
+  Four  = "4",
+  Six   = "6"
+}
+
 export enum ExternalDisplayEvent {
   Changed = "external_display_changed"
 }
@@ -191,6 +200,7 @@ export enum StorageKey {
   ProjectorBg          = "quest_hub_projector_bg",
   ProjectorShowHeader  = "quest_hub_projector_show_header",
   ProjectorShowFooter  = "quest_hub_projector_show_footer",
+  ProjectorColumns     = "quest_hub_projector_columns",
   AutoAdvanceTurns     = "quest_hub_auto_advance_turns",
   RosterTemplates      = "quest_hub_roster_templates_v2",
   ActiveTemplateId     = "quest_hub_active_template_id_v2",

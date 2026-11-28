@@ -1,6 +1,6 @@
 import { OperatingMode, ButtonBox, GameStateSync } from "../../modes/types";
 import { SYNC_CHANNEL_NAME } from "../../constants";
-import { SyncMessageType, ThemeMode } from "../../types/enums";
+import { SyncMessageType, ThemeMode, ProjectorColumns } from "../../types/enums";
 import { Language } from "../useI18n";
 
 export interface ProjectorSyncPayload {
@@ -16,6 +16,7 @@ export interface ProjectorSyncPayload {
   projectorBgImage: string | null;
   projectorShowHeader: boolean;
   projectorShowFooter: boolean;
+  projectorColumns?: ProjectorColumns;
 }
 
 export type ProjectorSyncMessage =

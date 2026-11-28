@@ -22,6 +22,7 @@ function ProjectorAppContent() {
     projectorBgImage: settings.bgImage,
     projectorShowHeader: settings.showHeader,
     projectorShowFooter: settings.showFooter,
+    projectorColumns: settings.columns,
   });
 
   const storedLanguageRef = useLatest(storedLanguage);
@@ -71,6 +72,7 @@ function ProjectorAppContent() {
         bgImage: synced.projectorBgImage,
         showHeader: synced.projectorShowHeader,
         showFooter: synced.projectorShowFooter,
+        columns: synced.projectorColumns,
       }}
     />
   );

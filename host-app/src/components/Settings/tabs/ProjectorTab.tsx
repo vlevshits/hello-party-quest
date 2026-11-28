@@ -6,10 +6,20 @@ import { optimizeImageFile } from "../../../lib/imageOptimizer";
 import { useT } from "../../../contexts/I18nContext";
 import { useToast } from "../../../contexts/ToastContext";
 import { useAsyncAction } from "../../../hooks/infra/useAsyncAction";
+import { ProjectorColumns } from "../../../types/enums";
 import {
   useProjectorSettingsContext,
   useSettingsActions,
 } from "../../../contexts/SettingsContext";
+
+const PROJECTOR_COLUMN_OPTIONS: readonly ProjectorColumns[] = [
+  ProjectorColumns.Auto,
+  ProjectorColumns.One,
+  ProjectorColumns.Two,
+  ProjectorColumns.Three,
+  ProjectorColumns.Four,
+  ProjectorColumns.Six,
+];
 
 interface ProjectorTabProps {
   onShowNotification: (msg: string) => void;
@@ -23,12 +33,14 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
     bgImage: projectorBgImage,
     showHeader: projectorShowHeader,
     showFooter: projectorShowFooter,
+    columns: projectorColumns,
   } = useProjectorSettingsContext();
   const {
     setProjectorTitle: onProjectorTitleChange,
     setProjectorBgImage: onProjectorBgImageChange,
     setProjectorShowHeader: onProjectorShowHeaderChange,
     setProjectorShowFooter: onProjectorShowFooterChange,
+    setProjectorColumns: onProjectorColumnsChange,
   } = useSettingsActions();
   const bgFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -61,6 +73,36 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
         description={t("projectorCompanionScreen")}
         control={<ProjectorZoomControl />}
       />
+
+      {/* Cards per Row */}
+      <SettingsRow
+        orientation="vertical"
+        title={t("projectorColumns")}
+        description={t("projectorColumnsDesc")}
+        className="gap-2.5"
+      >
+        <div
+          role="group"
+          aria-label={t("projectorColumns")}
+          className="grid grid-cols-3 sm:grid-cols-6 gap-2"
+        >
+          {PROJECTOR_COLUMN_OPTIONS.map((opt) => {
+            const isActive = projectorColumns === opt;
+            return (
+              <Button
+                key={opt}
+                type="button"
+                variant={isActive ? "default" : "outline"}
+                aria-pressed={isActive}
+                onClick={() => onProjectorColumnsChange(opt)}
+                className="min-h-11 rounded-xl font-mono text-xs font-bold"
+              >
+                {opt === ProjectorColumns.Auto ? t("projectorColumnsAuto") : opt}
+              </Button>
+            );
+          })}
+        </div>
+      </SettingsRow>
 
       {/* Custom Projector Title */}
       <SettingsRow
