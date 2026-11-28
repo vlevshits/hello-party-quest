@@ -38,6 +38,32 @@ uint8_t clampByte(long v) {
     return static_cast<uint8_t>(v);
 }
 
+bool parseLongToken(const String &token, long &outVal) {
+    String trimmed = token;
+    trimmed.trim();
+    if (trimmed.length() == 0) {
+        return false;
+    }
+    for (size_t i = 0; i < trimmed.length(); i++) {
+        if (!isdigit(static_cast<unsigned char>(trimmed[i]))) {
+            return false;
+        }
+    }
+    outVal = trimmed.toInt();
+    return true;
+}
+
+bool parseUintClamped(const String &token, long minVal, long maxVal, uint8_t &outVal) {
+    long v = 0;
+    if (!parseLongToken(token, v)) {
+        return false;
+    }
+    if (v < minVal) v = minVal;
+    if (v > maxVal) v = maxVal;
+    outVal = static_cast<uint8_t>(v);
+    return true;
+}
+
 bool parseRgbTuple(const String &rgbStr, uint8_t &r, uint8_t &g, uint8_t &b) {
     int comma1 = rgbStr.indexOf(',');
     if (comma1 == -1) {
@@ -286,7 +312,6 @@ void processCommand(const String &rawInput) {
                 if (registry[i].active) {
                     registry[i].locked = false;
                     registry[i].soft_locked = false;
-                    registry[i].softLockRestoreAtMs = 0;
                     saveDevice(i);
                     sendConfigToBox(i);
                     broadcastPrintf("BOX_ID:%u:STATUS:IDLE", registry[i].box_id);
@@ -501,7 +526,6 @@ void processCommand(const String &rawInput) {
             if (idx != -1) {
                 registry[idx].locked = true;
                 registry[idx].soft_locked = false; // Hard Red Lock
-                registry[idx].softLockRestoreAtMs = 0;
                 saveDevice(idx); // Persists standby_*, never transient stage colors
                 if (registry[idx].active) {
                     sendConfigToBox(idx);
@@ -514,7 +538,6 @@ void processCommand(const String &rawInput) {
             if (registry[i].active) {
                 registry[i].locked = true;
                 registry[i].soft_locked = false; // Hard Red Lock
-                registry[i].softLockRestoreAtMs = 0;
                 saveDevice(i);
                 sendConfigToBox(i);
                 broadcastPrintf("BOX_ID:%u:STATUS:LOCKED", registry[i].box_id);
@@ -523,12 +546,14 @@ void processCommand(const String &rawInput) {
     } else if (cmd.startsWith("LOCK_OTHERS:")) {
         int colon = cmd.indexOf(':');
         if (colon != -1) {
-            long exceptBoxId = cmd.substring(colon + 1).toInt();
+            uint8_t exceptBoxId = 0;
+            if (!parseValidBoxId(cmd.substring(colon + 1), exceptBoxId)) {
+                return;
+            }
             for (int i = 0; i < MAX_DEVICES; i++) {
                 if (registry[i].active && registry[i].box_id != exceptBoxId) {
                     registry[i].locked = true;
                     registry[i].soft_locked = false; // Hard Red Lock
-                    registry[i].softLockRestoreAtMs = 0;
                     saveDevice(i);
                     sendConfigToBox(i);
                     broadcastPrintf("BOX_ID:%u:STATUS:LOCKED", registry[i].box_id);
@@ -540,7 +565,6 @@ void processCommand(const String &rawInput) {
             if (registry[i].active) {
                 registry[i].locked = false;
                 registry[i].soft_locked = false;
-                registry[i].softLockRestoreAtMs = 0;
                 saveDevice(i);
                 sendConfigToBox(i);
                 broadcastPrintf("BOX_ID:%u:STATUS:IDLE", registry[i].box_id);
@@ -557,7 +581,6 @@ void processCommand(const String &rawInput) {
             if (idx != -1) {
                 registry[idx].locked = false;
                 registry[idx].soft_locked = false;
-                registry[idx].softLockRestoreAtMs = 0;
                 saveDevice(idx);
                 if (registry[idx].active) {
                     sendConfigToBox(idx);
@@ -590,5 +613,178 @@ void processCommand(const String &rawInput) {
         }
     } else if (cmd == "RESET_ALL" || cmd == "CLEAR_DEVICES") {
         resetAllDevices();
+    } else if (cmd == "SLEEP_ALL") {
+        for (int i = 0; i < MAX_DEVICES; i++) {
+            if (registry[i].active) {
+                RegisteredDevice &dev = registry[i];
+                sendPacketToBox(dev.mac, CMD_SLEEP, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+            }
+        }
+        broadcastOutput("SYSTEM_MSG:SLEEP_ALL_SENT");
+    } else if (cmd.startsWith("SLEEP:")) {
+        int colon = cmd.indexOf(':');
+        uint8_t box_id = 0;
+        if (colon != -1 && parseValidBoxId(cmd.substring(colon + 1), box_id)) {
+            int idx = findDeviceIndex(box_id);
+            if (idx != -1 && registry[idx].active) {
+                RegisteredDevice &dev = registry[idx];
+                sendPacketToBox(dev.mac, CMD_SLEEP, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+                broadcastPrintf("SYSTEM_MSG:SLEEP_SENT:%u", box_id);
+            }
+        }
+    } else if (cmd.startsWith("SET_SLEEP_TIMEOUT:")) {
+        // SET_SLEEP_TIMEOUT:<min> or SET_SLEEP_TIMEOUT:<box_id>:<min>
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        if (c1 != -1 && c2 == -1) {
+            uint8_t minVal = 0;
+            if (parseUintClamped(cmd.substring(c1 + 1), 0, 255, minVal)) {
+                for (int i = 0; i < MAX_DEVICES; i++) {
+                    if (registry[i].active) {
+                        RegisteredDevice &dev = registry[i];
+                        dev.sleep_timeout_min = minVal;
+                        sendPacketToBox(dev.mac, CMD_SET_SLEEP, dev.r, dev.g, dev.b,
+                                        dev.box_id, dev.anim_mode, dev.brightness,
+                                        dev.anim_param, 0, minVal, 0, 0);
+                    }
+                }
+                broadcastPrintf("SYSTEM_MSG:SLEEP_TIMEOUT_ALL:%u", minVal);
+            }
+        } else if (c1 != -1 && c2 != -1) {
+            uint8_t box_id = 0;
+            uint8_t minVal = 0;
+            if (parseValidBoxId(cmd.substring(c1 + 1, c2), box_id) &&
+                parseUintClamped(cmd.substring(c2 + 1), 0, 255, minVal)) {
+                int idx = ensureDeviceSlot(box_id);
+                if (idx != -1) {
+                    RegisteredDevice &dev = registry[idx];
+                    dev.sleep_timeout_min = minVal;
+                    if (dev.active) {
+                        sendPacketToBox(dev.mac, CMD_SET_SLEEP, dev.r, dev.g, dev.b,
+                                        dev.box_id, dev.anim_mode, dev.brightness,
+                                        dev.anim_param, 0, minVal, 0, 0);
+                    }
+                    broadcastPrintf("SYSTEM_MSG:SLEEP_TIMEOUT:%u:%u", box_id, minVal);
+                }
+            }
+        }
+    } else if (cmd.startsWith("ENTER_OTA:")) {
+        int colon = cmd.indexOf(':');
+        uint8_t box_id = 0;
+        if (colon != -1 && parseValidBoxId(cmd.substring(colon + 1), box_id)) {
+            int idx = findDeviceIndex(box_id);
+            if (idx != -1 && registry[idx].active) {
+                RegisteredDevice &dev = registry[idx];
+                sendPacketToBox(dev.mac, CMD_ENTER_OTA, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+                broadcastPrintf("SYSTEM_MSG:ENTER_OTA_SENT:%u", box_id);
+            }
+        }
+    } else if (cmd.startsWith("SET_BRIGHTNESS:")) {
+        // SET_BRIGHTNESS:<val> or SET_BRIGHTNESS:<box_id>:<val>
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        if (c1 != -1 && c2 == -1) {
+            uint8_t brt = 200;
+            if (parseUintClamped(cmd.substring(c1 + 1), 1, 255, brt)) {
+                for (int i = 0; i < MAX_DEVICES; i++) {
+                    if (registry[i].active) {
+                        registry[i].brightness = brt;
+                        saveDevice(i);
+                        sendConfigToBox(i);
+                    }
+                }
+                broadcastPrintf("SYSTEM_MSG:BRIGHTNESS_ALL:%u", brt);
+            }
+        } else if (c1 != -1 && c2 != -1) {
+            uint8_t box_id = 0;
+            uint8_t brt = 200;
+            if (parseValidBoxId(cmd.substring(c1 + 1, c2), box_id) &&
+                parseUintClamped(cmd.substring(c2 + 1), 1, 255, brt)) {
+                int idx = ensureDeviceSlot(box_id);
+                if (idx != -1) {
+                    registry[idx].brightness = brt;
+                    saveDevice(idx);
+                    if (registry[idx].active) {
+                        sendConfigToBox(idx);
+                    }
+                    broadcastPrintf("SYSTEM_MSG:BRIGHTNESS:%u:%u", box_id, brt);
+                }
+            }
+        }
+    } else if (cmd.startsWith("SET_PARAM_ALL:")) {
+        int colon = cmd.indexOf(':');
+        uint8_t param = 0;
+        if (colon != -1 && parseUintClamped(cmd.substring(colon + 1), 0, 255, param)) {
+            for (int i = 0; i < MAX_DEVICES; i++) {
+                if (registry[i].active) {
+                    registry[i].anim_param = param;
+                    sendConfigToBox(i);
+                }
+            }
+            broadcastPrintf("SYSTEM_MSG:PARAM_ALL:%u", param);
+        }
+    } else if (cmd.startsWith("SET_PARAM:")) {
+        // SET_PARAM:<box_id>:<val>
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        uint8_t box_id = 0;
+        uint8_t param = 0;
+        if (c1 != -1 && c2 != -1 &&
+            parseValidBoxId(cmd.substring(c1 + 1, c2), box_id) &&
+            parseUintClamped(cmd.substring(c2 + 1), 0, 255, param)) {
+            int idx = ensureDeviceSlot(box_id);
+            if (idx != -1) {
+                registry[idx].anim_param = param;
+                if (registry[idx].active) {
+                    sendConfigToBox(idx);
+                }
+                broadcastPrintf("SYSTEM_MSG:PARAM:%u:%u", box_id, param);
+            }
+        }
+    } else if (cmd.startsWith("FLASH:")) {
+        // FLASH:<box_id>:<r>,<g>,<b>[:<dur_ms>[:<repeats>]]
+        int c1 = cmd.indexOf(':');
+        int c2 = cmd.indexOf(':', c1 + 1);
+        if (c1 != -1 && c2 != -1) {
+            uint8_t box_id = 0;
+            if (!parseValidBoxId(cmd.substring(c1 + 1, c2), box_id)) {
+                return;
+            }
+            String rem = cmd.substring(c2 + 1);
+            int c3 = rem.indexOf(':');
+            String rgbStr = (c3 != -1) ? rem.substring(0, c3) : rem;
+            uint8_t r = 0, g = 0, b = 0;
+            if (!parseRgbTuple(rgbStr, r, g, b)) {
+                return;
+            }
+            long durMs = 500;
+            uint8_t repeats = 1;
+            if (c3 != -1) {
+                String tail = rem.substring(c3 + 1);
+                int c4 = tail.indexOf(':');
+                String durStr = (c4 != -1) ? tail.substring(0, c4) : tail;
+                if (durStr.length() > 0 && !parseLongToken(durStr, durMs)) {
+                    return;
+                }
+                if (c4 != -1) {
+                    String repStr = tail.substring(c4 + 1);
+                    if (repStr.length() > 0 && !parseUintClamped(repStr, 1, 10, repeats)) {
+                        return;
+                    }
+                }
+            }
+            long dur10 = durMs / 10;
+            if (dur10 < 1) dur10 = 1;
+            if (dur10 > 255) dur10 = 255;
+
+            int idx = findDeviceIndex(box_id);
+            if (idx != -1 && registry[idx].active) {
+                RegisteredDevice &dev = registry[idx];
+                sendPacketToBox(
+                    dev.mac, CMD_FLASH, r, g, b, dev.box_id, dev.anim_mode,
+                    dev.brightness, dev.anim_param, static_cast<uint8_t>(dur10), repeats, 0, 0
+                );
+            }
+        }
     }
 }

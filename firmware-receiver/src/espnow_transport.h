@@ -8,6 +8,7 @@
 // Queued upstream ESP-NOW packet transferred from Wi-Fi Core 0 callback to loop() Core 1
 struct EspNowRxItem {
     uint8_t mac[6];
+    uint8_t packetLen;
     button_box_packet_t packet;
 };
 
@@ -22,7 +23,7 @@ bool isZeroMac(const uint8_t *mac);
 bool ensurePeerAdded(const uint8_t *mac);
 void removePeer(const uint8_t *mac);
 
-// Send 6-byte downstream receiver_packet_t to a target Button Box MAC
+// Send 12-byte downstream receiver_packet_t to a target Button Box MAC
 void sendPacketToBox(
     const uint8_t *mac,
     uint8_t command,
@@ -30,7 +31,13 @@ void sendPacketToBox(
     uint8_t g,
     uint8_t b,
     uint8_t assigned_id,
-    uint8_t anim_mode
+    uint8_t anim_mode,
+    uint8_t brightness = 0,
+    uint8_t param = 0,
+    uint8_t flash_duration_10ms = 0,
+    uint8_t flash_repeats = 0,
+    uint8_t flags = 0,
+    uint8_t reserved = 0
 );
 
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)

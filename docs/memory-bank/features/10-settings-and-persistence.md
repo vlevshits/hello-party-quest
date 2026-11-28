@@ -74,11 +74,10 @@ Centralized operator configuration UI (`GeneralSettingsModal`) and client-side p
 - **Dual `IndexedDB` + `localStorage` storage tiering:** Scalar preferences and small JSON rosters use synchronous `localStorage` for zero-flicker initial state hydration, while multi-megabyte media packs use `IndexedDB` to bypass the ~5 MB WebKit `localStorage` ceiling (see [`decisions.md`](../decisions.md)).
 
 ## 6. Gotchas & Known Limitations
-- **`save_json_file` iOS stub returns `Ok(false)` instead of error:** On iOS, `save_json_file` in `host-app/src-tauri/src/lib.rs` returns `Ok(false)` with no dialog. Callers must inspect the boolean return (or trigger a share/Blob fallback) rather than relying solely on `catch`. Also `TeamManagerModal` and `GuessPicture` bypass `save_json_file` and use `<a download>` `Blob` links directly.
-- **Unpersisted custom box names & hotkeys:** `useButtonBox.renameBox` and `saveHotkey` do not persist to `localStorage`; custom box labels and keybindings reset on reload.
+- **`save_json_file` iOS stub returns `Ok(false)` instead of error:** On iOS, `save_json_file` in `host-app/src-tauri/src/lib.rs` returns `Ok(false)` with no dialog. `exportJsonFile` (`host-app/src/lib/exportJson.ts`) inspects the boolean return and falls back to iOS Web Share (`navigator.share({ files })`), File System Access (`showSaveFilePicker`), or delayed `URL.revokeObjectURL` (`10 s`).
+- **Unpersisted hotkeys:** `useButtonBox.renameBox` persists via `StorageKey.BoxCustomNames`, whereas `saveHotkey` does not persist across full reloads.
 
 ## 7. Extension Points
-- **Migrate remaining direct `localStorage` callers:** `TeamTurnBanner.tsx`, `soundEngine.ts`, `customSoundStorage.ts`, `pictureStorage.ts`, `guessMovie/index.ts`, and `guessPicture/index.ts` still contain direct `localStorage` reads/writes (`G3_direct_storage` baseline `30`) that can migrate to `usePersistentState` / `readStorage` + `writeStorage`.
-- **Unified export helper:** Wrap `save_json_file` + iOS Web Share / Blob fallback in a shared `lib/fileExport.ts` utility used by Rosters, Guess the Movie, and Guess the Picture.
+- **Migrate remaining direct `localStorage` callers:** `TeamTurnBanner.tsx`, `soundEngine.ts`, `customSoundStorage.ts`, `pictureStorage.ts`, `guessMovie/index.ts`, and `guessPicture/index.ts` still contain direct `localStorage` reads/writes (`G3_direct_storage` baseline `27`, lowered from `30` after `useSessionTeams` migrated to `writeStorage`) that can migrate to `usePersistentState` / `readStorage` + `writeStorage`.
 
-_Last curated: 2026-11-21 (G3_direct_storage=30, palette readers sync)_
+_Last curated: 2026-11-28 (G3_direct_storage=27, TD-010 useSessionTeams & exportJsonFile sync)_

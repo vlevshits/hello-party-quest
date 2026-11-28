@@ -17,13 +17,13 @@
   * Фреймворк Arduino для ESP32
 
 ### 1.2. Инструментарий для хост-приложения
-* **Node.js**: `v18.0.0` или выше (рекомендуется Node 20 LTS) + `npm`
-* **Rust**: `1.75.0` или выше с `cargo` и `rustup`
-* **Tauri v2 CLI**: `@tauri-apps/cli`
+* **Node.js**: `v18.0.0` или выше (рекомендуется Node 20 LTS) + `npm` (фронтенд-стек: **React 19** `^19.3.0`, **Vite 8** `^8.3.0`, **Tailwind CSS v4** `^4.3.3`)
+* **Rust**: `1.75.0` или выше с `cargo` и `rustup` (`tauri 2`, `btleplug 0.13`, `serialport 4.10`, `enigo 0.6`, `rfd 0.17`)
+* **Tauri v2 CLI**: Устанавливается через npm или cargo (`@tauri-apps/cli`), bundle identifier **`com.levshitsvv.quest-hub`** (`version: "0.1.7"`)
 * **Xcode (для macOS и iPadOS)**:
   * Xcode 15.0+ с Command Line Tools (`xcode-select --install`)
   * iOS 17.0+ SDK и симуляторы
-  * `xcodegen` (`brew install xcodegen`) для декларативной генерации проекта Xcode
+  * `xcodegen` (`brew install xcodegen`) для декларативной генерации проекта Xcode (`host-app/src-tauri/gen/apple/project.yml`)
 
 ---
 
@@ -115,6 +115,13 @@
 
 ### 3.2. Запуск и установка на iPadOS (Симулятор и Физический iPad)
 
+#### Мультисценовая архитектура iPadOS (`gen/apple/`):
+Сборка для iPadOS (`com.levshitsvv.quest-hub`) использует выделенную маршрутизацию `UIWindowScene`, благодаря чему экран проектора для зрителей выводится строго на внешние мониторы **USB-C / Thunderbolt / HDMI** и приемники **AirPlay**, никогда не перекрывая встроенный экран iPad оператора:
+* `host-app/src-tauri/gen/apple/quest-hub_iOS/Info.plist`: Настраивает `UIApplicationSceneManifest` с `UIApplicationSupportsMultipleScenes = true`, связывая `UIWindowSceneSessionRoleApplication` с `TaoSceneDelegate`, а `UIWindowSceneSessionRoleExternalDisplayNonInteractive` — с `ExternalDisplaySceneDelegate`.
+* `host-app/src-tauri/gen/apple/Sources/quest-hub/main.mm`: Устанавливает runtime-перехватчик селектора конфигурации сцен `UIApplicationDelegate` (`QuestHubInstallAppDelegateHook`) до вызова `ffi::start_app()`, чтобы iOS направлял сессии внешнего экрана в `ExternalDisplaySceneDelegate`.
+* `ExternalDisplaySceneDelegate.swift`, `ExternalDisplayView.swift` и `ExternalDisplayManager.swift`: Размещают вторичный `WKWebView` (`?view=projector`) внутри SwiftUI-представления `ExternalDisplayView` (`ProjectorWebViewRepresentable` + `NonInteractiveExternalWindow`, `overscanCompensation = .none`) и публикуют состояние подключения (`isExternalDisplayConnected`, `externalScreenBounds`, DOM-события `external_display_changed`) в основной WebView оператора.
+* При добавлении или изменении файлов Swift/ObjC++ или `project.yml` в `host-app/src-tauri/gen/apple/` перегенерируйте проект Xcode командой `xcodegen generate` внутри `host-app/src-tauri/gen/apple/`, сохраняя ключи `UIApplicationSceneManifest` в `Info.plist`.
+
 #### Запуск в симуляторе iPad:
 ```bash
 cd host-app
@@ -125,6 +132,7 @@ xcrun simctl list devices
 # Запуск симулятора iPad Pro
 npx tauri ios dev "iPad Pro 13-inch (M5)"
 ```
+*(В Xcode Simulator подключите виртуальный внешний экран через **I/O -> External Displays**, чтобы проверить `ExternalDisplaySceneDelegate`.)*
 
 #### Развертывание на физический iPad через `devicectl`:
 1. Подключите iPad к Mac по кабелю USB-C.
@@ -141,6 +149,31 @@ npx tauri ios dev "iPad Pro 13-inch (M5)"
    xcrun devicectl device install app --device <UDID_УСТРОЙСТВА> <ПУТЬ_К_APP_BUNDLE>
    xcrun devicectl device process launch --device <UDID_УСТРОЙСТВА> com.levshitsvv.quest-hub
    ```
+
+---
+
+### 3.3. Автоматизированное тестирование фронтенда (Vitest и Playwright E2E)
+
+Рабочее пространство `host-app` включает модульные/компонентные тесты (**Vitest** + React Testing Library) и сквозные браузерные тесты (**Playwright**):
+
+```bash
+cd host-app
+
+# Запуск модульных и компонентных тестов Vitest (jsdom, src/test/*.test.{ts,tsx})
+npm test
+
+# Режим наблюдения при разработке
+npm run test:watch
+
+# Первичная настройка Playwright: установка бинарников браузера Chromium
+npx playwright install chromium
+
+# Запуск E2E-набора Playwright против dev-сервера Vite (http://localhost:1420)
+npm run test:e2e
+```
+
+* **`npm test` (`vitest run`)**: Запускает все наборы `src/**/*.test.{ts,tsx}` и `tests/**/*.test.{ts,tsx}` в среде `jsdom` (инициализация в `host-app/src/test/setup.ts`).
+* **`npm run test:e2e` (`playwright test`)**: Автоматически поднимает `npm run dev` на `http://localhost:1420` (переиспользуя уже запущенный сервер вне CI) и выполняет сценарии `host-app/e2e/*.spec.ts` в двух проектах с разными вьюпортами Chromium из `host-app/playwright.config.ts`: `desktop` (`1280×800`) и `ipad` (`1024×768`).
 
 ---
 

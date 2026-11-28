@@ -132,30 +132,26 @@ sequenceDiagram
 
 ### 3.1. Firmware Architecture (`firmware-receiver` & `firmware-button-box`)
 
-#### A. Button Box Firmware (`firmware-button-box`)
-* **Pin Mapping**:
-  * `BUTTON_PIN`: GPIO 3 (Active `LOW`, configured with internal `INPUT_PULLUP`).
-  * `LED_PIN`: GPIO 4 (Connected to WS2812 addressable LED strip array, 32 LEDs).
-* **Power Management & RTC Memory**:
-  * Utilizes ESP32-C3 RTC slow memory attributes (`RTC_DATA_ATTR`) for state retention across deep sleep:
-    * `RTC_DATA_ATTR bool isLocked;`
-    * `RTC_DATA_ATTR uint8_t ledR, ledG, ledB;`
-    * `RTC_DATA_ATTR uint8_t boxId;`
-    * `RTC_DATA_ATTR uint8_t animMode;`
-  * After 10 minutes (`600,000 ms`) of zero activity, the microcontroller shuts down Wi-Fi, clears FastLED buffers, arms `esp_deep_sleep_enable_gpio_wakeup(1ULL << BUTTON_PIN, ESP_GPIO_WAKEUP_GPIO_LOW)`, and enters ultra-low-power deep sleep (< 15 µA).
-  * Waking from GPIO immediately triggers the button press callback and transmits the upstream packet without requiring Wi-Fi association delays.
-* **Debouncing, Link Telemetry & FastLED Animation Engine**:
-  * 50 ms debounce threshold for physical contacts.
-  * FastLED sine-wave breathing effect `beatsin8(16, 18, 100)` in `STATE_IDLE` (`ANIM_BREATHING`), plus `ANIM_STILL`, `ANIM_CIRCLE`, `ANIM_RAINBOW`, `ANIM_SPARKLE`, and `ANIM_PULSE`.
-  * In `onDataSent`, three consecutive missed ESP-NOW ACKs (`failedPingCount >= 3`) clear the internal `connectionEstablished` boolean (`false`) without altering `handleLEDAnimation()` idle visuals; a failed press ACK or a `1500 ms` Hub timeout transitions `STATE_PRESSED` into a `1000 ms` red `STATE_FAILED` flash.
+#### A. Button Box Firmware (`firmware-button-box`, FW v2.0)
+* **Modular 4-Unit Firmware Layout (`firmware-button-box/src/` + `include/main.h`)**:
+  * `main.cpp`: Owns `RTC_DATA_ATTR` persistent state (`isLocked`, `ledR/G/B`, `boxId`, `animMode`, `ledBrightness`, `animParam`, `sleepTimeoutMin`, `packetSeq`), captures `esp_sleep_get_wakeup_cause()` before any boot delay (skipping `delay(500)` on `ESP_SLEEP_WAKEUP_GPIO`), releases `LED_PIN` hold via `gpio_hold_dis()`, seeds the leading-edge FSM on GPIO wake/held boot, calls `confirmOtaBootValid()`, configures the **Task Watchdog** (`WDT_TIMEOUT_MS = 10000 ms`, `.idle_core_mask = 0`, `.trigger_panic = true` on ESP-Arduino >= 3.0), runs `pollButtonFsm()` and `loop()`, and executes `goToSleep()`.
+  * `espnow_link.{h,cpp}`: Locks `WIFI_STA` to Channel 1 with `esp_wifi_set_ps(WIFI_PS_NONE)`, pairs with `DE:AD:BE:EF:32:01`, validates source MAC (`memcmp(src_mac, receiverMac, 6) == 0`) and `len >= 6` (legacy coexistence, zero-padded to 12-byte `receiver_packet_t`) in `onDataRecv`, decouples `onDataRecv`/`onDataSent` via FreeRTOS queues (`espNowRxQueue`, `espNowTxAckQueue`, depth `8`), and implements `processEspNowEvents()` for opcodes `1..9`, `PKT_FLAG_PING_ECHO`, and `PKT_FLAG_SUPPRESS_FLASH`.
+  * `led_engine.{h,cpp}`: Drives `GPIO 4` (`NUM_LEDS = 32` WS2812 `GRB` arranged as `4 × 8`) with `FastLED.setMaxPowerInVoltsAndMilliamps(5, 500)` and a non-blocking `~60 FPS` (`16 ms`) pacer across **11 `ButtonAnimMode` shaders (`0..10`)**, 5 transient `LedState` flashes (`STATE_PRESSED`, `STATE_SUCCEEDED` `350 ms`, `STATE_FAILED` `700 ms`, `STATE_LOCKED` `500 ms`, `STATE_CUSTOM_FLASH`), a subtle cardinal dim-red offline pulse on LEDs `{0, 8, 16, 24}` every `2000 ms` when `!connectionEstablished` (unless blacked out), and OTA hold/upload progress shaders.
+  * `ota_mode.{h,cpp}`: On-demand **SoftAP Wireless OTA** (`QuestHub-Box-<boxId>` or `QuestHub-Box-<MAC4><MAC5>`, Channel 6, `192.168.4.1`, `WebServer` on port `80` with `GET /`, `POST /update`, `POST /reboot`) entered via `CMD_ENTER_OTA` (`9`) or holding the button `10 s` while offline (`!connectionEstablished`), `confirmOtaBootValid()` (`esp_ota_mark_app_valid_cancel_rollback()`), `5 min` idle reboot, and `3 s` button-hold exit.
+* **Partition Table (`platformio.ini`)**: Uses `board_build.partitions = min_spiffs.csv` for dual `1.9 MB` OTA partitions (requires a one-time USB flash when upgrading from single-app partition layouts).
+* **Pin Mapping, Leading-Edge Input FSM & Deep Sleep**:
+  * `BUTTON_PIN`: `GPIO 3` (Active `LOW`, `INPUT_PULLUP`, RTC wake-capable).
+  * `LED_PIN`: `GPIO 4` (WS2812 `GRB`, `32` LEDs in `4 × 8` ring; `gpio_hold_en` during deep sleep, `gpio_hold_dis` on wake).
+  * **Leading-Edge Input FSM**: Triggers `BTN_STATUS_PRESSED` / `BTN_STATUS_LOCKED_ATTEMPT` immediately on the falling edge (`< 1 ms` latency) gated by `BOUNCE_LOCKOUT_MS = 50 ms` and `RAPID_TAP_COOLDOWN_MS = 150 ms`; emits `BTN_STATUS_LONG_PRESS` (`4`) at `1000 ms` hold and `BTN_STATUS_RELEASED` (`3`) after `RELEASE_STABLE_MS = 30 ms` stable `HIGH`.
+  * **Deep Sleep & `PKT_FLAG_PING_ECHO` Fix**: `PKT_FLAG_PING_ECHO` (`0x01`) on periodic `5000 ms` Hub `ANNOUNCE` echoes no longer resets `lastActivityTime` unless configuration changed, allowing boxes to sleep reliably after `sleepTimeoutMin` minutes (default `10 min`, `0` = disabled) or on `CMD_SLEEP`. Before sleeping, `goToSleep()` waits up to `2000 ms` for `30 ms` continuous `HIGH` on `GPIO 3` (aborting if stuck `LOW` to prevent bootloops).
 
-#### B. Receiver Hub Firmware (`firmware-receiver`)
+#### B. Receiver Hub Firmware (`firmware-receiver`, Hub v2)
 * **Modular 5-Unit Firmware Layout (`firmware-receiver/src/` + `include/main.h`)**:
-  * `main.cpp`: Hardware startup (`Serial.begin(115200)`, NVS load, Wi-Fi/ESP-NOW init, BLE NUS init) and single-threaded Core 1 `loop()` orchestration (`drainEspNowRxQueue`, `drainBleRxQueue`, `handleSerialInput`, `processSoftLockTimers`, `pumpBleTxQueue`, and `3000 ms` heartbeat).
-  * `espnow_transport.{h,cpp}`: Wi-Fi Station mode locked to Channel 1 with custom MAC `DE:AD:BE:EF:32:01`, `esp_now_add_peer` / `esp_now_del_peer` lifecycle, and ISR-safe `onDataRecv` enqueuing into `espNowRxQueue` (FreeRTOS queue, depth `32`).
+  * `main.cpp`: Hardware startup (`Serial.begin(115200)`, Wi-Fi/ESP-NOW init, BLE NUS init, NVS load) and single-threaded Core 1 `loop()` orchestration (`dequeueEspNowPacket`, `dequeueBleCommand`, `handleSerialInput`, `drainBleTxQueue`, and `3000 ms` heartbeat).
+  * `espnow_transport.{h,cpp}`: Wi-Fi Station mode locked to Channel 1 with custom MAC `DE:AD:BE:EF:32:01`, `esp_now_add_peer` / `esp_now_del_peer` lifecycle, ISR-safe `onDataRecv` accepting `len >= 2` (6-byte v2 `button_box_packet_t` and legacy 2-byte v1 coexistence) into `espNowRxQueue` (FreeRTOS queue, depth `32`), and `sendPacketToBox()` transmitting 12-byte `receiver_packet_t` (`CMD_SET_COLOR=1`..`CMD_ENTER_OTA=9`).
   * `ble_nus.{h,cpp}`: BLE GATT Server advertising as `QuestHub-Receiver` with `BLEDevice::setMTU(247)`, newline-delimited RX chunk reassembly (`bleAccumBuf[128]`) into `bleRxQueue` (depth `16`), non-blocking `bleTxQueue` (depth `48`, `160`-byte lines) paced at `>= 4 ms` per notification chunk (`peerMtu - 3`), and `500 ms` post-disconnect re-advertising.
-  * `device_registry.{h,cpp}`: NVS `Preferences` registry (`receiver-hub` namespace) for up to `MAX_DEVICES = 10` boxes (`act_<id>`, `mac_<id>`, `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`, `anim_<id>`), strict `1..10` ID allocation (`INVALID_BOX_ID = 0xFF` when full), separation of persistent `standby_r/g/b/anim` from transient live `r/g/b/anim_mode` overrides, and **Hard Red Lock** (`CMD_LOCK`) vs **Custom-RGB Soft Lock** (`CMD_UNLOCK` carrying custom RGB/blackout while Hub rejects presses with a `350 ms` `CMD_LOCK` flash).
-  * `serial_protocol.{h,cpp}`: Bounded `128`-byte USB UART line parser (`serialAccumBuf`) and unified ASCII command dispatcher shared by USB Serial and BLE NUS.
+  * `device_registry.{h,cpp}`: NVS `Preferences` registry (`receiver-hub` namespace) for up to `MAX_DEVICES = 10` boxes (`act_<id>`, `mac_<id>`, `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`, `anim_<id>`, `brt_<id>`), strict `1..10` ID allocation (`INVALID_BOX_ID = 0xFF` when full), separation of persistent `standby_r/g/b/anim` from transient live `r/g/b/anim_mode` overrides, `100 ms` (`EVENT_DEDUP_WINDOW_MS`) `seq` deduplication for v2 packets (`fw_major >= 2`), `PKT_FLAG_PING_ECHO` on `ANNOUNCE` echoes, telemetry forwarding (`BOX_ID:<id>:FW:<maj>.<min>`, `BOX_ID:<id>:EVENT:RELEASED`, `BOX_ID:<id>:EVENT:LONG_PRESS`), and **Hard Red Lock** (`CMD_LOCK` `(255,0,0)`) vs **Custom-RGB Lock** (`CMD_LOCK` with custom RGB/animation).
+  * `serial_protocol.{h,cpp}`: Bounded `128`-byte USB UART line parser (`serialAccumBuf`), strict `parseValidBoxId` (`1..10`) validation across all box commands (including `LOCK_OTHERS`), and unified ASCII command dispatcher shared by USB Serial and BLE NUS (including `SLEEP:<id>`, `SLEEP_ALL`, `SET_SLEEP_TIMEOUT`, `ENTER_OTA:<id>`, `SET_BRIGHTNESS`, `SET_PARAM`, `SET_PARAM_ALL`, and `FLASH`).
 
 ---
 

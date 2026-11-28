@@ -4,6 +4,7 @@ import { getDistinctPaletteColors, pickNextUnusedTeamColor } from "../../data/pa
 import { readStorage, writeStorage } from "../../lib/storage";
 import { StorageKey } from "../../types/enums";
 import { Team, TeamStats } from "../../types/team";
+import { useLatest } from "../infra/useLatest";
 import {
   applyTeamScoreDelta,
   createNewSessionTeam,
@@ -31,21 +32,25 @@ function loadInitialSessionTeams(): Team[] {
 
 export function useSessionTeams() {
   const [sessionTeams, setSessionTeamsState] = useState<Team[]>(loadInitialSessionTeams);
+  const sessionTeamsRef = useLatest(sessionTeams);
 
-  const saveSessionTeams = useCallback((teams: Team[]) => {
-    setSessionTeamsState(teams);
-    writeStorage(StorageKey.SessionTeams, JSON.stringify(teams));
-  }, []);
+  const saveSessionTeams = useCallback(
+    (teams: Team[]) => {
+      sessionTeamsRef.current = teams;
+      setSessionTeamsState(teams);
+      writeStorage(StorageKey.SessionTeams, JSON.stringify(teams));
+    },
+    [sessionTeamsRef]
+  );
 
   const updateSessionTeamsFunctional = useCallback(
     (updater: (prev: Team[]) => Team[]) => {
-      setSessionTeamsState((prev) => {
-        const next = updater(prev);
-        writeStorage(StorageKey.SessionTeams, JSON.stringify(next));
-        return next;
-      });
+      const next = updater(sessionTeamsRef.current);
+      sessionTeamsRef.current = next;
+      setSessionTeamsState(next);
+      writeStorage(StorageKey.SessionTeams, JSON.stringify(next));
     },
-    []
+    [sessionTeamsRef]
   );
 
   const addSessionTeam = useCallback(

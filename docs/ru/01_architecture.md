@@ -130,27 +130,26 @@ sequenceDiagram
 
 ### 3.1. Прошивки микроконтроллеров (`firmware-receiver` и `firmware-button-box`)
 
-#### А. Прошивка беспроводного пульта (`firmware-button-box`)
-* **Назначение выводов (Pinout)**:
-  * `BUTTON_PIN`: GPIO 3 (Активный `LOW`, внутренний `INPUT_PULLUP`).
-  * `LED_PIN`: GPIO 4 (Линия данных адресных светодиодов WS2812B, 32 шт.).
-* **Энергосбережение и память RTC**:
-  * Переменные сохраняются в энергонезависимой памяти RTC (`RTC_DATA_ATTR`):
-    * `RTC_DATA_ATTR bool isLocked;`
-    * `RTC_DATA_ATTR uint8_t ledR, ledG, ledB;`
-    * `RTC_DATA_ATTR uint8_t boxId;`
-  * При отсутствии активности более 10 минут (`600,000 мс`) пульт отключает радиомодуль, очищает буфер FastLED, настраивает пробуждение `esp_deep_sleep_enable_gpio_wakeup(1ULL << BUTTON_PIN, ESP_GPIO_WAKEUP_GPIO_LOW)` и уходит в глубокий сон с током потребления < 15 мкА.
-  * Пробуждение по нажатию кнопки немедленно отправляет пакет нажатия без задержек на подключение к сети.
-* **Антидребезг и анимации FastLED**:
-  * Аппаратный порог антидребезга: 50 мс.
-  * Эффект дыхания синусоидой `beatsin8(16, 18, 100)` в состоянии ожидания `STATE_IDLE`.
+#### А. Прошивка беспроводного пульта (`firmware-button-box`, FW v2.0)
+* **Модульная 4-компонентная архитектура (`firmware-button-box/src/` + `include/main.h`)**:
+  * `main.cpp`: Хранит состояние в `RTC_DATA_ATTR` (`isLocked`, `ledR/G/B`, `boxId`, `animMode`, `ledBrightness`, `animParam`, `sleepTimeoutMin`, `packetSeq`), фиксирует `esp_sleep_get_wakeup_cause()` до любых задержек (пропуская `delay(500)` при `ESP_SLEEP_WAKEUP_GPIO`), снимает удержание `LED_PIN` через `gpio_hold_dis()`, инициализирует FSM переднего фронта при пробуждении по GPIO или удержании кнопки, вызывает `confirmOtaBootValid()`, настраивает **Task Watchdog** (`WDT_TIMEOUT_MS = 10000 мс`, `.idle_core_mask = 0`, `.trigger_panic = true` на ESP-Arduino >= 3.0), запускает `pollButtonFsm()` и `loop()`, а также выполняет `goToSleep()`.
+  * `espnow_link.{h,cpp}`: Фиксирует `WIFI_STA` на Канале 1 с `esp_wifi_set_ps(WIFI_PS_NONE)`, сопрягается с `DE:AD:BE:EF:32:01`, проверяет MAC отправителя (`memcmp(src_mac, receiverMac, 6) == 0`) и `len >= 6` (обратная совместимость, дополнение нулями до 12-байтного `receiver_packet_t`) в `onDataRecv`, развязывает `onDataRecv`/`onDataSent` через очереди FreeRTOS (`espNowRxQueue`, `espNowTxAckQueue`, глубина `8`) и реализует `processEspNowEvents()` для опкодов `1..9`, `PKT_FLAG_PING_ECHO` и `PKT_FLAG_SUPPRESS_FLASH`.
+  * `led_engine.{h,cpp}`: Управляет `GPIO 4` (`NUM_LEDS = 32` WS2812 `GRB` в виде кольца `4 × 8`) с лимитом `FastLED.setMaxPowerInVoltsAndMilliamps(5, 500)` и неблокирующим пейсером `~60 FPS` (`16 мс`) для **11 шейдеров `ButtonAnimMode` (`0..10`)**, 5 переходных вспышек `LedState` (`STATE_PRESSED`, `STATE_SUCCEEDED` `350 мс`, `STATE_FAILED` `700 мс`, `STATE_LOCKED` `500 мс`, `STATE_CUSTOM_FLASH`), слабого кардинального красного импульса на светодиодах `{0, 8, 16, 24}` каждые `2000 мс` при `!connectionEstablished` (если не погашено), а также индикаторов удержания и загрузки OTA.
+  * `ota_mode.{h,cpp}`: Беспроводной **SoftAP OTA** по требованию (`QuestHub-Box-<boxId>` или `QuestHub-Box-<MAC4><MAC5>`, Канал 6, `192.168.4.1`, `WebServer` на порту `80` с `GET /`, `POST /update`, `POST /reboot`), запускаемый по `CMD_ENTER_OTA` (`9`) или удержанию кнопки `10 с` в офлайне (`!connectionEstablished`), с `confirmOtaBootValid()` (`esp_ota_mark_app_valid_cancel_rollback()`), автоперезагрузкой через `5 мин` простоя и выходом по `3 с` удержанию.
+* **Таблица разделов (`platformio.ini`)**: Использует `board_build.partitions = min_spiffs.csv` с двумя OTA-разделами по `1.9 МБ` (требуется однократная прошивка по USB при переходе со схемы без OTA).
+* **Назначение выводов, FSM переднего фронта и глубокий сон**:
+  * `BUTTON_PIN`: `GPIO 3` (активный `LOW`, `INPUT_PULLUP`, поддержка пробуждения RTC).
+  * `LED_PIN`: `GPIO 4` (WS2812 `GRB`, `32` светодиода `4 × 8`; `gpio_hold_en` в глубоком сне, `gpio_hold_dis` при пробуждении).
+  * **FSM переднего фронта (Leading-Edge)**: Отправляет `BTN_STATUS_PRESSED` / `BTN_STATUS_LOCKED_ATTEMPT` мгновенно по спаду уровня (`задержка < 1 мс`) с ограничениями `BOUNCE_LOCKOUT_MS = 50 мс` и `RAPID_TAP_COOLDOWN_MS = 150 мс`; генерирует `BTN_STATUS_LONG_PRESS` (`4`) при удержании `1000 мс` и `BTN_STATUS_RELEASED` (`3`) после устойчивого `HIGH` в течение `RELEASE_STABLE_MS = 30 мс`.
+  * **Глубокий сон и исправление `PKT_FLAG_PING_ECHO`**: Флаг `PKT_FLAG_PING_ECHO` (`0x01`) на периодических ответах хаба на `ANNOUNCE` (`5000 мс`) больше не сбрасывает `lastActivityTime`, если конфигурация не изменилась, позволяя пульту надежно засыпать через `sleepTimeoutMin` минут (по умолчанию `10 мин`, `0` = отключено) или по `CMD_SLEEP`. Перед сном `goToSleep()` ожидает до `2000 мс` непрерывного `HIGH` в течение `30 мс` на `GPIO 3` (отменяя сон при залипании `LOW` для защиты от циклической перезагрузки).
 
-#### Б. Прошивка хаба-приемника (`firmware-receiver`)
-* **Радиомодуль**: Режим Wi-Fi Station, фиксированный Канал 1, MAC-адрес `DE:AD:BE:EF:32:01`.
-* **Энергонезависимое хранилище NVS**: Библиотека `Preferences` (пространство имен `receiver-hub`) хранит до `MAX_DEVICES = 10` пультов (`act_<id>`, `mac_<id>`, `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`).
-* **Двойной транспорт**:
-  * USB-UART (CP2102/CH340) на скорости 115200 бод.
-  * GATT BLE Сервер с именем `QuestHub-Receiver` (Nordic UART Service).
+#### Б. Прошивка хаба-приемника (`firmware-receiver`, Hub v2)
+* **Модульная 5-компонентная архитектура (`firmware-receiver/src/` + `include/main.h`)**:
+  * `main.cpp`: Инициализация оборудования (`Serial.begin(115200)`, Wi-Fi/ESP-NOW, BLE NUS, загрузка NVS) и однопоточная оркестрация в `loop()` на Core 1 (`dequeueEspNowPacket`, `dequeueBleCommand`, `handleSerialInput`, `drainBleTxQueue` и heartbeat `3000 мс`).
+  * `espnow_transport.{h,cpp}`: Режим Wi-Fi Station на Канале 1 с фиксированным MAC `DE:AD:BE:EF:32:01`, управление пирами `esp_now_add_peer` / `esp_now_del_peer`, ISR-безопасный `onDataRecv` с приемом `len >= 2` (6-байтный v2 `button_box_packet_t` и обратная совместимость с 2-байтным v1) в `espNowRxQueue` (очередь FreeRTOS, глубина `32`) и `sendPacketToBox()` для отправки 12-байтных `receiver_packet_t` (`CMD_SET_COLOR=1`..`CMD_ENTER_OTA=9`).
+  * `ble_nus.{h,cpp}`: GATT BLE сервер `QuestHub-Receiver` с `BLEDevice::setMTU(247)`, сборкой строк по `\n` (`bleAccumBuf[128]`) в `bleRxQueue` (глубина `16`), неблокирующей `bleTxQueue` (глубина `48`, строки `160` байт) с интервалом `>= 4 мс` на срез (`peerMtu - 3`) и перезапуском рекламы через `500 мс` после отключения.
+  * `device_registry.{h,cpp}`: Реестр NVS `Preferences` (пространство имен `receiver-hub`) до `MAX_DEVICES = 10` пультов (`act_<id>`, `mac_<id>`, `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`, `anim_<id>`, `brt_<id>`), строгое выделение ID `1..10` (`INVALID_BOX_ID = 0xFF` при заполнении), разделение постоянных `standby_r/g/b/anim` и временных сценических `r/g/b/anim_mode`, дедупликация `seq` за `100 мс` (`EVENT_DEDUP_WINDOW_MS`) для v2 пакетов (`fw_major >= 2`), флаг `PKT_FLAG_PING_ECHO` в ответах на `ANNOUNCE`, трансляция телеметрии (`BOX_ID:<id>:FW:<maj>.<min>`, `BOX_ID:<id>:EVENT:RELEASED`, `BOX_ID:<id>:EVENT:LONG_PRESS`) и разделение **Hard Red Lock** (`CMD_LOCK` `(255,0,0)`) / **Custom-RGB Lock** (`CMD_LOCK` с кастомным RGB/анимацией).
+  * `serial_protocol.{h,cpp}`: Ограниченный `128`-байтный парсер USB-UART (`serialAccumBuf`), строгая проверка `parseValidBoxId` (`1..10`) во всех адресных командах (включая `LOCK_OTHERS`) и единый ASCII-диспетчер для USB Serial и BLE NUS (включая `SLEEP:<id>`, `SLEEP_ALL`, `SET_SLEEP_TIMEOUT`, `ENTER_OTA:<id>`, `SET_BRIGHTNESS`, `SET_PARAM`, `SET_PARAM_ALL` и `FLASH`).
 
 ---
 
@@ -169,8 +168,9 @@ sequenceDiagram
 
 Построенный на **React 19** (`^19.3.0`), **Vite 8** (`^8.3.0`) и **Tailwind CSS v4** (`^4.3.3`), фронтенд разделяет операторский и зрительский рантаймы на корневой точке входа:
 * **Двойная точка входа (`App.tsx`)**:
-  * Лениво маршрутизирует `?view=projector` в [`ProjectorApp.tsx`](../../host-app/src/components/App/ProjectorApp.tsx) (монтируя `SettingsProvider`, `useI18n` и `useProjectorReceiver`, применяя единый масштаб `fontSize` на корневом `html` для пресетов `Fit 1.0x`, `Normal 1.5x`, `Fill 2.0x`) и основную консоль ведущего в [`OperatorApp.tsx`](../../host-app/src/components/App/OperatorApp.tsx) (компонуя разделённые контексты состояния/действий `ConnectionProvider`, `DevicesProvider`, `TeamsProvider`, `GameSessionProvider`, `SettingsProvider` и `ShellUiProvider`, а также `ProjectorSyncBridge` и ленивый `ModalHost`).
+  * Лениво маршрутизирует `?view=projector` в [`ProjectorApp.tsx`](../../host-app/src/components/App/ProjectorApp.tsx) (монтируя `SettingsProvider`, `useI18n`, `useTheme` и `useProjectorReceiver`, применяя единый масштаб `fontSize` на корневом `html` для пресетов `Fit 1.0x`, `Normal 1.5x`, `Fill 2.0x`) и основную консоль ведущего в [`OperatorApp.tsx`](../../host-app/src/components/App/OperatorApp.tsx) (компонуя разделённые контексты состояния/действий `ConnectionProvider`, `DevicesProvider`, `TeamsProvider`, `GameSessionProvider`, `SettingsProvider` и `ShellUiProvider`, а также `ProjectorSyncBridge` и ленивый `ModalHost`).
 * **Слой контекстов, хуков и UI**:
+  * `contexts/ThemeContext.tsx` и `index.css`: Поддерживает двухпозиционную **Тёмную ↔ Светлую** тему (по умолчанию `ThemeMode.Dark`) на базе Tailwind v4 `@custom-variant dark` (тёмные токены `.dark` / `[data-theme="dark"]` против светлых токенов матового стекла в `:root`), синхронно инициализируемую CSP-безопасной функцией `applyInitialTheme()` в `main.tsx`, сохраняемую в `StorageKey.Theme` (`"quest_hub_theme"`), переключаемую из `IpadToolbar.tsx` и синхронизируемую в `ProjectorApp.tsx` через `ProjectorSyncPayload.theme`.
   * `useButtonBox` (`hooks/useButtonBox.ts` + `hooks/devices/{useDeviceRegistry,deviceRegistryHelpers,useHotkeys,useStandbyLighting,useProbe}.ts`) и `DevicesContext`: Реактивный реестр подключённых пультов (`1..10`), статусы блокировок/анимаций, телеметрия, сохранение горячих клавиш (`set_hotkey`), пользовательских имён пультов и синхронизация `LIST_DEVICES` / `CONFIG_BOX`.
   * `useSerialConnection` и `ConnectionContext`: Управление двойным режимом связи (USB Serial / BLE), жизненным циклом подключения и рукопожатием скорости.
   * `useTeamManager` (`hooks/useTeamManager.ts` + `hooks/teams/{teamReducers,stageScoringReducers,useRosterTemplates,useSessionTeams,useBoxAssignments,useTurnQueue,useStageScoring}.ts`) и `TeamsContext`: Управление 4 моделями распределения (`DIRECT_EMULATION`, `DEDICATED_PER_TEAM`, `SHARED_TEAM_ROTATION`, `SOLO_INDIVIDUAL`), пресетами ростеров, `ScoringMode.Raw` vs `ScoringMode.GrandPrixTiers` (`100 / 60 / 30 / 10`) и записью/финализацией ходов этапа.

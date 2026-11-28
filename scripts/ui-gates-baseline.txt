@@ -1,6 +1,6 @@
 G1_file_size=0
 G2_raw_elements=0
-G3_direct_storage=30
+G3_direct_storage=27
 G4_magic_keys=0
 G5_type_escape=0
 G6_t_prop_drilling=0

@@ -406,21 +406,19 @@ export function useGuessPictureMode({
 
   const handleCorrect = useCallback(() => {
     if (!activeTeamId) return;
+    const current = teamsRef.current[activeTeamId];
+    if (!current) return;
 
     soundEngine.playSfx(SoundEffectType.Correct);
-    setTeams((prev) => {
-      const current = prev[activeTeamId];
-      if (!current) return prev;
-      const next = {
-        ...prev,
-        [activeTeamId]: {
-          ...current,
-          score: current.score + stagePoints,
-        },
-      };
-      teamsRef.current = next;
-      return next;
-    });
+    const next = {
+      ...teamsRef.current,
+      [activeTeamId]: {
+        ...current,
+        score: current.score + stagePoints,
+      },
+    };
+    teamsRef.current = next;
+    setTeams(next);
 
     if (teamManager) {
       teamManager.updateTeamScore(activeTeamId, stagePoints);
@@ -429,7 +427,7 @@ export function useGuessPictureMode({
     statusRef.current = GuessPictureStatus.PictureSuccess;
     setStatus(GuessPictureStatus.PictureSuccess);
     serialReceiver.lockAll().catch(console.error);
-  }, [activeTeamId, stagePoints, teamManager]);
+  }, [activeTeamId, stagePoints, teamManager, teamsRef, statusRef]);
 
   const handleIncorrect = useCallback(() => {
     if (!activeTeamId) return;

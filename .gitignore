@@ -33,3 +33,5 @@ Cargo.lock
 **/tauri.conf.json.user
 
 .playwright-mcp/*
+playwright-report/
+test-results/

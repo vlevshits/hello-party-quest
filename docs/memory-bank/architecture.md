@@ -12,8 +12,8 @@ sequenceDiagram
     participant UI as React Operator UI (Hooks & Mode FSM)
     participant Proj as Projector View (Mac Window / iPad Screen)
 
-    Box->>Hub: ESP-NOW Ch.1 (2B button_box_packet_t: box_id, status=1)
-    Hub->>Box: ESP-NOW Ch.1 (6B receiver_packet_t ACK/config)
+    Box->>Hub: ESP-NOW Ch.1 (6B button_box_packet_t: box_id, status=1, seq, fw, flags)
+    Hub->>Box: ESP-NOW Ch.1 (12B receiver_packet_t ACK/config + flags)
     Hub->>Rust: ASCII line "BOX_ID:<id>:STATUS:PRESSED\n" (USB 115200 or BLE NUS TX)
     Rust->>Rust: handle_serial_line() (+ enigo macro if configured on desktop)
     Rust->>UI: Tauri emit("button-event", { box_id, status }) & emit("serial-rx", line)
@@ -22,11 +22,11 @@ sequenceDiagram
     UI->>Proj: useProjectorBroadcaster / useProjectorReceiver (BroadcastChannel + WKScriptMessageHandler STATE_SYNC)
     UI->>Rust: serialReceiver -> invoke("send_serial_cmd" | "send_ble_cmd")
     Rust->>Hub: ASCII cmd (e.g. "LOCK_OTHERS:<id>\n" or "HIGHLIGHT_WINNER:<id>:0,255,0\n")
-    Hub->>Box: ESP-NOW Ch.1 (6B receiver_packet_t: cmd=2/3, r,g,b, id, anim)
+    Hub->>Box: ESP-NOW Ch.1 (12B receiver_packet_t: cmd=1..9, r,g,b, id, anim, brt, param)
 ```
 
 ### Step-by-Step Pipeline
-1. **Physical Input (`firmware-button-box/src/main.cpp`)**: Falling edge on `BUTTON_PIN` (`GPIO 3`, active-LOW, 50 ms debounce or `ESP_SLEEP_WAKEUP_GPIO` wake) sets `STATE_PRESSED` (or `STATE_LOCKED`) and transmits 2-byte `button_box_packet_t` over ESP-NOW Channel 1 to hardcoded MAC `DE:AD:BE:EF:32:01`.
+1. **Physical Input (`firmware-button-box/src/main.cpp`, `firmware-button-box/src/espnow_link.cpp`)**: Instant leading-edge trigger on `BUTTON_PIN` (`GPIO 3`, active-LOW, `50 ms` bounce lockout / `150 ms` rapid-tap cooldown or `ESP_SLEEP_WAKEUP_GPIO` wake) sets `STATE_PRESSED` (or `STATE_LOCKED`) and transmits `6`-byte `button_box_packet_t` over ESP-NOW Channel 1 to hardcoded MAC `DE:AD:BE:EF:32:01`.
 2. **Hub Bridging (`firmware-receiver/src/`)**: `espnow_transport.cpp` (`onDataRecv`) registers/matches the sender MAC via `device_registry.cpp` (`registerDevice`), emits `BOX_ID:<id>:STATUS:PRESSED` via `ble_nus.cpp` (`broadcastPrintf`) to both `Serial` and BLE NUS TX (`6e400003-...`), and immediately echoes `sendConfigToBox` back to the box so `expectingResponse` resolves to `STATE_SUCCEEDED` (green flash).
 3. **Native Ingestion (`host-app/src-tauri/src/serial.rs`, `host-app/src-tauri/src/ble.rs`)**: Dedicated OS reader thread (`BufReader::read_line`) or Tokio BLE notification task splits on `\n`, emits raw `serial-rx`, and calls `handle_serial_line`. On `BOX_ID:<id>:STATUS:PRESSED`, Rust emits `button-event` (`{ box_id, status }`) and—on macOS/desktop when `macros_enabled` and `AXIsProcessTrusted()` are true—triggers `macros::trigger_macro`.
 4. **React State & Mode FSM (`host-app/src/hooks/useButtonBox.ts`, `host-app/src/contexts/`, `host-app/src/modes/`)**:
@@ -50,10 +50,10 @@ Both operator and spectator views share one bundle with split lazy entrypoints (
 
 | Tier & Store | Namespace / Database | Keys & Contents | Owner |
 | :--- | :--- | :--- | :--- |
-| **Button Box RTC Slow SRAM** | `RTC_DATA_ATTR` globals | `isLocked`, `ledR`, `ledG`, `ledB`, `boxId`, `animMode` — survive `esp_deep_sleep_start()` across GPIO wakeups; reset on power loss. | `firmware-button-box/src/main.cpp` |
-| **Receiver Hub Flash NVS** | `Preferences` `"receiver-hub"` | Per `box_id` (`0..255`): `act_<id>`, `mac_<id>` (6B), `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`, `anim_<id>`. Cleared via `UNREGISTER:<id>` or `RESET_ALL`. | `firmware-receiver/src/device_registry.cpp` |
+| **Button Box RTC Slow SRAM** | `RTC_DATA_ATTR` globals | `isLocked`, `ledR/G/B`, `boxId`, `animMode`, `ledBrightness`, `animParam`, `sleepTimeoutMin`, `packetSeq` — survive `esp_deep_sleep_start()` across GPIO wakeups; reset on power loss. | `firmware-button-box/src/main.cpp` |
+| **Receiver Hub Flash NVS** | `Preferences` `"receiver-hub"` | Per `box_id` (`1..10`): `act_<id>`, `mac_<id>` (6B), `r_<id>`, `g_<id>`, `b_<id>`, `lock_<id>`, `anim_<id>`, `brt_<id>`. Cleared via `UNREGISTER:<id>` or `RESET_ALL`. | `firmware-receiver/src/device_registry.cpp` |
 | **Rust In-Memory State** | `AppState` & `BleState` | `port` (`Mutex<Option<Box<dyn SerialPort>>>`), `hotkeys` (`Mutex<HashMap<u8, String>>` — ephemeral per app launch), `macros_enabled` (`Mutex<bool>`), `BleSession` (`tokio::sync::Mutex`). | `host-app/src-tauri/src/serial.rs`, `host-app/src-tauri/src/ble.rs` |
 | **Browser `localStorage`** | `quest_hub_*` (`StorageKey`) | `quest_hub_lang`, `quest_hub_connection_mode`, `quest_hub_test_mode`, `quest_hub_selected_palette`, `quest_hub_selected_animation`, `quest_hub_box_custom_names`, `quest_hub_projector_zoom`, `quest_hub_projector_title`, `quest_hub_projector_bg`, `quest_hub_projector_show_header`, `quest_hub_projector_show_footer`, `quest_hub_roster_templates_v2`, `quest_hub_active_template_id_v2`, `quest_hub_session_teams_v2`, `quest_hub_box_assignments_v2`, `quest_hub_game_format_v2`, `quest_hub_scoring_mode_v2`, `quest_hub_auto_advance_turns`, `quest_hub_guess_movies_v2`, `quest_hub_movie_lists_v1`, `quest_hub_sound_preset`, `quest_hub_sound_master_volume`, `quest_hub_sound_is_muted` (+ quota-safe fallbacks `quest_hub_guess_picture_sets_v1`, `quest_hub_custom_sound_files`). | `host-app/src/contexts/`, hooks & services |
 | **Browser `IndexedDB`** | `quest_hub_picture_db` (`picture_store`), `quest_hub_sound_db` (`custom_sound_store`) | `picture_sets_v1` (optimized WebP/JPEG data URLs for Guess the Picture) and per-`SoundEffectType` custom audio data URIs. | `host-app/src/services/pictureStorage.ts`, `host-app/src/services/customSoundStorage.ts` |
 
-_Last curated: 2026-11-14 (Operator/Projector split, ExternalDisplaySceneDelegate, firmware modules, contexts)_
+_Last curated: 2026-11-28 (Button Box v2.0 6B/12B ESP-NOW + SoftAP OTA, NVS brt_<id>)_

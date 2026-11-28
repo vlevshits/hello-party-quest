@@ -152,6 +152,31 @@ npx tauri ios dev "iPad Pro 13-inch (M5)"
 
 ---
 
+### 3.3. Automated Frontend Testing (Vitest & Playwright E2E)
+
+The `host-app` workspace includes both unit/component tests (**Vitest** + React Testing Library) and browser end-to-end tests (**Playwright**):
+
+```bash
+cd host-app
+
+# Run Vitest unit & component tests (jsdom, src/test/*.test.{ts,tsx})
+npm test
+
+# Watch mode during development
+npm run test:watch
+
+# First-time Playwright setup: install Chromium browser binaries
+npx playwright install chromium
+
+# Run Playwright E2E suite against Vite dev server (http://localhost:1420)
+npm run test:e2e
+```
+
+* **`npm test` (`vitest run`)**: Runs all `src/**/*.test.{ts,tsx}` and `tests/**/*.test.{ts,tsx}` suites in `jsdom` (setup in `host-app/src/test/setup.ts`).
+* **`npm run test:e2e` (`playwright test`)**: Automatically starts `npm run dev` on `http://localhost:1420` (reusing a running server outside CI) and executes `host-app/e2e/*.spec.ts` across two Chromium viewport projects defined in `host-app/playwright.config.ts`: `desktop` (`1280×800`) and `ipad` (`1024×768`).
+
+---
+
 ## 4. Documentation Site Deployment (Cloudflare Pages)
 
 The public marketing and documentation portal located in `pages/` can be previewed locally and deployed directly to Cloudflare Pages:

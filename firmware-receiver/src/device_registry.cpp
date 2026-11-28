@@ -9,10 +9,10 @@ bool isPaused = false;
 bool isProbing = false;
 
 namespace {
-constexpr uint32_t RECONNECT_SILENCE_MS      = 8000;
-constexpr uint32_t RECENT_PRESS_WINDOW_MS    = 1500;
-constexpr uint32_t SOFT_LOCK_INIT_RESTORE_MS = 30;
-constexpr uint32_t SOFT_LOCK_PRESS_REJECT_MS = 350;
+constexpr uint32_t RECONNECT_SILENCE_MS = 8000;
+constexpr uint32_t EVENT_DEDUP_WINDOW_MS = 100;
+constexpr uint8_t DEFAULT_BOX_BRIGHTNESS = 200;
+constexpr uint8_t DEFAULT_BOX_SLEEP_MIN = 10;
 
 struct DeviceBackupState {
     bool valid;
@@ -23,6 +23,7 @@ struct DeviceBackupState {
     uint8_t g;
     uint8_t b;
     uint8_t anim_mode;
+    uint8_t anim_param;
 };
 
 DeviceBackupState backupStates[MAX_DEVICES];
@@ -37,7 +38,6 @@ void resetSlot(int idx) {
     registry[idx].active = false;
     registry[idx].locked = false;
     registry[idx].soft_locked = false;
-    registry[idx].box_hw_locked = false;
     registry[idx].standby_r = 0;
     registry[idx].standby_g = 128;
     registry[idx].standby_b = 255;
@@ -46,9 +46,16 @@ void resetSlot(int idx) {
     registry[idx].g = 128;
     registry[idx].b = 255;
     registry[idx].anim_mode = ANIM_BREATHING;
+    registry[idx].brightness = DEFAULT_BOX_BRIGHTNESS;
+    registry[idx].anim_param = 0;
+    registry[idx].sleep_timeout_min = DEFAULT_BOX_SLEEP_MIN;
+    registry[idx].fw_major = 0;
+    registry[idx].fw_minor = 0;
+    registry[idx].lastEventSeq = 0;
+    registry[idx].lastEventMs = 0;
+    registry[idx].hasEventSeq = false;
+    registry[idx].fwReported = false;
     registry[idx].lastSeenMs = 0;
-    registry[idx].lastPressMs = 0;
-    registry[idx].softLockRestoreAtMs = 0;
 }
 
 void removeNvsKeysForId(Preferences &prefs, uint8_t box_id) {
@@ -67,6 +74,8 @@ void removeNvsKeysForId(Preferences &prefs, uint8_t box_id) {
     prefs.remove(key);
     snprintf(key, sizeof(key), "anim_%u", box_id);
     prefs.remove(key);
+    snprintf(key, sizeof(key), "brt_%u", box_id);
+    prefs.remove(key);
 }
 
 bool isBoxIdActive(uint8_t box_id) {
@@ -83,17 +92,27 @@ uint8_t parseAnimMode(String val) {
     if (val == "RAINBOW" || val == "3") return ANIM_RAINBOW;
     if (val == "SPARKLE" || val == "4") return ANIM_SPARKLE;
     if (val == "PULSE" || val == "5") return ANIM_PULSE;
+    if (val == "PROGRESS" || val == "6") return ANIM_PROGRESS;
+    if (val == "QUADRANTS" || val == "7") return ANIM_QUADRANTS;
+    if (val == "STROBE" || val == "8") return ANIM_STROBE;
+    if (val == "CHASE_DUAL" || val == "9") return ANIM_CHASE_DUAL;
+    if (val == "CONFETTI" || val == "10") return ANIM_CONFETTI;
     return ANIM_BREATHING;
 }
 
 const char *getAnimName(uint8_t mode) {
     switch (mode) {
-        case ANIM_STILL:   return "STILL";
-        case ANIM_CIRCLE:  return "CIRCLE";
-        case ANIM_RAINBOW: return "RAINBOW";
-        case ANIM_SPARKLE: return "SPARKLE";
-        case ANIM_PULSE:   return "PULSE";
-        default:           return "BREATHING";
+        case ANIM_STILL:      return "STILL";
+        case ANIM_CIRCLE:     return "CIRCLE";
+        case ANIM_RAINBOW:    return "RAINBOW";
+        case ANIM_SPARKLE:    return "SPARKLE";
+        case ANIM_PULSE:      return "PULSE";
+        case ANIM_PROGRESS:   return "PROGRESS";
+        case ANIM_QUADRANTS:  return "QUADRANTS";
+        case ANIM_STROBE:     return "STROBE";
+        case ANIM_CHASE_DUAL: return "CHASE_DUAL";
+        case ANIM_CONFETTI:   return "CONFETTI";
+        default:              return "BREATHING";
     }
 }
 
@@ -130,6 +149,9 @@ void saveDevice(int idx) {
 
     snprintf(key, sizeof(key), "anim_%u", dev.box_id);
     preferences.putUChar(key, dev.standby_anim);
+
+    snprintf(key, sizeof(key), "brt_%u", dev.box_id);
+    preferences.putUChar(key, dev.brightness);
 
     preferences.end();
 }
@@ -178,21 +200,25 @@ void loadRegistry() {
 
         snprintf(key, sizeof(key), "anim_%u", box_id);
         uint8_t savedAnim = preferences.getUChar(key, ANIM_BREATHING);
-        dev.standby_anim = (savedAnim <= ANIM_PULSE) ? savedAnim : ANIM_BREATHING;
+        dev.standby_anim = (savedAnim <= ANIM_MAX) ? savedAnim : ANIM_BREATHING;
+
+        snprintf(key, sizeof(key), "brt_%u", box_id);
+        uint8_t savedBrt = preferences.getUChar(key, DEFAULT_BOX_BRIGHTNESS);
+        dev.brightness = (savedBrt > 0) ? savedBrt : DEFAULT_BOX_BRIGHTNESS;
 
         dev.r = dev.standby_r;
         dev.g = dev.standby_g;
         dev.b = dev.standby_b;
         dev.anim_mode = dev.standby_anim;
         dev.soft_locked = false;
-        dev.box_hw_locked = dev.locked;
 
         broadcastPrintf(
-            "SYSTEM_MSG:Loaded Box %u from NVS (MAC %02X:%02X:%02X:%02X:%02X:%02X, Color R:%u G:%u B:%u, Anim:%s, Locked:%s)",
+            "SYSTEM_MSG:Loaded Box %u from NVS (MAC %02X:%02X:%02X:%02X:%02X:%02X, Color R:%u G:%u B:%u, Anim:%s, Brt:%u, Locked:%s)",
             box_id,
             dev.mac[0], dev.mac[1], dev.mac[2], dev.mac[3], dev.mac[4], dev.mac[5],
             dev.r, dev.g, dev.b,
             getAnimName(dev.anim_mode),
+            dev.brightness,
             dev.locked ? "YES" : "NO"
         );
     }
@@ -254,6 +280,7 @@ void saveBackupStates() {
         backupStates[i].g = registry[i].g;
         backupStates[i].b = registry[i].b;
         backupStates[i].anim_mode = registry[i].anim_mode;
+        backupStates[i].anim_param = registry[i].anim_param;
     }
 }
 
@@ -280,7 +307,7 @@ void restoreBackupStates() {
         dev.g = backupStates[i].g;
         dev.b = backupStates[i].b;
         dev.anim_mode = backupStates[i].anim_mode;
-        dev.softLockRestoreAtMs = 0;
+        dev.anim_param = backupStates[i].anim_param;
 
         sendConfigToBox(idx);
         broadcastBoxState(dev);
@@ -300,9 +327,9 @@ void restoreStandbyAll() {
         dev.g = dev.standby_g;
         dev.b = dev.standby_b;
         dev.anim_mode = dev.standby_anim;
+        dev.anim_param = 0;
         dev.locked = false;
         dev.soft_locked = false;
-        dev.softLockRestoreAtMs = 0;
 
         saveDevice(i);
         sendConfigToBox(i);
@@ -456,45 +483,37 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
     return assigned_id;
 }
 
-void sendConfigToBox(int devIdx) {
+void sendConfigToBox(int devIdx, bool isPingEcho) {
     if (devIdx < 0 || devIdx >= MAX_DEVICES || !registry[devIdx].active) {
         return;
     }
 
     RegisteredDevice &dev = registry[devIdx];
-    uint32_t now = millis();
+    uint8_t flags = isPingEcho ? PKT_FLAG_PING_ECHO : 0;
 
     if (!dev.locked) {
         dev.soft_locked = false;
-        dev.softLockRestoreAtMs = 0;
-        dev.box_hw_locked = false;
-        sendPacketToBox(dev.mac, CMD_UNLOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+        sendPacketToBox(
+            dev.mac, CMD_UNLOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode,
+            dev.brightness, dev.anim_param, 0, 0, flags, 0
+        );
         return;
     }
 
     if (!dev.soft_locked) {
-        // Hard Red Lock: Button Box enters STATE_LOCKED / red STATE_IDLE (255,0,0)
-        dev.softLockRestoreAtMs = 0;
-        dev.box_hw_locked = true;
-        sendPacketToBox(dev.mac, CMD_LOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+        // Hard Red Lock: solid bright red without overwriting dev.r/g/b or dev.standby_*
+        sendPacketToBox(
+            dev.mac, CMD_LOCK, 255, 0, 0, dev.box_id, ANIM_STILL,
+            dev.brightness, 0, 0, 0, flags, 0
+        );
         return;
     }
 
-    // Custom-RGB Soft Lock:
-    // If pressed within the last 1500 ms, send CMD_LOCK first (clearing expectingResponse and
-    // cancelling STATE_PRESSED/STATE_SUCCEEDED) and schedule CMD_UNLOCK 30 ms later so the box
-    // transitions via wasLocked -> STATE_IDLE with custom RGB (e.g. 0,0,0 black or 60,45,10 amber).
-    bool recentlyPressed = (dev.lastPressMs != 0) && ((uint32_t)(now - dev.lastPressMs) <= RECENT_PRESS_WINDOW_MS);
-    if (recentlyPressed) {
-        dev.box_hw_locked = true;
-        uint32_t restoreMs = now + SOFT_LOCK_INIT_RESTORE_MS;
-        dev.softLockRestoreAtMs = (restoreMs == 0) ? 1 : restoreMs;
-        sendPacketToBox(dev.mac, CMD_LOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
-    } else {
-        dev.softLockRestoreAtMs = 0;
-        dev.box_hw_locked = false;
-        sendPacketToBox(dev.mac, CMD_UNLOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
-    }
+    // Custom-RGB Lock: Button Box honors (r, g, b, anim_mode) directly on CMD_LOCK
+    sendPacketToBox(
+        dev.mac, CMD_LOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode,
+        dev.brightness, dev.anim_param, 0, 0, flags, 0
+    );
 }
 
 void handleEspNowPacket(const EspNowRxItem &item) {
@@ -513,56 +532,56 @@ void handleEspNowPacket(const EspNowRxItem &item) {
     bool isNewConnection = (dev.lastSeenMs == 0) || ((uint32_t)(now - dev.lastSeenMs) > RECONNECT_SILENCE_MS);
     dev.lastSeenMs = (now == 0) ? 1 : now;
 
-    if (item.packet.status == 0) {
+    bool isV2Packet = (item.packetLen >= sizeof(button_box_packet_t));
+    bool fwChanged = false;
+    if (isV2Packet) {
+        fwChanged = (item.packet.fw_major != dev.fw_major) || (item.packet.fw_minor != dev.fw_minor);
+        dev.fw_major = item.packet.fw_major;
+        dev.fw_minor = item.packet.fw_minor;
+    }
+
+    if (item.packet.status == BTN_STATUS_ANNOUNCE) {
         if (isNewConnection) {
             broadcastPrintf("BOX_ID:%u:STATUS:%s", assigned_id, dev.locked ? "LOCKED" : "IDLE");
             broadcastPrintf("BOX_ID:%u:CONNECTED", assigned_id);
             broadcastPrintf("SYSTEM_MSG:[CONNECTED] Box ID:%u online", assigned_id);
         }
-        // Preserve active soft-lock rejection flash if one is currently in progress
-        if (!(dev.locked && dev.soft_locked && dev.softLockRestoreAtMs != 0)) {
-            sendConfigToBox(idx);
+        if (isV2Packet && (isNewConnection || fwChanged || !dev.fwReported)) {
+            dev.fwReported = true;
+            broadcastPrintf("BOX_ID:%u:FW:%u.%u", assigned_id, dev.fw_major, dev.fw_minor);
         }
+        sendConfigToBox(idx, true);
         return;
     }
 
-    dev.lastPressMs = (now == 0) ? 1 : now;
+    // Deduplicate v2 event packets within 100 ms
+    if (isV2Packet && dev.fw_major >= 2) {
+        if (dev.hasEventSeq &&
+            item.packet.seq == dev.lastEventSeq &&
+            (uint32_t)(now - dev.lastEventMs) < EVENT_DEDUP_WINDOW_MS) {
+            return;
+        }
+        dev.hasEventSeq = true;
+        dev.lastEventSeq = item.packet.seq;
+        dev.lastEventMs = now;
+    }
 
-    if (dev.locked && dev.soft_locked) {
-        // Player pressed a soft-locked box:
-        // 1. Suppress PRESSED and report LOCKED to the host app
-        broadcastPrintf("BOX_ID:%u:STATUS:LOCKED", assigned_id);
-        // 2. Immediately send CMD_LOCK to cancel yellow STATE_PRESSED and flash red rejection
-        dev.box_hw_locked = true;
-        sendPacketToBox(dev.mac, CMD_LOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
-        // 3. Restore custom RGB (e.g. 0,0,0 black or 60,45,10 amber) 350 ms later
-        uint32_t restoreMs = now + SOFT_LOCK_PRESS_REJECT_MS;
-        dev.softLockRestoreAtMs = (restoreMs == 0) ? 1 : restoreMs;
+    if (item.packet.status == BTN_STATUS_RELEASED) {
+        broadcastPrintf("BOX_ID:%u:EVENT:RELEASED", assigned_id);
+        return;
+    }
+
+    if (item.packet.status == BTN_STATUS_LONG_PRESS) {
+        broadcastPrintf("BOX_ID:%u:EVENT:LONG_PRESS", assigned_id);
         return;
     }
 
     const char *statusStr = "IDLE";
-    if (dev.locked || item.packet.status == 2) {
+    if (dev.locked || item.packet.status == BTN_STATUS_LOCKED_ATTEMPT) {
         statusStr = "LOCKED";
-    } else if (item.packet.status == 1) {
+    } else if (item.packet.status == BTN_STATUS_PRESSED) {
         statusStr = "PRESSED";
     }
     broadcastPrintf("BOX_ID:%u:STATUS:%s", assigned_id, statusStr);
-    sendConfigToBox(idx);
-}
-
-void processSoftLockTimers() {
-    uint32_t now = millis();
-    for (int i = 0; i < MAX_DEVICES; i++) {
-        RegisteredDevice &dev = registry[i];
-        if (!dev.active || !dev.locked || !dev.soft_locked || dev.softLockRestoreAtMs == 0) {
-            continue;
-        }
-        if ((int32_t)(now - dev.softLockRestoreAtMs) >= 0) {
-            dev.softLockRestoreAtMs = 0;
-            dev.lastPressMs = 0;
-            dev.box_hw_locked = false;
-            sendPacketToBox(dev.mac, CMD_UNLOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
-        }
-    }
+    sendConfigToBox(idx, false);
 }

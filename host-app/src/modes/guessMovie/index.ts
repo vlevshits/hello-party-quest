@@ -112,15 +112,17 @@ export function useGuessMovieMode({
   const [teams, setTeams] = useState<Record<string, Team>>({});
 
   const elapsedMsRef = useRef<number>(0);
+  const allMoviesRef = useLatest<MovieItem[]>(allMovies);
   const statusRef = useLatest<GuessMovieStatus>(status);
   const teamsRef = useLatest<Record<string, Team>>(teams);
   const boxesRef = useLatest<ButtonBox[]>(boxes);
   const isMasterPausedRef = useLatest<boolean>(isMasterPaused);
 
   const saveAllMovies = useCallback((newMovies: MovieItem[]) => {
+    allMoviesRef.current = newMovies;
     setAllMoviesState(newMovies);
     localStorage.setItem(StorageKey.GuessMovies, JSON.stringify(newMovies));
-  }, []);
+  }, [allMoviesRef]);
 
   const saveCustomLists = useCallback((newLists: MovieList[]) => {
     setCustomListsState(newLists);
@@ -160,30 +162,21 @@ export function useGuessMovieMode({
   const addMovie = useCallback((movieData: Omit<MovieItem, "id">) => {
     const newId = `movie-${Date.now()}`;
     const newMovie: MovieItem = { id: newId, ...movieData };
-    setAllMoviesState((prev) => {
-      const updated = [...prev, newMovie];
-      localStorage.setItem(StorageKey.GuessMovies, JSON.stringify(updated));
-      return updated;
-    });
-  }, []);
+    const updated = [...allMoviesRef.current, newMovie];
+    saveAllMovies(updated);
+  }, [allMoviesRef, saveAllMovies]);
 
   const updateMovie = useCallback((updatedMovie: MovieItem) => {
-    setAllMoviesState((prev) => {
-      const updated = prev.map((m) => (m.id === updatedMovie.id ? updatedMovie : m));
-      localStorage.setItem(StorageKey.GuessMovies, JSON.stringify(updated));
-      return updated;
-    });
+    const updated = allMoviesRef.current.map((m) => (m.id === updatedMovie.id ? updatedMovie : m));
+    saveAllMovies(updated);
     setSessionMovies((prev) => prev.map((m) => (m.id === updatedMovie.id ? updatedMovie : m)));
-  }, []);
+  }, [allMoviesRef, saveAllMovies]);
 
   const removeMovie = useCallback((id: string) => {
-    setAllMoviesState((prev) => {
-      const updated = prev.filter((m) => m.id !== id);
-      localStorage.setItem(StorageKey.GuessMovies, JSON.stringify(updated));
-      return updated;
-    });
+    const updated = allMoviesRef.current.filter((m) => m.id !== id);
+    saveAllMovies(updated);
     setSessionMovies((prev) => prev.filter((m) => m.id !== id));
-  }, []);
+  }, [allMoviesRef, saveAllMovies]);
 
   const buildSessionMovies = useCallback(
     (
@@ -460,22 +453,20 @@ export function useGuessMovieMode({
 
   const handleCorrect = useCallback(() => {
     if (status !== GuessMovieStatus.Buzzed || !activeTeamId) return;
+    const target = teamsRef.current[activeTeamId];
+    if (!target) return;
 
     soundEngine.playSfx(SoundEffectType.Correct);
     const points = getStagePoints(currentStage);
-    setTeams((prev) => {
-      const target = prev[activeTeamId];
-      if (!target) return prev;
-      const next = {
-        ...prev,
-        [activeTeamId]: {
-          ...target,
-          score: target.score + points,
-        },
-      };
-      teamsRef.current = next;
-      return next;
-    });
+    const next = {
+      ...teamsRef.current,
+      [activeTeamId]: {
+        ...target,
+        score: target.score + points,
+      },
+    };
+    teamsRef.current = next;
+    setTeams(next);
 
     if (teamManager) {
       teamManager.updateTeamScore(activeTeamId, points);
@@ -484,7 +475,7 @@ export function useGuessMovieMode({
     statusRef.current = GuessMovieStatus.MovieSuccess;
     setStatus(GuessMovieStatus.MovieSuccess);
     serialReceiver.lockAll().catch(console.error);
-  }, [status, activeTeamId, currentStage, teamManager]);
+  }, [status, activeTeamId, currentStage, teamManager, teamsRef, statusRef]);
 
   // Admin clicks Incorrect -> Preserve prior lockouts until all teams have missed (`FE-05`)
   const handleIncorrect = useCallback(() => {

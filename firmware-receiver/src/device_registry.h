@@ -12,11 +12,10 @@ struct RegisteredDevice {
 
     // Lock state:
     // - locked == false: unlocked (CMD_UNLOCK with live RGB + anim)
-    // - locked == true && !soft_locked: Hard Red Lock (CMD_LOCK -> solid bright red on box)
-    // - locked == true && soft_locked: Custom-RGB Soft Lock (renders custom RGB/off while hub rejects presses)
+    // - locked == true && !soft_locked: Hard Red Lock (CMD_LOCK with 255,0,0 STILL -> solid bright red on box)
+    // - locked == true && soft_locked: Custom-RGB Lock (CMD_LOCK with custom RGB/off + anim while rejecting presses)
     bool locked;
     bool soft_locked;
-    bool box_hw_locked;
 
     // Persistent standby state saved in NVS ("receiver-hub")
     uint8_t standby_r;
@@ -30,10 +29,19 @@ struct RegisteredDevice {
     uint8_t b;
     uint8_t anim_mode;
 
-    // Timestamps for connection tracking & soft-lock state machine
+    // v2.0 extended parameters & telemetry
+    uint8_t brightness;        // 1..255 (default 200), persisted in NVS as brt_<id>
+    uint8_t anim_param;        // 0..255 mode parameter (progress/quadrants/speed/tempo)
+    uint8_t sleep_timeout_min; // 0 = disabled, 1..255 min (default 10)
+    uint8_t fw_major;          // Reported firmware major version (0 = legacy v1)
+    uint8_t fw_minor;          // Reported firmware minor version
+    uint8_t lastEventSeq;      // Last upstream event sequence number for dedup
+    uint32_t lastEventMs;      // Timestamp of last non-announce event
+    bool hasEventSeq;          // True after first v2 event received
+    bool fwReported;           // True after BOX_ID:<id>:FW:<maj>.<min> has been emitted
+
+    // Timestamp for connection tracking
     uint32_t lastSeenMs;
-    uint32_t lastPressMs;
-    uint32_t softLockRestoreAtMs;
 };
 
 using ButtonBoxDevice = RegisteredDevice;
@@ -59,9 +67,8 @@ int findDeviceByMac(const uint8_t *mac);
 int ensureDeviceSlot(uint8_t box_id);
 uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac);
 
-void sendConfigToBox(int devIdx);
+void sendConfigToBox(int devIdx, bool isPingEcho = false);
 void broadcastBoxState(const RegisteredDevice &dev);
 void handleEspNowPacket(const EspNowRxItem &item);
-void processSoftLockTimers();
 
 #endif // DEVICE_REGISTRY_H

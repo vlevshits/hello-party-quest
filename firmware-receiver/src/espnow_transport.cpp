@@ -100,7 +100,13 @@ void sendPacketToBox(
     uint8_t g,
     uint8_t b,
     uint8_t assigned_id,
-    uint8_t anim_mode
+    uint8_t anim_mode,
+    uint8_t brightness,
+    uint8_t param,
+    uint8_t flash_duration_10ms,
+    uint8_t flash_repeats,
+    uint8_t flags,
+    uint8_t reserved
 ) {
     if (!ensurePeerAdded(mac)) {
         return;
@@ -113,6 +119,12 @@ void sendPacketToBox(
     packet.b = b;
     packet.assigned_id = assigned_id;
     packet.anim_mode = anim_mode;
+    packet.brightness = brightness;
+    packet.param = param;
+    packet.flash_duration_10ms = flash_duration_10ms;
+    packet.flash_repeats = flash_repeats;
+    packet.flags = flags;
+    packet.reserved = reserved;
 
     esp_now_send(mac, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
 }
@@ -135,7 +147,7 @@ void onDataRecv(const esp_now_recv_info_t *recv_info, const uint8_t *incomingDat
 #else
 void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
 #endif
-    if (mac_addr == nullptr || incomingData == nullptr || len < (int)sizeof(button_box_packet_t)) {
+    if (mac_addr == nullptr || incomingData == nullptr || len < 2) {
         return;
     }
     if (espNowRxQueue == nullptr) {
@@ -143,7 +155,12 @@ void onDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
     }
 
     EspNowRxItem item;
+    memset(&item, 0, sizeof(item));
     memcpy(item.mac, mac_addr, 6);
-    memcpy(&item.packet, incomingData, sizeof(button_box_packet_t));
+    size_t copyLen = (static_cast<size_t>(len) < sizeof(button_box_packet_t))
+                         ? static_cast<size_t>(len)
+                         : sizeof(button_box_packet_t);
+    item.packetLen = static_cast<uint8_t>(copyLen);
+    memcpy(&item.packet, incomingData, copyLen);
     xQueueSend(espNowRxQueue, &item, 0);
 }
