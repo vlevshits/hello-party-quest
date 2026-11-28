@@ -44,13 +44,23 @@ export function useExternalDisplay(): {
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        checkDisplay();
+      }
+    };
+
     window.addEventListener(ExternalDisplayEvent.Changed, handleDisplayChange);
     window.addEventListener("resize", checkDisplay);
+    window.addEventListener("focus", checkDisplay);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       cancelled = true;
       window.removeEventListener(ExternalDisplayEvent.Changed, handleDisplayChange);
       window.removeEventListener("resize", checkDisplay);
+      window.removeEventListener("focus", checkDisplay);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [isTauri]);
 

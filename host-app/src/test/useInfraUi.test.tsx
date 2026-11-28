@@ -1,10 +1,16 @@
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
+import { invoke } from "@tauri-apps/api/core";
+import { I18nProvider } from "@/contexts/I18nContext";
+import { ToastProvider } from "@/contexts/ToastContext";
 import { useTransientMessage } from "@/hooks/infra/useTransientMessage";
 import { useGlobalHotkeys } from "@/hooks/infra/useGlobalHotkeys";
 import { useDisclosure } from "@/hooks/infra/useDisclosure";
 import { useAsyncAction } from "@/hooks/infra/useAsyncAction";
 import { useNow } from "@/hooks/infra/useNow";
+import { useExternalDisplay } from "@/hooks/infra/useExternalDisplay";
+import { resetPlatformCacheForTests } from "@/hooks/infra/usePlatform";
 
 describe("useTransientMessage", () => {
   beforeEach(() => {
@@ -269,5 +275,128 @@ describe("useNow", () => {
       vi.advanceTimersByTime(3000);
     });
     expect(result.current).toBe(pausedAt);
+  });
+});
+
+describe("useExternalDisplay", () => {
+  const mockedInvoke = vi.mocked(invoke);
+  const originalVisibilityDescriptor = Object.getOwnPropertyDescriptor(document, "visibilityState");
+
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <I18nProvider>
+      <ToastProvider>{children}</ToastProvider>
+    </I18nProvider>
+  );
+
+  const setVisibilityState = (state: DocumentVisibilityState) => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => state,
+    });
+  };
+
+  beforeEach(() => {
+    resetPlatformCacheForTests();
+    mockedInvoke.mockReset();
+    (window as unknown as { __TAURI_INTERNALS__?: object }).__TAURI_INTERNALS__ = {};
+  });
+
+  afterEach(() => {
+    delete (window as unknown as { __TAURI_INTERNALS__?: object }).__TAURI_INTERNALS__;
+    resetPlatformCacheForTests();
+    if (originalVisibilityDescriptor) {
+      Object.defineProperty(document, "visibilityState", originalVisibilityDescriptor);
+    } else {
+      delete (document as unknown as { visibilityState?: DocumentVisibilityState }).visibilityState;
+    }
+  });
+
+  it("re-queries has_external_display on window focus and updates state from false to true", async () => {
+    let displayConnected = false;
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "is_ios") return true;
+      if (cmd === "has_external_display") return displayConnected;
+      return undefined;
+    });
+
+    const { result, unmount } = renderHook(() => useExternalDisplay(), { wrapper });
+
+    await waitFor(() => {
+      expect(mockedInvoke).toHaveBeenCalledWith("has_external_display");
+    });
+    expect(result.current.hasExternalDisplay).toBe(false);
+
+    displayConnected = true;
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    await waitFor(() => {
+      expect(result.current.hasExternalDisplay).toBe(true);
+    });
+
+    const displayChecksBeforeUnmount = mockedInvoke.mock.calls.filter(
+      ([cmd]) => cmd === "has_external_display"
+    ).length;
+    expect(displayChecksBeforeUnmount).toBe(2);
+
+    unmount();
+
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    const displayChecksAfterUnmount = mockedInvoke.mock.calls.filter(
+      ([cmd]) => cmd === "has_external_display"
+    ).length;
+    expect(displayChecksAfterUnmount).toBe(displayChecksBeforeUnmount);
+  });
+
+  it("re-queries has_external_display on visibilitychange only when visible", async () => {
+    let displayConnected = false;
+    mockedInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "is_ios") return true;
+      if (cmd === "has_external_display") return displayConnected;
+      return undefined;
+    });
+
+    const { result, unmount } = renderHook(() => useExternalDisplay(), { wrapper });
+
+    await waitFor(() => {
+      expect(mockedInvoke).toHaveBeenCalledWith("has_external_display");
+    });
+    expect(result.current.hasExternalDisplay).toBe(false);
+
+    // Hidden transition must not re-query
+    displayConnected = true;
+    setVisibilityState("hidden");
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(
+      mockedInvoke.mock.calls.filter(([cmd]) => cmd === "has_external_display").length
+    ).toBe(1);
+    expect(result.current.hasExternalDisplay).toBe(false);
+
+    // Visible transition (e.g., returning from iPadOS Control Center) must re-query
+    setVisibilityState("visible");
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    await waitFor(() => {
+      expect(result.current.hasExternalDisplay).toBe(true);
+    });
+    expect(
+      mockedInvoke.mock.calls.filter(([cmd]) => cmd === "has_external_display").length
+    ).toBe(2);
+
+    unmount();
+
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(
+      mockedInvoke.mock.calls.filter(([cmd]) => cmd === "has_external_display").length
+    ).toBe(2);
   });
 });

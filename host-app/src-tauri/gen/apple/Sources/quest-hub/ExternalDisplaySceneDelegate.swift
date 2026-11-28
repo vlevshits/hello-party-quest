@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-private final class NonInteractiveExternalWindow: UIWindow {
+internal final class NonInteractiveExternalWindow: UIWindow {
     override var canBecomeKey: Bool {
         false
     }
@@ -41,6 +41,8 @@ public final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDeleg
         windowScene.screen.overscanCompensation = .none
 
         let manager = ExternalDisplayManager.shared
+        manager.handleExternalSceneConnected(windowScene)
+
         let hostingController = UIHostingController(rootView: ExternalDisplayView(manager: manager))
         hostingController.view.backgroundColor = .black
         hostingController.safeAreaRegions = []
@@ -48,10 +50,9 @@ public final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDeleg
         let externalWindow = NonInteractiveExternalWindow(windowScene: windowScene)
         externalWindow.backgroundColor = .black
         externalWindow.rootViewController = hostingController
-        externalWindow.makeKeyAndVisible()
+        externalWindow.isHidden = false
 
         self.window = externalWindow
-        manager.handleExternalSceneConnected(windowScene)
     }
 
     public func windowScene(

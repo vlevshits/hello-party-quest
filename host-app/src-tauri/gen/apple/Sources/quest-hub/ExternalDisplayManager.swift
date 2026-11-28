@@ -1,54 +1,87 @@
 import Observation
+import SwiftUI
 import UIKit
 import WebKit
-
-private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
-    private weak var delegate: WKScriptMessageHandler?
-
-    init(delegate: WKScriptMessageHandler) {
-        self.delegate = delegate
-        super.init()
-    }
-
-    func userContentController(
-        _ userContentController: WKUserContentController,
-        didReceive message: WKScriptMessage
-    ) {
-        delegate?.userContentController(userContentController, didReceive: message)
-    }
-}
 
 @MainActor
 @Observable
 public final class ExternalDisplayManager: NSObject {
     public static let shared = ExternalDisplayManager()
 
-    public private(set) var isExternalDisplayConnected: Bool = false
-    public private(set) var externalScreenBounds: CGRect = .zero
+    public internal(set) var isExternalDisplayConnected: Bool = false
+    public internal(set) var externalScreenBounds: CGRect = .zero
     public var activeUrlString: String = "index.html?view=projector"
-    public private(set) var lastStateJson: String?
+    public internal(set) var lastStateJson: String?
 
     @ObservationIgnored
-    private weak var externalScene: UIWindowScene?
+    internal var sceneAccessoryRegistration: AnyObject?
 
     @ObservationIgnored
-    public private(set) weak var externalWebView: WKWebView?
+    internal weak var sceneAccessoryViewController: UIViewController?
 
     @ObservationIgnored
-    private weak var bridgedMainWebView: WKWebView?
+    internal var lastNotifiedAccessoryAvailable: Bool = false
+
+    @ObservationIgnored
+    internal weak var externalScene: UIWindowScene?
+
+    @ObservationIgnored
+    private var legacyExternalWindow: UIWindow?
+
+    @ObservationIgnored
+    private weak var legacyExternalScreen: UIScreen?
+
+    @ObservationIgnored
+    public internal(set) weak var externalWebView: WKWebView?
+
+    @ObservationIgnored
+    internal weak var bridgedMainWebView: WKWebView?
 
     private override init() {
         super.init()
+        registerNotificationObservers()
+        ensureSceneAccessoryRegistered()
+        if let scene = Self.findConnectedExternalWindowScene() {
+            externalScene = scene
+            isExternalDisplayConnected = true
+            externalScreenBounds = scene.screen.bounds
+        } else if let screen = Self.findConnectedExternalScreen() {
+            isExternalDisplayConnected = true
+            externalScreenBounds = screen.bounds
+        } else if isSceneAccessoryAvailable() {
+            isExternalDisplayConnected = true
+        }
     }
 
     public func checkExternalDisplayConnected() -> Bool {
-        if isExternalDisplayConnected, let scene = externalScene, scene.activationState != .unattached {
+        ensureSceneAccessoryRegistered()
+
+        if isSceneAccessoryAvailable() {
             return true
         }
-        return Self.findConnectedExternalWindowScene() != nil
+
+        if isExternalDisplayConnected {
+            if let scene = externalScene, scene.activationState != .unattached {
+                return true
+            }
+            if let legacyWindow = legacyExternalWindow,
+               !legacyWindow.isHidden,
+               let screen = legacyExternalScreen,
+               UIScreen.screens.contains(where: { $0 === screen }),
+               !Self.primaryApplicationScreens().contains(where: { $0 === screen })
+            {
+                return true
+            }
+        }
+        if Self.findConnectedExternalWindowScene() != nil {
+            return true
+        }
+        return Self.findConnectedExternalScreen() != nil
     }
 
     public func handleExternalSceneConnected(_ windowScene: UIWindowScene) {
+        teardownLegacyExternalWindow()
+
         externalScene = windowScene
         isExternalDisplayConnected = true
         externalScreenBounds = windowScene.screen.bounds
@@ -73,17 +106,34 @@ public final class ExternalDisplayManager: NSObject {
             return
         }
 
-        if let webView = externalWebView {
+        if let webView = externalWebView,
+           windowScene == nil || webView.window?.windowScene === windowScene
+        {
             unregisterExternalWebView(webView)
+        }
+
+        if let windowScene,
+           let legacyWindow = legacyExternalWindow,
+           legacyWindow.windowScene === windowScene || legacyExternalScreen === windowScene.screen
+        {
+            teardownLegacyExternalWindow()
         }
 
         if let fallbackScene = Self.findConnectedExternalWindowScene(excluding: windowScene) {
             externalScene = fallbackScene
             isExternalDisplayConnected = true
             externalScreenBounds = fallbackScene.screen.bounds
-        } else {
+        } else if let fallbackScreen = Self.findConnectedExternalScreen(excluding: windowScene?.screen) {
             externalScene = nil
-            isExternalDisplayConnected = false
+            isExternalDisplayConnected = true
+            externalScreenBounds = fallbackScreen.bounds
+            if externalWebView == nil {
+                attachFallbackExternalWindowIfNeeded()
+            }
+        } else {
+            teardownLegacyExternalWindow()
+            externalScene = nil
+            isExternalDisplayConnected = isSceneAccessoryAvailable()
             externalScreenBounds = .zero
         }
 
@@ -99,10 +149,20 @@ public final class ExternalDisplayManager: NSObject {
             activeUrlString = normalizedUrl
         }
 
+        ensureSceneAccessoryRegistered()
         attachBridgeToMainWebViewWithRetry()
 
+        if #available(iOS 27.0, *) {
+            enableSceneAccessoryIfRegistered()
+        }
+
         // Strictly never present ExternalDisplayView on the built-in iPad screen.
-        // If an external display WKWebView is active, ensure it has the latest state synced.
+        // If an external display (UIWindowScene or AirPlay UIScreen) is connected without
+        // an active externalWebView yet, attach the fallback window on the external display.
+        if externalWebView == nil {
+            attachFallbackExternalWindowIfNeeded()
+        }
+
         if let webView = externalWebView {
             if webView.url == nil {
                 loadProjectorUrl(activeUrlString, in: webView)
@@ -112,218 +172,306 @@ public final class ExternalDisplayManager: NSObject {
         }
     }
 
-    @discardableResult
-    public func attachBridgeToMainWebView() -> Bool {
-        guard let mainWebView = findMainWebView() else {
-            return false
+    private func registerNotificationObservers() {
+        let center = NotificationCenter.default
+
+        center.addObserver(
+            forName: UIScreen.didConnectNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let screen = notification.object as? UIScreen
+            MainActor.assumeIsolated {
+                self?.handleScreenDidConnect(screen)
+            }
         }
 
-        if bridgedMainWebView === mainWebView {
-            return true
+        center.addObserver(
+            forName: UIScreen.didDisconnectNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let screen = notification.object as? UIScreen
+            MainActor.assumeIsolated {
+                self?.handleScreenDidDisconnect(screen)
+            }
         }
 
-        let ucc = mainWebView.configuration.userContentController
-        ucc.removeScriptMessageHandler(forName: "projectorSync")
-        ucc.removeScriptMessageHandler(forName: "requestProjectorSync")
+        center.addObserver(
+            forName: UIScene.willConnectNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let scene = notification.object as? UIWindowScene
+            MainActor.assumeIsolated {
+                self?.handleSceneWillConnectNotification(scene)
+            }
+        }
 
-        let weakHandler = WeakScriptMessageHandler(delegate: self)
-        ucc.add(weakHandler, name: "projectorSync")
-        ucc.add(weakHandler, name: "requestProjectorSync")
+        center.addObserver(
+            forName: UIScene.didDisconnectNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let scene = notification.object as? UIWindowScene
+            MainActor.assumeIsolated {
+                self?.handleSceneDidDisconnectNotification(scene)
+            }
+        }
 
-        bridgedMainWebView = mainWebView
-        return true
+        center.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleAppDidBecomeActive()
+            }
+        }
     }
 
-    public func attachBridgeToMainWebViewWithRetry() {
-        if attachBridgeToMainWebView() {
-            requestOrReplayLatestState()
+    private func handleScreenDidConnect(_ screen: UIScreen?) {
+        let primaryScreens = Self.primaryApplicationScreens()
+        let targetScreen =
+            screen.flatMap { candidate in
+                primaryScreens.contains(where: { $0 === candidate }) ? nil : candidate
+            } ?? Self.findConnectedExternalScreen()
+
+        guard let targetScreen else {
             return
         }
 
-        let retryDelays: [TimeInterval] = [0.3, 1.0, 2.5]
-        for delay in retryDelays {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self else { return }
-                if self.bridgedMainWebView == nil && self.attachBridgeToMainWebView() {
-                    self.notifyMainWebViewDisplayChange(
-                        connected: self.isExternalDisplayConnected,
-                        bounds: self.externalScreenBounds
-                    )
-                    self.requestOrReplayLatestState()
-                }
-            }
-        }
-    }
-
-    public func makeConfiguredExternalWebView() -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
-        config.defaultWebpagePreferences.allowsContentJavaScript = true
-
-        let ucc = WKUserContentController()
-        let weakHandler = WeakScriptMessageHandler(delegate: self)
-        ucc.add(weakHandler, name: "projectorSync")
-        ucc.add(weakHandler, name: "requestProjectorSync")
-
-        let viewAttrScript = WKUserScript(
-            source: "document.documentElement.classList.add('projector-view'); document.documentElement.setAttribute('data-view', 'projector');",
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: true
+        NSLog(
+            "[ExternalDisplayManager] External UIScreen connected (bounds: %@)",
+            NSCoder.string(for: targetScreen.bounds)
         )
-        ucc.addUserScript(viewAttrScript)
-        config.userContentController = ucc
 
-        let webView = WKWebView(frame: .zero, configuration: config)
-        #if DEBUG
-        if #available(iOS 16.4, *) {
-            webView.isInspectable = true
-        }
-        #endif
-        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        webView.isOpaque = true
-        webView.backgroundColor = .black
-        webView.scrollView.backgroundColor = .black
-        webView.scrollView.isScrollEnabled = false
-        webView.scrollView.bounces = false
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.navigationDelegate = self
-        return webView
-    }
+        isExternalDisplayConnected = true
+        externalScreenBounds = targetScreen.bounds
 
-    public func registerExternalWebView(_ webView: WKWebView) {
-        externalWebView = webView
         attachBridgeToMainWebViewWithRetry()
-    }
+        notifyMainWebViewDisplayChange(connected: true, bounds: targetScreen.bounds)
 
-    public func unregisterExternalWebView(_ webView: WKWebView) {
-        webView.stopLoading()
-        webView.navigationDelegate = nil
-        let ucc = webView.configuration.userContentController
-        ucc.removeScriptMessageHandler(forName: "projectorSync")
-        ucc.removeScriptMessageHandler(forName: "requestProjectorSync")
-
-        if externalWebView === webView {
-            externalWebView = nil
+        if externalWebView == nil {
+            attachFallbackExternalWindowIfNeeded()
         }
     }
 
-    public func loadProjectorUrl(_ urlString: String, in webView: WKWebView) {
-        let queryPart: String
-        if let qIdx = urlString.firstIndex(of: "?") {
-            queryPart = String(urlString[urlString.index(after: qIdx)...])
-        } else {
-            queryPart = "view=projector"
-        }
+    private func handleScreenDidDisconnect(_ screen: UIScreen?) {
+        NSLog("[ExternalDisplayManager] UIScreen disconnected notification received")
 
-        // 1. Dev mode: if main Tauri WKWebView runs on HTTP/HTTPS Vite dev server (e.g. localhost:1420)
-        if let mainWebView = findMainWebView(),
-           let mainUrl = mainWebView.url,
-           let scheme = mainUrl.scheme,
-           scheme == "http" || scheme == "https"
+        if let legacyScreen = legacyExternalScreen,
+           screen == nil
+            || screen === legacyScreen
+            || !UIScreen.screens.contains(where: { $0 === legacyScreen })
         {
-            var components = URLComponents(url: mainUrl, resolvingAgainstBaseURL: false) ?? URLComponents()
-            components.path = "/index.html"
-            components.query = queryPart
-            if let devUrl = components.url {
-                webView.load(URLRequest(url: devUrl))
+            teardownLegacyExternalWindow()
+        }
+
+        if let activeScene = externalScene,
+           let screen,
+           activeScene.screen === screen
+        {
+            externalScene = nil
+        }
+
+        if let fallbackScene = Self.findConnectedExternalWindowScene(),
+           fallbackScene.screen !== screen
+        {
+            externalScene = fallbackScene
+            isExternalDisplayConnected = true
+            externalScreenBounds = fallbackScene.screen.bounds
+        } else if let fallbackScreen = Self.findConnectedExternalScreen(excluding: screen) {
+            isExternalDisplayConnected = true
+            externalScreenBounds = fallbackScreen.bounds
+            if externalWebView == nil {
+                attachFallbackExternalWindowIfNeeded()
+            }
+        } else {
+            teardownLegacyExternalWindow()
+            externalScene = nil
+            isExternalDisplayConnected = false
+            externalScreenBounds = .zero
+        }
+
+        notifyMainWebViewDisplayChange(
+            connected: isExternalDisplayConnected,
+            bounds: externalScreenBounds
+        )
+    }
+
+    private func handleSceneWillConnectNotification(_ scene: UIWindowScene?) {
+        guard let scene else { return }
+        guard scene.session.role != .windowApplication else { return }
+        guard !Self.primaryApplicationScreens().contains(where: { $0 === scene.screen }) else { return }
+
+        if externalScene !== scene {
+            externalScene = scene
+        }
+        isExternalDisplayConnected = true
+        externalScreenBounds = scene.screen.bounds
+
+        attachBridgeToMainWebViewWithRetry()
+        notifyMainWebViewDisplayChange(connected: true, bounds: scene.screen.bounds)
+    }
+
+    private func handleSceneDidDisconnectNotification(_ scene: UIWindowScene?) {
+        guard let scene else { return }
+        guard scene.session.role != .windowApplication else { return }
+        if externalScene === scene || legacyExternalWindow?.windowScene === scene {
+            handleExternalSceneDisconnected(scene)
+        }
+    }
+
+    private func handleAppDidBecomeActive() {
+        ensureSceneAccessoryRegistered()
+        let wasConnected = isExternalDisplayConnected
+        let previousBounds = externalScreenBounds
+
+        if let scene = Self.findConnectedExternalWindowScene() {
+            if externalScene !== scene {
+                externalScene = scene
+            }
+            isExternalDisplayConnected = true
+            externalScreenBounds = scene.screen.bounds
+            if externalWebView == nil {
+                attachFallbackExternalWindowIfNeeded()
+            }
+        } else if let screen = Self.findConnectedExternalScreen() {
+            isExternalDisplayConnected = true
+            externalScreenBounds = screen.bounds
+            if externalWebView == nil && legacyExternalWindow == nil {
+                attachFallbackExternalWindowIfNeeded()
+            }
+        } else if isSceneAccessoryAvailable() {
+            isExternalDisplayConnected = true
+        } else {
+            if legacyExternalWindow != nil {
+                teardownLegacyExternalWindow()
+            }
+            externalScene = nil
+            isExternalDisplayConnected = false
+            externalScreenBounds = .zero
+        }
+
+        attachBridgeToMainWebViewWithRetry()
+
+        if isExternalDisplayConnected
+            || wasConnected != isExternalDisplayConnected
+            || previousBounds != externalScreenBounds
+        {
+            notifyMainWebViewDisplayChange(
+                connected: isExternalDisplayConnected,
+                bounds: externalScreenBounds
+            )
+        }
+    }
+
+    private func attachFallbackExternalWindowIfNeeded() {
+        guard externalWebView == nil else {
+            return
+        }
+
+        if let existingLegacy = legacyExternalWindow,
+           !existingLegacy.isHidden,
+           let screen = legacyExternalScreen,
+           UIScreen.screens.contains(where: { $0 === screen })
+        {
+            return
+        }
+
+        teardownLegacyExternalWindow()
+
+        if let scene = Self.findConnectedExternalWindowScene() {
+            // If ExternalDisplaySceneDelegate already attached a visible window to this scene,
+            // do not attach a duplicate window.
+            let hasVisibleSceneWindow = scene.windows.contains {
+                !$0.isHidden && $0.rootViewController != nil
+            }
+            externalScene = scene
+            isExternalDisplayConnected = true
+            externalScreenBounds = scene.screen.bounds
+            guard !hasVisibleSceneWindow else {
                 return
             }
+
+            scene.screen.overscanCompensation = .none
+
+            let hostingController = UIHostingController(rootView: ExternalDisplayView(manager: self))
+            hostingController.view.backgroundColor = .black
+            hostingController.safeAreaRegions = []
+
+            let window = NonInteractiveExternalWindow(windowScene: scene)
+            window.backgroundColor = .black
+            window.rootViewController = hostingController
+            window.isHidden = false
+
+            legacyExternalWindow = window
+            legacyExternalScreen = scene.screen
+            NSLog(
+                "[ExternalDisplayManager] Attached fallback window to external UIWindowScene (bounds: %@)",
+                NSCoder.string(for: scene.screen.bounds)
+            )
+            return
         }
 
-        // 2. Production/Release: load bundled dist/index.html via loadFileURL
-        let bundleUrl = Bundle.main.bundleURL
-        let distFolder = bundleUrl.appendingPathComponent("dist")
-        let indexUrl =
-            Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "dist")
-            ?? distFolder.appendingPathComponent("index.html")
+        if let screen = Self.findConnectedExternalScreen() {
+            screen.overscanCompensation = .none
 
-        var components = URLComponents(url: indexUrl, resolvingAgainstBaseURL: false)
-        components?.query = queryPart
+            let hostingController = UIHostingController(rootView: ExternalDisplayView(manager: self))
+            hostingController.view.backgroundColor = .black
+            hostingController.safeAreaRegions = []
 
-        if let targetFileUrl = components?.url {
-            webView.loadFileURL(targetFileUrl, allowingReadAccessTo: bundleUrl)
-        } else {
-            webView.loadFileURL(indexUrl, allowingReadAccessTo: bundleUrl)
+            let window = NonInteractiveExternalWindow(frame: screen.bounds)
+            window.screen = screen
+            window.backgroundColor = .black
+            window.rootViewController = hostingController
+            window.isHidden = false
+
+            legacyExternalWindow = window
+            legacyExternalScreen = screen
+            isExternalDisplayConnected = true
+            externalScreenBounds = screen.bounds
+            NSLog(
+                "[ExternalDisplayManager] Attached legacy external window to AirPlay/external UIScreen (bounds: %@)",
+                NSCoder.string(for: screen.bounds)
+            )
         }
     }
 
-    private func notifyMainWebViewDisplayChange(connected: Bool, bounds: CGRect) {
-        let width = Int(bounds.width.rounded())
-        let height = Int(bounds.height.rounded())
-        let js =
-            "window.dispatchEvent(new CustomEvent('external_display_changed', { detail: { connected: \(connected), width: \(width), height: \(height) } }));"
-        findMainWebView()?.evaluateJavaScript(js, completionHandler: nil)
-    }
-
-    private func requestOrReplayLatestState() {
-        if let lastState = lastStateJson {
-            syncToExternalWebView(jsonString: lastState)
-        } else {
-            findMainWebView()?.evaluateJavaScript(
-                "window.__PROJECTOR_LAST_STATE__ ? JSON.stringify(window.__PROJECTOR_LAST_STATE__) : null"
-            ) { [weak self] result, _ in
-                guard let self else { return }
-                if let jsonString = result as? String, !jsonString.isEmpty {
-                    self.lastStateJson = jsonString
-                    self.syncToExternalWebView(jsonString: jsonString)
-                }
-            }
+    private func teardownLegacyExternalWindow() {
+        guard let window = legacyExternalWindow else {
+            legacyExternalScreen = nil
+            return
         }
-    }
-
-    private func syncToExternalWebView(jsonString: String) {
-        guard let webView = externalWebView else { return }
-        guard let data = jsonString.data(using: .utf8) else { return }
-        let base64 = data.base64EncodedString()
-
-        let js = """
-        (function() {
-            try {
-                var json = decodeURIComponent(escape(window.atob('\(base64)')));
-                var state = JSON.parse(json);
-                window.postMessage({ type: 'STATE_SYNC', state: state }, '*');
-            } catch (e) {
-                console.error('[ProjectorSync Error]', e);
-            }
-        })();
-        """
-
-        webView.evaluateJavaScript(js, completionHandler: nil)
-    }
-
-    private func findMainWebView() -> WKWebView? {
-        if let cached = bridgedMainWebView, cached.window != nil {
-            return cached
+        if let webView = externalWebView, webView.window === window {
+            unregisterExternalWebView(webView)
         }
+        window.isHidden = true
+        window.rootViewController = nil
+        legacyExternalWindow = nil
+        legacyExternalScreen = nil
+    }
 
-        let appScenes = UIApplication.shared.connectedScenes
+    private static func primaryApplicationScreens() -> [UIScreen] {
+        let appScreens = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
-            .filter { scene in
-                scene !== externalScene
-                    && scene.session.role == .windowApplication
-            }
-
-        for scene in appScenes {
-            for window in scene.windows {
-                if let found = findWebViewInView(window.rootViewController?.view) {
-                    return found
-                }
-            }
+            .filter { $0.session.role == .windowApplication }
+            .map(\.screen)
+        if !appScreens.isEmpty {
+            return appScreens
         }
-        return nil
+        return [UIScreen.main]
     }
 
-    private func findWebViewInView(_ view: UIView?) -> WKWebView? {
-        guard let view else { return nil }
-        if let webView = view as? WKWebView, webView !== externalWebView {
-            return webView
+    private static func findConnectedExternalScreen(
+        excluding excludedScreen: UIScreen? = nil
+    ) -> UIScreen? {
+        let excludedScreens = primaryApplicationScreens()
+        return UIScreen.screens.first { screen in
+            screen !== excludedScreen
+                && !excludedScreens.contains(where: { $0 === screen })
         }
-        for subview in view.subviews {
-            if let found = findWebViewInView(subview) {
-                return found
-            }
-        }
-        return nil
     }
 
     private static func findConnectedExternalWindowScene(
@@ -333,51 +481,28 @@ public final class ExternalDisplayManager: NSObject {
             .compactMap { $0 as? UIWindowScene }
             .filter { $0 !== excludedScene && $0.activationState != .unattached }
 
-        let primaryScreen = windowScenes
-            .first(where: { $0.session.role == .windowApplication })?
-            .screen
+        let appScreens = windowScenes
+            .filter { $0.session.role == .windowApplication }
+            .map(\.screen)
 
         return windowScenes.first { scene in
+            guard scene.session.role != .windowApplication else {
+                return false
+            }
             let isExternalRole =
                 scene.session.role == .windowExternalDisplayNonInteractive
                 || scene.session.role.rawValue == "UIWindowSceneSessionRoleExternalDisplay"
             if isExternalRole {
-                if let primaryScreen {
-                    return scene.screen !== primaryScreen
+                if !appScreens.isEmpty {
+                    return !appScreens.contains(where: { $0 === scene.screen })
                 }
-                return true
+                return scene.screen !== UIScreen.main
             }
-            if let primaryScreen {
-                return scene.screen !== primaryScreen
+            if !appScreens.isEmpty {
+                return !appScreens.contains(where: { $0 === scene.screen })
             }
             return false
         }
-    }
-}
-
-extension ExternalDisplayManager: WKScriptMessageHandler {
-    public func userContentController(
-        _ userContentController: WKUserContentController,
-        didReceive message: WKScriptMessage
-    ) {
-        if message.name == "projectorSync" {
-            if let bodyString = message.body as? String {
-                lastStateJson = bodyString
-                syncToExternalWebView(jsonString: bodyString)
-            }
-        } else if message.name == "requestProjectorSync" {
-            requestOrReplayLatestState()
-        }
-    }
-}
-
-extension ExternalDisplayManager: WKNavigationDelegate {
-    public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        webView.evaluateJavaScript(
-            "document.documentElement.classList.add('projector-view'); document.documentElement.setAttribute('data-view', 'projector');",
-            completionHandler: nil
-        )
-        requestOrReplayLatestState()
     }
 }
 

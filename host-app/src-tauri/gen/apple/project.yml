@@ -75,6 +75,9 @@ targets:
             UIWindowSceneSessionRoleExternalDisplayNonInteractive:
               - UISceneConfigurationName: "External Display Configuration"
                 UISceneDelegateClassName: "ExternalDisplaySceneDelegate"
+            UIWindowSceneSessionRoleExternalDisplay:
+              - UISceneConfigurationName: "External Display Configuration"
+                UISceneDelegateClassName: "ExternalDisplaySceneDelegate"
     entitlements:
       path: quest-hub_iOS/quest-hub_iOS.entitlements
     scheme:

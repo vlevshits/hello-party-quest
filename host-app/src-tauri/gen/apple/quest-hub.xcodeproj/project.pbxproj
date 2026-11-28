@@ -18,12 +18,14 @@
 		6B9A5A5BF890ED356DE71FEF /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BD8E1679C04A08BFA48F1A48 /* QuartzCore.framework */; };
 		71F9FF61BE25D042F270E288 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = AF1E5E6D239FDDD5D540D92F /* libapp.a */; };
 		79517FCCA1CAC5E029403CFA /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6435006DDC220D786B9A875E /* WebKit.framework */; };
+		83CAC6833F5BF3EBD40414A9 /* ExternalDisplayManager+SceneAccessory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 436198867ACDF11B67537F22 /* ExternalDisplayManager+SceneAccessory.swift */; };
 		A293B17B142A507856ACCA1C /* ExternalDisplayManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE5B7D132537D2876276CE67 /* ExternalDisplayManager.swift */; };
 		AD63803F1C5B742F782D2AFE /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 00A9D74049DEC3969C153360 /* CoreGraphics.framework */; };
 		B25AE55516FEB3A74DEB9BC7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6F960AFACCC64EB891A46DED /* Assets.xcassets */; };
 		C256F2D5801372CCAB4903BF /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 756DA8574374C7C110683C3F /* MetalKit.framework */; };
 		C403A2C6121DEC34C5CC792A /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 75B35112AD497404401AEE2D /* LaunchScreen.storyboard */; };
 		D31C4612F913A18130B33B35 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E9CFCF0BDAD5838554B1A63 /* UIKit.framework */; };
+		D363020BE31AB384A9485F1E /* ExternalDisplayManager+WebViewBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 528B3B397673CE2E56E3F241 /* ExternalDisplayManager+WebViewBridge.swift */; };
 		D5F73A1696E38E537E48FE29 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2AA516023CB6230B0495AEE8 /* InfoPlist.strings */; };
 		E09C0F12F0264B1BF7852102 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ACEA9C48C7D946D6F08A3679 /* SwiftUI.framework */; };
 /* End PBXBuildFile section */
@@ -34,8 +36,10 @@
 		252BAA809FCF523C9E5B3284 /* quest-hub_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "quest-hub_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2642CF0F1CBA9EB4ED0DDBC6 /* ble.rs */ = {isa = PBXFileReference; path = ble.rs; sourceTree = "<group>"; };
 		32E431401528B7AC235CAA11 /* macros.rs */ = {isa = PBXFileReference; path = macros.rs; sourceTree = "<group>"; };
+		436198867ACDF11B67537F22 /* ExternalDisplayManager+SceneAccessory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExternalDisplayManager+SceneAccessory.swift"; sourceTree = "<group>"; };
 		45AB40B471EA9728AA6D625A /* dist */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dist; path = ../../../dist; sourceTree = SOURCE_ROOT; };
 		52578871BAD40960EA744C23 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		528B3B397673CE2E56E3F241 /* ExternalDisplayManager+WebViewBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExternalDisplayManager+WebViewBridge.swift"; sourceTree = "<group>"; };
 		52A9DC5D24D77DBC617B616D /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		6435006DDC220D786B9A875E /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
 		674EE2EC6ED96B59A43899F2 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
@@ -163,6 +167,8 @@
 			isa = PBXGroup;
 			children = (
 				BE5B7D132537D2876276CE67 /* ExternalDisplayManager.swift */,
+				436198867ACDF11B67537F22 /* ExternalDisplayManager+SceneAccessory.swift */,
+				528B3B397673CE2E56E3F241 /* ExternalDisplayManager+WebViewBridge.swift */,
 				19687E944021E9674F013FC2 /* ExternalDisplaySceneDelegate.swift */,
 				8EDCC318E6531963BE9AEC00 /* ExternalDisplayView.swift */,
 				52A9DC5D24D77DBC617B616D /* main.mm */,
@@ -272,6 +278,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				83CAC6833F5BF3EBD40414A9 /* ExternalDisplayManager+SceneAccessory.swift in Sources */,
+				D363020BE31AB384A9485F1E /* ExternalDisplayManager+WebViewBridge.swift in Sources */,
 				A293B17B142A507856ACCA1C /* ExternalDisplayManager.swift in Sources */,
 				0E877CA4E7989B6C7BDF407D /* ExternalDisplaySceneDelegate.swift in Sources */,
 				3471AE8A2739622AD5912948 /* ExternalDisplayView.swift in Sources */,
