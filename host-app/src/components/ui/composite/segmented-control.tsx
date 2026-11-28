@@ -25,7 +25,7 @@ export function SegmentedControl<T extends string | number>({
   return (
     <div
       className={cn(
-        "flex items-center gap-1 bg-zinc-900 border border-zinc-800/80 rounded-xl p-0.5 font-mono select-none shadow-inner",
+        "flex items-center gap-1 bg-muted dark:bg-zinc-900 border border-border/80 rounded-xl p-0.5 font-mono select-none shadow-inner",
         className
       )}
     >
@@ -41,8 +41,8 @@ export function SegmentedControl<T extends string | number>({
               "rounded-lg transition-all duration-200 cursor-pointer font-semibold hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
               size === "sm" ? "px-2.5 py-1 text-[10px]" : "min-h-11 px-3.5 py-1.5 text-xs",
               isSelected
-                ? "bg-zinc-800 text-sky-400 font-bold shadow shadow-black/30 border border-zinc-700/50"
-                : "text-zinc-500 hover:text-zinc-300"
+                ? "bg-background dark:bg-zinc-800 text-sky-700 dark:text-sky-400 font-bold shadow-sm dark:shadow-black/30 border border-border/80 dark:border-zinc-700/50"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             {opt.label}

@@ -186,6 +186,9 @@ export const MODE_REGISTRY: Record<OperatingMode, ModeDefinition> = {
       roundsLimit: snap.gameState.fastestFinger?.roundsLimit ?? 5,
       scores: snap.gameState.fastestFinger?.scores ?? {},
       bestReactions: snap.gameState.fastestFinger?.bestReactions ?? {},
+      boxAssignments: snap.gameState.boxAssignments ?? {},
+      sessionTeams: snap.gameState.sessionTeams ?? [],
+      gameFormat: snap.gameState.gameFormat ?? GameFormat.Team,
     }),
   },
   [OperatingMode.WhackMole]: {

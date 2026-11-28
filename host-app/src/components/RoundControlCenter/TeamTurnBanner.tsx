@@ -91,11 +91,11 @@ export function TeamTurnBanner({
   });
 
   return (
-    <div className="mb-4 bg-zinc-900/50 border border-zinc-800/90 backdrop-blur-md rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3.5 shadow-xl transition-all duration-300">
+    <div className="mb-4 bg-card/80 dark:bg-zinc-900/50 border border-border/90 backdrop-blur-md rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3.5 shadow-lg shadow-zinc-900/5 dark:shadow-xl transition-all duration-300">
       {/* Left: Active Team Turn Highlight */}
       <div className="flex items-center gap-3 shrink-0">
         <div
-          className="w-11 h-11 rounded-2xl border flex items-center justify-center text-white shrink-0 shadow-lg"
+          className="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 shadow-lg"
           style={{
             backgroundColor: `${activeTeam.color}20`,
             borderColor: `${activeTeam.color}80`,
@@ -107,21 +107,21 @@ export function TeamTurnBanner({
 
         <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-2 whitespace-nowrap">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-400 whitespace-nowrap">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-muted-foreground whitespace-nowrap">
               {t("nowPlaying")}
             </span>
             <Badge
               variant="outline"
-              className="text-[10px] py-0 px-2 font-mono bg-zinc-950/80 border-zinc-800 text-sky-400 shrink-0"
+              className="text-[10px] py-0 px-2 font-mono bg-muted/60 dark:bg-zinc-950/80 border-border text-sky-700 dark:text-sky-400 shrink-0"
             >
               {activeTeamTurnIndex + 1} / {sessionTeams.length}
             </Badge>
           </div>
           <div className="flex items-baseline gap-2 min-w-0">
-            <h3 className="font-extrabold text-base text-zinc-100 whitespace-nowrap">
+            <h3 className="font-extrabold text-base text-foreground whitespace-nowrap">
               {activeTeam.name}
             </h3>
-            <span className="font-mono text-xs font-bold text-sky-400 shrink-0">
+            <span className="font-mono text-xs font-bold text-sky-700 dark:text-sky-400 shrink-0">
               ({activeTeam.score} {t("points")})
             </span>
           </div>
@@ -137,14 +137,14 @@ export function TeamTurnBanner({
             onChange={(e) => setTeamTurnIndex(Number(e.target.value))}
             options={teamOptions}
             wrapperClassName="w-auto min-w-[180px] sm:min-w-[210px] max-w-[280px]"
-            className="bg-zinc-950/80 font-medium text-zinc-100"
+            className="bg-card dark:bg-zinc-950/80 font-medium text-foreground"
             style={{ borderColor: `${activeTeam.color}70` }}
           />
         )}
 
         {countdown !== null && (
-          <div className="flex items-center gap-1.5 min-h-11 px-3 py-1 bg-amber-500/20 border border-amber-500/50 rounded-xl text-amber-300 text-xs font-mono animate-pulse shadow-md">
-            <Timer className="w-3.5 h-3.5 text-amber-400 animate-spin" />
+          <div className="flex items-center gap-1.5 min-h-11 px-3 py-1 bg-amber-500/15 dark:bg-amber-500/20 border border-amber-500/50 rounded-xl text-amber-800 dark:text-amber-300 text-xs font-mono animate-pulse shadow-md">
+            <Timer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-spin" />
             <span>
               {t("autoAdvancingCountdown")} {countdown}s...
             </span>
@@ -153,7 +153,7 @@ export function TeamTurnBanner({
               variant="ghost"
               size="icon"
               onClick={cancelCountdown}
-              className="min-h-9 min-w-9 h-9 w-9 p-0 hover:bg-amber-500/30 text-amber-200 rounded-lg ml-1"
+              className="min-h-9 min-w-9 h-9 w-9 p-0 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 rounded-lg ml-1"
               title={t("cancelAutoAdvance")}
               aria-label={t("cancelAutoAdvance")}
             >
@@ -162,7 +162,7 @@ export function TeamTurnBanner({
           </div>
         )}
 
-        <div className="flex items-center gap-2 min-h-11 px-3 py-1 bg-zinc-950/70 border border-zinc-800 rounded-xl">
+        <div className="flex items-center gap-2 min-h-11 px-3 py-1 bg-muted/50 dark:bg-zinc-950/70 border border-border rounded-xl">
           <Switch
             checked={autoAdvanceTurns}
             onCheckedChange={(checked) => setAutoAdvanceTurns(checked)}
@@ -176,7 +176,7 @@ export function TeamTurnBanner({
           size="icon"
           onClick={prevTeamTurn}
           disabled={sessionTeams.length <= 1}
-          className="rounded-xl border-zinc-800 hover:text-sky-300 disabled:opacity-30"
+          className="rounded-xl border-border hover:text-sky-700 dark:hover:text-sky-300 disabled:opacity-30"
           title={t("prevTeam")}
           aria-label={t("prevTeam")}
         >
@@ -189,7 +189,7 @@ export function TeamTurnBanner({
           size="icon"
           onClick={nextTeamTurn}
           disabled={sessionTeams.length <= 1}
-          className="rounded-xl border-zinc-800 hover:text-sky-300 disabled:opacity-30"
+          className="rounded-xl border-border hover:text-sky-700 dark:hover:text-sky-300 disabled:opacity-30"
           title={t("nextTeam")}
           aria-label={t("nextTeam")}
         >
@@ -217,9 +217,9 @@ export function TeamTurnBanner({
           variant="secondary"
           size="sm"
           onClick={onOpenLeaderboard}
-          className="px-3.5 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-xl gap-1.5"
+          className="px-3.5 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 rounded-xl gap-1.5"
         >
-          <Trophy className="w-3.5 h-3.5 text-amber-400" />
+          <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
           <span>{t("viewStageLeaderboard")}</span>
         </Button>
       </div>

@@ -61,7 +61,7 @@ export function EliminationAdminControls({
     <div className="flex flex-col gap-4">
       <ModeHeader icon={<Swords />} title={t("modeElimination")} tone="red" />
 
-      <div className="flex items-center justify-between p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">
+      <div className="flex items-center justify-between p-3 bg-muted/50 dark:bg-zinc-950/80 rounded-xl border border-border/60 dark:border-zinc-900">
         <MonospaceReadout label={t("pressedThisRound")} value={`${pressedCount}/${activeCount}`} variant="red" size="sm" />
         <MonospaceReadout
           label={t("eliminatedTotal")}
@@ -72,14 +72,14 @@ export function EliminationAdminControls({
       </div>
 
       {elimEliminatedIds.length > 0 && (
-        <div className="text-[11px] font-mono text-red-400 bg-red-950/20 p-2 rounded-lg border border-red-900/40">
+        <div className="text-[11px] font-mono text-red-700 dark:text-red-400 bg-red-500/10 dark:bg-red-950/20 p-2 rounded-lg border border-red-500/30 dark:border-red-900/40">
           {t("elimEliminatedLabel")}: {elimEliminatedIds.map((id) => `#${id}`).join(", ")}
         </div>
       )}
 
       {isActive && boxes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 p-2.5 bg-zinc-950/60 rounded-xl border border-zinc-800/80">
-          <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider mr-1">
+        <div className="flex flex-wrap items-center gap-2 p-2.5 bg-muted/50 dark:bg-zinc-950/60 rounded-xl border border-border/80">
+          <span className="text-[10px] font-mono text-muted-foreground uppercase tracking-wider mr-1">
             {t("buttons")}:
           </span>
           {boxes.map((box) => {
@@ -91,12 +91,12 @@ export function EliminationAdminControls({
               <div
                 key={box.id}
                 className={`flex items-center gap-1.5 min-h-11 px-3 py-1 rounded-xl border text-xs font-mono transition-all ${isEliminated
-                    ? "border-red-900/50 bg-red-950/40 text-red-500 line-through opacity-60"
+                    ? "border-red-500/30 dark:border-red-900/50 bg-red-500/10 dark:bg-red-950/40 text-red-700 dark:text-red-500 line-through opacity-60"
                     : isExcluded
-                      ? "border-zinc-800 bg-zinc-900/40 text-zinc-500 line-through"
+                      ? "border-border bg-muted/60 text-muted-foreground line-through"
                       : isPressed
-                        ? "border-emerald-500/50 bg-emerald-950/30 text-emerald-300"
-                        : "border-red-500/40 bg-red-950/20 text-red-300 animate-pulse"
+                        ? "border-emerald-500/50 bg-emerald-500/10 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
+                        : "border-red-500/40 bg-red-500/10 dark:bg-red-950/20 text-red-700 dark:text-red-300 animate-pulse"
                   }`}
               >
                 <span
@@ -111,7 +111,7 @@ export function EliminationAdminControls({
                     size="icon"
                     onClick={() => excludeBoxFromRound(box.id)}
                     title={t("excludeFromRound")}
-                    className="ml-1 text-zinc-400 hover:text-red-400 hover:bg-zinc-800 rounded-lg"
+                    className="ml-1 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-accent rounded-lg"
                   >
                     <UserX className="w-3.5 h-3.5" />
                   </Button>

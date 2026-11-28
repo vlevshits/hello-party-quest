@@ -1,6 +1,7 @@
 import { useState, FormEvent } from "react";
 import { Trash2, Check, X, Pencil } from "lucide-react";
 import { GlassCardHeader, StatusBadge, Button, Input, Badge, Select } from "@/components/ui";
+import { isLightHexColor } from "@/data/palettes";
 import { ButtonAssignmentMode } from "../../types/enums";
 import { Team } from "../../types/team";
 import { useT } from "../../contexts/I18nContext";
@@ -74,14 +75,17 @@ export function DeviceCardHeader({
             {/* Ordinal Badge synchronized with assigned team color */}
             <Badge
               variant="outline"
-              className={`px-2 py-0.5 rounded-lg font-mono font-bold text-xs shrink-0 shadow-sm transition-all ${!assignedTeam?.color ? "text-sky-400 border-border/80" : ""
-                }`}
+              className={`px-2 py-0.5 rounded-lg font-mono font-bold text-xs shrink-0 shadow-sm transition-all ${
+                assignedTeam?.color
+                  ? isLightHexColor(assignedTeam.color)
+                    ? "text-zinc-950 border-black/20"
+                    : "text-white border-white/20"
+                  : "text-sky-700 dark:text-sky-400 border-border/80"
+              }`}
               style={
                 assignedTeam?.color
                   ? {
-                    color: assignedTeam.color,
-                    borderColor: `${assignedTeam.color}66`,
-                    backgroundColor: `${assignedTeam.color}15`,
+                    backgroundColor: assignedTeam.color,
                   }
                   : undefined
               }
@@ -104,7 +108,7 @@ export function DeviceCardHeader({
                   />
                 )}
                 <span className="text-[11px] font-mono text-muted-foreground truncate">
-                  {t("receiverId")} <span className="text-zinc-300 font-bold">{boxId}</span>
+                  {t("receiverId")} <span className="text-foreground font-bold">{boxId}</span>
                 </span>
               </div>
             ) : isEditing ? (
@@ -124,7 +128,7 @@ export function DeviceCardHeader({
                   type="submit"
                   variant="secondary"
                   size="icon"
-                  className="shrink-0 text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20"
+                  className="shrink-0 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20"
                   title={t("saveName")}
                   aria-label={t("saveName")}
                 >
@@ -145,7 +149,7 @@ export function DeviceCardHeader({
             ) : (
               /* Neutral Hardware Button Name (SHARED / SOLO) */
               <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                <h3 className="font-semibold text-zinc-200 text-sm truncate" title={displayName}>
+                <h3 className="font-semibold text-foreground text-sm truncate" title={displayName}>
                   {displayName}
                 </h3>
                 {onRenameBox && assignmentMode === ButtonAssignmentMode.DirectEmulation && (
@@ -157,7 +161,7 @@ export function DeviceCardHeader({
                       setEditValue(displayName);
                       setIsEditing(true);
                     }}
-                    className="text-muted-foreground hover:text-sky-400"
+                    className="text-muted-foreground hover:text-sky-700 dark:hover:text-sky-400"
                     title={t("editName")}
                     aria-label={t("editName")}
                   >
@@ -166,7 +170,7 @@ export function DeviceCardHeader({
                 )}
                 {assignedColor && (
                   <div
-                    className="w-3.5 h-3.5 rounded-full border border-white/40 shrink-0 shadow-sm animate-in zoom-in duration-200"
+                    className="w-3.5 h-3.5 rounded-full border border-black/20 dark:border-white/40 shrink-0 shadow-sm animate-in zoom-in duration-200"
                     style={{ backgroundColor: assignedColor, boxShadow: `0 0 8px ${assignedColor}` }}
                     title={`${t("roundColor")}: ${assignedColor}`}
                   />
@@ -180,7 +184,7 @@ export function DeviceCardHeader({
             <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
               <span className="flex items-center gap-1">
                 <span>{t("receiverId")}</span>
-                <span className="text-zinc-400 font-bold">{boxId}</span>
+                <span className="text-foreground/80 font-bold">{boxId}</span>
               </span>
             </div>
           )}
@@ -223,7 +227,7 @@ export function DeviceCardHeader({
             variant="ghost"
             size="icon"
             onClick={() => setShowConfirm(true)}
-            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            className="text-muted-foreground hover:text-red-700 dark:hover:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/15"
             title={t("deleteDevice")}
             aria-label={t("deleteDevice")}
           >
@@ -251,8 +255,8 @@ export function DeviceCardHeader({
             }
           }}
           className={`text-xs font-bold rounded-xl ${assignedTeam
-              ? "bg-zinc-900/90 text-zinc-100 border-zinc-700 shadow-sm"
-              : "bg-zinc-950/70 text-zinc-500 border-dashed border-zinc-800"
+              ? "bg-card text-foreground border-border shadow-sm"
+              : "bg-muted/50 text-muted-foreground border-dashed border-border"
             }`}
           style={{
             borderColor: assignedTeam ? `${assignedTeam.color}80` : undefined,

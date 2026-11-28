@@ -28,7 +28,7 @@ export function PictureGrid({ pictures, onEdit, onRemove }: PictureGridProps) {
             key={pic.id}
             className="group relative bg-card/40 border border-border/60 hover:border-cyan-500/50 rounded-2xl p-2 flex flex-col gap-2 transition-all backdrop-blur-sm"
           >
-            <div className="relative aspect-square rounded-xl overflow-hidden bg-zinc-950 border border-border/60">
+            <div className="relative aspect-square rounded-xl overflow-hidden bg-muted dark:bg-zinc-950 border border-border/60">
               <img
                 src={pic.imageUrl}
                 alt={pic.title || t("pictureLabel")}
@@ -61,10 +61,10 @@ export function PictureGrid({ pictures, onEdit, onRemove }: PictureGridProps) {
             </div>
 
             <div className="flex flex-col px-0.5">
-              <span className="text-xs font-bold text-zinc-200 truncate">
+              <span className="text-xs font-bold text-foreground truncate">
                 {pic.title || t("pictureLabel")}
               </span>
-              <span className="text-[10px] text-cyan-400/80 font-mono truncate">
+              <span className="text-[10px] text-cyan-700 dark:text-cyan-400/80 font-mono truncate">
                 {pic.setName}
               </span>
             </div>

@@ -38,9 +38,9 @@ export function SimpleAdminControls({
             variant="secondary"
             size="sm"
             onClick={onResetPressed}
-            className="min-h-11 shrink-0 border-amber-500/30 hover:border-amber-500/60 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+            className="min-h-11 shrink-0 border-amber-500/30 hover:border-amber-500/60 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+            <RotateCcw className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
             <span>{t("resetRound")}</span>
           </Button>
         )

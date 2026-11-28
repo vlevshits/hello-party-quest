@@ -132,8 +132,8 @@ export function GuessPictureAdminControls({
         rightSlot={
           <>
             {status !== GuessPictureStatus.Idle && (
-              <div className="flex items-center gap-1.5 min-h-11 px-3 py-1.5 bg-zinc-950/80 border border-zinc-800 rounded-xl text-xs font-mono text-zinc-200">
-                <Timer className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+              <div className="flex items-center gap-1.5 min-h-11 px-3 py-1.5 bg-muted/60 dark:bg-zinc-950/80 border border-border rounded-xl text-xs font-mono text-foreground">
+                <Timer className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400 animate-pulse" />
                 <span>{formatTime(elapsedTimeMs)}</span>
               </div>
             )}
@@ -142,7 +142,7 @@ export function GuessPictureAdminControls({
                 variant="outline"
                 size="sm"
                 onClick={resetGame}
-                className="min-h-11 gap-1.5 font-semibold text-xs text-red-400 hover:text-red-300 border-red-500/30 hover:bg-red-500/10 cursor-pointer"
+                className="min-h-11 gap-1.5 font-semibold text-xs text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 border-red-500/30 hover:bg-red-500/10 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{t("resetGame")}</span>
@@ -155,7 +155,7 @@ export function GuessPictureAdminControls({
               onClick={() => setIsManagerOpen(true)}
               className="min-h-11 gap-2 font-semibold text-xs cursor-pointer"
             >
-              <Settings className="w-4 h-4 text-cyan-400" />
+              <Settings className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
               <span>{t("manageSets")}</span>
             </Button>
           </>

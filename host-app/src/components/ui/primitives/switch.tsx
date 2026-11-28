@@ -1,14 +1,42 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+export type SwitchVariant =
+  | "sky"
+  | "violet"
+  | "amber"
+  | "emerald"
+  | "rose"
+  | "cyan"
+  | "orange"
+  | "pink"
+  | "green"
+  | "yellow"
+  | "red";
+
+const CHECKED_VARIANT_CLASSES: Record<SwitchVariant, string> = {
+  sky: "bg-sky-500",
+  violet: "bg-violet-600 dark:bg-violet-500",
+  amber: "bg-amber-500",
+  emerald: "bg-emerald-600 dark:bg-emerald-500",
+  rose: "bg-rose-600 dark:bg-rose-500",
+  cyan: "bg-cyan-600 dark:bg-cyan-500",
+  orange: "bg-orange-500",
+  pink: "bg-pink-600 dark:bg-pink-500",
+  green: "bg-green-600 dark:bg-green-500",
+  yellow: "bg-yellow-500",
+  red: "bg-red-600 dark:bg-red-500",
+};
+
 export interface SwitchProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   checked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
   label?: string;
+  variant?: SwitchVariant;
 }
 
 export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
-  ({ className, checked = false, onCheckedChange, disabled, onClick, label, id, ...props }, ref) => {
+  ({ className, checked = false, onCheckedChange, disabled, onClick, label, id, variant = "sky", ...props }, ref) => {
     const generatedId = React.useId();
     const switchId = id ?? generatedId;
 
@@ -36,7 +64,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
         <span
           className={cn(
             "inline-flex h-6 w-11 items-center rounded-full border-2 border-transparent transition-colors",
-            checked ? "bg-sky-500" : "bg-zinc-800"
+            checked ? CHECKED_VARIANT_CLASSES[variant] : "bg-zinc-300 dark:bg-zinc-800"
           )}
         >
           <span
@@ -57,7 +85,7 @@ export const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       <label
         htmlFor={switchId}
         className={cn(
-          "inline-flex min-h-11 items-center gap-2.5 cursor-pointer select-none text-xs text-zinc-300 font-sans",
+          "inline-flex min-h-11 items-center gap-2.5 cursor-pointer select-none text-xs text-foreground font-sans",
           disabled && "opacity-50 cursor-not-allowed",
           className
         )}

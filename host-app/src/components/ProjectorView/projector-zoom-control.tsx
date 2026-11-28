@@ -16,6 +16,15 @@ function formatProjectorZoom(zoom: number): string {
   return zoom % 1 === 0 ? `${zoom}.0x` : `${zoom}x`;
 }
 
+function splitZoomPresetLabel(label: string): [string, string] {
+  const spaceIdx = label.indexOf(" ");
+  if (spaceIdx === -1) return [label, ""];
+  const scale = label.slice(0, spaceIdx);
+  const rest = label.slice(spaceIdx + 1).trim();
+  const cleaned = rest.replace(/^\((.*)\)$/, "$1").trim();
+  return [scale, cleaned || rest];
+}
+
 export interface ProjectorZoomControlProps {
   compact?: boolean;
 }
@@ -52,20 +61,20 @@ export function ProjectorZoomControl({ compact = false }: ProjectorZoomControlPr
           {t("projectorZoom")}
         </span>
 
-        <div className="flex items-center justify-between bg-zinc-950/80 border border-zinc-800 rounded-xl p-1 shadow-inner">
+        <div className="flex items-center justify-between bg-muted/60 dark:bg-zinc-950/80 border border-border rounded-xl p-1 shadow-inner">
           <Button
             type="button"
             variant="ghost"
             size="icon"
             onClick={handleDecrement}
             disabled={zoom <= MIN_PROJECTOR_ZOOM}
-            className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
+            className="min-h-11 min-w-11 rounded-lg text-foreground/80 hover:text-foreground"
             aria-label={t("zoomOut")}
             title={t("zoomOut")}
           >
             <Minus className="w-4 h-4" />
           </Button>
-          <span className="flex-1 font-mono text-sm font-bold text-sky-400 text-center select-none tabular-nums">
+          <span className="flex-1 font-mono text-sm font-bold text-sky-600 dark:text-sky-400 text-center select-none tabular-nums">
             {formattedZoom}
           </span>
           <Button
@@ -74,7 +83,7 @@ export function ProjectorZoomControl({ compact = false }: ProjectorZoomControlPr
             size="icon"
             onClick={handleIncrement}
             disabled={zoom >= MAX_PROJECTOR_ZOOM}
-            className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
+            className="min-h-11 min-w-11 rounded-lg text-foreground/80 hover:text-foreground"
             aria-label={t("zoomIn")}
             title={t("zoomIn")}
           >
@@ -82,24 +91,31 @@ export function ProjectorZoomControl({ compact = false }: ProjectorZoomControlPr
           </Button>
         </div>
 
-        <div className="grid grid-cols-3 gap-1 bg-zinc-950/80 border border-zinc-800 rounded-xl p-1 shadow-inner">
+        <div className="grid grid-cols-3 gap-1 bg-muted/60 dark:bg-zinc-950/80 border border-border rounded-xl p-1 shadow-inner">
           {presetOptions.map((opt) => {
             const isSelected = opt.value === zoom;
+            const [scaleText, presetName] = splitZoomPresetLabel(opt.label);
             return (
               <Button
                 key={opt.value}
                 type="button"
                 variant="ghost"
                 aria-pressed={isSelected}
+                aria-label={opt.label}
                 onClick={() => setProjectorZoom(opt.value)}
                 className={cn(
-                  "min-h-11 h-auto w-full px-1.5 py-1.5 rounded-lg text-[10px] leading-tight whitespace-normal text-center font-semibold tracking-normal",
+                  "min-h-11 h-auto w-full px-1 py-1.5 rounded-lg flex flex-col items-center justify-center gap-0.5 text-center tracking-normal",
                   isSelected
-                    ? "bg-zinc-800 text-sky-400 font-bold shadow shadow-black/30 border border-zinc-700/50 hover:bg-zinc-800 hover:text-sky-400"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/70"
+                    ? "bg-background dark:bg-zinc-800 text-sky-600 dark:text-sky-400 font-bold shadow-sm dark:shadow-black/30 border border-border/80 dark:border-zinc-700/50 hover:bg-background dark:hover:bg-zinc-800 hover:text-sky-600 dark:hover:text-sky-400"
+                    : "text-muted-foreground hover:text-foreground hover:bg-accent/60"
                 )}
               >
-                {opt.label}
+                <span className="font-mono text-[11px] font-bold leading-none whitespace-nowrap">
+                  {scaleText}
+                </span>
+                <span className="text-[10px] font-medium leading-tight whitespace-nowrap truncate max-w-full opacity-85">
+                  {presetName}
+                </span>
               </Button>
             );
           })}
@@ -115,23 +131,23 @@ export function ProjectorZoomControl({ compact = false }: ProjectorZoomControlPr
         value={zoom as ProjectorZoomPreset}
         onChange={setProjectorZoom}
         options={presetOptions}
-        className="bg-zinc-950/80 border-zinc-800 p-1 font-mono"
+        className="bg-muted/60 dark:bg-zinc-950/80 border-border p-1 font-mono"
       />
 
-      <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl p-1 shadow-inner">
+      <div className="flex items-center bg-muted/60 dark:bg-zinc-950/80 border border-border rounded-xl p-1 shadow-inner">
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={handleDecrement}
           disabled={zoom <= MIN_PROJECTOR_ZOOM}
-          className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
+          className="min-h-11 min-w-11 rounded-lg text-foreground/80 hover:text-foreground"
           aria-label={t("zoomOut")}
           title={t("zoomOut")}
         >
           <Minus className="w-4 h-4" />
         </Button>
-        <span className="font-mono text-sm font-bold text-sky-400 w-16 text-center select-none tabular-nums">
+        <span className="font-mono text-sm font-bold text-sky-600 dark:text-sky-400 w-16 text-center select-none tabular-nums">
           {formattedZoom}
         </span>
         <Button
@@ -140,7 +156,7 @@ export function ProjectorZoomControl({ compact = false }: ProjectorZoomControlPr
           size="icon"
           onClick={handleIncrement}
           disabled={zoom >= MAX_PROJECTOR_ZOOM}
-          className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
+          className="min-h-11 min-w-11 rounded-lg text-foreground/80 hover:text-foreground"
           aria-label={t("zoomIn")}
           title={t("zoomIn")}
         >

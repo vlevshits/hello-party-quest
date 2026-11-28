@@ -74,7 +74,7 @@ export function SidebarPortSection() {
             <TabsTrigger
               value={ConnectionMode.Serial}
               disabled={isConnected}
-              className="min-h-11 gap-1.5 text-xs data-[state=active]:text-sky-400"
+              className="min-h-11 gap-1.5 text-xs data-[state=active]:text-sky-700 dark:data-[state=active]:text-sky-400"
             >
               <Cpu className="w-3.5 h-3.5" />
               <span>{t("usbSerial")}</span>
@@ -82,7 +82,7 @@ export function SidebarPortSection() {
             <TabsTrigger
               value={ConnectionMode.Ble}
               disabled={isConnected}
-              className="min-h-11 gap-1.5 text-xs data-[state=active]:text-blue-400"
+              className="min-h-11 gap-1.5 text-xs data-[state=active]:text-blue-600 dark:data-[state=active]:text-blue-400"
             >
               <Bluetooth className="w-3.5 h-3.5" />
               <span>{t("bluetoothLe")}</span>
@@ -168,9 +168,9 @@ export function SidebarPortSection() {
           <Button
             variant="secondary"
             onClick={openProjector}
-            className="w-full whitespace-nowrap gap-2 bg-card/60 border border-border/80 hover:text-sky-300 rounded-xl"
+            className="w-full whitespace-nowrap gap-2 bg-card/60 border border-border/80 hover:text-sky-700 dark:hover:text-sky-300 rounded-xl"
           >
-            <Tv className="w-3.5 h-3.5 text-sky-400" />
+            <Tv className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
             {t("openProjector")}
           </Button>
         )}

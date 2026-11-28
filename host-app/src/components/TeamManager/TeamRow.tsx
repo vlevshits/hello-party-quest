@@ -43,9 +43,9 @@ export const TeamRow = memo(function TeamRow({
   }, [isEditing]);
 
   return (
-    <div className="flex items-center justify-between p-3 rounded-2xl bg-zinc-900/30 border border-zinc-800/60 hover:border-zinc-700/80 transition-all">
+    <div className="flex items-center justify-between p-3 rounded-2xl bg-muted/40 dark:bg-zinc-900/30 border border-border/60 hover:border-border transition-all">
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        <span className="font-mono text-xs text-zinc-500 w-5 text-right shrink-0">
+        <span className="font-mono text-xs text-muted-foreground w-5 text-right shrink-0">
           #{index + 1}
         </span>
 
@@ -71,7 +71,7 @@ export const TeamRow = memo(function TeamRow({
                   onSaveEdit();
                 }
               }}
-              className="h-11 min-w-[140px] flex-1 text-xs bg-zinc-900 border-zinc-700 rounded-xl"
+              className="h-11 min-w-[140px] flex-1 text-xs bg-card border-input rounded-xl"
             />
             <Button
               type="button"
@@ -79,7 +79,7 @@ export const TeamRow = memo(function TeamRow({
               variant="secondary"
               aria-label={t("saveName")}
               onClick={onSaveEdit}
-              className="text-emerald-400 shrink-0"
+              className="text-emerald-700 dark:text-emerald-400 shrink-0"
             >
               <Check className="w-4 h-4" />
             </Button>
@@ -87,17 +87,17 @@ export const TeamRow = memo(function TeamRow({
         ) : (
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div
-              className="w-4 h-4 rounded-full border border-white/30 shrink-0 shadow-sm"
+              className="w-4 h-4 rounded-full border border-black/15 dark:border-white/30 shrink-0 shadow-sm"
               style={{ backgroundColor: team.color, boxShadow: `0 0 8px ${team.color}60` }}
             />
-            <span className="font-bold text-sm text-zinc-200 truncate">{team.name}</span>
+            <span className="font-bold text-sm text-foreground truncate">{team.name}</span>
             <Button
               type="button"
               variant="ghost"
               size="icon"
               aria-label={`${t("editTeam")} ${team.name}`}
               onClick={onStartEdit}
-              className="h-6 w-6 text-zinc-500 hover:text-sky-400"
+              className="h-6 w-6 text-muted-foreground hover:text-sky-700 dark:hover:text-sky-400"
             >
               <Pencil className="w-3 h-3" />
             </Button>
@@ -106,9 +106,9 @@ export const TeamRow = memo(function TeamRow({
       </div>
 
       <div className="flex items-center gap-2 shrink-0 ml-3">
-        <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl px-2 py-1 gap-2">
-          <span className="text-[10px] text-zinc-500 uppercase font-mono">{t("score")}</span>
-          <span className="font-mono font-extrabold text-sm text-sky-400 min-w-[28px] text-center">
+        <div className="flex items-center bg-card/80 dark:bg-zinc-950/80 border border-border rounded-xl px-2 py-1 gap-2">
+          <span className="text-[10px] text-muted-foreground uppercase font-mono">{t("score")}</span>
+          <span className="font-mono font-extrabold text-sm text-sky-700 dark:text-sky-400 min-w-[28px] text-center">
             {team.score}
           </span>
           <div className="flex items-center gap-0.5">
@@ -118,7 +118,7 @@ export const TeamRow = memo(function TeamRow({
               size="icon"
               aria-label={`${t("decreaseScore")} ${team.name}`}
               onClick={() => onUpdateScore(-1)}
-              className="h-6 w-6 text-zinc-400 hover:text-red-400 rounded-lg text-xs"
+              className="h-6 w-6 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 rounded-lg text-xs"
             >
               -
             </Button>
@@ -128,7 +128,7 @@ export const TeamRow = memo(function TeamRow({
               size="icon"
               aria-label={`${t("increaseScore")} ${team.name}`}
               onClick={() => onUpdateScore(1)}
-              className="h-6 w-6 text-zinc-400 hover:text-emerald-400 rounded-lg text-xs"
+              className="h-6 w-6 text-muted-foreground hover:text-emerald-700 dark:hover:text-emerald-400 rounded-lg text-xs"
             >
               +
             </Button>
@@ -141,7 +141,7 @@ export const TeamRow = memo(function TeamRow({
           size="icon"
           aria-label={`${t("deleteTeam")} ${team.name}`}
           onClick={onRemove}
-          className="h-8 w-8 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl"
+          className="h-8 w-8 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 rounded-xl"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </Button>

@@ -77,14 +77,14 @@ export function ModalShell<T extends string = string>({
       <DialogContent
         closeLabel={closeLabel}
         className={cn(
-          "flex flex-col min-h-0 bg-zinc-950/95 border-zinc-800/80 backdrop-blur-2xl text-zinc-100 rounded-3xl sm:rounded-3xl p-6 shadow-2xl overflow-hidden",
+          "flex flex-col min-h-0 bg-popover border-border/80 text-foreground rounded-3xl sm:rounded-3xl p-6 shadow-2xl overflow-hidden",
           SIZE_CLASSES[size],
           className
         )}
       >
         {overlay}
 
-        <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3 border-b border-zinc-800/80 shrink-0 pr-8 text-left space-y-0">
+        <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/80 shrink-0 pr-8 text-left space-y-0">
           <div className="flex items-center gap-3 min-w-0">
             <IconTile tone={tone} size="md">
               {icon}
@@ -95,7 +95,7 @@ export function ModalShell<T extends string = string>({
                 {titleBadge}
               </DialogTitle>
               {description && (
-                <DialogDescription className="text-xs text-zinc-400 mt-0.5">
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                   {description}
                 </DialogDescription>
               )}
@@ -120,7 +120,7 @@ export function ModalShell<T extends string = string>({
           >
             <TabsList
               className={cn(
-                "grid h-auto bg-zinc-900/60 p-1 rounded-2xl border border-zinc-800/80 shrink-0",
+                "grid h-auto bg-muted/60 p-1 rounded-2xl border border-border/80 shrink-0",
                 tabs.gridColsClassName ?? (tabs.items.length === 2 ? "grid-cols-2" : "grid-cols-3")
               )}
             >
@@ -128,7 +128,7 @@ export function ModalShell<T extends string = string>({
                 <TabsTrigger
                   key={item.value}
                   value={item.value}
-                  className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-100 gap-1.5"
+                  className="min-h-11 rounded-xl text-xs font-semibold data-[state=active]:bg-background dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-foreground data-[state=active]:shadow-sm gap-1.5"
                 >
                   {item.icon}
                   {item.label}

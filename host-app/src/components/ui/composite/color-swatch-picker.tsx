@@ -77,28 +77,28 @@ export function ColorSwatchPicker({
             disabled={disabled}
             aria-label={`${label}: ${normalizedValue.toUpperCase()}`}
             title={label}
-            className="min-h-11 h-11 px-2.5 gap-1.5 rounded-xl bg-zinc-900/80 border-zinc-700/60 hover:border-zinc-500 shrink-0"
+            className="min-h-11 h-11 px-2.5 gap-1.5 rounded-xl bg-card/80 dark:bg-zinc-900/80 border-border dark:border-zinc-700/60 hover:border-foreground/40 dark:hover:border-zinc-500 shrink-0"
           >
             <span
-              className="w-5 h-5 rounded-full border border-white/30 shrink-0"
+              className="w-5 h-5 rounded-full border border-black/15 dark:border-white/30 shrink-0"
               style={{
                 backgroundColor: normalizedValue,
                 boxShadow: `0 0 8px ${normalizedValue}66`,
               }}
             />
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>
 
         <DropdownMenuContent
           align="start"
-          className="z-[60] w-[232px] p-3 rounded-2xl bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 shadow-2xl"
+          className="z-[60] w-[232px] p-3 rounded-2xl bg-popover/95 backdrop-blur-xl border border-border shadow-2xl"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold truncate">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold truncate">
               {label}
             </span>
-            <span className="font-mono text-[11px] uppercase text-zinc-400 shrink-0">
+            <span className="font-mono text-[11px] uppercase text-muted-foreground shrink-0">
               {normalizedValue}
             </span>
           </div>
@@ -129,16 +129,16 @@ export function ColorSwatchPicker({
                     onChange(hex);
                     setOpen(false);
                   }}
-                  className="min-h-11 min-w-11 h-11 w-11 p-0 rounded-xl hover:bg-zinc-800/70"
+                  className="min-h-11 min-w-11 h-11 w-11 p-0 rounded-xl hover:bg-accent"
                 >
                   <span
                     className={cn(
                       "w-7 h-7 rounded-full flex items-center justify-center border transition-transform",
                       isSelected
-                        ? "scale-110 border-white ring-2 ring-white/50"
+                        ? "scale-110 border-foreground ring-2 ring-foreground/40 dark:border-white dark:ring-white/50"
                         : isUsed
-                          ? "border-white/25 opacity-80 hover:opacity-100"
-                          : "border-white/20"
+                          ? "border-black/20 dark:border-white/25 opacity-80 hover:opacity-100"
+                          : "border-black/15 dark:border-white/20"
                     )}
                     style={{ backgroundColor: hex }}
                   >
@@ -163,7 +163,7 @@ export function ColorSwatchPicker({
             })}
           </div>
 
-          <div className="mt-2 pt-2 border-t border-zinc-800/80">
+          <div className="mt-2 pt-2 border-t border-border/80">
             <Button
               type="button"
               variant="ghost"
@@ -172,13 +172,13 @@ export function ColorSwatchPicker({
                 nativeColorRef.current?.click();
                 setOpen(false);
               }}
-              className="w-full justify-between px-2.5 rounded-xl text-xs text-zinc-300 hover:text-white hover:bg-zinc-800/80"
+              className="w-full justify-between px-2.5 rounded-xl text-xs text-foreground hover:text-foreground hover:bg-accent"
             >
               <span className="flex items-center gap-2 min-w-0">
-                <Palette className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <Palette className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400 shrink-0" />
                 <span className="truncate">{customColorLabel}</span>
               </span>
-              <span className="font-mono text-[11px] uppercase text-zinc-400 shrink-0">
+              <span className="font-mono text-[11px] uppercase text-muted-foreground shrink-0">
                 {normalizedValue}
               </span>
             </Button>

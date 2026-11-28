@@ -4,7 +4,7 @@ import { useProjectorBroadcaster } from "../hooks/projector/useProjectorBroadcas
 import { useProjectorReceiver } from "../hooks/projector/useProjectorReceiver";
 import { ProjectorSyncPayload } from "../hooks/projector/syncChannel";
 import { OperatingMode, RoundStatus, BoxEventStatus } from "../modes/types";
-import { LanguageCode, SyncMessageType } from "../types/enums";
+import { LanguageCode, SyncMessageType, ThemeMode } from "../types/enums";
 import { SYNC_CHANNEL_NAME } from "../constants";
 
 class MockBroadcastChannel {
@@ -50,6 +50,7 @@ function makePayload(overrides: Partial<ProjectorSyncPayload> = {}): ProjectorSy
     isConnecting: false,
     gameState: { v: 2 },
     language: LanguageCode.En,
+    theme: ThemeMode.Dark,
     projectorZoom: 2,
     projectorTitle: "Party Night",
     projectorBgImage: null,
@@ -233,6 +234,7 @@ describe("useProjectorBroadcaster & useProjectorReceiver", () => {
       isConnecting: false,
       gameState: { v: 2, common: { roundStatus: RoundStatus.Active, winnerId: 1 } },
       language: LanguageCode.Ru,
+      theme: ThemeMode.Light,
       projectorZoom: 1.5,
       projectorTitle: "Final Round",
       projectorBgImage: "data:image/png;base64,abc",

@@ -67,6 +67,8 @@ export const enCommon = {
   reset: "Reset",
   buttons: "Buttons",
   switchLanguage: "Switch Language",
+  switchToLightTheme: "Switch to Light Theme",
+  switchToDarkTheme: "Switch to Dark Theme",
   secondsAgo: "s ago",
   unknownMode: "Unknown",
   itemsCountSuffix: "items",

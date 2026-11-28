@@ -41,9 +41,9 @@ export function ModeSelector() {
       label: t("modeSimple"),
       desc: t("modeSimpleDesc"),
       icon: Zap,
-      color: "text-amber-400",
+      color: "text-amber-600 dark:text-amber-400",
       selectedClass:
-        "border-amber-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(245,158,11,0.15)] ring-1 ring-amber-500/30",
+        "border-amber-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(245,158,11,0.15)] ring-1 ring-amber-500/30",
       iconBg: "bg-amber-500/10 border-amber-500/30",
     },
     {
@@ -51,9 +51,9 @@ export function ModeSelector() {
       label: t("modeFirstWin"),
       desc: t("modeFirstWinDesc"),
       icon: Trophy,
-      color: "text-green-400",
+      color: "text-green-600 dark:text-green-400",
       selectedClass:
-        "border-green-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(34,197,94,0.15)] ring-1 ring-green-500/30",
+        "border-green-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(34,197,94,0.15)] ring-1 ring-green-500/30",
       iconBg: "bg-green-500/10 border-green-500/30",
     },
     {
@@ -61,9 +61,9 @@ export function ModeSelector() {
       label: t("modePressAll"),
       desc: t("modePressAllDesc"),
       icon: ListTodo,
-      color: "text-sky-400",
+      color: "text-sky-700 dark:text-sky-400",
       selectedClass:
-        "border-sky-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(14,165,233,0.15)] ring-1 ring-sky-500/30",
+        "border-sky-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(14,165,233,0.15)] ring-1 ring-sky-500/30",
       iconBg: "bg-sky-500/10 border-sky-500/30",
     },
     {
@@ -71,9 +71,9 @@ export function ModeSelector() {
       label: t("modeColorMatch"),
       desc: t("modeColorMatchDesc"),
       icon: Palette,
-      color: "text-pink-400",
+      color: "text-pink-600 dark:text-pink-400",
       selectedClass:
-        "border-pink-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(236,72,153,0.15)] ring-1 ring-pink-500/30",
+        "border-pink-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(236,72,153,0.15)] ring-1 ring-pink-500/30",
       iconBg: "bg-pink-500/10 border-pink-500/30",
     },
     {
@@ -81,9 +81,9 @@ export function ModeSelector() {
       label: t("modeSimon"),
       desc: t("modeSimonDesc"),
       icon: BrainCircuit,
-      color: "text-violet-400",
+      color: "text-violet-600 dark:text-violet-400",
       selectedClass:
-        "border-violet-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(139,92,246,0.15)] ring-1 ring-violet-500/30",
+        "border-violet-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(139,92,246,0.15)] ring-1 ring-violet-500/30",
       iconBg: "bg-violet-500/10 border-violet-500/30",
     },
     {
@@ -91,9 +91,9 @@ export function ModeSelector() {
       label: t("modeHotPotato"),
       desc: t("modeHotPotatoDesc"),
       icon: Flame,
-      color: "text-orange-400",
+      color: "text-orange-600 dark:text-orange-400",
       selectedClass:
-        "border-orange-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(249,115,22,0.15)] ring-1 ring-orange-500/30",
+        "border-orange-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(249,115,22,0.15)] ring-1 ring-orange-500/30",
       iconBg: "bg-orange-500/10 border-orange-500/30",
     },
     {
@@ -101,9 +101,9 @@ export function ModeSelector() {
       label: t("modeFastestFinger"),
       desc: t("modeFastestFingerDesc"),
       icon: Timer,
-      color: "text-yellow-400",
+      color: "text-yellow-700 dark:text-yellow-400",
       selectedClass:
-        "border-yellow-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(234,179,8,0.15)] ring-1 ring-yellow-500/30",
+        "border-yellow-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(234,179,8,0.15)] ring-1 ring-yellow-500/30",
       iconBg: "bg-yellow-500/10 border-yellow-500/30",
     },
     {
@@ -111,9 +111,9 @@ export function ModeSelector() {
       label: t("modeWhackMole"),
       desc: t("modeWhackMoleDesc"),
       icon: Target,
-      color: "text-emerald-400",
+      color: "text-emerald-700 dark:text-emerald-400",
       selectedClass:
-        "border-emerald-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/30",
+        "border-emerald-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(16,185,129,0.15)] ring-1 ring-emerald-500/30",
       iconBg: "bg-emerald-500/10 border-emerald-500/30",
     },
     {
@@ -121,9 +121,9 @@ export function ModeSelector() {
       label: t("modeElimination"),
       desc: t("modeEliminationDesc"),
       icon: Swords,
-      color: "text-red-400",
+      color: "text-red-600 dark:text-red-400",
       selectedClass:
-        "border-red-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(239,68,68,0.15)] ring-1 ring-red-500/30",
+        "border-red-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(239,68,68,0.15)] ring-1 ring-red-500/30",
       iconBg: "bg-red-500/10 border-red-500/30",
     },
     {
@@ -131,9 +131,9 @@ export function ModeSelector() {
       label: t("modeGuessMovie"),
       desc: t("modeGuessMovieDesc"),
       icon: Film,
-      color: "text-rose-400",
+      color: "text-rose-600 dark:text-rose-400",
       selectedClass:
-        "border-rose-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(244,63,94,0.15)] ring-1 ring-rose-500/30",
+        "border-rose-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(244,63,94,0.15)] ring-1 ring-rose-500/30",
       iconBg: "bg-rose-500/10 border-rose-500/30",
     },
     {
@@ -141,9 +141,9 @@ export function ModeSelector() {
       label: t("modeGuessPicture"),
       desc: t("modeGuessPictureDesc"),
       icon: ImageIcon,
-      color: "text-cyan-400",
+      color: "text-cyan-700 dark:text-cyan-400",
       selectedClass:
-        "border-cyan-500/70 bg-zinc-900/90 shadow-[0_0_12px_rgba(6,182,212,0.15)] ring-1 ring-cyan-500/30",
+        "border-cyan-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(6,182,212,0.15)] ring-1 ring-cyan-500/30",
       iconBg: "bg-cyan-500/10 border-cyan-500/30",
     },
   ];
@@ -168,7 +168,7 @@ export function ModeSelector() {
   };
 
   return (
-    <section className="mb-6 bg-card/40 border border-border/80 backdrop-blur-md rounded-3xl p-5 shadow-xl shadow-black/40 transition-all">
+    <section className="mb-6 bg-card/70 dark:bg-card/40 border border-border/80 backdrop-blur-md rounded-3xl p-5 shadow-lg shadow-zinc-900/5 dark:shadow-xl dark:shadow-black/40 transition-all">
       {/* Collapsible Header Bar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -223,7 +223,7 @@ export function ModeSelector() {
                   className={
                     isSelected
                       ? m.selectedClass
-                      : "bg-zinc-900/30 border-zinc-800/80 hover:border-zinc-700/80 hover:bg-zinc-800/40"
+                      : "bg-card/60 dark:bg-zinc-900/30 border-border/80 hover:border-border hover:bg-accent/50 dark:hover:bg-zinc-800/40"
                   }
                 >
                   <div className="flex flex-col w-full">
@@ -231,16 +231,16 @@ export function ModeSelector() {
                       <div
                         className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${isSelected
                             ? m.iconBg
-                            : "bg-zinc-950/60 border-zinc-800 text-zinc-400"
+                            : "bg-muted/70 dark:bg-zinc-950/60 border-border text-muted-foreground"
                           }`}
                       >
-                        <Icon className={`w-3.5 h-3.5 ${isSelected ? m.color : "text-zinc-400"}`} />
+                        <Icon className={`w-3.5 h-3.5 ${isSelected ? m.color : "text-muted-foreground"}`} />
                       </div>
-                      <span className="font-bold text-xs text-zinc-100 leading-snug truncate flex-1">
+                      <span className="font-bold text-xs text-foreground leading-snug truncate flex-1">
                         {m.label}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 leading-relaxed font-sans line-clamp-2">
+                    <p className="text-[11px] text-muted-foreground leading-relaxed font-sans line-clamp-2">
                       {m.desc}
                     </p>
                   </div>

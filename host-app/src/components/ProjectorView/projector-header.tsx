@@ -35,16 +35,16 @@ export function ProjectorHeader({
   const isSharedRotation = assignmentMode === ButtonAssignmentMode.SharedTeamRotation;
 
   return (
-    <header className="relative z-10 flex justify-between items-center border-b border-zinc-900 pb-5 select-none">
+    <header className="relative z-10 flex justify-between items-center border-b border-border/80 pb-5 select-none">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
           <Radio className="w-5 h-5 text-white animate-pulse" />
         </div>
         <div>
-          <h1 className="text-xl font-bold tracking-wider text-zinc-200 font-mono uppercase">
+          <h1 className="text-xl font-bold tracking-wider text-foreground font-mono uppercase">
             {projectorTitle || t("defaultProjectorTitle")}
           </h1>
-          <p className="text-xs text-emerald-400 font-mono flex items-center gap-1.5 mt-0.5">
+          <p className="text-xs text-emerald-700 dark:text-emerald-400 font-mono flex items-center gap-1.5 mt-0.5">
             <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
             {t("projectorTitle")}
           </p>
@@ -62,17 +62,17 @@ export function ProjectorHeader({
           }}
         >
           <div
-            className="w-3.5 h-3.5 rounded-full border border-white/40 shadow-sm"
+            className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/40 shadow-sm"
             style={{ backgroundColor: activeTeam.color }}
           />
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-zinc-400 uppercase font-mono">
+            <span className="text-xs font-bold text-muted-foreground uppercase font-mono">
               {t("nowPlaying")}:
             </span>
-            <span className="text-base font-black text-white tracking-wide">
+            <span className="text-base font-black text-foreground tracking-wide">
               {activeTeam.name}
             </span>
-            <span className="text-xs font-mono font-bold text-sky-400">
+            <span className="text-xs font-mono font-bold text-sky-700 dark:text-sky-400">
               ({activeTeam.score} {t("points")})
             </span>
           </div>

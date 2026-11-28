@@ -61,7 +61,7 @@ export function WhackMoleAdminControls({
       <div className="flex flex-col gap-4">
         <ModeHeader icon={<Target />} title={t("modeWhackMole")} tone="emerald" />
 
-        <div className="grid grid-cols-3 gap-2 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
+        <div className="grid grid-cols-3 gap-2 bg-muted/50 dark:bg-zinc-950/80 p-3 rounded-xl border border-border/60 dark:border-zinc-900">
           <Stepper
             value={moleScoreLimit}
             onChange={(v) => setMoleScoreLimit(v)}
@@ -109,21 +109,21 @@ export function WhackMoleAdminControls({
       </div>
 
       {/* Dedicated Bottom Scoring Section (Consistent with GuessMovie Scoreboard) */}
-      <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 backdrop-blur-md shadow-xl transition-all">
+      <div className="bg-card/80 dark:bg-zinc-900/40 border border-border/80 rounded-2xl p-4 flex flex-col gap-3 backdrop-blur-md shadow-lg shadow-zinc-900/5 dark:shadow-xl transition-all">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-            <Trophy className="w-4 h-4 text-emerald-400" />
+          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+            <Trophy className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             {t("scoreboard")}
           </span>
 
           {isFinished && (
-            <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+            <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
               {moleScore >= moleScoreLimit ? t("statusSuccess") : t("statusFinished")}
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-muted/50 dark:bg-zinc-950/80 p-3 rounded-xl border border-border/60 dark:border-zinc-900">
           <MonospaceReadout label={t("score")} value={`${moleScore} / ${moleScoreLimit}`} variant="emerald" size="lg" />
           <MonospaceReadout label={t("misses")} value={moleMisses} variant="red" size="lg" />
           <MonospaceReadout label={t("timeRemaining")} value={`${moleTimeRemaining}s`} variant="emerald" size="lg" />

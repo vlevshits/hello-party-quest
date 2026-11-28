@@ -16,16 +16,16 @@ export interface StepperProps {
 }
 
 const variantColors = {
-  amber: "text-amber-400",
-  green: "text-green-400",
-  sky: "text-sky-400",
-  pink: "text-pink-400",
-  violet: "text-violet-400",
-  orange: "text-orange-400",
-  yellow: "text-yellow-400",
-  emerald: "text-emerald-400",
-  red: "text-red-400",
-  rose: "text-rose-400",
+  amber: "text-amber-600 dark:text-amber-400",
+  green: "text-green-600 dark:text-green-400",
+  sky: "text-sky-700 dark:text-sky-400",
+  pink: "text-pink-600 dark:text-pink-400",
+  violet: "text-violet-600 dark:text-violet-400",
+  orange: "text-orange-600 dark:text-orange-400",
+  yellow: "text-yellow-700 dark:text-yellow-400",
+  emerald: "text-emerald-700 dark:text-emerald-400",
+  red: "text-red-600 dark:text-red-400",
+  rose: "text-rose-600 dark:text-rose-400",
 };
 
 export function Stepper({
@@ -56,31 +56,31 @@ export function Stepper({
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       {label && (
-        <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider font-sans">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider font-sans">
           {label}
         </span>
       )}
-      <div className="flex items-center gap-1.5 bg-zinc-950 border border-zinc-800 rounded-xl p-1 shadow-inner">
+      <div className="flex items-center gap-1.5 bg-muted/60 dark:bg-zinc-950 border border-border rounded-xl p-1 shadow-inner">
         <button
           type="button"
           onClick={handleDecrement}
           disabled={disabled || value <= min}
-          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.96] transition-all cursor-pointer"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg bg-card hover:bg-accent text-foreground dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.96] transition-all cursor-pointer"
           aria-label={label ? `${label} -` : "-"}
         >
           <Minus className="w-4 h-4" />
         </button>
 
-        <span className={cn("flex-1 text-center font-mono text-xs font-bold px-1 tabular-nums", valueClassName || (variant ? variantColors[variant] : "text-zinc-200"))}>
+        <span className={cn("flex-1 text-center font-mono text-xs font-bold px-1 tabular-nums", valueClassName || (variant ? variantColors[variant] : "text-foreground"))}>
           {value}
-          {unit ? <span className="text-[10px] text-zinc-500 font-sans ml-1">{unit}</span> : ""}
+          {unit ? <span className="text-[10px] text-muted-foreground font-sans ml-1">{unit}</span> : ""}
         </span>
 
         <button
           type="button"
           onClick={handleIncrement}
           disabled={disabled || value >= max}
-          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.96] transition-all cursor-pointer"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg bg-card hover:bg-accent text-foreground dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.03] active:scale-[0.96] transition-all cursor-pointer"
           aria-label={label ? `${label} +` : "+"}
         >
           <Plus className="w-4 h-4" />

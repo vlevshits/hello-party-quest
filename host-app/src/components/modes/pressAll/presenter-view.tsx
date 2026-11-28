@@ -30,19 +30,19 @@ export const PressAllPresenterView = memo(function PressAllPresenterView({
         <div className="w-32 h-32 rounded-full bg-emerald-500 flex items-center justify-center border-4 border-white/20 shadow-2xl mb-6 shadow-emerald-500/20 animate-pulse">
           <CheckCircle2 className="w-16 h-16 text-zinc-950" />
         </div>
-        <h1 className="text-4xl md:text-6xl font-black tracking-wide text-emerald-400 uppercase">
+        <h1 className="text-4xl md:text-6xl font-black tracking-wide text-emerald-700 dark:text-emerald-400 uppercase">
           {t("statusAllPressed")}
         </h1>
-        <p className="text-zinc-500 text-sm mt-3 uppercase tracking-wider">{t("statusSuccess")}</p>
+        <p className="text-muted-foreground text-sm mt-3 uppercase tracking-wider">{t("statusSuccess")}</p>
 
         <div className="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl w-full">
           {boxes.map((box) => (
             <div
               key={box.id}
-              className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex justify-between items-center text-xs font-mono text-zinc-400"
+              className="p-4 rounded-2xl bg-card/80 dark:bg-zinc-900/60 border border-border flex justify-between items-center text-xs font-mono text-muted-foreground"
             >
               <span>{box.name}</span>
-              <span className="text-emerald-400 font-bold">{formatMs(timers[box.id] || 0)}</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-bold">{formatMs(timers[box.id] || 0)}</span>
             </div>
           ))}
         </div>
@@ -52,9 +52,9 @@ export const PressAllPresenterView = memo(function PressAllPresenterView({
 
   return (
     <div className="w-full max-w-4xl flex flex-col items-center">
-      <div className="flex items-center gap-3 mb-8 bg-zinc-905 border border-zinc-800 rounded-2xl px-6 py-3">
-        <span className="text-xs text-zinc-400 uppercase tracking-widest font-bold">{t("progress")}:</span>
-        <span className="text-lg font-black text-emerald-400">
+      <div className="flex items-center gap-3 mb-8 bg-card/80 dark:bg-zinc-900/80 border border-border rounded-2xl px-6 py-3">
+        <span className="text-xs text-muted-foreground uppercase tracking-widest font-bold">{t("progress")}:</span>
+        <span className="text-lg font-black text-emerald-700 dark:text-emerald-400">
           {pressedPlayers} / {totalPlayers}
         </span>
       </div>
@@ -65,35 +65,36 @@ export const PressAllPresenterView = memo(function PressAllPresenterView({
           return (
             <div
               key={box.id}
-              style={{
-                borderColor: pressed ? "rgba(16, 185, 129, 0.4)" : "rgba(39, 39, 42, 0.4)",
-                background: pressed ? "rgba(16, 185, 129, 0.04)" : "rgba(9, 9, 11, 0.6)",
-              }}
-              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between ${pressed ? "opacity-100" : "opacity-60"
+              className={`p-6 rounded-2xl border-2 transition-all flex items-center justify-between ${pressed
+                  ? "border-emerald-500/40 bg-emerald-500/10 dark:bg-emerald-500/5 opacity-100"
+                  : "border-border bg-card/80 dark:bg-zinc-950/60 opacity-75"
                 }`}
             >
               <div className="flex items-center gap-3">
                 <div
-                  style={{ backgroundColor: pressed ? box.color : "#27272a" }}
-                  className="w-10 h-10 rounded-full border border-white/5 flex items-center justify-center"
+                  style={pressed ? { backgroundColor: box.color } : undefined}
+                  className={`w-10 h-10 rounded-full border flex items-center justify-center ${pressed
+                      ? "border-white/10"
+                      : "bg-secondary dark:bg-zinc-800 border-border"
+                    }`}
                 >
                   {pressed ? (
                     <UserCheck className="w-5 h-5 text-white" />
                   ) : (
-                    <div className="w-2 h-2 rounded-full bg-zinc-600 animate-pulse" />
+                    <div className="w-2 h-2 rounded-full bg-muted-foreground animate-pulse" />
                   )}
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-xs font-bold text-zinc-300">{box.name}</span>
+                  <span className="text-xs font-bold text-foreground">{box.name}</span>
                   <span
-                    className={`text-[10px] mt-0.5 ${pressed ? "text-emerald-400" : "text-zinc-500"
+                    className={`text-[10px] mt-0.5 ${pressed ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
                       }`}
                   >
                     {pressed ? t("statusPressed") : t("projectorWaitingLabel")}
                   </span>
                 </div>
               </div>
-              <span className={`font-mono text-xs ${pressed ? "text-zinc-400" : "text-zinc-650"}`}>
+              <span className="font-mono text-xs text-muted-foreground">
                 {formatMs(timers[box.id] || 0)}
               </span>
             </div>

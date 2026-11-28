@@ -1,18 +1,22 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useI18n } from "../../hooks/useI18n";
+import { useLatest } from "../../hooks/infra/useLatest";
 import { useProjectorReceiver } from "../../hooks/projector/useProjectorReceiver";
 import {
   SettingsProvider,
   useProjectorSettingsContext,
 } from "../../contexts/SettingsContext";
+import { useTheme } from "../../contexts/ThemeContext";
 import { ProjectorView } from "../ProjectorView";
 
 function ProjectorAppContent() {
   const { language: storedLanguage, setLanguage } = useI18n();
+  const { theme: storedTheme, setTheme } = useTheme();
   const settings = useProjectorSettingsContext();
 
   const synced = useProjectorReceiver({
     language: storedLanguage,
+    theme: storedTheme,
     projectorZoom: settings.zoom,
     projectorTitle: settings.title,
     projectorBgImage: settings.bgImage,
@@ -20,11 +24,26 @@ function ProjectorAppContent() {
     projectorShowFooter: settings.showFooter,
   });
 
+  const storedLanguageRef = useLatest(storedLanguage);
+  const storedThemeRef = useLatest(storedTheme);
+  const lastAppliedLanguageRef = useRef(synced.language);
+  const lastAppliedThemeRef = useRef(synced.theme);
+
   useEffect(() => {
-    if (synced.language !== storedLanguage) {
+    if (synced.language === lastAppliedLanguageRef.current) return;
+    lastAppliedLanguageRef.current = synced.language;
+    if (synced.language !== storedLanguageRef.current) {
       setLanguage(synced.language);
     }
-  }, [synced.language, storedLanguage, setLanguage]);
+  }, [synced.language, setLanguage, storedLanguageRef]);
+
+  useEffect(() => {
+    if (!synced.theme || synced.theme === lastAppliedThemeRef.current) return;
+    lastAppliedThemeRef.current = synced.theme;
+    if (synced.theme !== storedThemeRef.current) {
+      setTheme(synced.theme);
+    }
+  }, [synced.theme, setTheme, storedThemeRef]);
 
   useEffect(() => {
     document.documentElement.classList.add("projector-view");

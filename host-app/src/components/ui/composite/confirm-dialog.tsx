@@ -46,18 +46,18 @@ export function ConfirmDialog({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         closeLabel={closeLabel}
-        className="max-w-md border-border/80 bg-zinc-950/95 p-6 backdrop-blur-xl sm:rounded-3xl"
+        className="max-w-md border-border/80 bg-popover p-6 sm:rounded-3xl"
       >
         <DialogHeader className="gap-3 text-left">
           <div className="flex items-center gap-3 pr-8">
             <IconTile tone={tone} size="md">
               <AlertTriangle className="w-5 h-5" />
             </IconTile>
-            <DialogTitle className="text-base font-bold text-zinc-100 tracking-tight">
+            <DialogTitle className="text-base font-bold text-foreground tracking-tight">
               {title}
             </DialogTitle>
           </div>
-          <DialogDescription className="text-xs text-zinc-400 leading-relaxed font-sans pt-1">
+          <DialogDescription className="text-xs text-muted-foreground leading-relaxed font-sans pt-1">
             {description}
           </DialogDescription>
         </DialogHeader>

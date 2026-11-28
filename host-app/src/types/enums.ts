@@ -155,6 +155,11 @@ export enum LanguageCode {
   Ru = "ru"
 }
 
+export enum ThemeMode {
+  Dark  = "dark",
+  Light = "light"
+}
+
 export enum ConnectionMode {
   Serial = "serial",
   Ble    = "ble"
@@ -175,6 +180,7 @@ export enum SettingsTabId {
 
 export enum StorageKey {
   Lang                 = "quest_hub_lang",
+  Theme                = "quest_hub_theme",
   TestMode             = "quest_hub_test_mode",
   ConnectionMode       = "quest_hub_connection_mode",
   SelectedPalette      = "quest_hub_selected_palette",

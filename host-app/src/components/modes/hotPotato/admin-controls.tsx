@@ -43,8 +43,8 @@ export function HotPotatoAdminControls({
       />
 
       {hotBoxId !== null && (
-        <div className="p-3 bg-orange-950/20 border border-orange-500/30 rounded-xl flex items-center justify-between">
-          <span className="text-xs text-zinc-400 font-sans">{t("hotBoxHolder")}</span>
+        <div className="p-3 bg-orange-500/10 dark:bg-orange-950/20 border border-orange-500/30 rounded-xl flex items-center justify-between">
+          <span className="text-xs text-muted-foreground font-sans">{t("hotBoxHolder")}</span>
           <MonospaceReadout value={`Box #${hotBoxId}`} variant="orange" size="md" />
         </div>
       )}

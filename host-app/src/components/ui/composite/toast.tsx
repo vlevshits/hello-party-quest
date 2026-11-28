@@ -16,15 +16,15 @@ interface ToastViewportProps {
 }
 
 const VARIANT_STYLES: Record<ToastVariant, string> = {
-  success: "border-emerald-500/40 bg-zinc-900/95 text-emerald-100",
-  error: "border-red-500/40 bg-zinc-900/95 text-red-100",
-  info: "border-sky-500/40 bg-zinc-900/95 text-zinc-100",
+  success: "border-emerald-500/40 bg-popover/95 text-emerald-800 dark:bg-zinc-900/95 dark:text-emerald-100",
+  error: "border-red-500/40 bg-popover/95 text-red-800 dark:bg-zinc-900/95 dark:text-red-100",
+  info: "border-sky-500/40 bg-popover/95 text-foreground dark:bg-zinc-900/95 dark:text-zinc-100",
 };
 
 const VARIANT_ICONS = {
-  success: <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />,
-  error: <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />,
-  info: <Info className="h-4 w-4 shrink-0 text-sky-400" />,
+  success: <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />,
+  error: <AlertCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />,
+  info: <Info className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />,
 };
 
 export function ToastViewport({ toasts, onDismiss, dismissLabel }: ToastViewportProps) {
@@ -51,7 +51,7 @@ export function ToastViewport({ toasts, onDismiss, dismissLabel }: ToastViewport
             type="button"
             onClick={() => onDismiss(item.id)}
             aria-label={dismissLabel}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-3.5 w-3.5" />
           </button>

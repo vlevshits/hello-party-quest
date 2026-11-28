@@ -49,12 +49,12 @@ export function RoundControlCenter() {
           toast.error(t("errorGeneric"));
         }}
         fallback={(_error, reset) => (
-          <div className="rounded-2xl border border-red-500/30 bg-red-950/20 p-5 text-center">
-            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
+          <div className="rounded-2xl border border-red-500/30 bg-red-500/10 dark:bg-red-950/20 p-5 text-center">
+            <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <p className="text-sm font-medium text-zinc-100">{t("errorBoundaryTitle")}</p>
-            <p className="mt-1 text-xs text-zinc-400">{t("errorGeneric")}</p>
+            <p className="text-sm font-medium text-foreground">{t("errorBoundaryTitle")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("errorGeneric")}</p>
             <Button
               variant="outline"
               className="mt-4 min-h-11 gap-2"
@@ -69,7 +69,7 @@ export function RoundControlCenter() {
           </div>
         )}
       >
-        <Suspense fallback={<div className="h-24 animate-pulse rounded-2xl bg-zinc-900/40" />}>
+        <Suspense fallback={<div className="h-24 animate-pulse rounded-2xl bg-muted/60 dark:bg-zinc-900/40" />}>
           <Admin
             boxes={boxes}
             isMasterPaused={isMasterPaused}

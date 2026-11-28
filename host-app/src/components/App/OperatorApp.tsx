@@ -8,6 +8,7 @@ import { GameSessionProvider, useGameSessionActions, useGameSessionState, useGam
 import { SettingsProvider, useSettingsState } from "../../contexts/SettingsContext";
 import { ShellUiProvider, useShellUiActions, useShellUiState } from "../../contexts/ShellUiContext";
 import { TeamsProvider, useTeamsState } from "../../contexts/TeamsContext";
+import { useTheme } from "../../contexts/ThemeContext";
 import { Sidebar } from "../Sidebar";
 import { DeviceGrid } from "../DeviceGrid";
 import { AccessibilityPermissionBanner } from "../AccessibilityPermissionBanner";
@@ -28,6 +29,7 @@ const StageLeaderboardModal = lazy(() =>
 
 function ProjectorSyncBridge() {
   const { language } = useI18n();
+  const { theme } = useTheme();
   const { projector } = useSettingsState();
   const { isConnected, isConnecting } = useConnectionState();
   const { boxes } = useDevicesState();
@@ -42,11 +44,11 @@ function ProjectorSyncBridge() {
   );
   const syncPayload = useMemo(
     () => ({
-      mode, boxes, isConnected, isConnecting, gameState: fullSyncedState, language,
+      mode, boxes, isConnected, isConnecting, gameState: fullSyncedState, language, theme,
       projectorZoom: projector.zoom, projectorTitle: projector.title, projectorBgImage: projector.bgImage,
       projectorShowHeader: projector.showHeader, projectorShowFooter: projector.showFooter,
     }),
-    [mode, boxes, isConnected, isConnecting, fullSyncedState, language, projector]
+    [mode, boxes, isConnected, isConnecting, fullSyncedState, language, theme, projector]
   );
   useProjectorBroadcaster(syncPayload);
   return null;
@@ -80,7 +82,7 @@ function OperatorShell() {
   return (
     <div
       style={{ paddingLeft: "env(safe-area-inset-left, 0px)", paddingRight: "env(safe-area-inset-right, 0px)" }}
-      className="flex flex-col h-screen min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden"
+      className="flex flex-col h-screen min-h-[100dvh] w-screen bg-background text-foreground font-sans overflow-hidden"
     >
       <ProjectorSyncBridge />
       <IpadToolbar />

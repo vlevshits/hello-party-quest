@@ -36,12 +36,12 @@ export function TriviaTeamLockoutPanel({
     <div className="flex flex-col gap-4">
       {isBuzzed && activeTeam && (
         <div className="p-4 bg-amber-500/10 border border-amber-500/40 rounded-2xl flex flex-col items-center justify-center gap-3 text-center animate-in zoom-in-95 duration-200">
-          <span className="text-xs font-bold text-amber-300 uppercase tracking-wider relative inline-flex items-center justify-center">
-            <span className="absolute -left-5 w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
-            <span className="absolute -left-5 w-2.5 h-2.5 rounded-full bg-amber-400" />
+          <span className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider relative inline-flex items-center justify-center">
+            <span className="absolute -left-5 w-2.5 h-2.5 rounded-full bg-amber-500 dark:bg-amber-400 animate-ping" />
+            <span className="absolute -left-5 w-2.5 h-2.5 rounded-full bg-amber-500 dark:bg-amber-400" />
             <span>{t("buzzedIn")}</span>
           </span>
-          <h3 className="text-lg font-extrabold text-zinc-100">{activeTeam.name}</h3>
+          <h3 className="text-lg font-extrabold text-foreground">{activeTeam.name}</h3>
 
           <div className="flex items-center gap-3 w-full max-w-sm mt-1">
             <Button

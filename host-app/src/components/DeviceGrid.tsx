@@ -30,8 +30,8 @@ export function DeviceGrid() {
   return (
     <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto p-5 md:p-8 pb-28 md:pb-32 custom-scrollbar">
       <div className="mb-4">
-        <h2 className="text-xl font-bold text-zinc-100 tracking-tight">{t("gameFormat")}</h2>
-        <p className="text-xs text-zinc-500 mt-0.5 font-sans">{t("gameFormatDesc")}</p>
+        <h2 className="text-xl font-bold text-foreground tracking-tight">{t("gameFormat")}</h2>
+        <p className="text-xs text-muted-foreground mt-0.5 font-sans">{t("gameFormatDesc")}</p>
       </div>
 
       <ModeSelector />
@@ -50,10 +50,10 @@ export function DeviceGrid() {
 
       <div className="flex justify-between items-center mb-4 mt-2">
         <div>
-          <h2 className="text-xl font-bold text-zinc-100 tracking-tight">
+          <h2 className="text-xl font-bold text-foreground tracking-tight">
             {t("interactiveDevices")}
           </h2>
-          <p className="text-xs text-zinc-500 mt-0.5 font-sans">{t("subHeader")}</p>
+          <p className="text-xs text-muted-foreground mt-0.5 font-sans">{t("subHeader")}</p>
         </div>
 
         {boxes.length > 0 && (
@@ -61,7 +61,7 @@ export function DeviceGrid() {
             variant="outline"
             size="sm"
             onClick={resetAllDevices}
-            className="px-3.5 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/50 rounded-xl"
+            className="px-3.5 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:border-red-500/50 rounded-xl"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             {t("resetDevices")}
@@ -71,7 +71,7 @@ export function DeviceGrid() {
 
       {boxes.length === 0 ? (
         <EmptyState
-          icon={<Cpu className="w-6 h-6 animate-pulse text-zinc-400" />}
+          icon={<Cpu className="w-6 h-6 animate-pulse text-muted-foreground" />}
           title={t("awaitingConnections")}
           description={t("noBoxesRegistered")}
         />

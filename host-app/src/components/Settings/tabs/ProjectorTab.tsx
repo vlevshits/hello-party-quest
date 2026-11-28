@@ -54,7 +54,7 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
   };
 
   return (
-    <div className="bg-zinc-900/30 rounded-2xl border border-zinc-800/80 divide-y divide-zinc-800/60 shadow-sm overflow-hidden shrink-0">
+    <div className="bg-muted/40 dark:bg-zinc-900/30 rounded-2xl border border-border/80 divide-y divide-border/60 shadow-sm overflow-hidden shrink-0">
       {/* Zoom Stepper */}
       <SettingsRow
         title={t("projectorZoom")}
@@ -73,7 +73,7 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
           onChange={(e) => onProjectorTitleChange(e.target.value)}
           placeholder={t("projectorTitlePlaceholder")}
           aria-label={t("projectorTitleSetting")}
-          className="font-mono text-sm bg-zinc-950/80 border-zinc-700/60 rounded-xl min-h-11"
+          className="font-mono text-sm bg-card dark:bg-zinc-950/80 border-input rounded-xl min-h-11"
         />
       </SettingsRow>
 
@@ -118,16 +118,16 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
         />
 
         {projectorBgImage ? (
-          <div className="flex items-center gap-3 p-2.5 bg-zinc-950/60 border border-zinc-800 rounded-xl">
+          <div className="flex items-center gap-3 p-2.5 bg-card dark:bg-zinc-950/60 border border-border rounded-xl">
             <div
-              className="w-14 h-10 rounded-lg bg-cover bg-center border border-zinc-700/80 shrink-0 shadow-sm"
+              className="w-14 h-10 rounded-lg bg-cover bg-center border border-border shrink-0 shadow-sm"
               style={{ backgroundImage: `url(${projectorBgImage})` }}
             />
             <div className="flex-1 min-w-0">
-              <span className="text-xs text-zinc-200 font-semibold truncate block">
+              <span className="text-xs text-foreground font-semibold truncate block">
                 {t("projectorBgImage")}
               </span>
-              <span className="text-[11px] text-emerald-400 font-mono">{t("statusSuccess")}</span>
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono">{t("statusSuccess")}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Button
@@ -136,7 +136,7 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
                 size="sm"
                 onClick={() => bgFileInputRef.current?.click()}
                 disabled={isUploadingBg}
-                className="min-h-11 min-w-11 px-3 rounded-xl text-xs border-zinc-700 hover:text-sky-300"
+                className="min-h-11 min-w-11 px-3 rounded-xl text-xs border-border hover:text-sky-700 dark:hover:text-sky-300"
                 title={t("uploadBgImage")}
               >
                 <Upload className="w-4 h-4" />
@@ -146,7 +146,7 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
                 variant="ghost"
                 size="icon"
                 onClick={() => onProjectorBgImageChange(null)}
-                className="min-h-11 min-w-11 rounded-xl text-zinc-400 hover:text-red-400"
+                className="min-h-11 min-w-11 rounded-xl text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
                 title={t("removeBgImage")}
               >
                 <Trash2 className="w-4 h-4" />
@@ -159,9 +159,9 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
             variant="outline"
             onClick={() => bgFileInputRef.current?.click()}
             disabled={isUploadingBg}
-            className="w-full min-h-11 border-dashed border-zinc-700/80 hover:border-sky-500/60 hover:bg-sky-500/5 text-zinc-300 hover:text-white rounded-xl gap-2 text-xs font-semibold"
+            className="w-full min-h-11 border-dashed border-border hover:border-sky-500/60 hover:bg-sky-500/5 text-foreground rounded-xl gap-2 text-xs font-semibold"
           >
-            <ImageIcon className="w-4 h-4 text-sky-400" />
+            <ImageIcon className="w-4 h-4 text-sky-700 dark:text-sky-400" />
             {isUploadingBg ? t("waiting") : t("uploadBgImage")}
           </Button>
         )}

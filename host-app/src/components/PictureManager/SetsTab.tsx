@@ -25,9 +25,9 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
           type="button"
           variant="secondary"
           onClick={() => dispatch({ type: "OPEN_ADD_CATEGORY" })}
-          className="w-full mb-3 gap-2 text-cyan-400 hover:text-cyan-300 border-border/80"
+          className="w-full mb-3 gap-2 text-cyan-700 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 border-border/80"
         >
-          <Plus className="w-4 h-4 text-cyan-400" />
+          <Plus className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
           <span>{t("addCategory")}</span>
         </Button>
       )}
@@ -38,8 +38,8 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
           className="bg-card/70 border border-border/80 rounded-2xl p-4 mb-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150 backdrop-blur-sm"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-              <FolderHeart className="w-3.5 h-3.5 text-cyan-400" />
+            <span className="text-[10px] font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+              <FolderHeart className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
               {state.editingCategoryId ? t("editCategory") : t("addCategory")}
             </span>
           </div>
@@ -80,8 +80,8 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
           >
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <FolderHeart className="w-4 h-4 text-cyan-400" />
-                <span className="font-bold text-xs text-zinc-100">{set.name}</span>
+                <FolderHeart className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
+                <span className="font-bold text-xs text-foreground">{set.name}</span>
               </div>
               <span className="text-[10px] font-mono text-muted-foreground">
                 {set.items.length} {t("picsCount")}
@@ -97,18 +97,18 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
                 aria-label={t("editCategory")}
                 title={t("editCategory")}
               >
-                <Edit3 className="w-4 h-4 text-muted-foreground hover:text-cyan-400" />
+                <Edit3 className="w-4 h-4 text-muted-foreground hover:text-cyan-700 dark:hover:text-cyan-400" />
               </Button>
               {sets.length > 1 && (
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => setPendingDeleteSet(set)}
-                  className="rounded-xl hover:bg-destructive/10"
+                  className="rounded-xl hover:bg-red-500/10 dark:hover:bg-red-500/15"
                   aria-label={t("deleteCategory")}
                   title={t("deleteCategory")}
                 >
-                  <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+                  <Trash2 className="w-4 h-4 text-muted-foreground hover:text-red-700 dark:hover:text-red-400" />
                 </Button>
               )}
             </div>

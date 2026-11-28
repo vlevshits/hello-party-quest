@@ -58,13 +58,13 @@ export function SessionTab({ form }: SessionTabProps) {
       value={TeamManagerTabId.Session}
       className="flex-1 flex flex-col min-h-0 gap-3 mt-3 overflow-hidden"
     >
-      <div className="flex flex-col gap-2.5 p-3.5 bg-zinc-900/60 rounded-2xl border border-zinc-800/80 shrink-0">
+      <div className="flex flex-col gap-2.5 p-3.5 bg-muted/40 dark:bg-zinc-900/60 rounded-2xl border border-border/80 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-zinc-300 whitespace-nowrap">
+            <span className="text-xs font-semibold text-foreground whitespace-nowrap">
               {t("gameFormat")}:
             </span>
-            <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+            <div className="flex items-center gap-1 bg-muted/60 dark:bg-zinc-950 p-1 rounded-xl border border-border">
               <Button
                 type="button"
                 variant={gameFormat === GameFormat.Team ? "secondary" : "ghost"}
@@ -73,11 +73,11 @@ export function SessionTab({ form }: SessionTabProps) {
                 onClick={() => setGameFormat(GameFormat.Team)}
                 className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${
                   gameFormat === GameFormat.Team
-                    ? "bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-sky-500/15 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-500/40 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Users className="w-3.5 h-3.5 text-sky-400" />
+                <Users className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
                 {t("teamFormat")}
               </Button>
               <Button
@@ -88,21 +88,21 @@ export function SessionTab({ form }: SessionTabProps) {
                 onClick={() => setGameFormat(GameFormat.Solo)}
                 className={`min-h-11 px-3 text-xs rounded-lg gap-1.5 ${
                   gameFormat === GameFormat.Solo
-                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <User className="w-3.5 h-3.5 text-amber-400" />
+                <User className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 {t("soloFormat")}
               </Button>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-zinc-300 whitespace-nowrap">
+            <span className="text-xs font-semibold text-foreground whitespace-nowrap">
               {t("scoringMode")}:
             </span>
-            <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
+            <div className="flex items-center gap-1 bg-muted/60 dark:bg-zinc-950 p-1 rounded-xl border border-border">
               <Button
                 type="button"
                 variant={scoringMode === ScoringMode.Raw ? "secondary" : "ghost"}
@@ -111,8 +111,8 @@ export function SessionTab({ form }: SessionTabProps) {
                 onClick={() => setScoringMode(ScoringMode.Raw)}
                 className={`min-h-11 px-3 text-xs rounded-lg ${
                   scoringMode === ScoringMode.Raw
-                    ? "bg-zinc-800 text-zinc-100 font-bold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-background dark:bg-zinc-800 text-foreground font-bold shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {t("scoringModeRaw")}
@@ -125,8 +125,8 @@ export function SessionTab({ form }: SessionTabProps) {
                 onClick={() => setScoringMode(ScoringMode.GrandPrixTiers)}
                 className={`min-h-11 px-3 text-xs rounded-lg ${
                   scoringMode === ScoringMode.GrandPrixTiers
-                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 font-bold"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {t("scoringModeGrandPrix")}
@@ -136,10 +136,10 @@ export function SessionTab({ form }: SessionTabProps) {
         </div>
 
         {rosterTemplates.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono text-zinc-400 flex items-center gap-1.5">
-                <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+              <span className="text-[11px] font-mono text-muted-foreground flex items-center gap-1.5">
+                <FolderOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 {t("loadPreset")}:
               </span>
               <Select
@@ -172,7 +172,7 @@ export function SessionTab({ form }: SessionTabProps) {
               </Select>
             </div>
 
-            <div className="text-[11px] font-mono text-zinc-500">
+            <div className="text-[11px] font-mono text-muted-foreground">
               {scoringMode === ScoringMode.GrandPrixTiers
                 ? t("grandPrixTiersInfo")
                 : t("scoringModeDesc")}
@@ -194,7 +194,7 @@ export function SessionTab({ form }: SessionTabProps) {
 
       <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
         {sessionTeams.length === 0 ? (
-          <div className="text-center py-10 text-zinc-500 text-xs font-sans">
+          <div className="text-center py-10 text-muted-foreground text-xs font-sans">
             {t("noBoxesRegistered")}
           </div>
         ) : (
@@ -220,7 +220,7 @@ export function SessionTab({ form }: SessionTabProps) {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-800/80 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/80 shrink-0">
         <div className="flex items-center gap-2">
           {state.showSaveTemplateForm ? (
             <form onSubmit={handleSaveCurrentAsTemplate} className="flex flex-wrap items-center gap-1.5">
@@ -231,7 +231,7 @@ export function SessionTab({ form }: SessionTabProps) {
                 placeholder={t("presetName")}
                 value={state.saveTemplateName}
                 onChange={(e) => dispatch({ type: "SET_SAVE_TEMPLATE_NAME", name: e.target.value })}
-                className="min-h-11 text-xs min-w-[180px] flex-1 sm:w-48 bg-zinc-900 border-zinc-700 rounded-xl"
+                className="min-h-11 text-xs min-w-[180px] flex-1 sm:w-48 bg-card border-input rounded-xl"
               />
               <Button
                 type="submit"
@@ -246,7 +246,7 @@ export function SessionTab({ form }: SessionTabProps) {
                 variant="ghost"
                 size="sm"
                 onClick={() => dispatch({ type: "SET_SHOW_SAVE_TEMPLATE", show: false })}
-                className="h-8 px-2 text-xs text-zinc-400 rounded-xl"
+                className="h-8 px-2 text-xs text-muted-foreground rounded-xl"
               >
                 {t("cancelBuzzToAssign")}
               </Button>
@@ -258,9 +258,9 @@ export function SessionTab({ form }: SessionTabProps) {
               size="sm"
               onClick={() => dispatch({ type: "SET_SHOW_SAVE_TEMPLATE", show: true })}
               disabled={sessionTeams.length === 0}
-              className="h-8 text-xs border-zinc-800 hover:border-zinc-700 text-zinc-300 rounded-xl"
+              className="h-8 text-xs border-border text-foreground rounded-xl"
             >
-              <Save className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
+              <Save className="w-3.5 h-3.5 mr-1.5 text-amber-600 dark:text-amber-400" />
               {t("saveAsPreset")}
             </Button>
           )}
@@ -272,7 +272,7 @@ export function SessionTab({ form }: SessionTabProps) {
             variant="outline"
             size="sm"
             onClick={() => setPendingConfirm({ type: "resetScores" })}
-            className="h-8 text-xs text-zinc-400 hover:text-red-400 hover:border-red-500/40 rounded-xl"
+            className="h-8 text-xs text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:border-red-500/40 rounded-xl"
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             {t("resetScores")}

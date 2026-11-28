@@ -11,13 +11,13 @@ const OperatorApp = lazy(() => import("./components/App/OperatorApp"));
 function RootErrorFallback({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="min-h-[100dvh] w-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-6">
-      <div className="max-w-md w-full rounded-2xl border border-red-500/30 bg-zinc-900/60 backdrop-blur-md p-6 text-center shadow-xl">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
+    <div className="min-h-[100dvh] w-screen bg-background text-foreground flex items-center justify-center p-6">
+      <div className="max-w-md w-full rounded-2xl border border-red-500/30 bg-card/80 dark:bg-zinc-900/60 backdrop-blur-md p-6 text-center shadow-xl">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
           <AlertTriangle className="h-6 w-6" />
         </div>
-        <h2 className="text-lg font-semibold text-zinc-100">{t("errorBoundaryTitle")}</h2>
-        <p className="mt-2 text-sm text-zinc-400">{t("errorGeneric")}</p>
+        <h2 className="text-lg font-semibold text-foreground">{t("errorBoundaryTitle")}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">{t("errorGeneric")}</p>
         <Button onClick={onRetry} className="mt-5 min-h-11 gap-2">
           <RotateCcw className="h-4 w-4" />
           {t("errorRetry")}
@@ -45,7 +45,7 @@ function App() {
       onError={handleError}
       fallback={(_error, reset) => <RootErrorFallback onRetry={reset} />}
     >
-      <Suspense fallback={<div className="min-h-[100dvh] w-screen bg-zinc-950" />}>
+      <Suspense fallback={<div className="min-h-[100dvh] w-screen bg-background" />}>
         {isProjector ? <ProjectorApp /> : <OperatorApp />}
       </Suspense>
     </ErrorBoundary>

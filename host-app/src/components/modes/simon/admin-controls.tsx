@@ -62,7 +62,7 @@ export function SimonAdminControls({
     <div className="flex flex-col gap-4">
       <ModeHeader icon={<BrainCircuit />} title={t("modeSimon")} tone="violet" />
 
-      <div className="grid grid-cols-2 gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
+      <div className="grid grid-cols-2 items-end gap-3 bg-muted/50 dark:bg-zinc-950/80 p-3 rounded-xl border border-border/60 dark:border-zinc-900">
         <Stepper
           value={simonStartSteps}
           onChange={(val) => setSimonStartSteps(val)}
@@ -73,18 +73,19 @@ export function SimonAdminControls({
           variant="violet"
         />
 
-        <div className="flex flex-col gap-1 justify-center">
+        <div className="flex items-center min-h-[54px] px-1">
           <Switch
             checked={simonGrowSteps}
             onCheckedChange={(checked) => setSimonGrowSteps(checked)}
             label={t("simonGrowSteps")}
+            variant="violet"
             disabled={simonPhase !== SimonPhase.Idle}
           />
         </div>
       </div>
 
       {simonPhase !== SimonPhase.Idle && (
-        <div className="flex items-center justify-between p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">
+        <div className="flex items-center justify-between p-3 bg-muted/50 dark:bg-zinc-950/80 rounded-xl border border-border/60 dark:border-zinc-900">
           <MonospaceReadout label={t("simonRound")} value={`#${simonRound}`} variant="violet" size="sm" />
           <MonospaceReadout
             label={t("simonSequence")}
@@ -96,8 +97,8 @@ export function SimonAdminControls({
       )}
 
       {simonSequence.length > 0 && (
-        <div className="flex flex-col gap-2 p-3 bg-zinc-950/80 rounded-xl border border-zinc-900">
-          <span className="text-[10px] uppercase font-mono tracking-wider text-zinc-500">
+        <div className="flex flex-col gap-2 p-3 bg-muted/50 dark:bg-zinc-950/80 rounded-xl border border-border/60 dark:border-zinc-900">
+          <span className="text-[10px] uppercase font-mono tracking-wider text-muted-foreground">
             {t("simonExpectedSequence")}
           </span>
           <div className="flex items-center gap-2 overflow-x-auto py-2.5 px-1 font-mono">
@@ -111,17 +112,17 @@ export function SimonAdminControls({
                 <div
                   key={idx}
                   className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono shrink-0 transition-all ${isCurrent
-                      ? "ring-2 ring-white border-white scale-105 shadow-md bg-zinc-900"
-                      : isDone
-                        ? "opacity-50 border-zinc-800 bg-zinc-950"
-                        : "border-zinc-800/80 bg-zinc-900/60"
+                    ? "ring-2 ring-foreground dark:ring-white border-foreground dark:border-white scale-105 shadow-md bg-card dark:bg-zinc-900"
+                    : isDone
+                      ? "opacity-50 border-border bg-muted/50 dark:bg-zinc-950"
+                      : "border-border/80 bg-card/80 dark:bg-zinc-900/60"
                     }`}
                 >
                   <div
-                    className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+                    className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/30 shrink-0"
                     style={{ backgroundColor: color, boxShadow: isCurrent ? `0 0 10px ${color}` : "none" }}
                   />
-                  <span className="font-bold text-zinc-200" style={{ color: color }}>
+                  <span className="font-bold" style={{ color: color }}>
                     #{boxId}
                   </span>
                 </div>

@@ -36,12 +36,12 @@ export function TeamManagerModal({ isOpen, onClose }: TeamManagerModalProps) {
           {
             value: TeamManagerTabId.Session,
             label: `${t("activeRoster")} (${sessionTeams.length})`,
-            icon: <Users className="w-3.5 h-3.5 text-sky-400" />,
+            icon: <Users className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />,
           },
           {
             value: TeamManagerTabId.Templates,
             label: `${t("rosterTemplates")} (${rosterTemplates.length})`,
-            icon: <FolderOpen className="w-3.5 h-3.5 text-amber-400" />,
+            icon: <FolderOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />,
           },
         ],
       }}

@@ -4,10 +4,10 @@ import { Button } from "../primitives/button";
 import { cn } from "@/lib/utils";
 
 const HOVER_TONE_CLASSES: Record<"sky" | "amber" | "emerald" | "rose", string> = {
-  sky: "hover:text-sky-300",
-  amber: "hover:text-amber-300",
-  emerald: "hover:text-emerald-300",
-  rose: "hover:text-rose-300",
+  sky: "hover:text-sky-700 dark:hover:text-sky-300",
+  amber: "hover:text-amber-600 dark:hover:text-amber-300",
+  emerald: "hover:text-emerald-700 dark:hover:text-emerald-300",
+  rose: "hover:text-rose-600 dark:hover:text-rose-300",
 };
 
 export interface SidebarActionButtonProps {
@@ -40,7 +40,7 @@ export function SidebarActionButton({
         {icon}
         <span className="truncate">{label}</span>
       </span>
-      <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 group-hover:translate-x-0.5 transition-all shrink-0" />
+      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all shrink-0" />
     </Button>
   );
 }

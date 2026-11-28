@@ -130,13 +130,13 @@ export function KeybindingInput({
           value={recordingBuffer}
           readOnly
           autoFocus
-          className="bg-zinc-950 border border-sky-500 rounded-xl px-2 min-h-11 text-[11px] w-28 text-center font-mono text-sky-400 focus:outline-none shadow-inner"
+          className="bg-card border border-sky-500 rounded-xl px-2 min-h-11 text-[11px] w-28 text-center font-mono text-sky-700 dark:text-sky-400 focus:outline-none shadow-inner"
         />
         <button
           type="button"
           onClick={handleSave}
           title={saveText}
-          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/40 flex items-center justify-center transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
+          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25 dark:hover:bg-emerald-500/30 border border-emerald-500/40 flex items-center justify-center transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
         >
           <Check className="w-4 h-4" />
         </button>
@@ -144,7 +144,7 @@ export function KeybindingInput({
           type="button"
           onClick={handleCancel}
           title={cancelText}
-          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-zinc-800 hover:bg-zinc-700/80 text-zinc-400 hover:text-zinc-200 border border-zinc-700 flex items-center justify-center transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
+          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-secondary hover:bg-accent text-muted-foreground hover:text-foreground border border-border flex items-center justify-center transition-all hover:scale-[1.03] active:scale-[0.97] cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -161,7 +161,7 @@ export function KeybindingInput({
           setHasCapturedKey(false);
           setRecordingBuffer("");
         }}
-        className="min-h-11 bg-zinc-800 hover:bg-zinc-700/80 text-zinc-300 border border-zinc-700 rounded-xl px-3 font-mono text-[11px] font-medium transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+        className="min-h-11 bg-secondary hover:bg-accent text-foreground border border-border rounded-xl px-3 font-mono text-[11px] font-medium transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
       >
         {value || recordText}
       </button>
@@ -170,7 +170,7 @@ export function KeybindingInput({
           type="button"
           onClick={handleClear}
           title={clearText}
-          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-zinc-900/80 hover:bg-red-500/15 text-zinc-500 hover:text-red-400 border border-zinc-800 hover:border-red-500/30 flex items-center justify-center transition-all cursor-pointer"
+          className="min-w-11 min-h-11 shrink-0 rounded-xl bg-card/80 hover:bg-red-500/15 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 border border-border hover:border-red-500/30 flex items-center justify-center transition-all cursor-pointer"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>

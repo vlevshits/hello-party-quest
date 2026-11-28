@@ -1,9 +1,9 @@
 # Settings & Persistence
 
-> **Status:** Implemented · **Code:** `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/components/Settings/tabs/{ProjectorTab,LightingTab,AudioTab}.tsx`, `host-app/src/lib/imageOptimizer.ts`, `host-app/src/services/pictureStorage.ts`, `host-app/src/services/customSoundStorage.ts` · **Related:** [01 Architecture](../01_architecture.md), [05 Configuration](../05_configuration.md)
+> **Status:** Implemented · **Code:** `host-app/src/components/Settings/GeneralSettingsModal.tsx`, `host-app/src/components/Settings/tabs/{ProjectorTab,LightingTab,AudioTab}.tsx`, `host-app/src/contexts/ThemeContext.tsx`, `host-app/src/lib/imageOptimizer.ts`, `host-app/src/services/pictureStorage.ts`, `host-app/src/services/customSoundStorage.ts` · **Related:** [01 Architecture](../01_architecture.md), [05 Configuration](../05_configuration.md)
 
 ## 1. Overview
-Centralized configuration dialog (`GeneralSettingsModal` + modular `ProjectorTab`, `LightingTab`, and `AudioTab`) and offline-first persistence architecture spanning **24 `localStorage` keys**, **2 `IndexedDB` binary/media databases**, ESP32 **Flash NVS** (`"receiver-hub"`), Content Security Policy (`tauri.conf.json`), and desktop/web JSON export (`exportJsonFile` / `save_json_file`). Zero cloud accounts or external servers are required.
+Centralized configuration dialog (`GeneralSettingsModal` + modular `ProjectorTab`, `LightingTab`, and `AudioTab`) and offline-first persistence architecture spanning **25 `localStorage` keys**, **2 `IndexedDB` binary/media databases**, ESP32 **Flash NVS** (`"receiver-hub"`), Content Security Policy (`tauri.conf.json`), and desktop/web JSON export (`exportJsonFile` / `save_json_file`). Zero cloud accounts or external servers are required.
 
 ## 2. User Experience
 - **Operator Console (iPad / Mac):** Opening **Settings** from `Sidebar` launches `GeneralSettingsModal` with three tabs:
@@ -19,10 +19,10 @@ Centralized configuration dialog (`GeneralSettingsModal` + modular `ProjectorTab
 - **Image Optimization (`optimizeImageFile`):** Raster uploads (`Projector` wallpaper and `GuessPicture` batches of `3`) are drawn onto an HTML5 `<canvas>` capped at `1920 px` longest edge and encoded as `image/jpeg` at quality `0.85` (`image/svg+xml` files pass through untouched).
 
 ## 4. Configuration & Persistence
-### 4.1 `localStorage` Inventory (24 Keys)
+### 4.1 `localStorage` Inventory (25 Keys)
 | Category | Keys (`quest_hub_*`) | Default / Format |
 | :--- | :--- | :--- |
-| Shell & Transport (3) | `lang`, `connection_mode`, `test_mode` | Auto `"en"\|"ru"`, `"serial"\|"ble"`, `"false"` |
+| Shell & Transport (4) | `lang`, `theme` (`StorageKey.Theme`), `connection_mode`, `test_mode` | Auto `"en"\|"ru"`, `"dark"` (`"dark"\|"light"` via `ThemeContext`), `"serial"\|"ble"`, `"false"` |
 | Backlights (2) | `selected_palette`, `selected_animation` | `"VIBRANT_NEON"` (or `"off"`), `"BREATHING"` |
 | Projector (5) | `projector_zoom`, `projector_title`, `projector_bg`, `projector_show_header`, `projector_show_footer` | `"2"`, `"QUEST SPECTATOR"`, unset, `"true"`, `"true"` |
 | Teams & Scoring (7) | `roster_templates_v2`, `active_template_id_v2`, `session_teams_v2`, `box_assignments_v2`, `game_format_v2`, `scoring_mode_v2`, `auto_advance_turns` | `"template-standard-4"`, `"team"`, `"RAW"`, `"false"` |
@@ -39,7 +39,7 @@ Centralized configuration dialog (`GeneralSettingsModal` + modular `ProjectorTab
 ## 5. Technical Architecture
 ```mermaid
 flowchart TD
-  Modal["GeneralSettingsModal (ProjectorTab / LightingTab / AudioTab)"] --> LS["localStorage (24 quest_hub_* keys)"]
+  Modal["GeneralSettingsModal (ProjectorTab / LightingTab / AudioTab)"] --> LS["localStorage (25 quest_hub_* keys)"]
   Modal -->|"Upload Audio / Images"| Opt["optimizeImageFile / FileReader"]
   Opt --> IDB["IndexedDB (quest_hub_sound_db & quest_hub_picture_db)"]
   Modal -->|"selectPalette / selectAnimationMode"| Hub["Receiver Hub NVS ('receiver-hub' standby_*)"]
@@ -53,7 +53,7 @@ flowchart TD
 - **JSON Pack Size Caps:** Media and roster JSON imports validate schema, item counts, and safe `imageUrl` schemes (`data:image/` or `https:`), rejecting malformed or oversized files (`> 50 MB` for picture packs, `> 10 MB` for movie packs).
 
 ## 8. Acceptance Checklist
-- [ ] Reloading the host app restores language, transport mode, projector settings, team rosters, backlight palette/animation, and audio settings from `localStorage`.
+- [ ] Reloading the host app restores language, theme (`quest_hub_theme`), transport mode, projector settings, team rosters, backlight palette/animation, and audio settings from `localStorage`.
 - [ ] Uploading a high-resolution projector wallpaper downscales it to `<= 1920 px` JPEG (`0.85`) and syncs it to `ProjectorView`.
 - [ ] Selecting any of the 10 palettes or 6 animations updates connected Button Boxes immediately and persists across restarts.
 - [ ] Large custom sound uploads store cleanly in `IndexedDB` without throwing unhandled `QuotaExceededError` exceptions.

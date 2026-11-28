@@ -192,11 +192,11 @@ export const DeviceCard = memo(function DeviceCard({
               variant="ghost"
               onClick={() => probeBox(box.id)}
               className={`w-full text-xs font-semibold rounded-xl border transition-all ${isProbing
-                ? "bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-[0_0_12px_rgba(245,158,11,0.3)] animate-pulse"
-                : "border-zinc-800/80 bg-zinc-900/40 hover:bg-zinc-800/60 text-zinc-300 hover:text-zinc-100"
+                ? "bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/60 shadow-[0_0_12px_rgba(245,158,11,0.3)] animate-pulse"
+                : "border-border/80 bg-secondary/60 dark:bg-zinc-900/40 hover:bg-accent text-foreground/90 hover:text-foreground"
                 }`}
             >
-              <Radio className={`w-3.5 h-3.5 mr-1.5 ${isProbing ? "text-amber-400 animate-spin" : "text-zinc-400"}`} />
+              <Radio className={`w-3.5 h-3.5 mr-1.5 ${isProbing ? "text-amber-600 dark:text-amber-400 animate-spin" : "text-muted-foreground"}`} />
               {isProbing ? t("probingActive") : t("probeButton")}
             </Button>
           )}
@@ -205,9 +205,9 @@ export const DeviceCard = memo(function DeviceCard({
             <Button
               variant="secondary"
               onClick={() => emulateClick(box.id)}
-              className="w-full text-zinc-100 hover:text-white bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 font-semibold shadow-sm"
+              className="w-full text-foreground bg-secondary hover:bg-accent border border-border hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 font-semibold shadow-sm"
             >
-              <MousePointerClick className="w-3.5 h-3.5 mr-1.5 text-zinc-200" />
+              <MousePointerClick className="w-3.5 h-3.5 mr-1.5 text-foreground/80" />
               {t("emulateClick")}
             </Button>
           )}

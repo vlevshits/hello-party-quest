@@ -11,10 +11,10 @@ const activeBannerVariants = cva(
   {
     variants: {
       tone: {
-        green: "bg-green-950/20 border-green-500/30 text-green-400",
-        sky: "bg-sky-950/20 border-sky-500/30 text-sky-400",
-        orange: "bg-orange-950/20 border-orange-500/30 text-orange-400",
-        zinc: "bg-zinc-900/60 border-zinc-700/60 text-zinc-300",
+        green: "bg-green-500/10 dark:bg-green-950/20 border-green-500/30 text-green-700 dark:text-green-400",
+        sky: "bg-sky-500/10 dark:bg-sky-950/20 border-sky-500/30 text-sky-700 dark:text-sky-400",
+        orange: "bg-orange-500/10 dark:bg-orange-950/20 border-orange-500/30 text-orange-700 dark:text-orange-400",
+        zinc: "bg-muted/60 dark:bg-zinc-900/60 border-border text-foreground",
       },
     },
     defaultVariants: {

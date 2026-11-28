@@ -32,16 +32,16 @@ export function SetupPanel({
   const { language, t } = useI18n();
 
   return (
-    <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3">
-      <span className="text-xs font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+    <div className="bg-card/80 dark:bg-zinc-900/40 border border-border/80 rounded-2xl p-4 flex flex-col gap-3">
+      <span className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
         <Sparkles className="w-3.5 h-3.5" />
         {t("sessionConfiguration")}
       </span>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-zinc-300 font-sans font-medium flex items-center gap-1">
-            <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
+          <label className="text-xs text-foreground/90 font-sans font-medium flex items-center gap-1">
+            <FolderHeart className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
             {t("selectList")}
           </label>
           <Select
@@ -62,7 +62,7 @@ export function SetupPanel({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-zinc-300 font-sans font-medium">
+          <label className="text-xs text-foreground/90 font-sans font-medium">
             {t("categoryFilter")}
           </label>
           <Select
@@ -79,7 +79,7 @@ export function SetupPanel({
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-zinc-300 font-sans font-medium">
+          <label className="text-xs text-foreground/90 font-sans font-medium">
             {t("totalRounds")}
           </label>
           <Select

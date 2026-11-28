@@ -23,9 +23,9 @@ export function SettingsRow({
       <div className={cn("p-4 flex flex-col gap-3", className)}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h4 className="text-sm font-semibold text-zinc-200">{title}</h4>
+            <h4 className="text-sm font-semibold text-foreground">{title}</h4>
             {description && (
-              <p className="text-xs text-zinc-400 mt-0.5">{description}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
             )}
           </div>
           {control}
@@ -43,9 +43,9 @@ export function SettingsRow({
       )}
     >
       <div className="min-w-0">
-        <h4 className="text-sm font-semibold text-zinc-200">{title}</h4>
+        <h4 className="text-sm font-semibold text-foreground">{title}</h4>
         {description && (
-          <p className="text-xs text-zinc-400 mt-0.5">{description}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
         )}
       </div>
       {control ?? children}

@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98]",
         primary:
-          "bg-zinc-100 text-zinc-950 hover:bg-white border border-white/20 shadow-md shadow-zinc-950/40 hover:scale-[1.02] active:scale-[0.98]",
+          "bg-zinc-900 text-zinc-50 hover:bg-zinc-800 border border-zinc-900/20 shadow-md shadow-zinc-900/20 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:border-white/20 dark:shadow-zinc-950/40 hover:scale-[1.02] active:scale-[0.98]",
         secondary:
           "bg-secondary text-secondary-foreground border border-border/60 shadow-sm backdrop-blur-sm hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98]",
         outline:
@@ -19,9 +19,9 @@ const buttonVariants = cva(
         ghost:
           "text-muted-foreground hover:bg-accent hover:text-foreground hover:scale-[1.02] active:scale-[0.98]",
         destructive:
-          "bg-destructive/15 text-destructive border border-destructive/30 hover:bg-destructive/25 shadow-sm hover:scale-[1.02] active:scale-[0.98]",
+          "bg-red-500/10 text-red-700 border border-red-500/30 hover:bg-red-500/20 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/30 dark:hover:bg-red-500/25 shadow-sm hover:scale-[1.02] active:scale-[0.98]",
         danger:
-          "bg-destructive/15 text-destructive border border-destructive/30 hover:bg-destructive/25 shadow-sm hover:scale-[1.02] active:scale-[0.98]",
+          "bg-red-500/10 text-red-700 border border-red-500/30 hover:bg-red-500/20 dark:bg-red-500/15 dark:text-red-400 dark:border-red-500/30 dark:hover:bg-red-500/25 shadow-sm hover:scale-[1.02] active:scale-[0.98]",
         link:
           "text-primary underline-offset-4 hover:underline",
         icon:

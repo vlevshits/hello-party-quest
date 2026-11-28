@@ -19,19 +19,19 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex-1 flex flex-col items-center justify-center p-10 border border-dashed border-zinc-800/80 rounded-3xl bg-zinc-900/20 backdrop-blur-sm min-h-[280px] my-auto text-center select-none shadow-xl shadow-black/20",
+        "flex-1 flex flex-col items-center justify-center p-10 border border-dashed border-border/80 rounded-3xl bg-card/60 dark:bg-zinc-900/20 backdrop-blur-sm min-h-[280px] my-auto text-center select-none shadow-lg shadow-zinc-900/5 dark:shadow-xl dark:shadow-black/20",
         className
       )}
     >
       {icon && (
-        <div className="w-14 h-14 rounded-2xl bg-zinc-900/90 border border-zinc-700/60 flex items-center justify-center mb-4 text-zinc-400 shadow-lg shadow-black/40 relative">
+        <div className="w-14 h-14 rounded-2xl bg-secondary dark:bg-zinc-900/90 border border-border/80 dark:border-zinc-700/60 flex items-center justify-center mb-4 text-muted-foreground shadow-sm dark:shadow-lg dark:shadow-black/40 relative">
           <div className="absolute inset-0 bg-sky-500/5 rounded-2xl animate-pulse" />
           {icon}
         </div>
       )}
-      <h3 className="text-zinc-200 font-semibold text-sm tracking-tight">{title}</h3>
+      <h3 className="text-foreground font-semibold text-sm tracking-tight">{title}</h3>
       {description && (
-        <p className="text-zinc-400 text-xs mt-2 max-w-sm leading-relaxed font-sans">
+        <p className="text-muted-foreground text-xs mt-2 max-w-sm leading-relaxed font-sans">
           {description}
         </p>
       )}

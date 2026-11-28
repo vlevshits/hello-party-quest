@@ -33,35 +33,35 @@ export function RoundPanel({
   const { language, t } = useI18n();
 
   return (
-    <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-4">
-      <div className="flex items-center justify-between border-b border-zinc-800/60 pb-3">
+    <div className="bg-card/80 dark:bg-zinc-900/40 border border-border/80 rounded-2xl p-4 flex flex-col gap-4">
+      <div className="flex items-center justify-between border-b border-border/60 pb-3">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider font-sans text-zinc-500">
+          <span className="text-[10px] font-bold uppercase tracking-wider font-sans text-muted-foreground">
             {t("stageLabel")} {currentStage} / 3
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-bold font-mono">
+          <span className="px-2 py-0.5 rounded-full bg-rose-500/15 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30 text-[10px] font-bold font-mono">
             +{stagePoints} {stagePoints === 1 ? t("pointSingular") : t("points")}
           </span>
         </div>
 
-        <span className="text-[10px] text-zinc-400 font-mono">
+        <span className="text-[10px] text-muted-foreground font-mono">
           {t("emojisDisplayed")}: {revealCount} / {currentMovie?.emojis.length || 5}
         </span>
       </div>
 
       {currentMovie && (
-        <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-zinc-950/80 border border-rose-500/30 text-center gap-0.5 shadow-inner">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-rose-400 flex items-center gap-1.5">
-            <Eye className="w-3.5 h-3.5 text-rose-400" />
+        <div className="flex flex-col items-center justify-center p-3 rounded-2xl bg-muted/50 dark:bg-zinc-950/80 border border-rose-500/30 text-center gap-0.5 shadow-inner">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+            <Eye className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
             {t("secretAnswerLabel")}
           </span>
-          <h3 className="text-base md:text-lg font-black text-zinc-100 tracking-tight">
+          <h3 className="text-base md:text-lg font-black text-foreground tracking-tight">
             {getBilingualText(
               currentMovie?.title_en || currentMovie?.title,
               currentMovie?.title_ru,
               language
             )}
-            <span className="text-zinc-400 font-mono text-xs font-bold ml-2">
+            <span className="text-muted-foreground font-mono text-xs font-bold ml-2">
               ({currentMovie.year})
             </span>
           </h3>
@@ -76,14 +76,14 @@ export function RoundPanel({
               key={`${currentMovie.id}-emoji-${idx}`}
               className={`w-14 h-16 rounded-2xl border flex items-center justify-center text-3xl shadow-lg transition-all duration-300 ${
                 isRevealed
-                  ? "bg-zinc-900 border-rose-500/50 shadow-rose-950/20 scale-100 animate-in zoom-in-50"
-                  : "bg-zinc-950/60 border-zinc-800/80 opacity-30 scale-95"
+                  ? "bg-card dark:bg-zinc-900 border-rose-500/50 shadow-rose-500/10 dark:shadow-rose-950/20 scale-100 animate-in zoom-in-50"
+                  : "bg-muted/50 dark:bg-zinc-950/60 border-border/80 opacity-40 scale-95"
               }`}
             >
               {isRevealed ? (
                 <span>{emoji}</span>
               ) : (
-                <HelpCircle className="w-5 h-5 text-zinc-700" />
+                <HelpCircle className="w-5 h-5 text-muted-foreground" />
               )}
             </div>
           );

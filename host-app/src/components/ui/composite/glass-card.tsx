@@ -12,7 +12,7 @@ export function GlassCard({
   ...props
 }: GlassCardProps) {
   const variantStyles = {
-    default: "bg-zinc-900/40 border-zinc-800/80 hover:border-zinc-700/80 hover:bg-zinc-900/50 shadow-xl shadow-black/30",
+    default: "bg-card/80 border-border/80 hover:border-border hover:bg-card/90 shadow-lg shadow-zinc-900/5 dark:bg-zinc-900/40 dark:border-zinc-800/80 dark:hover:border-zinc-700/80 dark:hover:bg-zinc-900/50 dark:shadow-xl dark:shadow-black/30",
     active: "bg-sky-500/10 border-sky-500/85 ring-1 ring-sky-500/40 shadow-[0_0_25px_rgba(14,165,233,0.2)]",
     danger: "bg-red-500/10 border-red-500/85 ring-1 ring-red-500/40 shadow-[0_0_25px_rgba(239,68,68,0.2)]",
     success: "bg-emerald-500/10 border-emerald-500/85 ring-1 ring-emerald-500/40 shadow-[0_0_25px_rgba(16,185,129,0.2)]",
@@ -63,7 +63,7 @@ export function GlassCardFooter({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("flex items-center gap-2 border-t border-zinc-800/80 pt-3 mt-auto", className)} {...props}>
+    <div className={cn("flex items-center gap-2 border-t border-border/80 pt-3 mt-auto", className)} {...props}>
       {children}
     </div>
   );

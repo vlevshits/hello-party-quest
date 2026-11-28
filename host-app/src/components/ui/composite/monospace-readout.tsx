@@ -19,17 +19,17 @@ export function MonospaceReadout({
   ...props
 }: MonospaceReadoutProps) {
   const variantColors = {
-    sky: "text-sky-400",
-    amber: "text-amber-400",
-    emerald: "text-emerald-400",
-    violet: "text-violet-400",
-    red: "text-red-400",
-    orange: "text-orange-400",
-    yellow: "text-yellow-400",
-    green: "text-green-400",
-    pink: "text-pink-400",
-    rose: "text-rose-400",
-    zinc: "text-zinc-300",
+    sky: "text-sky-700 dark:text-sky-400",
+    amber: "text-amber-600 dark:text-amber-400",
+    emerald: "text-emerald-700 dark:text-emerald-400",
+    violet: "text-violet-600 dark:text-violet-400",
+    red: "text-red-600 dark:text-red-400",
+    orange: "text-orange-600 dark:text-orange-400",
+    yellow: "text-yellow-700 dark:text-yellow-400",
+    green: "text-green-600 dark:text-green-400",
+    pink: "text-pink-600 dark:text-pink-400",
+    rose: "text-rose-600 dark:text-rose-400",
+    zinc: "text-foreground/80 dark:text-zinc-300",
   };
 
   const sizeStyles = {
@@ -42,7 +42,7 @@ export function MonospaceReadout({
   return (
     <div className="flex flex-col gap-0.5 inline-flex">
       {label && (
-        <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider font-sans">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider font-sans">
           {label}
         </span>
       )}
@@ -51,7 +51,7 @@ export function MonospaceReadout({
         {...props}
       >
         {value}
-        {unit && <span className="text-xs font-sans text-zinc-500 font-normal ml-1">{unit}</span>}
+        {unit && <span className="text-xs font-sans text-muted-foreground font-normal ml-1">{unit}</span>}
       </span>
     </div>
   );

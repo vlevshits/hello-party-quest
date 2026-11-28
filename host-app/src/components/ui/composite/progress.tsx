@@ -34,11 +34,11 @@ export function Progress({
     <div className={cn("flex flex-col gap-1.5 w-full", className)}>
       {(label || subLabel) && (
         <div className="flex justify-between items-center text-xs font-mono">
-          {label && <span className="text-zinc-400 text-[10px] uppercase font-sans font-bold tracking-wider">{label}</span>}
-          {subLabel && <span className="text-zinc-300 font-semibold">{subLabel}</span>}
+          {label && <span className="text-muted-foreground text-[10px] uppercase font-sans font-bold tracking-wider">{label}</span>}
+          {subLabel && <span className="text-foreground font-semibold">{subLabel}</span>}
         </div>
       )}
-      <div className="w-full h-2 bg-zinc-950 rounded-full border border-zinc-800/80 p-0.5 overflow-hidden shadow-inner">
+      <div className="w-full h-2 bg-muted dark:bg-zinc-950 rounded-full border border-border/80 p-0.5 overflow-hidden shadow-inner">
         <div
           className={cn(
             "h-full rounded-full transition-all duration-300 ease-out shadow-sm",

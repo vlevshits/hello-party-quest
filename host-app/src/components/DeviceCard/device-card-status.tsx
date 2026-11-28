@@ -80,17 +80,17 @@ export function DeviceCardStatus({
     <div className="flex flex-col gap-2.5">
       {/* Active Round Color Badge in Color Match Mode */}
       {assignedColor && (
-        <div className="bg-zinc-950/80 rounded-xl p-3 border border-pink-500/30 flex items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
-          <span className="text-zinc-400 flex items-center gap-1.5 font-sans">
-            <Palette className="w-3.5 h-3.5 text-pink-400" />
+        <div className="bg-muted/60 dark:bg-zinc-950/80 rounded-xl p-3 border border-pink-500/30 flex items-center justify-between gap-2 text-xs animate-in fade-in duration-200">
+          <span className="text-muted-foreground flex items-center gap-1.5 font-sans whitespace-nowrap shrink-0">
+            <Palette className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0" />
             {t("roundColor")}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
             <div
-              className="w-4 h-4 rounded-full border border-white/30 shrink-0"
+              className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/30 shrink-0"
               style={{ backgroundColor: assignedColor, boxShadow: `0 0 10px ${assignedColor}80` }}
             />
-            <span className="font-mono text-xs font-bold text-zinc-200 uppercase">
+            <span className="font-mono text-[11px] font-bold text-foreground uppercase whitespace-nowrap truncate">
               {getColorName(assignedColor, language)}
             </span>
           </div>
@@ -98,17 +98,17 @@ export function DeviceCardStatus({
       )}
 
       {/* Lock status, connection & broadcast */}
-      <div className="bg-zinc-950/80 rounded-xl p-3 border border-zinc-900 flex flex-col gap-2 text-xs">
+      <div className="bg-muted/60 dark:bg-zinc-950/80 rounded-xl p-3 border border-border/60 dark:border-zinc-900 flex flex-col gap-2 text-xs">
         <div className="flex justify-between items-center gap-2">
-          <span className="text-zinc-500 whitespace-nowrap">{t("lockStatus")}</span>
+          <span className="text-muted-foreground whitespace-nowrap">{t("lockStatus")}</span>
           <div className="flex items-center gap-2">
             {isOffline ? (
-              <span className="font-semibold flex items-center gap-1 text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded-md border border-red-500/20 text-[10px] font-mono animate-pulse">
+              <span className="font-semibold flex items-center gap-1 text-red-600 dark:text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded-md border border-red-500/20 text-[10px] font-mono animate-pulse">
                 <WifiOff className="w-3 h-3" /> {t("boxOffline")}
               </span>
             ) : (
               <span
-                className={`font-semibold flex items-center gap-1 ${isLocked ? "text-red-400" : "text-emerald-400"
+                className={`font-semibold flex items-center gap-1 ${isLocked ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"
                   }`}
               >
                 {isLocked ? (
@@ -126,8 +126,8 @@ export function DeviceCardStatus({
         </div>
 
         <div className="flex justify-between items-center gap-2">
-          <span className="text-zinc-500 whitespace-nowrap">{t("lastBroadcast")}</span>
-          <span className="font-mono text-[10px] text-zinc-300 truncate" title={lastEvent}>
+          <span className="text-muted-foreground whitespace-nowrap">{t("lastBroadcast")}</span>
+          <span className="font-mono text-[10px] text-foreground/90 truncate" title={lastEvent}>
             {getEventText()} {lastEventTime ? `(${lastEventTime})` : ""}
           </span>
         </div>
@@ -135,9 +135,9 @@ export function DeviceCardStatus({
 
       {/* Timer readout if not in Simple mode */}
       {mode !== OperatingMode.Simple && (
-        <div className="bg-zinc-950/80 rounded-xl p-3 border border-zinc-900 flex items-center justify-between gap-3 text-xs">
-          <span className="text-zinc-500 flex items-center gap-1.5 font-sans">
-            <Timer className="w-3.5 h-3.5 text-sky-400" />
+        <div className="bg-muted/60 dark:bg-zinc-950/80 rounded-xl p-3 border border-border/60 dark:border-zinc-900 flex items-center justify-between gap-2 text-xs">
+          <span className="text-muted-foreground flex items-center gap-1.5 font-sans whitespace-nowrap shrink-0">
+            <Timer className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
             {t("activeTime")}
           </span>
           <MonospaceReadout

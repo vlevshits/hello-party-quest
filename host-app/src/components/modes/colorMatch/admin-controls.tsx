@@ -89,7 +89,7 @@ export function ColorMatchAdminControls({
         <ModeHeader icon={<Palette />} title={t("modeColorMatch")} tone="pink" />
 
         {/* Steppers Configuration Panel */}
-        <div className="grid grid-cols-2 gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
+        <div className="grid grid-cols-2 gap-3 bg-muted/50 dark:bg-zinc-950/80 p-3 rounded-xl border border-border/60 dark:border-zinc-900">
           <Stepper
             value={roundsLimit}
             onChange={(v) => setRoundsLimit(v)}
@@ -114,16 +114,16 @@ export function ColorMatchAdminControls({
 
         {/* Active Target Color Display */}
         {targetColorHex && roundStatus !== RoundStatus.Idle && (
-          <div className="flex items-center gap-3 p-3 bg-zinc-950/80 rounded-xl border border-zinc-800">
+          <div className="flex items-center gap-3 p-3 bg-muted/50 dark:bg-zinc-950/80 rounded-xl border border-border">
             <div
-              className="w-6 h-6 rounded-full border border-white/20 shadow-md shrink-0 transition-all duration-300"
+              className="w-6 h-6 rounded-full border border-black/15 dark:border-white/20 shadow-md shrink-0 transition-all duration-300"
               style={{
                 backgroundColor: targetColorHex,
                 boxShadow: `0 0 12px ${targetColorHex}80`
               }}
             />
-            <span className="text-xs text-zinc-300 font-sans">
-              {t("targetColor")}: <strong className="text-pink-400 font-mono">{targetColorName}</strong>
+            <span className="text-xs text-foreground font-sans">
+              {t("targetColor")}: <strong className="text-pink-600 dark:text-pink-400 font-mono">{targetColorName}</strong>
             </span>
           </div>
         )}
@@ -155,21 +155,21 @@ export function ColorMatchAdminControls({
       </div>
 
       {/* Dedicated Bottom Scoreboard Section (Whack-a-Mole & Esports Reference) */}
-      <div className="bg-zinc-900/40 border border-zinc-800/80 rounded-2xl p-4 flex flex-col gap-3 backdrop-blur-md shadow-xl transition-all">
+      <div className="bg-card/80 dark:bg-zinc-900/40 border border-border/80 rounded-2xl p-4 flex flex-col gap-3 backdrop-blur-md shadow-lg shadow-zinc-900/5 dark:shadow-xl transition-all">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-pink-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-            <Trophy className="w-4 h-4 text-pink-400" />
+          <span className="text-xs font-bold text-pink-600 dark:text-pink-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+            <Trophy className="w-4 h-4 text-pink-600 dark:text-pink-400" />
             {t("scoreboard")}
           </span>
 
           {isGameCompleted && (
-            <span className="text-xs font-mono font-bold text-pink-400 bg-pink-500/10 px-2 py-0.5 rounded-full border border-pink-500/20">
+            <span className="text-xs font-mono font-bold text-pink-600 dark:text-pink-400 bg-pink-500/10 px-2 py-0.5 rounded-full border border-pink-500/20">
               {t("gameCompleted")}
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-900">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-muted/50 dark:bg-zinc-950/80 p-3 rounded-xl border border-border/60 dark:border-zinc-900">
           <MonospaceReadout
             label={t("rounds")}
             value={currentRound > 0 ? `${currentRound} / ${roundsLimit}` : `${roundsLimit}`}

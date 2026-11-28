@@ -67,6 +67,8 @@ export const ruCommon = {
   reset: "Сбросить",
   buttons: "Пульты",
   switchLanguage: "Сменить язык",
+  switchToLightTheme: "Переключить на светлую тему",
+  switchToDarkTheme: "Переключить на тёмную тему",
   secondsAgo: "с назад",
   unknownMode: "Неизвестно",
   itemsCountSuffix: "шт.",

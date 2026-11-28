@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from "react";
 import { OperatingMode } from "../../modes/types";
-import { LanguageCode, SyncMessageType } from "../../types/enums";
+import { LanguageCode, SyncMessageType, ThemeMode } from "../../types/enums";
 import {
   ProjectorSyncPayload,
   createSyncChannel,
@@ -21,6 +21,7 @@ function createInitialState(initial?: Partial<ProjectorSyncPayload>): ProjectorS
     isConnecting: initial?.isConnecting ?? false,
     gameState: initial?.gameState ?? { v: 2 },
     language: initial?.language ?? LanguageCode.En,
+    theme: initial?.theme ?? ThemeMode.Dark,
     projectorZoom: initial?.projectorZoom ?? 2,
     projectorTitle: initial?.projectorTitle ?? "",
     projectorBgImage: initial?.projectorBgImage ?? null,
@@ -41,6 +42,7 @@ function projectorReceiverReducer(
     isConnecting: s.isConnecting !== undefined ? s.isConnecting : state.isConnecting,
     gameState: s.gameState !== undefined ? s.gameState : state.gameState,
     language: s.language !== undefined ? s.language : state.language,
+    theme: s.theme !== undefined ? s.theme : state.theme,
     projectorZoom: s.projectorZoom !== undefined ? s.projectorZoom : state.projectorZoom,
     projectorTitle: s.projectorTitle !== undefined ? s.projectorTitle : state.projectorTitle,
     projectorBgImage: s.projectorBgImage !== undefined ? s.projectorBgImage : state.projectorBgImage,

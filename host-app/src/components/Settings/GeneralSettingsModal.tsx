@@ -43,17 +43,17 @@ export function GeneralSettingsModal({
           {
             value: SettingsTabId.Projector,
             label: t("projectorSettingsTab"),
-            icon: <Tv className="w-3.5 h-3.5 text-sky-400" />,
+            icon: <Tv className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />,
           },
           {
             value: SettingsTabId.Lighting,
             label: t("backlightSettingsTab"),
-            icon: <Palette className="w-3.5 h-3.5 text-amber-400" />,
+            icon: <Palette className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />,
           },
           {
             value: SettingsTabId.Audio,
             label: t("soundSettingsTab"),
-            icon: <Volume2 className="w-3.5 h-3.5 text-emerald-400" />,
+            icon: <Volume2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />,
           },
         ],
       }}
@@ -79,12 +79,12 @@ export function GeneralSettingsModal({
         <AudioTab onShowNotification={showNotification} />
       </TabsContent>
 
-      <div className="flex justify-end pt-3 border-t border-zinc-800/80 mt-3 shrink-0">
+      <div className="flex justify-end pt-3 border-t border-border/80 mt-3 shrink-0">
         <Button
           type="button"
           variant="ghost"
           onClick={onClose}
-          className="min-h-11 px-5 text-xs text-zinc-400 hover:text-zinc-200 rounded-xl"
+          className="min-h-11 px-5 text-xs text-muted-foreground hover:text-foreground rounded-xl"
         >
           {t("close")}
         </Button>

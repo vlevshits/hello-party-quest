@@ -33,9 +33,9 @@ export function ListsTab({
           type="button"
           variant="secondary"
           onClick={() => dispatch({ type: "OPEN_ADD_LIST" })}
-          className="w-full mb-3 gap-2 text-rose-400 hover:text-rose-300 border-border/80"
+          className="w-full mb-3 gap-2 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 border-border/80"
         >
-          <Plus className="w-4 h-4 text-rose-400" />
+          <Plus className="w-4 h-4 text-rose-600 dark:text-rose-400" />
           <span>{t("createList")}</span>
         </Button>
       )}
@@ -46,8 +46,8 @@ export function ListsTab({
           className="bg-card/70 border border-border/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150 backdrop-blur-sm"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-              <FolderHeart className="w-3.5 h-3.5 text-rose-400" />
+            <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+              <FolderHeart className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
               {state.editingListId ? t("editList") : t("createList")}
             </span>
           </div>
@@ -79,7 +79,7 @@ export function ListsTab({
             <span className="text-[10px] text-muted-foreground font-sans font-semibold">
               {t("selectMoviesForList")} ({state.selectedMovieIds.length} {t("selectedCountSuffix")}):
             </span>
-            <div className="max-h-44 overflow-y-auto bg-zinc-950 border border-border/80 rounded-xl p-2 space-y-1.5 custom-scrollbar">
+            <div className="max-h-44 overflow-y-auto bg-muted/50 dark:bg-zinc-950 border border-border/80 rounded-xl p-2 space-y-1.5 custom-scrollbar">
               {movies.map((m) => {
                 const isChecked = state.selectedMovieIds.includes(m.id);
                 return (
@@ -87,15 +87,15 @@ export function ListsTab({
                     key={m.id}
                     className={`min-h-11 flex items-center justify-between gap-2 px-3 py-1 rounded-xl border text-xs transition-all ${
                       isChecked
-                        ? "bg-rose-500/10 border-rose-500/40 text-rose-200 font-semibold"
-                        : "bg-muted/20 border-border/40 text-muted-foreground hover:text-foreground"
+                        ? "bg-rose-500/10 border-rose-500/40 text-rose-800 dark:text-rose-200 font-semibold"
+                        : "bg-card/60 dark:bg-muted/20 border-border/40 text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     <Checkbox
                       checked={isChecked}
                       onChange={() => dispatch({ type: "TOGGLE_MOVIE_IN_LIST", id: m.id })}
                       label={getBilingualText(m.title_en || m.title, m.title_ru, language)}
-                      labelClassName="flex-1 min-h-11 text-xs font-semibold text-zinc-200"
+                      labelClassName="flex-1 min-h-11 text-xs font-semibold text-foreground"
                       className="text-rose-500 accent-rose-500"
                     />
                     <span className="text-base shrink-0">{m.emojis.slice(0, 3).join("")}</span>
@@ -133,8 +133,8 @@ export function ListsTab({
           >
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
-                <FolderHeart className="w-4 h-4 text-rose-400" />
-                <span className="font-bold text-xs text-zinc-100">
+                <FolderHeart className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                <span className="font-bold text-xs text-foreground">
                   {getBilingualText(list.name, list.name_ru, language)}
                 </span>
               </div>
@@ -152,17 +152,17 @@ export function ListsTab({
                 aria-label={t("editList")}
                 title={t("editList")}
               >
-                <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
+                <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => setPendingDeleteList(list)}
-                className="rounded-xl hover:bg-destructive/10"
+                className="rounded-xl hover:bg-red-500/10 dark:hover:bg-red-500/15"
                 aria-label={t("deleteList")}
                 title={t("deleteList")}
               >
-                <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+                <Trash2 className="w-4 h-4 text-muted-foreground hover:text-red-700 dark:hover:text-red-400" />
               </Button>
             </div>
           </div>

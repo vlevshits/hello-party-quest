@@ -34,7 +34,7 @@ export function MovieRow({ movie, index, isEditing, onEdit, onRemove }: MovieRow
         <span className="text-xs font-mono text-muted-foreground w-7">#{index + 1}</span>
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-xs text-zinc-100">
+            <span className="font-bold text-xs text-foreground">
               {getBilingualText(movie.title_en || movie.title, movie.title_ru, language)}
             </span>
             <span className="text-[10px] text-muted-foreground font-mono">({movie.year})</span>
@@ -65,17 +65,17 @@ export function MovieRow({ movie, index, isEditing, onEdit, onRemove }: MovieRow
           aria-label={t("editMovie")}
           title={t("editMovie")}
         >
-          <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-400" />
+          <Edit3 className="w-4 h-4 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400" />
         </Button>
         <Button
           variant="ghost"
           size="icon"
           onClick={() => setIsConfirmDeleteOpen(true)}
-          className="rounded-xl hover:bg-destructive/10"
+          className="rounded-xl hover:bg-red-500/10 dark:hover:bg-red-500/15"
           aria-label={t("deleteMovie")}
           title={t("deleteMovie")}
         >
-          <Trash2 className="w-4 h-4 text-muted-foreground hover:text-destructive" />
+          <Trash2 className="w-4 h-4 text-muted-foreground hover:text-red-700 dark:hover:text-red-400" />
         </Button>
       </div>
 

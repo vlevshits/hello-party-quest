@@ -25,8 +25,8 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
       className="bg-card/70 border border-border/80 rounded-2xl p-4 mb-4 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150 backdrop-blur-sm"
     >
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-rose-400" />
+        <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
           {state.editingMovieId ? t("editMovie") : t("addMovie")}
         </span>
       </div>
@@ -35,7 +35,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         <div className="flex flex-col">
           <label
             htmlFor={titleEnId}
-            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+            className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans block mb-1.5"
           >
             {t("titleEn")}
           </label>
@@ -54,7 +54,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         <div className="flex flex-col">
           <label
             htmlFor={titleRuId}
-            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+            className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans block mb-1.5"
           >
             {t("titleRu")}
           </label>
@@ -90,7 +90,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         <div className="flex flex-col">
           <label
             htmlFor={categoryEnId}
-            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+            className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans block mb-1.5"
           >
             {t("categoryEn")}
           </label>
@@ -108,7 +108,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         <div className="flex flex-col">
           <label
             htmlFor={categoryRuId}
-            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+            className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans block mb-1.5"
           >
             {t("categoryRu")}
           </label>
@@ -126,7 +126,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         <div className="flex flex-col">
           <label
             htmlFor={yearId}
-            className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans block mb-1.5"
+            className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans block mb-1.5"
           >
             {t("releaseYear")}
           </label>

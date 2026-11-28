@@ -64,8 +64,8 @@ export function StageLeaderboardModal({
           <Badge
             variant="outline"
             className={`text-[10px] py-0 px-2 font-mono ${scoringMode === ScoringMode.GrandPrixTiers
-                ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                : "bg-zinc-900 text-zinc-400 border-zinc-700"
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                : "bg-secondary text-muted-foreground border-border"
               }`}
           >
             {scoringMode === ScoringMode.GrandPrixTiers
@@ -75,7 +75,7 @@ export function StageLeaderboardModal({
           {stagePointsFinalized && (
             <Badge
               variant="outline"
-              className="text-[10px] py-0 px-2 font-mono bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+              className="text-[10px] py-0 px-2 font-mono bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
             >
               {t("stagePointsAwarded")}
             </Badge>
@@ -91,7 +91,7 @@ export function StageLeaderboardModal({
 
         <div className="mt-4 space-y-2 max-h-[60vh] overflow-y-auto pr-1 custom-scrollbar">
           {sortedEntries.length === 0 ? (
-            <div className="text-center py-10 text-zinc-500 text-xs font-sans">
+            <div className="text-center py-10 text-muted-foreground text-xs font-sans">
               {t("noBoxesRegistered")}
             </div>
           ) : (
@@ -106,31 +106,31 @@ export function StageLeaderboardModal({
                   className={`flex items-center justify-between p-3.5 rounded-2xl border transition-all ${isFirst
                       ? "bg-amber-500/10 border-amber-500/40 shadow-md"
                       : isSecond
-                        ? "bg-zinc-800/40 border-zinc-700/60"
+                        ? "bg-secondary/70 dark:bg-zinc-800/40 border-border"
                         : isThird
-                          ? "bg-amber-900/10 border-amber-800/40"
-                          : "bg-zinc-900/30 border-zinc-800/60"
+                          ? "bg-amber-500/5 dark:bg-amber-900/10 border-amber-500/30 dark:border-amber-800/40"
+                          : "bg-muted/40 dark:bg-zinc-900/30 border-border/60"
                     }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="w-7 h-7 rounded-xl flex items-center justify-center font-mono font-bold text-xs shrink-0">
                       {isFirst ? (
-                        <Medal className="w-5 h-5 text-amber-400" />
+                        <Medal className="w-5 h-5 text-amber-500 dark:text-amber-400" />
                       ) : isSecond ? (
-                        <Medal className="w-5 h-5 text-zinc-300" />
+                        <Medal className="w-5 h-5 text-zinc-500 dark:text-zinc-300" />
                       ) : isThird ? (
                         <Medal className="w-5 h-5 text-amber-600" />
                       ) : (
-                        <span className="text-zinc-500">#{idx + 1}</span>
+                        <span className="text-muted-foreground">#{idx + 1}</span>
                       )}
                     </div>
 
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div
-                        className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0 shadow-sm"
+                        className="w-3.5 h-3.5 rounded-full border border-black/15 dark:border-white/30 shrink-0 shadow-sm"
                         style={{ backgroundColor: entry.color }}
                       />
-                      <span className="font-bold text-sm text-zinc-200 truncate">
+                      <span className="font-bold text-sm text-foreground truncate">
                         {entry.name}
                       </span>
                     </div>
@@ -139,10 +139,10 @@ export function StageLeaderboardModal({
                   <div className="flex items-center gap-4 shrink-0 ml-3">
                     {entry.stageMetric !== "—" && (
                       <div className="flex flex-col items-end">
-                        <span className="text-[10px] text-zinc-500 font-mono uppercase">
+                        <span className="text-[10px] text-muted-foreground font-mono uppercase">
                           {t("stageResult")}
                         </span>
-                        <span className="font-mono text-xs font-semibold text-emerald-400">
+                        <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                           {entry.stageMetric}
                           {entry.stageScore > 0 ? ` (+${entry.stageScore})` : ""}
                         </span>
@@ -150,10 +150,10 @@ export function StageLeaderboardModal({
                     )}
 
                     <div className="flex flex-col items-end min-w-[60px]">
-                      <span className="text-[10px] text-zinc-500 font-mono uppercase">
+                      <span className="text-[10px] text-muted-foreground font-mono uppercase">
                         {t("score")}
                       </span>
-                      <span className="font-mono font-extrabold text-base text-sky-400">
+                      <span className="font-mono font-extrabold text-base text-sky-700 dark:text-sky-400">
                         {entry.totalScore}
                       </span>
                     </div>
@@ -164,7 +164,7 @@ export function StageLeaderboardModal({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-3 border-t border-zinc-800/80 mt-2">
+        <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/80 mt-2">
           <div className="flex items-center gap-2">
             {recordedStageTeamIds.length > 0 && !stagePointsFinalized && (
               <Button
@@ -184,7 +184,7 @@ export function StageLeaderboardModal({
                 variant="outline"
                 size="sm"
                 onClick={clearStageResults}
-                className="text-xs text-zinc-400 hover:text-zinc-200 rounded-xl gap-1.5"
+                className="text-xs text-muted-foreground hover:text-foreground rounded-xl gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{t("clearStageResults")}</span>
@@ -196,7 +196,7 @@ export function StageLeaderboardModal({
             type="button"
             variant="ghost"
             onClick={onClose}
-            className="px-4 text-xs text-zinc-400 hover:text-zinc-200 rounded-xl"
+            className="px-4 text-xs text-muted-foreground hover:text-foreground rounded-xl"
           >
             {t("close")}
           </Button>

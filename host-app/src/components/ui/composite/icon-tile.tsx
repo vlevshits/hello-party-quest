@@ -7,15 +7,15 @@ const iconTileVariants = cva(
   {
     variants: {
       tone: {
-        sky: "bg-sky-500/10 border-sky-500/30 text-sky-400",
-        amber: "bg-amber-500/10 border-amber-500/30 text-amber-400",
-        rose: "bg-rose-500/10 border-rose-500/30 text-rose-400",
-        red: "bg-red-500/10 border-red-500/30 text-red-400",
-        emerald: "bg-emerald-500/10 border-emerald-500/30 text-emerald-400",
-        indigo: "bg-indigo-500/10 border-indigo-500/30 text-indigo-400",
-        violet: "bg-violet-500/10 border-violet-500/30 text-violet-400",
-        cyan: "bg-cyan-500/10 border-cyan-500/30 text-cyan-400",
-        zinc: "bg-zinc-900 border-zinc-800 text-zinc-400",
+        sky: "bg-sky-500/10 border-sky-500/30 text-sky-700 dark:text-sky-400",
+        amber: "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400",
+        rose: "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400",
+        red: "bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400",
+        emerald: "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400",
+        indigo: "bg-indigo-500/10 border-indigo-500/30 text-indigo-600 dark:text-indigo-400",
+        violet: "bg-violet-500/10 border-violet-500/30 text-violet-600 dark:text-violet-400",
+        cyan: "bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-400",
+        zinc: "bg-secondary border-border text-muted-foreground",
       },
       size: {
         sm: "w-7 h-7 rounded-xl",

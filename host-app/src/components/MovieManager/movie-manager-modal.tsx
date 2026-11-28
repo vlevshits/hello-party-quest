@@ -65,7 +65,7 @@ export function MovieManagerModal({
       size="xl"
       title={t("manageMovies")}
       titleBadge={
-        <Badge variant="outline" className="text-[10px] border-rose-500/30 text-rose-400">
+        <Badge variant="outline" className="text-[10px] border-rose-500/30 text-rose-600 dark:text-rose-400">
           {movies.length} {t("moviesTab")}
         </Badge>
       }
@@ -80,9 +80,9 @@ export function MovieManagerModal({
             variant="outline"
             size="sm"
             onClick={onExportJson}
-            className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+            className="gap-1.5 text-xs text-foreground"
           >
-            <Download className="w-3.5 h-3.5 text-rose-400" />
+            <Download className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
             <span>{t("exportMovies")}</span>
           </Button>
 
@@ -90,9 +90,9 @@ export function MovieManagerModal({
             variant="outline"
             size="sm"
             onClick={() => fileInputRef.current?.click()}
-            className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+            className="gap-1.5 text-xs text-foreground"
           >
-            <Upload className="w-3.5 h-3.5 text-rose-400" />
+            <Upload className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
             <span>{t("importMovies")}</span>
           </Button>
           <Input

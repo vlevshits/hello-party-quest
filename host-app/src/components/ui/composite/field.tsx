@@ -15,13 +15,13 @@ export function Field({ label, error, htmlFor, className, children }: FieldProps
       {label && (
         <label
           htmlFor={htmlFor}
-          className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider font-sans"
+          className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider font-sans"
         >
           {label}
         </label>
       )}
       {children}
-      {error && <span className="text-[10px] text-red-400 font-sans">{error}</span>}
+      {error && <span className="text-[10px] text-red-600 dark:text-red-400 font-sans">{error}</span>}
     </div>
   );
 }

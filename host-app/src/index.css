@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -28,7 +29,8 @@
 }
 
 :root {
-  --background: #ffffff;
+  color-scheme: light;
+  --background: #f4f4f5;
   --foreground: #09090b;
   --card: #ffffff;
   --card-foreground: #09090b;
@@ -36,24 +38,28 @@
   --popover-foreground: #09090b;
   --primary: #18181b;
   --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
+  --secondary: #e4e4e7;
   --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --accent: #f4f4f5;
+  --muted: #e4e4e7;
+  --muted-foreground: #52525b;
+  --accent: #e4e4e7;
   --accent-foreground: #18181b;
-  --destructive: #ef4444;
+  --destructive: #dc2626;
   --destructive-foreground: #fafafa;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
+  --border: rgba(24, 24, 27, 0.12);
+  --input: rgba(24, 24, 27, 0.16);
   --ring: #18181b;
   --radius: 0.75rem;
+  --glass-bg: rgba(255, 255, 255, 0.80);
+  --glass-border: rgba(24, 24, 27, 0.10);
+  --scrollbar-thumb: #d4d4d8;
+  --scrollbar-thumb-hover: #a1a1aa;
 }
 
 .dark,
 :root[class~="dark"],
-[data-theme="dark"],
-body {
+[data-theme="dark"] {
+  color-scheme: dark;
   --background: #09090b;
   --foreground: #f4f4f5;
   --card: #0d0d11;
@@ -73,6 +79,10 @@ body {
   --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.15);
   --ring: #d4d4d8;
+  --glass-bg: rgba(12, 12, 16, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --scrollbar-thumb: #3f3f46;
+  --scrollbar-thumb-hover: #52525b;
 }
 
 @layer base {
@@ -102,19 +112,19 @@ body {
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #27272a;
+    background: var(--scrollbar-thumb);
     border-radius: 3px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: var(--scrollbar-thumb-hover);
   }
 }
 
 /* Custom scrollbar utility */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: #3f3f46 transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -127,20 +137,20 @@ body {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* Glassmorphism utility */
 .glass {
-  background: rgba(12, 12, 16, 0.88);
+  background: var(--glass-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-border);
 }
 
 /* Projector View Scaling (root rem multiplier controlled via inline fontSize in ProjectorApp) */

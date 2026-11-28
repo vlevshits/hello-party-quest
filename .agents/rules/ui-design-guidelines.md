@@ -6,18 +6,21 @@ Visual rules, palette definitions, corner radii, typography, tactile feedback, a
 
 ## 1. Palette & Materiality
 
-* **Base Palette**: Lock theme to **Dark Mode** (`bg-zinc-950` base, `#09090b` for HTML body) to match the dark-tech / esports aesthetic.
-* **Component Cards**: Frosted glass texture using glassmorphism borders (`bg-zinc-900/30 backdrop-blur-md border border-zinc-800/80`). Avoid opaque light backgrounds.
-* **Mode Accent Colors**:
-  * **Simple (Direct Emulation)**: Amber (`text-amber-400`, `border-amber-500/85`)
-  * **FirstWin (Buzzer Duel)**: Green (`text-green-400`, `border-green-500/85`)
-  * **PressAll (All-Press Challenge)**: Sky (`text-sky-400`, `border-sky-500/85`)
-  * **ColorMatch**: Pink/Yellow (`text-pink-400`, `border-pink-500/85`)
-  * **Simon Says**: Violet (`text-violet-400`, `border-violet-500/85`)
-  * **Hot Potato**: Orange (`text-orange-400`, `border-orange-500/85`)
-  * **Fastest Finger**: Yellow (`text-yellow-400`, `border-yellow-500/85`)
-  * **Whack-a-Mole**: Emerald (`text-emerald-400`, `border-emerald-500/85`)
-  * **Elimination**: Red (`text-red-400`, `border-red-500/85`)
+* **Dual Theme (Dark & Light)**: Support both **Dark Mode** (default: `--background: #09090b`, `--card: #0d0d11`, `.dark` / `[data-theme="dark"]` via Tailwind v4 `@custom-variant dark`) and **Light Mode** (`--background: #f4f4f5`, `--card: #ffffff`, `:root` tokens). Prefer semantic tokens (`bg-background`, `bg-card`, `bg-popover`, `bg-secondary`, `bg-muted`, `text-foreground`, `text-muted-foreground`, `border-border`) over hardcoded `zinc-*` dark utilities.
+* **Component Cards**: Frosted glass texture using theme-aware glassmorphism (`bg-white/75 border-zinc-200/80 dark:bg-zinc-900/40 dark:border-zinc-800/80` or `.glass` via `--glass-bg` / `--glass-border`).
+* **Destructive Tinted Surfaces**: Never use `text-destructive` on tinted backgrounds in Dark Mode (`.dark { --destructive: #7f1d1d }` is a dark fill token). Use `bg-red-500/10 text-red-700 border-red-500/30 dark:bg-red-500/15 dark:text-red-400`.
+* **Mode Accent Colors (Dual-Theme WCAG AA ≥ 4.5:1)**: Use `-700` (for emerald/sky/cyan/amber/yellow/lime) or `-600` in Light Mode paired with `dark:text-*-400` in Dark Mode:
+  * **Simple (Direct Emulation)**: Zinc (`text-zinc-600 dark:text-zinc-400`, `border-zinc-500/40`)
+  * **FirstWin (Buzzer Duel)**: Amber (`text-amber-700 dark:text-amber-400`, `border-amber-500/50`)
+  * **PressAll (All-Press Challenge)**: Emerald (`text-emerald-700 dark:text-emerald-400`, `border-emerald-500/50`)
+  * **ColorMatch**: Purple (`text-purple-700 dark:text-purple-400`, `border-purple-500/50`)
+  * **Simon Says**: Blue (`text-blue-700 dark:text-blue-400`, `border-blue-500/50`)
+  * **Hot Potato**: Red (`text-red-700 dark:text-red-400`, `border-red-500/50`)
+  * **Fastest Finger**: Sky (`text-sky-700 dark:text-sky-400`, `border-sky-500/50`)
+  * **Whack-a-Mole**: Lime (`text-lime-700 dark:text-lime-400`, `border-lime-500/50`)
+  * **Elimination**: Orange (`text-orange-700 dark:text-orange-400`, `border-orange-500/50`)
+  * **Guess the Movie**: Rose (`text-rose-700 dark:text-rose-400`, `border-rose-500/50`)
+  * **Guess the Picture**: Cyan (`text-cyan-700 dark:text-cyan-400`, `border-cyan-500/50`)
 
 ---
 

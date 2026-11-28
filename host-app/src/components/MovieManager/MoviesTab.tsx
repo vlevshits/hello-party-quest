@@ -32,9 +32,9 @@ export function MoviesTab({
           type="button"
           variant="secondary"
           onClick={() => dispatch({ type: "OPEN_ADD_MOVIE" })}
-          className="w-full mb-3 gap-2 text-rose-400 hover:text-rose-300 border-border/80"
+          className="w-full mb-3 gap-2 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 border-border/80"
         >
-          <Plus className="w-4 h-4 text-rose-400" />
+          <Plus className="w-4 h-4 text-rose-600 dark:text-rose-400" />
           <span>{t("addMovie")}</span>
         </Button>
       )}

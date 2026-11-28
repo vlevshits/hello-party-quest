@@ -82,7 +82,7 @@ export function PictureManagerModal({
       size="xl"
       title={t("manageSets")}
       titleBadge={
-        <Badge variant="outline" className="text-[10px] border-cyan-500/30 text-cyan-400">
+        <Badge variant="outline" className="text-[10px] border-cyan-500/30 text-cyan-700 dark:text-cyan-400">
           {totalPicturesCount} {t("itemsCountSuffix")}
         </Badge>
       }
@@ -90,16 +90,16 @@ export function PictureManagerModal({
       feedback={{ message: feedback?.text, tone: feedback?.isError ? "error" : "success" }}
       overlay={
         state.isOptimizing ? (
-          <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-md rounded-3xl flex flex-col items-center justify-center gap-3 p-6 animate-in fade-in duration-200">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+          <div className="absolute inset-0 z-50 bg-background/85 dark:bg-black/80 backdrop-blur-md rounded-3xl flex flex-col items-center justify-center gap-3 p-6 animate-in fade-in duration-200">
+            <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 dark:bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-700 dark:text-cyan-400">
               <Sparkles className="w-6 h-6 animate-spin" />
             </div>
             <div className="flex flex-col items-center gap-1 text-center">
-              <span className="text-sm font-bold text-zinc-100 font-sans">
+              <span className="text-sm font-bold text-foreground font-sans">
                 {t("optimizingImages")}
               </span>
               {state.optimizingProgress && state.optimizingProgress.total > 0 && (
-                <span className="text-xs font-mono text-cyan-400">
+                <span className="text-xs font-mono text-cyan-700 dark:text-cyan-400">
                   {state.optimizingProgress.processed} / {state.optimizingProgress.total}
                 </span>
               )}
@@ -113,18 +113,18 @@ export function PictureManagerModal({
             variant="outline"
             size="sm"
             onClick={onExportJson}
-            className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+            className="gap-1.5 text-xs text-foreground"
           >
-            <Download className="w-3.5 h-3.5 text-cyan-400" />
+            <Download className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
             <span>{t("exportPictures")}</span>
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => fileInputRef.current?.click()}
-            className="gap-1.5 text-xs text-zinc-300 hover:text-white"
+            className="gap-1.5 text-xs text-foreground"
           >
-            <Upload className="w-3.5 h-3.5 text-cyan-400" />
+            <Upload className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
             <span>{t("importPictures")}</span>
           </Button>
           <Input
@@ -171,7 +171,7 @@ export function PictureManagerModal({
       <TabsContent value="pictures" className="flex-1 flex flex-col overflow-hidden m-0">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2.5 flex-1 max-w-sm">
-            <span className="text-xs font-semibold text-zinc-400 font-sans whitespace-nowrap">
+            <span className="text-xs font-semibold text-muted-foreground font-sans whitespace-nowrap">
               {t("selectCategoryForPicture")}:
             </span>
             <Select
@@ -203,9 +203,9 @@ export function PictureManagerModal({
                       : undefined,
                 })
               }
-              className="gap-1.5 text-cyan-400 hover:text-cyan-300 border-border/80"
+              className="gap-1.5 text-cyan-700 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 border-border/80"
             >
-              <Plus className="w-4 h-4 text-cyan-400" />
+              <Plus className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
               <span>{t("addPicture")}</span>
             </Button>
           )}

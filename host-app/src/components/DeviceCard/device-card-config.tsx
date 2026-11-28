@@ -19,22 +19,22 @@ export function DeviceCardConfig({
 }: DeviceCardConfigProps) {
   const t = useT();
   return (
-    <div className="flex flex-col gap-3.5 border-t border-zinc-800/80 pt-4">
+    <div className="flex flex-col gap-3.5 border-t border-border/80 pt-4">
       {/* Color picker */}
       <ColorPicker
         value={color}
         onChange={(hex) => onColorChange(boxId, hex)}
         label={
-          <span className="flex items-center gap-1.5 text-zinc-400">
-            <Sliders className="w-3.5 h-3.5 text-sky-400" /> {t("idleColor")}
+          <span className="flex items-center gap-1.5 text-muted-foreground whitespace-nowrap shrink-0">
+            <Sliders className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" /> {t("idleColor")}
           </span>
         }
       />
 
       {/* Keybinding input */}
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="text-zinc-400 flex items-center gap-1.5">
-          <Keyboard className="w-3.5 h-3.5 text-sky-400" /> {t("macroAction")}
+        <span className="text-muted-foreground flex items-center gap-1.5 whitespace-nowrap shrink-0">
+          <Keyboard className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" /> {t("macroAction")}
         </span>
         <KeybindingInput
           value={hotkey}
