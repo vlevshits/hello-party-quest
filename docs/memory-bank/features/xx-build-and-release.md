@@ -18,7 +18,7 @@ Cross-platform build, automated testing, version synchronization, code-signing, 
 | Validation scripts | `scripts/check-memory-bank.sh`, `scripts/check-ui-gates.sh`, `scripts/ui-gates-baseline.txt` | Validates memory bank paths/links + repository `.md` path hygiene, and enforces 12 UI ratchet gates (`G3_direct_storage=27`) |
 
 ## 3. Six Lockstep Versioned Configuration Files
-Every version bump **must** keep these 6 files identical (currently `0.1.10`):
+Every version bump **must** keep these 6 files identical (currently `0.1.11`):
 1. `host-app/package.json` → `"version"`
 2. `host-app/package-lock.json` → root `"version"` and `packages[""].version`
 3. `host-app/src-tauri/tauri.conf.json` → `"version"`
