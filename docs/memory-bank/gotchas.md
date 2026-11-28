@@ -86,7 +86,7 @@ Verified against current source code with exact `file:line` citations and cross-
 
 ### GOT-021: Playwright E2E Coverage Pending ([`TD-012`](../technical-debt.md), [`TD-015`](../technical-debt.md))
 - **Where:** `host-app/src-tauri/tauri.conf.json:21`, `host-app/src/lib/jsonValidators.ts:43-306`, `host-app/package.json:6-15`
-- **Pitfall:** `tauri.conf.json:21` now sets an explicit CSP and `jsonValidators.ts` validates imported movie, picture, and roster JSON packs (`imageUrl` schemes and structure). Vitest + RTL (`npm test`, `host-app/src/test/`, `19` files / `138` tests) and ESLint (`npm run lint`) are active, while Playwright E2E tests (`TD-015` remainder) are not yet added.
+- **Pitfall:** `tauri.conf.json:21` now sets an explicit CSP and `jsonValidators.ts` validates imported movie, picture, and roster JSON packs (`imageUrl` schemes and structure). Vitest + RTL (`npm test`, `host-app/src/test/`, `20` files / `142` tests) and ESLint (`npm run lint`) are active, while Playwright E2E tests (`TD-015` remainder) are not yet added.
 
 ### GOT-022: `useLatest` Requires `useInsertionEffect` & Inclusion in ESLint Dependency Arrays
 - **Where:** `host-app/src/hooks/infra/useLatest.ts:8-14`, `host-app/src/hooks/infra/useEventCallback.ts:11-12`, `host-app/src/hooks/infra/useGlobalHotkeys.ts:19-49`, `host-app/src/hooks/projector/useProjectorBroadcaster.ts:14-89`
@@ -100,4 +100,4 @@ Verified against current source code with exact `file:line` citations and cross-
 - **Where:** `host-app/src/services/soundEngine.ts:64-85`, `host-app/src/contexts/DevicesContext.tsx:8`, `host-app/src/test/teamColorPicker.test.tsx:6-11`, `host-app/src/test/setup.ts:1-17`
 - **Pitfall:** Importing `soundEngine` (including transitively via `DevicesProvider`) registers `window` `pointerdown`/`keydown`/`touchstart` listeners (`soundEngine.ts:74-76`) that call `unlock()` → `ensureContext()` → `new AudioCtx()` (`soundEngine.ts:84`). Because `jsdom` does not implement `AudioContext` (and `setup.ts` only mocks `@tauri-apps/api/*`), Vitest component tests dispatching `userEvent` pointer/keyboard interactions inside `DevicesProvider` throw unless `@/services/soundEngine` is mocked (as in `teamColorPicker.test.tsx:6-11`).
 
-_Last curated: 2026-11-28 (GOT-005 iPadOS 27 UISceneAccessory & ExternalDisplayManager split)_
+_Last curated: 2026-11-28 (GOT-021 Vitest suite count 20 files / 142 tests)_

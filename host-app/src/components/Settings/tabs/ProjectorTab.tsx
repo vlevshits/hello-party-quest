@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
-import { Minus, Plus, Upload, Trash2, Image as ImageIcon } from "lucide-react";
-import { Button, Input, Switch, SegmentedControl, SettingsRow } from "@/components/ui";
+import { Upload, Trash2, Image as ImageIcon } from "lucide-react";
+import { Button, Input, Switch, SettingsRow } from "@/components/ui";
+import { ProjectorZoomControl } from "../../ProjectorView/projector-zoom-control";
 import { optimizeImageFile } from "../../../lib/imageOptimizer";
 import { useT } from "../../../contexts/I18nContext";
 import { useToast } from "../../../contexts/ToastContext";
@@ -9,7 +10,6 @@ import {
   useProjectorSettingsContext,
   useSettingsActions,
 } from "../../../contexts/SettingsContext";
-import { ProjectorZoomPreset } from "../../../types/enums";
 
 interface ProjectorTabProps {
   onShowNotification: (msg: string) => void;
@@ -19,14 +19,12 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
   const t = useT();
   const { toast } = useToast();
   const {
-    zoom: projectorZoom,
     title: projectorTitle,
     bgImage: projectorBgImage,
     showHeader: projectorShowHeader,
     showFooter: projectorShowFooter,
   } = useProjectorSettingsContext();
   const {
-    setProjectorZoom: onProjectorZoomChange,
     setProjectorTitle: onProjectorTitleChange,
     setProjectorBgImage: onProjectorBgImageChange,
     setProjectorShowHeader: onProjectorShowHeaderChange,
@@ -61,53 +59,7 @@ export function ProjectorTab({ onShowNotification }: ProjectorTabProps) {
       <SettingsRow
         title={t("projectorZoom")}
         description={t("projectorCompanionScreen")}
-        control={
-          <div className="flex flex-wrap items-center gap-2">
-            <SegmentedControl<ProjectorZoomPreset>
-              size="md"
-              value={projectorZoom as ProjectorZoomPreset}
-              onChange={onProjectorZoomChange}
-              options={[
-                { value: ProjectorZoomPreset.Fit, label: t("presetFit") },
-                { value: ProjectorZoomPreset.Normal, label: t("presetNormal") },
-                { value: ProjectorZoomPreset.Fill, label: t("presetFill") },
-              ]}
-              className="bg-zinc-950/80 border-zinc-800 p-1 font-mono"
-            />
-
-            <div className="flex items-center bg-zinc-950/80 border border-zinc-800 rounded-xl p-1 shadow-inner">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() =>
-                  onProjectorZoomChange(Math.max(1, Number((projectorZoom - 0.25).toFixed(2))))
-                }
-                disabled={projectorZoom <= 1}
-                className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
-                title={t("zoomOut")}
-              >
-                <Minus className="w-4 h-4" />
-              </Button>
-              <span className="font-mono text-sm font-bold text-sky-400 w-16 text-center select-none tabular-nums">
-                {projectorZoom % 1 === 0 ? `${projectorZoom}.0x` : `${projectorZoom}x`}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() =>
-                  onProjectorZoomChange(Math.min(3, Number((projectorZoom + 0.25).toFixed(2))))
-                }
-                disabled={projectorZoom >= 3}
-                className="min-h-11 min-w-11 rounded-lg text-zinc-300 hover:text-white"
-                title={t("zoomIn")}
-              >
-                <Plus className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        }
+        control={<ProjectorZoomControl />}
       />
 
       {/* Custom Projector Title */}

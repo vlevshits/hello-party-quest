@@ -1,5 +1,6 @@
 import { RefreshCw, Unlink, Link, Tv, Bluetooth, Cpu } from "lucide-react";
 import { Button, Tabs, TabsList, TabsTrigger, StatusBadge, Select } from "@/components/ui";
+import { ProjectorZoomControl } from "../ProjectorView/projector-zoom-control";
 import { useT } from "../../contexts/I18nContext";
 import { useConnectionActions, useConnectionState } from "../../contexts/ConnectionContext";
 import { usePlatform } from "../../hooks/infra/usePlatform";
@@ -163,21 +164,24 @@ export function SidebarPortSection() {
           />
         )}
 
-        <Button
-          variant="secondary"
-          onClick={openProjector}
-          disabled={isIos && !hasExternalDisplay}
-          className="w-full whitespace-nowrap gap-2 bg-card/60 border border-border/80 hover:text-sky-300 rounded-xl"
-        >
-          <Tv className="w-3.5 h-3.5 text-sky-400" />
-          {t("openProjector")}
-        </Button>
+        {!isIos && (
+          <Button
+            variant="secondary"
+            onClick={openProjector}
+            className="w-full whitespace-nowrap gap-2 bg-card/60 border border-border/80 hover:text-sky-300 rounded-xl"
+          >
+            <Tv className="w-3.5 h-3.5 text-sky-400" />
+            {t("openProjector")}
+          </Button>
+        )}
 
         {isIos && !hasExternalDisplay && (
           <span className="text-[9.5px] text-muted-foreground text-center font-mono leading-tight px-1">
             {t("externalDisplayRequired")}
           </span>
         )}
+
+        <ProjectorZoomControl compact />
       </div>
     </div>
   );
