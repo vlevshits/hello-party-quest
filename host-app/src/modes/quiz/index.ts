@@ -13,6 +13,7 @@ import {
   QuizMediaTrack,
   QuizScoringMode,
   QuizSlideLayout,
+  QuizFontFamily,
   QuizSlideType,
   QuizStatus,
   SoundEffectType,
@@ -32,6 +33,7 @@ import { useQuizScoring } from "./useQuizScoring";
 import { useQuizTimer } from "./useQuizTimer";
 
 export * from "./types";
+export * from "./fonts";
 export * from "./engine";
 export * from "./defaults";
 export * from "./useQuizPrograms";
@@ -315,6 +317,10 @@ export function useQuizMode({
         currentSlide?.layout ??
         activeProgram?.defaultLayout ??
         QuizSlideLayout.ClassicTop,
+      slideFont:
+        currentSlide?.font ??
+        activeProgram?.defaultFont ??
+        QuizFontFamily.System,
       optionsVisible,
       mappedOptionBoxes,
       optionColors,
@@ -337,6 +343,7 @@ export function useQuizMode({
       activeProgram?.title,
       activeProgram?.defaultBackground,
       activeProgram?.defaultLayout,
+      activeProgram?.defaultFont,
       inputMode,
       scoringMode,
       pointsEnabled,

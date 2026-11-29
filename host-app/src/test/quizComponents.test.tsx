@@ -27,11 +27,12 @@ import { PresenterView as QuizPresenterView } from "@/components/modes/quiz/pres
 import { QuizOptionGrid } from "@/components/modes/quiz/QuizOptionGrid";
 import { QuizStagePanel } from "@/components/modes/quiz/QuizStagePanel";
 import { QuizProgramManagerModal } from "@/components/QuizManager/quiz-program-manager-modal";
+import { SlideFontPicker } from "@/components/QuizManager/SlideFontPicker";
 import { SlideLayoutPicker } from "@/components/QuizManager/SlideLayoutPicker";
 import { SlideListPanel } from "@/components/QuizManager/SlideListPanel";
 import { SlidePreviewStage } from "@/components/QuizManager/SlidePreviewStage";
 import { TeamTurnBanner } from "@/components/RoundControlCenter/TeamTurnBanner";
-import { buildDefaultQuizPrograms } from "@/modes/quiz";
+import { QUIZ_FONT_ORDER, buildDefaultQuizPrograms } from "@/modes/quiz";
 import * as quizMediaService from "@/services/quizMedia";
 import { getTranslation } from "@/hooks/useI18n";
 import type { QuizSyncState } from "@/modes/types";
@@ -40,6 +41,7 @@ import {
   GameFormat,
   LanguageCode,
   OperatingMode,
+  QuizFontFamily,
   QuizInputMode,
   QuizMediaKind,
   QuizMediaSource,
@@ -1247,6 +1249,225 @@ describe("QuizAdminControls & QuizProgramManagerModal", () => {
     expect(canvas?.style.transform).toContain("scale(");
     expect(
       frame.querySelector(`[data-slide-layout="${QuizSlideLayout.TopSingleRow}"]`)
+    ).not.toBeNull();
+  });
+
+  it("renders SlideFontPicker 28-font gallery, category filters, search + empty state, and Default inherit toggle", () => {
+    expect(QUIZ_FONT_ORDER).toHaveLength(28);
+    expect(new Set(QUIZ_FONT_ORDER).size).toBe(28);
+
+    const onChange = vi.fn();
+    render(
+      <I18nProvider>
+        <SlideFontPicker
+          label="Slide Font"
+          value={undefined}
+          onChange={onChange}
+          allowInheritDefault
+          inheritedFont={QuizFontFamily.EditorialSerif}
+        />
+      </I18nProvider>
+    );
+
+    const defaultBtn = screen.getByRole("button", { name: "Default" });
+    expect(defaultBtn).toHaveAttribute("aria-pressed", "true");
+    const defaultSpecimen = defaultBtn.querySelector("span[style]");
+    expect(defaultSpecimen).not.toBeNull();
+    expect((defaultSpecimen as HTMLElement).style.fontFamily).toContain("Lora Variable");
+
+    // Active summary pill renders inherited font name
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Default · Classic Serif")).toBeInTheDocument();
+
+    // Category filter: Display
+    const displayFilter = screen.getByRole("button", { name: "Display" });
+    fireEvent.click(displayFilter);
+    expect(displayFilter).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Default" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Game Show" })).toBeInTheDocument();
+    const pixelBtn = screen.getByRole("button", { name: "Press Start 2P" });
+    expect(pixelBtn.querySelector("span[style]")?.className).toContain("text-xs");
+    expect(screen.queryByRole("button", { name: "Caveat" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Game Show" }));
+    expect(onChange).toHaveBeenCalledWith(QuizFontFamily.GameShow);
+
+    // Category filter: Handwritten
+    fireEvent.click(screen.getByRole("button", { name: "Handwritten" }));
+    expect(screen.getByRole("button", { name: "Caveat" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pacifico" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lobster" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tech Mono" })).not.toBeInTheDocument();
+
+    // Category filter: Mono
+    fireEvent.click(screen.getByRole("button", { name: "Mono" }));
+    expect(screen.getByRole("button", { name: "Fira Code" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tech Mono" }));
+    expect(onChange).toHaveBeenCalledWith(QuizFontFamily.TechMono);
+
+    // Return to All and test search filtering + empty state
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByRole("button", { name: "Default" })).toBeInTheDocument();
+
+    const searchInput = screen.getByPlaceholderText("Search fonts...");
+    fireEvent.change(searchInput, { target: { value: "pixel" } });
+    expect(screen.getByRole("button", { name: "Press Start 2P" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Default" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Caveat" })).not.toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: "zzzznonexistent" } });
+    expect(screen.getByText("No fonts match your filter.")).toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Default" }));
+    expect(onChange).toHaveBeenCalledWith(undefined);
+  });
+
+  it("applies QuizFontFamily on PresenterView root without child font-sans overrides and propagates via SlidePreviewStage", () => {
+    const { container, rerender } = render(
+      <I18nProvider>
+        <QuizPresenterView
+          quizState={{
+            ...baseQuizSync,
+            status: QuizStatus.InfoSlide,
+            slideFont: QuizFontFamily.PartyRounded,
+            currentSlide: {
+              id: "info-font",
+              type: QuizSlideType.Info,
+              title: "Rounded Welcome",
+              body: "Enjoy the party quiz!",
+            },
+          }}
+        />
+      </I18nProvider>
+    );
+
+    const fontRoot = container.querySelector(
+      `[data-slide-font="${QuizFontFamily.PartyRounded}"]`
+    ) as HTMLElement | null;
+    expect(fontRoot).not.toBeNull();
+    expect(fontRoot?.style.fontFamily).toContain("Comfortaa Variable");
+    expect(fontRoot?.querySelector(".font-sans")).toBeNull();
+
+    rerender(
+      <I18nProvider>
+        <QuizPresenterView
+          quizState={{
+            ...baseQuizSync,
+            status: QuizStatus.RevealAnswer,
+            slideFont: QuizFontFamily.GameShow,
+            optionsVisible: false,
+            isLastSlideCorrect: true,
+            currentSlide: {
+              id: "q-font",
+              type: QuizSlideType.Question,
+              prompt: "Game Show Question?",
+              acceptedAnswer: "Answer A",
+              explanation: "Because reasons.",
+              points: 100,
+              options: [
+                { id: "o1", label: "Opt A", isCorrect: true },
+                { id: "o2", label: "Opt B", isCorrect: false },
+              ],
+            },
+          }}
+        />
+      </I18nProvider>
+    );
+
+    const qRoot = container.querySelector(
+      `[data-slide-font="${QuizFontFamily.GameShow}"]`
+    ) as HTMLElement | null;
+    expect(qRoot).not.toBeNull();
+    expect(qRoot?.style.fontFamily).toContain("Montserrat Variable");
+    expect(qRoot?.querySelector(".font-sans")).toBeNull();
+    expect(screen.getByText("0:20").className).toContain("font-mono");
+    expect(screen.getByText("100 pts").className).toContain("font-mono");
+
+    rerender(
+      <I18nProvider>
+        <QuizPresenterView
+          quizState={{
+            ...baseQuizSync,
+            status: QuizStatus.Finished,
+            slideFont: QuizFontFamily.EditorialSerif,
+          }}
+        />
+      </I18nProvider>
+    );
+    const podiumRoot = container.querySelector(
+      `[data-slide-font="${QuizFontFamily.EditorialSerif}"]`
+    ) as HTMLElement | null;
+    expect(podiumRoot).not.toBeNull();
+    expect(podiumRoot?.style.fontFamily).toContain("Lora Variable");
+    expect(podiumRoot?.querySelector(".font-sans")).toBeNull();
+
+    const { rerender: rerenderPreview } = render(
+      <I18nProvider>
+        <SlidePreviewStage
+          slide={{
+            id: "q-preview-font",
+            type: QuizSlideType.Question,
+            prompt: "Inherited Font Prompt",
+            options: [
+              { id: "o1", label: "Red", isCorrect: true },
+              { id: "o2", label: "Blue", isCorrect: false },
+            ],
+          }}
+          slideIndex={0}
+          totalSlides={1}
+          inputMode={QuizInputMode.Choice}
+          programContext={{
+            title: "Preview Deck",
+            scoringMode: QuizScoringMode.Teams,
+            pointsEnabled: true,
+            timerEnabled: true,
+            hideOptionsUntilInputOpen: false,
+            defaultPoints: 100,
+            defaultTimerSeconds: 20,
+            defaultFont: QuizFontFamily.PubSlab,
+          }}
+        />
+      </I18nProvider>
+    );
+
+    const stage = screen.getAllByTestId("quiz-preview-stage")[0]!;
+    expect(
+      stage.querySelector(`[data-slide-font="${QuizFontFamily.PubSlab}"]`)
+    ).not.toBeNull();
+
+    rerenderPreview(
+      <I18nProvider>
+        <SlidePreviewStage
+          slide={{
+            id: "q-preview-font",
+            type: QuizSlideType.Question,
+            prompt: "Override Font Prompt",
+            font: QuizFontFamily.TechMono,
+            options: [
+              { id: "o1", label: "Red", isCorrect: true },
+              { id: "o2", label: "Blue", isCorrect: false },
+            ],
+          }}
+          slideIndex={0}
+          totalSlides={1}
+          inputMode={QuizInputMode.Choice}
+          programContext={{
+            title: "Preview Deck",
+            scoringMode: QuizScoringMode.Teams,
+            pointsEnabled: true,
+            timerEnabled: true,
+            hideOptionsUntilInputOpen: false,
+            defaultPoints: 100,
+            defaultTimerSeconds: 20,
+            defaultFont: QuizFontFamily.PubSlab,
+          }}
+        />
+      </I18nProvider>
+    );
+
+    expect(
+      stage.querySelector(`[data-slide-font="${QuizFontFamily.TechMono}"]`)
     ).not.toBeNull();
   });
 });

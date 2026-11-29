@@ -26,7 +26,9 @@ import {
   QuizMediaKind,
   QuizMediaSource,
   QuizMediaTrack,
-  QuizSlideLayout
+  QuizSlideLayout,
+  QuizFontFamily,
+  QuizFontCategory
 } from "../types/enums";
 import {
   Team,
@@ -65,7 +67,9 @@ export {
   QuizMediaKind,
   QuizMediaSource,
   QuizMediaTrack,
-  QuizSlideLayout
+  QuizSlideLayout,
+  QuizFontFamily,
+  QuizFontCategory
 };
 export type {
   Team,
@@ -288,6 +292,7 @@ export interface QuizInfoSlide {
   media?: QuizMediaAsset;
   background?: QuizMediaAsset;
   layout?: QuizSlideLayout;
+  font?: QuizFontFamily;
 }
 
 export interface QuizQuestionSlide {
@@ -297,6 +302,7 @@ export interface QuizQuestionSlide {
   media?: QuizMediaAsset;
   background?: QuizMediaAsset;
   layout?: QuizSlideLayout;
+  font?: QuizFontFamily;
   options?: QuizOption[];
   acceptedAnswer?: string;
   explanation?: string;
@@ -317,6 +323,7 @@ export interface QuizProgram {
   description?: string;
   defaultBackground?: QuizMediaAsset;
   defaultLayout?: QuizSlideLayout;
+  defaultFont?: QuizFontFamily;
   inputMode: QuizInputMode;
   scoringMode: QuizScoringMode;
   pointsEnabled: boolean;
@@ -365,6 +372,7 @@ export interface QuizSyncState {
   currentSlide: QuizSlide | null;
   backgroundAsset?: QuizMediaAsset | null;
   slideLayout?: QuizSlideLayout;
+  slideFont?: QuizFontFamily;
   optionsVisible: boolean;
   mappedOptionBoxes: Record<string, number>;
   optionColors: Record<string, string>;

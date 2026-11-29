@@ -28,7 +28,7 @@ Every version bump **must** keep these 6 files identical (currently `0.1.11`):
 
 ## 4. Key Flows
 1. **Frontend Verification & E2E Battery**:
-   - Install dependencies with `cd host-app && npm install --legacy-peer-deps` (`GOT-027`).
+   - Install dependencies with `cd host-app && npm ci` (or `npm install`; peer dependencies resolve cleanly without `--legacy-peer-deps` or `--force`).
    - Run `npm run build`, `npm run lint`, `npm test` (`22` Vitest suites / `150` tests), `./scripts/check-ui-gates.sh`, and `npm run test:e2e` (auto-starts `npm run dev` on `http://localhost:1420` via `host-app/playwright.config.ts`, running `host-app/e2e/{shell-and-settings,teams-and-assignments,game-modes,projector-sync}.spec.ts` across `desktop` and `ipad` projects).
 2. **Signed iPadOS Release & Physical Device Install**:
    - Pre-flight: `cd host-app && npm run build`, `cd host-app/src-tauri && cargo check`, `./scripts/check-memory-bank.sh`.
@@ -46,9 +46,9 @@ Every version bump **must** keep these 6 files identical (currently `0.1.11`):
 
 ## 6. Decisions & Gotchas
 - **Decisions:** [ADR-001](../decisions.md#adr-001) · [ADR-010](../decisions.md#adr-010).
-- **Gotchas:** [GOT-012](../gotchas.md#got-012) (`debug-iphoneos` from `tauri ios run` vs `release-iphoneos` from `tauri ios build`; hardcoded `~/.nvm/versions/node/v24.14.0/bin` prefix in `project.yml` pre-build `PATH`), [GOT-027](../gotchas.md#got-027) (`npm install --legacy-peer-deps` due to `eslint@10` vs `eslint-plugin-jsx-a11y@6`).
+- **Gotchas:** [GOT-012](../gotchas.md#got-012) (`debug-iphoneos` from `tauri ios run` vs `release-iphoneos` from `tauri ios build`; hardcoded `~/.nvm/versions/node/v24.14.0/bin` prefix in `project.yml` pre-build `PATH`), ~~[GOT-027](../gotchas.md#got-027)~~ (resolved: `eslint` pinned to `^9.39.5` and unused `typescript-eslint` removed so plain `npm install` and `npm ci` succeed without `--legacy-peer-deps`).
 
 ## 7. Extension Points
 - Add PlatformIO compile smoke checks (`pio run -d firmware-receiver` and `pio run -d firmware-button-box`), `npm run test:e2e`, and `./scripts/check-memory-bank.sh` as CI steps in `.github/workflows/release.yml`.
 
-_Last curated: 2026-11-28 (Playwright E2E TD-015, v0.1.10 version sync)_
+_Last curated: 2026-11-29 (Resolved GOT-027: plain npm install/npm ci without --legacy-peer-deps)_

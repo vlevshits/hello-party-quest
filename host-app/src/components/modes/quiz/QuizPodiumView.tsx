@@ -26,13 +26,13 @@ export function QuizPodiumView({ programTitle, entries }: QuizPodiumViewProps) {
         <h2 className="text-4xl md:text-5xl font-black tracking-tight text-foreground">
           {t("quizPodiumTitle")}
         </h2>
-        <p className="text-sm text-muted-foreground font-sans">
+        <p className="text-sm text-muted-foreground">
           {t("quizPodiumSubtitle")}
         </p>
       </div>
 
       {entries.length === 0 ? (
-        <p className="text-muted-foreground font-sans">{t("quizNoStandingsYet")}</p>
+        <p className="text-muted-foreground">{t("quizNoStandingsYet")}</p>
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full items-end">

@@ -155,3 +155,78 @@
 - **Accurate `4:3` `1280×960` Live Preview Without Word-Wrap Artifacts:** Scaling a fixed `1280×960` canvas inside `aspect-[4/3]` (`0.355x` on `1440×900`, `0.527x` on `1024×768` `< xl` toggle) faithfully previews projector framing (`Red`, `Yellow`, `Green`, `Magenta` on single lines across `classic_top`, `top_single_row`, and `split_left`).
 - **Cohesive Fullscreen Workspace Ergonomics:** Removing the redundant top-right `<X />` cross in `DialogContent fullscreen` gives `Export` / `Import` clean right-edge alignment, while `Close` in the footer and `>= 44 px` controls across `RichTextEditor`, `SegmentedControl size="md"`, `SlideLayoutPicker`, and `OptionBuilder` deliver reliable iPad touch ergonomics.
 - **Clean Setup & Turn Flows:** `BuzzerRun` guards against unmapped teams with a disabled `Start Quiz` CTA and inline `Auto-Assign 1:1`, while `Choice + Teams` cleanly reuses `TeamTurnBanner` (`Now Playing`) without duplicate controls.
+
+---
+
+## Addendum: Expanded 28-Font `QuizFontFamily` + Categorized Searchable `SlideFontPicker` (2026-11-29)
+
+### Verdict: APPROVED (`0` blockers / `0` critical / `0` major; `3` minor follow-up items `UX-034`–`UX-036`)
+- **Screens & Viewports Audited Live (Chromium):**
+  - `QuizProgramManagerModal` → `ProgramSettingsForm` (`Default Slide Font`) and `SlideEditorForm` (`Slide Font`, `SlidePreviewStage`) across **Mac Desktop (`1440×900`)**, **MacBook (`1280×800`, 3-pane `xl` width)**, and **iPad Landscape (`1024×768`)** in **Light & Dark themes** and **EN & RU locales**.
+  - Spectator Projector (`http://localhost:1420/?view=projector`) across **1080p (`1920×1080`)** at `1.5x` and `2.0x` zoom (`32px` root `font-size`) and **720p (`1280×720`)** at `1.0x`, `1.5x`, and `2.0x` zoom, testing Cyrillic + Latin slide content across `System Sans`, `Game Show`, `Classic Serif`, `Party Rounded`, `Pub Slab`, `Tech Mono`, `Lobster`, and `Press Start 2P`.
+- **Source & Token Coverage:** `host-app/src/types/enums.ts`, `host-app/src/index.css`, `host-app/src/modes/quiz/fonts.ts`, `host-app/src/components/QuizManager/{SlideFontPicker,ProgramSettingsForm,SlideEditorForm,SlidePreviewStage}.tsx`, `host-app/src/components/modes/quiz/{presenter-view,QuizOptionGrid}.tsx`, `host-app/src/components/ProjectorView.tsx`, and `host-app/src/i18n/{en,ru}/quiz.ts`.
+
+### 1. All 28 Fonts (`@fontsource*`) & Cyrillic Specimen Verification
+- **Bundled Webfont Loading (`document.fonts`) — PASS (`27/27` `@fontsource*` families + System):**
+  - Scrolling the `SlideFontPicker` grid loads **all 27 bundled `@fontsource*` font families** (`status: "loaded"`), with **`0` families missing Cyrillic (`U+400-45F` / `U+400-4FF`)** faces.
+- **Spotlight Specimen Tiles (`"Aa Бб"`) — PASS (`0` clipped tiles, `0` clipped labels across `1440×900`, `1280×800`, `1024×768`):**
+  - Tested specifically on **`Unbounded`** (`16px`, `59.6 px` wide), **`Russo One`** (`16px`, `48.3 px`), **`Press Start 2P`** (`text-xs` = `12px`, `61.5 px`), **`Caveat`** (`16px`, `34.9 px`), **`Pacifico`** (`16px`, `48.1 px`), and **`Lobster`** (`16px`, `41.2 px`).
+  - Even inside the narrowest 3-pane `1280×800` `SlideEditorForm` grid (`139 px` card width, `119 px` inner tile width), all 28 tiles render centered (`centerOffsetPx: 0`) with **`clippedTiles: []`** and **`clippedLabels: []`**.
+- **Dual-Theme Specimen & Label Contrast — PASS (WCAG AA/AAA):**
+  - **Dark Theme:** Specimen `"Aa Бб"` measures **`15.24:1`** (selected) / **`16.87:1`** (unselected); labels measure **`14.81:1`** (selected) / **`7.46:1`** (unselected).
+  - **Light Theme:** Specimen `"Aa Бб"` measures **`16.00:1`** (selected) / **`18.10:1`** (unselected); labels measure **`16.40:1`** (selected) / **`7.73:1`** (unselected).
+
+### 2. Searchable & Categorized `SlideFontPicker` Ergonomics
+- **Active Selection Summary Pill & Search `<Input>`:**
+  - Summary pill renders in its own selected/inherited typeface (`fontFamily` verified live for `"Lora Variable"`, `"JetBrains Mono Variable"`, etc.) at `h: 44 px`. Search `<Input>` (`"Search fonts..."` / `"Поиск шрифта..."`) measures `h: 44 px` (`w: 499 px` EN `1440×900`, `w: 160 px` RU `1280×800`, `w: 291–388 px` `1024×768`), filters dynamically by EN/RU labels and keywords (e.g. `"лобстер"` → `["lobster"]`), and displays `"No fonts match your filter."` / `"Шрифты не найдены."` on `"zzzz"`.
+  - *Minor finding (`UX-036`):* `max-w-[180px]` truncates `"Классический с засечками"` (`189 > 180`) and `"По умолчанию · Классический с засечками"` (`304 > 180`).
+- **Category Filter Pills (`All` + 7 Categories):**
+  - Clean wrap across `1440×900` (`1` row EN, `2` rows RU), `1280×800` (`2` rows), and `1024×768` (`2` rows), all `h: 44 px` (`min-h-11`).
+  - *Minor finding (`UX-036`):* In EN, the 3-letter `"All"` pill measures `42×44 px` (`2 px` below `44 px` width; needs `min-w-11`).
+- **Scrollable `max-h-64` Grid (`grid-cols-2 sm:grid-cols-3`):**
+  - Smooth vertical scroll (`clientH: 256 px`, `scrollH: 850 px`) with **`horizOverflow: false`** across all tested viewports (`1440×900`, `1280×800`, `1024×768`) and all 28 font cards `>= 139×78 px` (`minBtnH: 78 px`).
+  - *Minor finding (`UX-034`):* When `allowInheritDefault` is `true` on `"All"` + empty search (`29` items), `1` orphan slot remains on the final row.
+
+### 3. Live Font Inheritance in `SlidePreviewStage` (`4:3`) & `?view=projector`
+- **Preset, Inheritance & Cyrillic Glyph Propagation — VERIFIED LIVE:**
+  - Verified live across `Game Show`, `Classic Serif`, `Party Rounded`, `Pub Slab`, `Tech Mono`, **`Lobster`** (`Lobster, cursive, sans-serif`, Cyrillic `U+400-45F` + Latin `U+0-FF` loaded on `?view=projector`), and **`Press Start 2P`** (`"Press Start 2P", ui-monospace, monospace`, Cyrillic `U+400-45F` + Latin `U+0-FF` loaded, `clipped: false` across Russian option labels at `1024×768` `< xl` `In-Game Preview`).
+  - Program-level inheritance updates the `"Default"` summary pill and card specimen dynamically and propagates `data-slide-font` to both `SlidePreviewStage` (`456×342 px` at `1440×900`, `676×507 px` at `1024×768`) and `?view=projector`.
+- **Monospace Non-Jittery HUD Preservation — PASS:**
+  - HUD badges (`Slide N` / `Слайд N`, `100 pts` / `100 очк.`, countdown `0:20` with `tabular-nums`, `A–D` option letters, and `Box #1`–`Box #4` / `Пульт №1`–`Пульт №4`) remain `ui-monospace` (`font-mono`) across every `QuizFontFamily` preset including `Lobster` and `Press Start 2P`.
+- **Projector `2.0x` Zoom Legibility & Overflow:**
+  - **`1920×1080` (`1080p`) at `2.0x` zoom (`32px` root `font-size`):** Zero clipping (`mainRect.h = 1000 px`, `presRect.h = 928 px`, `presRect.top = 76 >= 40`, `clippedCount: 0`, `rootOverflowW: false`) verified with both `Game Show` and `Tech Mono`.
+  - **`1280×720` (`720p`) at `1.5x`–`2.0x` zoom:** Tall `RevealAnswer` slides trigger `UX-035` top-edge centering clip.
+
+### Minor Follow-Up Items (`QuizFontFamily`, `SlideFontPicker` & Projector Zoom)
+
+### UX-034 [minor] Span `allowInheritDefault` full-width in `SlideFontPicker` (and `SlideLayoutPicker`) to avoid trailing orphan grid slot
+- **Screen / Viewport / Locale:** `QuizProgramManagerModal` → `SlideEditorForm` (`SlideFontPicker`, `SlideLayoutPicker`) / Desktop (`1440×900`, `1280×800`) & iPad (`1024×768`) / EN & RU
+- **Problem:** When `showInheritCard` is `true` (`allowInheritDefault` on `"All"` category with empty search), prepending the `"Default"` / `"По умолчанию"` button inside `grid-cols-2 sm:grid-cols-3` yields `29` cards in `SlideFontPicker` (`7` in `SlideLayoutPicker`), leaving `1` empty orphan slot on the last row at `>= sm` (`2` empty slots in `SlideLayoutPicker`).
+- **Evidence:** `host-app/src/components/QuizManager/SlideFontPicker.tsx:186-206` (`SlideLayoutPicker.tsx:123-143`); live inspection at `1440×900` (`totalButtons: 29` in `192px × 3` grid) and `1024×768`.
+- **Proposed Fix:** Render the `allowInheritDefault` `"Default"` option as a full-width compact row (`col-span-full flex-row items-center justify-between`) above the preset grid.
+- **Acceptance Criteria:**
+  - [ ] `"Default"` spans full grid width when `showInheritCard` is `true` (zero trailing orphan slots caused by the inherit card).
+  - [ ] All picker buttons remain `>= 44×44 px`.
+- **Tags:** `layout`, `consistency`
+
+### UX-035 [minor] Use `min-h-full` in `ProjectorView` centering wrapper to prevent negative top clipping at `720p` (`1.5x`–`2.0x` zoom)
+- **Screen / Viewport / Locale:** `?view=projector` (`ProjectorView` + `PresenterView`) / `1280×720` (`1.5x` & `2.0x` zoom) / EN & RU
+- **Problem:** At `1920×1080` (`2.0x` zoom), `RevealAnswer` slides fit comfortably (`928 px` inside `1000 px`). At `1280×720` with `1.5x` (`24px`) or `2.0x` (`32px`) zoom, `ProjectorView.tsx:119` (`<div className="w-full h-full flex flex-col justify-center items-center">`) combines fixed `h-full` with `justify-center` inside scrollable `<main>`, forcing taller slides (`698 px` at `1.5x`, `1090 px` at `2.0x`) above `main.scrollTop = 0` (`presRect.top = 11 < 30` at `1.5x`; `-185 < 40` at `2.0x`) so the top HUD row (`Slide N`, `100 pts`, `0:20`) clips off-screen.
+- **Evidence:** `host-app/src/components/ProjectorView.tsx:93,119`; live `?view=projector` measurements at `1280×720` (`2.0x`: `mainRect.top: 40`, `presRect.top: -185`, `mainScrollTop: 0`; `1.5x`: `mainRect.top: 30`, `presRect.top: 11`).
+- **Proposed Fix:** Change `h-full` to `min-h-full` on `host-app/src/components/ProjectorView.tsx:119` (with `my-auto` already on `PresenterView`) so content centers when it fits and scrolls cleanly from the top when taller than the viewport.
+- **Acceptance Criteria:**
+  - [ ] At `1280×720` (`1.5x` and `2.0x` zoom), `presRect.top >= mainRect.top` at `scrollTop = 0` (`0` unreachable top clipping).
+  - [ ] At `1920×1080` (`1.0x`–`2.0x` zoom), `PresenterView` remains vertically centered.
+- **Tags:** `projector`, `layout`, `a11y`
+
+### UX-036 [minor] Widen `SlideFontPicker` active summary pill (`max-w-[180px]`) and enforce `min-w-11` on `"All"` category pill
+- **Screen / Viewport / Locale:** `QuizProgramManagerModal` → `ProgramSettingsForm` & `SlideEditorForm` (`SlideFontPicker`) / `1440×900`, `1280×800`, `1024×768` / EN & RU
+- **Problem:**
+  1. `SlideFontPicker.tsx:146` truncates the active font summary label at `max-w-[180px]`. In RU, `"Классический с засечками"` clips slightly (`189 > 180`), and in `SlideEditorForm` `"По умолчанию · Классический с засечками"` clips heavily (`304 > 180`), hiding the inherited typeface name even when `searchInput` has `308–388 px` available.
+  2. `SlideFontPicker.tsx:174` uses `min-h-11 px-3 text-xs` without `min-w-11`, causing the short EN `"All"` category pill to measure `42×44 px` (`2 px` shy of `44×44 px`).
+- **Evidence:** `host-app/src/components/QuizManager/SlideFontPicker.tsx:144-149,173-174`; live measurements at `1440×900` (`"Классический с засечками"` `scrollW: 189`, `"По умолчанию · Классический с засечками"` `scrollW: 304`, EN `"All"` `42×44 px`).
+- **Proposed Fix:** Raise the summary text cap to `max-w-[260px] sm:max-w-[300px]` (or allow flexible wrap inside the pill) and add `min-w-11` on category filter buttons (`min-h-11 min-w-11 px-3 text-xs`).
+- **Acceptance Criteria:**
+  - [ ] Active summary pill displays full inherited RU labels (`"По умолчанию · Классический с засечками"`) without cutting off the inherited font name at `>= 1024 px`.
+  - [ ] All 8 category filter buttons (including EN `"All"`) measure `>= 44×44 px`.
+- **Tags:** `a11y`, `copy`, `layout`

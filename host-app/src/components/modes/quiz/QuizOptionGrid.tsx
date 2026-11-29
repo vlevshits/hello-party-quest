@@ -171,7 +171,7 @@ export function QuizOptionGrid({
     return (
       <div className="rounded-2xl border border-dashed border-border/80 bg-card/50 px-6 py-4 flex items-center gap-2.5 text-muted-foreground">
         <EyeOff className="w-5 h-5" />
-        <span className="text-sm font-sans">{t("quizOptionsHiddenHint")}</span>
+        <span className="text-sm">{t("quizOptionsHiddenHint")}</span>
       </div>
     );
   }

@@ -491,6 +491,18 @@ test.describe("Mode 11: Quiz (Mock Boxes & Projector Sync)", () => {
     await splitLeftLayoutBtn.click();
     await expect(splitLeftLayoutBtn).toHaveAttribute("aria-pressed", "true");
 
+    // Filter SlideFontPicker by category and select a custom slide font preset
+    await managerDialog.getByRole("button", { name: "Handwritten" }).click();
+    await expect(managerDialog.getByRole("button", { name: "Caveat" })).toBeVisible();
+    await expect(managerDialog.getByRole("button", { name: "Game Show" })).toHaveCount(0);
+
+    await managerDialog.getByRole("button", { name: "Display" }).click();
+    const pixelFontBtn = managerDialog.getByRole("button", {
+      name: "Press Start 2P",
+    });
+    await pixelFontBtn.click();
+    await expect(pixelFontBtn).toHaveAttribute("aria-pressed", "true");
+
     // Edit prompt and verify live 4:3 preview across desktop (3-pane >= xl) vs ipad (< xl toggle)
     const promptInput = managerDialog.getByPlaceholder("Enter the question text...");
     await promptInput.fill("Live Preview Updated Prompt");
@@ -514,6 +526,7 @@ test.describe("Mode 11: Quiz (Mock Boxes & Projector Sync)", () => {
     }
     expect(Math.abs(box.width / box.height - 4 / 3)).toBeLessThan(0.05);
     await expect(previewStage.locator('[data-slide-layout="split_left"]')).toBeVisible();
+    await expect(previewStage.locator('[data-slide-font="press_start_2p"]')).toBeVisible();
     await expect(
       previewStage.getByRole("heading", { name: "Live Preview Updated Prompt" })
     ).toBeVisible();

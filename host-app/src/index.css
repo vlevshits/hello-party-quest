@@ -1,4 +1,31 @@
 @import "tailwindcss";
+@import "@fontsource-variable/montserrat";
+@import "@fontsource-variable/lora";
+@import "@fontsource-variable/comfortaa";
+@import "@fontsource-variable/roboto-slab";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/rubik";
+@import "@fontsource-variable/open-sans";
+@import "@fontsource-variable/raleway";
+@import "@fontsource-variable/exo-2";
+@import "@fontsource-variable/unbounded";
+@import "@fontsource-variable/oswald";
+@import "@fontsource/russo-one";
+@import "@fontsource/press-start-2p";
+@import "@fontsource/yeseva-one";
+@import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/eb-garamond";
+@import "@fontsource-variable/cormorant-garamond";
+@import "@fontsource-variable/literata";
+@import "@fontsource-variable/vollkorn";
+@import "@fontsource/kelly-slab";
+@import "@fontsource-variable/nunito";
+@import "@fontsource/neucha";
+@import "@fontsource-variable/caveat";
+@import "@fontsource/pacifico";
+@import "@fontsource/lobster";
+@import "@fontsource-variable/fira-code";
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {

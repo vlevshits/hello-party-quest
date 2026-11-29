@@ -30,6 +30,23 @@
 | **Квиз** | Подсчёт и переключатели | `scoringMode`, `pointsEnabled` | `Teams`, `true` | `teams` / `shared_score`, `boolean` | `defaultPoints` (`100`, `0–10000` шаг `25`), `defaultPenalty` (`0`, `0–5000` шаг `25`) или режим без очков (`pointsEnabled: false`). |
 | **Квиз** | Таймер отсчёта | `timerEnabled`, `defaultTimerSeconds` | `false` (`20с` в демо) | `1с` – `300с` (шаг `5с`) | Переключатель уровня программы + опциональный таймер на слайде (`OptionalTimerCard`); `0` отключает таймер слайда. |
 | **Квиз** | Макет слайда | `defaultLayout` / `slide.layout` | `ClassicTop` | `6` пресетов `QuizSlideLayout` | `ClassicTop`, `TopSingleRow`, `SplitLeft`, `SplitMediaLeft`, `StackedList`, `MediaHero`. |
+| **Квиз** | Типографика слайда | `defaultFont` / `slide.font` | `QuizFontFamily.System` | `28` пресетов `QuizFontFamily` | Офлайн-шрифты Latin+Cyrillic (`slide.font ?? program.defaultFont ?? System`) в `7` категориях `QuizFontCategory`. |
+
+### 1.2. Типографика квиза и офлайн-шрифты (`QuizFontFamily`)
+
+Режим «Квиз» включает **`27` встроенных пакетов `@fontsource*` с поддержкой Latin+Cyrillic** (`20` `@fontsource-variable/*` + `7` `@fontsource/*`, подключённых в `host-app/src/index.css`) и системный стек **`System`** (всего `28` пресетов в `QUIZ_FONT_ORDER`, `host-app/src/modes/quiz/fonts.ts`). Приложение делает **ноль внешних запросов к Google Fonts** и полностью соответствует CSP в `tauri.conf.json` (`font-src 'self' data:;`).
+
+Компонент `SlideFontPicker` (`host-app/src/components/QuizManager/SlideFontPicker.tsx`) отображает плашку активного шрифта в его собственном начертании, двуязычный EN/RU поиск (`searchKeywords`), `8` фильтров категорий `QuizFontCategory` (`Все` + `7` категорий), прокручиваемую сетку `max-h-64` в `2`/`3` колонки с образцом `"Aa Бб"` (`text-xs` для `PressStart2P`) и опциональную карточку наследования «По умолчанию» на слайде (`slide.font ?? program.defaultFont ?? QuizFontFamily.System`).
+
+| `QuizFontCategory` | Кол-во | Пресеты `QuizFontFamily` (значения в JSON) | Встроенные пакеты (`host-app/src/index.css`) |
+| :--- | :---: | :--- | :--- |
+| **`Sans`** | `6` | `System` (`"system"`), `Inter` (`"inter"`), `Rubik` (`"rubik"`), `OpenSans` (`"open_sans"`), `Raleway` (`"raleway"`), `Exo2` (`"exo_2"`) | Системный UI-гротеск + `@fontsource-variable/{inter,rubik,open-sans,raleway,exo-2}` |
+| **`Display`** | `6` | `GameShow` (`"game_show"`), `Unbounded` (`"unbounded"`), `Oswald` (`"oswald"`), `RussoOne` (`"russo_one"`), `PressStart2P` (`"press_start_2p"`), `YesevaOne` (`"yeseva_one"`) | `@fontsource-variable/{montserrat,unbounded,oswald}` + `@fontsource/{russo-one,press-start-2p,yeseva-one}` |
+| **`Serif`** | `5` | `EditorialSerif` (`"serif"`), `PlayfairDisplay` (`"playfair_display"`), `EBGaramond` (`"eb_garamond"`), `Cormorant` (`"cormorant"`), `Literata` (`"literata"`) | `@fontsource-variable/{lora,playfair-display,eb-garamond,cormorant-garamond,literata}` |
+| **`Slab`** | `3` | `PubSlab` (`"slab"`), `Vollkorn` (`"vollkorn"`), `KellySlab` (`"kelly_slab"`) | `@fontsource-variable/{roboto-slab,vollkorn}` + `@fontsource/kelly-slab` |
+| **`Rounded`** | `3` | `PartyRounded` (`"rounded"`), `Nunito` (`"nunito"`), `Neucha` (`"neucha"`) | `@fontsource-variable/{comfortaa,nunito}` + `@fontsource/neucha` |
+| **`Handwritten`** | `3` | `Caveat` (`"caveat"`), `Pacifico` (`"pacifico"`), `Lobster` (`"lobster"`) | `@fontsource-variable/caveat` + `@fontsource/{pacifico,lobster}` |
+| **`Mono`** | `2` | `TechMono` (`"mono"`), `FiraCode` (`"fira_code"`) | `@fontsource-variable/{jetbrains-mono,fira-code}` |
 
 ---
 

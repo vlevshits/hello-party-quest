@@ -5,9 +5,12 @@ import {
   isSafeQuizMediaUrl,
   validateQuizManifest,
   validateQuizProgram,
+  validateQuizProgramsList,
 } from "@/lib/jsonValidators";
+import { QUIZ_FONT_META, QUIZ_FONT_ORDER } from "@/modes/quiz";
 import { sanitizeRichText, stripRichText } from "@/lib/richText";
 import {
+  QuizFontFamily,
   QuizInputMode,
   QuizMediaKind,
   QuizMediaSource,
@@ -360,6 +363,101 @@ describe("Quiz URL & manifest.json validators", () => {
             type: QuizSlideType.Info,
             title: "Bad",
             layout: "unsupported_preset",
+          },
+        ],
+      })
+    ).toBeNull();
+  });
+
+  it("validates all 28 QuizFontFamily presets on defaultFont and slides and rejects bogus values", () => {
+    const allFonts = Object.values(QuizFontFamily);
+    expect(allFonts).toHaveLength(28);
+    expect(QUIZ_FONT_ORDER).toHaveLength(28);
+    expect(new Set(QUIZ_FONT_ORDER).size).toBe(28);
+    expect(Object.keys(QUIZ_FONT_META)).toHaveLength(28);
+
+    for (const font of allFonts) {
+      const parsed = validateQuizProgram({
+        id: `font-${font}`,
+        title: `Font ${font}`,
+        inputMode: QuizInputMode.Choice,
+        defaultFont: font,
+        slides: [
+          {
+            id: "s-info",
+            type: QuizSlideType.Info,
+            title: "Info",
+            font,
+          },
+          {
+            id: "s-q",
+            type: QuizSlideType.Question,
+            prompt: "Question",
+            font,
+            options: [
+              { id: "o1", label: "One", isCorrect: true },
+              { id: "o2", label: "Two", isCorrect: false },
+            ],
+          },
+        ],
+      });
+      expect(parsed?.defaultFont).toBe(font);
+      expect(parsed?.slides[0]?.font).toBe(font);
+      expect(parsed?.slides[1]?.font).toBe(font);
+    }
+
+    const importedList = validateQuizProgramsList([
+      {
+        id: "prog-new-fonts",
+        title: "New Fonts Pack",
+        inputMode: QuizInputMode.BuzzerRun,
+        defaultFont: QuizFontFamily.PressStart2P,
+        slides: [
+          {
+            id: "s-caveat",
+            type: QuizSlideType.Question,
+            prompt: "Handwritten prompt",
+            font: QuizFontFamily.Caveat,
+          },
+        ],
+      },
+    ]);
+    expect(importedList).toHaveLength(1);
+    expect(importedList?.[0]?.defaultFont).toBe(QuizFontFamily.PressStart2P);
+    expect(importedList?.[0]?.slides[0]?.font).toBe(QuizFontFamily.Caveat);
+
+    const omittedFont = validateQuizProgram({
+      id: "font-none",
+      title: "Default Font Omitted",
+      inputMode: QuizInputMode.BuzzerRun,
+      slides: [{ id: "s1", type: QuizSlideType.Info, title: "Hello" }],
+    });
+    expect(omittedFont?.defaultFont).toBeUndefined();
+    expect("defaultFont" in (omittedFont ?? {})).toBe(false);
+    expect(omittedFont?.slides[0]?.font).toBeUndefined();
+    expect("font" in (omittedFont?.slides[0] ?? {})).toBe(false);
+
+    expect(
+      validateQuizProgram({
+        id: "bad-default-font",
+        title: "Bad Program Font",
+        inputMode: QuizInputMode.BuzzerRun,
+        defaultFont: "comic_papyrus",
+        slides: [],
+      })
+    ).toBeNull();
+
+    expect(
+      validateQuizProgram({
+        id: "bad-slide-font",
+        title: "Bad Slide Font",
+        inputMode: QuizInputMode.BuzzerRun,
+        slides: [
+          {
+            id: "s-bad",
+            type: QuizSlideType.Question,
+            prompt: "Bad font",
+            font: "unsupported_font",
           },
         ],
       })

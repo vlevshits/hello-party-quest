@@ -260,6 +260,7 @@ export function QuizProgramManagerModal({
                       timerSeconds: draftProgram.defaultTimerSeconds,
                       defaultBackground: draftProgram.defaultBackground,
                       defaultLayout: draftProgram.defaultLayout,
+                      defaultFont: draftProgram.defaultFont,
                     }}
                     onUpdateSlide={state.updateSlide}
                     onAssetUploaded={state.registerPendingAsset}
@@ -291,6 +292,7 @@ export function QuizProgramManagerModal({
                         defaultTimerSeconds: draftProgram.defaultTimerSeconds,
                         defaultBackground: draftProgram.defaultBackground,
                         defaultLayout: draftProgram.defaultLayout,
+                        defaultFont: draftProgram.defaultFont,
                       }}
                     />
                   </div>

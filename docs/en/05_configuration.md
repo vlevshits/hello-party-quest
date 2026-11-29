@@ -31,6 +31,7 @@ All gameplay modes expose configurable timing, round count, and difficulty param
 | **Quiz** | Scoring & Toggles | `scoringMode`, `pointsEnabled` | `Teams`, `true` | `teams` / `shared_score`, `boolean` | `defaultPoints` (`100`, `0–10000` step `25`), `defaultPenalty` (`0`, `0–5000` step `25`), or score-free `pointsEnabled: false`. |
 | **Quiz** | Countdown Timer | `timerEnabled`, `defaultTimerSeconds` | `false` (`20s` in demos) | `1s` – `300s` (step `5s`) | Program-level toggle + per-slide optional timer override (`OptionalTimerCard`); `0` disables slide timer. |
 | **Quiz** | Slide Layout | `defaultLayout` / `slide.layout` | `ClassicTop` | `6` `QuizSlideLayout` presets | `ClassicTop`, `TopSingleRow`, `SplitLeft`, `SplitMediaLeft`, `StackedList`, `MediaHero`. |
+| **Quiz** | Slide Typography | `defaultFont` / `slide.font` | `QuizFontFamily.System` | `28` `QuizFontFamily` presets | Offline Latin+Cyrillic typography (`slide.font ?? program.defaultFont ?? System`) across `7` `QuizFontCategory` groups. |
 
 ### 1.2. Tournament Scoring & Projector Zoom Presets
 
@@ -39,6 +40,22 @@ All gameplay modes expose configurable timing, round count, and difficulty param
 | **Trivia Stage Points** | `STAGE_POINTS` (`GuessMovie`, `GuessPicture`) | Stage 1: **`+3`**, Stage 2: **`+2`**, Stage 3: **`+1`** | Awarded to the winning team in `ScoringMode.Raw`. |
 | **Grand Prix Tiers** | `GRAND_PRIX_POINTS` / `calculateGrandPrixPoints(rank)` | 1st: **`+100`**, 2nd: **`+60`**, 3rd: **`+30`**, 4th+: **`+10`** | Awarded when the host finalizes a `SharedTeamRotation` stage (`finalizeStageRankings`). |
 | **Projector Zoom** | `ProjectorZoomPreset` (`quest_hub_projector_zoom`) | `Fit = 1.0` (`1.0×`), `Normal = 1.5` (`1.5×`), `Fill = 2.0` (`2.0×`, default); stepper `1.0×`–`3.0×` (`0.25×` step) | Scales root `html` `font-size` (`100%`–`300%`) inside `<ProjectorApp />` without CSS transform compounding. |
+
+### 1.3. Quiz Typography & Offline Font Presets (`QuizFontFamily`)
+
+Quiz Mode bundles **`27` Latin+Cyrillic `@fontsource*` packages** (`20` `@fontsource-variable/*` + `7` `@fontsource/*` imported in `host-app/src/index.css`) plus the native **`System`** OS stack (`28` total presets in `QUIZ_FONT_ORDER`, `host-app/src/modes/quiz/fonts.ts`), requiring **zero external Google Fonts requests** and remaining fully compatible with `tauri.conf.json` CSP (`font-src 'self' data:;`).
+
+`SlideFontPicker` (`host-app/src/components/QuizManager/SlideFontPicker.tsx`) provides an active font summary pill rendered in its own typeface, bilingual EN/RU keyword search (`searchKeywords`), `8` `QuizFontCategory` filter tabs (`All` + `7` categories), a scrollable `max-h-64` `2`/`3`-column `"Aa Бб"` specimen grid (`text-xs` on `PressStart2P`), and an optional `"Default"` inherit card on slides (`slide.font ?? program.defaultFont ?? QuizFontFamily.System`).
+
+| `QuizFontCategory` | Count | `QuizFontFamily` Enum Presets (Wire Value) | Bundled Package(s) (`host-app/src/index.css`) |
+| :--- | :---: | :--- | :--- |
+| **`Sans`** | `6` | `System` (`"system"`), `Inter` (`"inter"`), `Rubik` (`"rubik"`), `OpenSans` (`"open_sans"`), `Raleway` (`"raleway"`), `Exo2` (`"exo_2"`) | Native OS UI sans + `@fontsource-variable/{inter,rubik,open-sans,raleway,exo-2}` |
+| **`Display`** | `6` | `GameShow` (`"game_show"`), `Unbounded` (`"unbounded"`), `Oswald` (`"oswald"`), `RussoOne` (`"russo_one"`), `PressStart2P` (`"press_start_2p"`), `YesevaOne` (`"yeseva_one"`) | `@fontsource-variable/{montserrat,unbounded,oswald}` + `@fontsource/{russo-one,press-start-2p,yeseva-one}` |
+| **`Serif`** | `5` | `EditorialSerif` (`"serif"`), `PlayfairDisplay` (`"playfair_display"`), `EBGaramond` (`"eb_garamond"`), `Cormorant` (`"cormorant"`), `Literata` (`"literata"`) | `@fontsource-variable/{lora,playfair-display,eb-garamond,cormorant-garamond,literata}` |
+| **`Slab`** | `3` | `PubSlab` (`"slab"`), `Vollkorn` (`"vollkorn"`), `KellySlab` (`"kelly_slab"`) | `@fontsource-variable/{roboto-slab,vollkorn}` + `@fontsource/kelly-slab` |
+| **`Rounded`** | `3` | `PartyRounded` (`"rounded"`), `Nunito` (`"nunito"`), `Neucha` (`"neucha"`) | `@fontsource-variable/{comfortaa,nunito}` + `@fontsource/neucha` |
+| **`Handwritten`** | `3` | `Caveat` (`"caveat"`), `Pacifico` (`"pacifico"`), `Lobster` (`"lobster"`) | `@fontsource-variable/caveat` + `@fontsource/{pacifico,lobster}` |
+| **`Mono`** | `2` | `TechMono` (`"mono"`), `FiraCode` (`"fira_code"`) | `@fontsource-variable/{jetbrains-mono,fira-code}` |
 
 ---
 

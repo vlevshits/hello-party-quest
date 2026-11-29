@@ -3,10 +3,11 @@ import { Field, Input, RichTextEditor, SegmentedControl, Switch, Textarea } from
 import { useT } from "@/contexts/I18nContext";
 import { cn } from "@/lib/utils";
 import type { QuizMediaAsset, QuizSlide } from "@/modes/types";
-import { QuizInputMode, QuizMediaKind, QuizScoringMode, QuizSlideLayout, QuizSlideType } from "@/types/enums";
+import { QuizFontFamily, QuizInputMode, QuizMediaKind, QuizScoringMode, QuizSlideLayout, QuizSlideType } from "@/types/enums";
 import { OptionBuilder } from "./OptionBuilder";
 import { OptionalTimerCard } from "./OptionalTimerCard";
 import { QuizMediaPicker } from "./QuizMediaPicker";
+import { SlideFontPicker } from "./SlideFontPicker";
 import { SlideLayoutPicker } from "./SlideLayoutPicker";
 import { SlidePreviewStage } from "./SlidePreviewStage";
 
@@ -29,6 +30,7 @@ export interface SlideEditorFormProps {
     timerSeconds: number;
     defaultBackground?: QuizMediaAsset;
     defaultLayout?: QuizSlideLayout;
+    defaultFont?: QuizFontFamily;
   };
   onUpdateSlide: (slide: QuizSlide) => void;
   onAssetUploaded?: (assetId: string) => void;
@@ -97,6 +99,16 @@ export function SlideEditorForm({
     />
   );
 
+  const fontPicker = (
+    <SlideFontPicker
+      label={t("quizSlideFontLabel")}
+      value={slide.font}
+      onChange={(font) => onUpdateSlide({ ...slide, font })}
+      allowInheritDefault
+      inheritedFont={defaults?.defaultFont ?? QuizFontFamily.System}
+    />
+  );
+
   const inlinePreview = editorTab === "preview" && (
     <div className="xl:hidden space-y-3">
       <SlidePreviewStage
@@ -119,6 +131,7 @@ export function SlideEditorForm({
                 defaultTimerSeconds: defaults.timerSeconds,
                 defaultBackground: defaults.defaultBackground,
                 defaultLayout: defaults.defaultLayout,
+                defaultFont: defaults.defaultFont,
               }
             : undefined
         }
@@ -165,6 +178,7 @@ export function SlideEditorForm({
 
             {backgroundPicker}
             {layoutPicker}
+            {fontPicker}
           </>
         ) : (
           <>
@@ -187,6 +201,7 @@ export function SlideEditorForm({
 
             {backgroundPicker}
             {layoutPicker}
+            {fontPicker}
 
             {inputMode === QuizInputMode.BuzzerRun ? (
               <Field label={t("quizAcceptedAnswerHint")}>

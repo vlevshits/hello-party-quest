@@ -4,10 +4,11 @@ import { Badge, Progress } from "@/components/ui";
 import { useT } from "@/contexts/I18nContext";
 import { FormattedText } from "@/lib/richText";
 import { cn } from "@/lib/utils";
-import { QUIZ_SHARED_SCORE_ID, computeRemainingTimerMs } from "@/modes/quiz";
+import { QUIZ_SHARED_SCORE_ID, computeRemainingTimerMs, getQuizFontFamilyCss } from "@/modes/quiz";
 import type { ButtonBox, QuizSyncState, Team } from "@/modes/types";
 import {
   GameFormat,
+  QuizFontFamily,
   QuizInputMode,
   QuizMediaTrack,
   QuizScoringMode,
@@ -66,7 +67,7 @@ export const PresenterView = memo(function PresenterView({
       <div className="flex flex-col items-center justify-center p-12 text-center gap-3 text-muted-foreground">
         <HelpCircle className="w-12 h-12 text-indigo-500 dark:text-indigo-400 animate-pulse" />
         <h2 className="text-2xl font-bold text-foreground">{t("modeQuiz")}</h2>
-        <p className="text-sm font-sans">{t("quizAwaitingStartHint")}</p>
+        <p className="text-sm">{t("quizAwaitingStartHint")}</p>
       </div>
     );
   }
@@ -144,6 +145,9 @@ export const PresenterView = memo(function PresenterView({
 
   const activeLayout =
     quizState.slideLayout ?? currentSlide?.layout ?? QuizSlideLayout.ClassicTop;
+  const activeFont =
+    quizState.slideFont ?? currentSlide?.font ?? QuizFontFamily.System;
+  const activeFontCss = getQuizFontFamilyCss(activeFont);
   const hasStageAsset = Boolean(stageAsset);
 
   const statusCallouts = (
@@ -225,19 +229,23 @@ export const PresenterView = memo(function PresenterView({
         </div>
         <FormattedText
           text={currentSlide.explanation}
-          className="text-base text-muted-foreground font-sans"
+          className="text-base text-muted-foreground"
         />
       </div>
     ) : null;
 
   return (
-    <div className="relative w-full my-auto flex flex-col items-center justify-center gap-5 px-4 py-2">
+    <div
+      data-slide-font={activeFont}
+      style={{ fontFamily: activeFontCss }}
+      className="relative w-full my-auto flex flex-col items-center justify-center gap-5 px-4 py-2"
+    >
       {status === QuizStatus.Idle && (
         <div className="rounded-3xl border border-indigo-500/40 bg-card/80 dark:bg-zinc-900/60 p-10 max-w-2xl w-full text-center space-y-4 shadow-2xl">
           <h2 className="text-3xl md:text-4xl font-black text-foreground tracking-tight">
             {programTitle || t("modeQuiz")}
           </h2>
-          <p className="text-base text-muted-foreground font-sans">
+          <p className="text-base text-muted-foreground">
             {t("quizAwaitingStartHint")}
           </p>
         </div>
@@ -253,7 +261,7 @@ export const PresenterView = memo(function PresenterView({
             <h2 className="text-4xl font-black tracking-tight text-foreground">
               {t("quizCompleteTitle")}
             </h2>
-            <p className="text-base text-muted-foreground font-sans">
+            <p className="text-base text-muted-foreground">
               {t("quizCompleteSubtitle")}
             </p>
           </div>
@@ -266,7 +274,7 @@ export const PresenterView = memo(function PresenterView({
             <h2 className="text-4xl font-black tracking-tight text-foreground">
               {t("quizFinalScoreTitle")}
             </h2>
-            <p className="text-sm text-muted-foreground font-sans">
+            <p className="text-sm text-muted-foreground">
               {t("quizFinalScoreSubtitle")}
             </p>
             <div className="pt-2">
@@ -304,7 +312,7 @@ export const PresenterView = memo(function PresenterView({
                   </h2>
                   <FormattedText
                     text={currentSlide.body}
-                    className="text-xl md:text-2xl text-muted-foreground font-sans leading-relaxed"
+                    className="text-xl md:text-2xl text-muted-foreground leading-relaxed"
                   />
                 </div>
                 <div className="md:col-span-6">
@@ -325,7 +333,7 @@ export const PresenterView = memo(function PresenterView({
                   </h2>
                   <FormattedText
                     text={currentSlide.body}
-                    className="text-xl md:text-2xl text-muted-foreground font-sans leading-relaxed"
+                    className="text-xl md:text-2xl text-muted-foreground leading-relaxed"
                   />
                 </div>
               </div>
@@ -339,7 +347,7 @@ export const PresenterView = memo(function PresenterView({
                 </h2>
                 <FormattedText
                   text={currentSlide.body}
-                  className="text-xl md:text-2xl text-muted-foreground font-sans max-w-3xl leading-relaxed"
+                  className="text-xl md:text-2xl text-muted-foreground max-w-3xl leading-relaxed"
                 />
                 <QuizMediaStage asset={stageAsset} playback={playback} />
               </div>
@@ -353,7 +361,7 @@ export const PresenterView = memo(function PresenterView({
                 </h2>
                 <FormattedText
                   text={currentSlide.body}
-                  className="text-xl md:text-2xl text-muted-foreground font-sans max-w-3xl leading-relaxed"
+                  className="text-xl md:text-2xl text-muted-foreground max-w-3xl leading-relaxed"
                 />
                 <QuizMediaStage
                   asset={stageAsset}

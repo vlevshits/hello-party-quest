@@ -64,6 +64,55 @@ export enum QuizSlideLayout {
   MediaHero      = "media_hero",
 }
 
+export enum QuizFontFamily {
+  // Sans
+  System          = "system",
+  Inter           = "inter",
+  Rubik           = "rubik",
+  OpenSans        = "open_sans",
+  Raleway         = "raleway",
+  Exo2            = "exo_2",
+  // Display
+  GameShow        = "game_show",
+  Unbounded       = "unbounded",
+  Oswald          = "oswald",
+  RussoOne        = "russo_one",
+  PressStart2P    = "press_start_2p",
+  YesevaOne       = "yeseva_one",
+  // Serif
+  EditorialSerif  = "serif",
+  PlayfairDisplay = "playfair_display",
+  EBGaramond      = "eb_garamond",
+  Cormorant       = "cormorant",
+  Literata        = "literata",
+  // Slab
+  PubSlab         = "slab",
+  Vollkorn        = "vollkorn",
+  KellySlab       = "kelly_slab",
+  // Rounded
+  PartyRounded    = "rounded",
+  Nunito          = "nunito",
+  Neucha          = "neucha",
+  // Handwritten
+  Caveat          = "caveat",
+  Pacifico        = "pacifico",
+  Lobster         = "lobster",
+  // Mono
+  TechMono        = "mono",
+  FiraCode        = "fira_code",
+}
+
+export enum QuizFontCategory {
+  All         = "all",
+  Sans        = "sans",
+  Display     = "display",
+  Serif       = "serif",
+  Slab        = "slab",
+  Rounded     = "rounded",
+  Handwritten = "handwritten",
+  Mono        = "mono",
+}
+
 export enum GuessPictureStatus {
   Idle           = "IDLE",
   Guessing       = "GUESSING",

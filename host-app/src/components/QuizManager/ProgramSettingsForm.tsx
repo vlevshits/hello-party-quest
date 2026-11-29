@@ -3,6 +3,7 @@ import { useT } from "@/contexts/I18nContext";
 import type { QuizProgram } from "@/modes/types";
 import { QuizInputMode, QuizMediaKind, QuizScoringMode, QuizSlideLayout } from "@/types/enums";
 import { QuizMediaPicker } from "./QuizMediaPicker";
+import { SlideFontPicker } from "./SlideFontPicker";
 import { SlideLayoutPicker } from "./SlideLayoutPicker";
 
 export interface ProgramSettingsFormProps {
@@ -61,6 +62,12 @@ export function ProgramSettingsForm({
           label={t("quizDefaultLayoutLabel")}
           value={program.defaultLayout ?? QuizSlideLayout.ClassicTop}
           onChange={(defaultLayout) => onChange({ defaultLayout })}
+        />
+
+        <SlideFontPicker
+          label={t("quizDefaultFontLabel")}
+          value={program.defaultFont}
+          onChange={(defaultFont) => onChange({ defaultFont })}
         />
       </div>
 

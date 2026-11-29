@@ -7,6 +7,7 @@ import { getDistinctPaletteColors } from "@/data/palettes";
 import { buildOptionColors, useResolvedQuizMedia } from "@/modes/quiz";
 import type { QuizMediaAsset, QuizSlide, QuizSyncState } from "@/modes/types";
 import {
+  QuizFontFamily,
   QuizInputMode,
   QuizMediaTrack,
   QuizScoringMode,
@@ -30,6 +31,7 @@ export interface SlidePreviewStageProps {
     defaultTimerSeconds: number;
     defaultBackground?: QuizMediaAsset;
     defaultLayout?: QuizSlideLayout;
+    defaultFont?: QuizFontFamily;
   };
 }
 
@@ -130,6 +132,10 @@ export function SlidePreviewStage({
         slide.layout ??
         programContext?.defaultLayout ??
         QuizSlideLayout.ClassicTop,
+      slideFont:
+        slide.font ??
+        programContext?.defaultFont ??
+        QuizFontFamily.System,
       optionsVisible,
       mappedOptionBoxes,
       optionColors,

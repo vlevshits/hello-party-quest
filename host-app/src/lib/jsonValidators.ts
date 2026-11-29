@@ -12,6 +12,7 @@ import {
   QuizSlide,
 } from "../modes/types";
 import {
+  QuizFontFamily,
   QuizInputMode,
   QuizMediaKind,
   QuizMediaSource,
@@ -339,6 +340,7 @@ const VALID_QUIZ_INPUT_MODES = new Set<string>(Object.values(QuizInputMode));
 const VALID_QUIZ_MEDIA_KINDS = new Set<string>(Object.values(QuizMediaKind));
 const VALID_QUIZ_MEDIA_SOURCES = new Set<string>(Object.values(QuizMediaSource));
 const VALID_QUIZ_SLIDE_LAYOUTS = new Set<string>(Object.values(QuizSlideLayout));
+const VALID_QUIZ_FONT_FAMILIES = new Set<string>(Object.values(QuizFontFamily));
 
 export interface QuizBundleManifestPayload {
   schemaVersion: "1.0";
@@ -489,6 +491,14 @@ function validateQuizSlide(
     layout = obj.layout as QuizSlideLayout;
   }
 
+  let font: QuizFontFamily | undefined;
+  if (obj.font !== undefined && obj.font !== null) {
+    if (typeof obj.font !== "string" || !VALID_QUIZ_FONT_FAMILIES.has(obj.font)) {
+      return null;
+    }
+    font = obj.font as QuizFontFamily;
+  }
+
   if (obj.type === QuizSlideType.Info) {
     const title = typeof obj.title === "string" ? obj.title.trim().slice(0, 240) : "";
     if (!title) return null;
@@ -503,6 +513,7 @@ function validateQuizSlide(
       ...(media ? { media } : {}),
       ...(background ? { background } : {}),
       ...(layout ? { layout } : {}),
+      ...(font ? { font } : {}),
     };
     return slide;
   }
@@ -562,6 +573,7 @@ function validateQuizSlide(
       ...(media ? { media } : {}),
       ...(background ? { background } : {}),
       ...(layout ? { layout } : {}),
+      ...(font ? { font } : {}),
       ...(options ? { options } : {}),
       ...(acceptedAnswer ? { acceptedAnswer } : {}),
       ...(explanation ? { explanation } : {}),
@@ -652,12 +664,21 @@ export function validateQuizProgram(
     defaultLayout = obj.defaultLayout as QuizSlideLayout;
   }
 
+  let defaultFont: QuizFontFamily | undefined;
+  if (obj.defaultFont !== undefined && obj.defaultFont !== null) {
+    if (typeof obj.defaultFont !== "string" || !VALID_QUIZ_FONT_FAMILIES.has(obj.defaultFont)) {
+      return null;
+    }
+    defaultFont = obj.defaultFont as QuizFontFamily;
+  }
+
   return {
     id,
     title,
     ...(sanitizedDescription ? { description: sanitizedDescription } : {}),
     ...(defaultBackground ? { defaultBackground } : {}),
     ...(defaultLayout ? { defaultLayout } : {}),
+    ...(defaultFont ? { defaultFont } : {}),
     inputMode,
     scoringMode,
     pointsEnabled,
