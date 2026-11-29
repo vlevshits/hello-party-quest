@@ -13,10 +13,13 @@ import { useSettingsState } from "@/contexts/SettingsContext";
 import { useTeamsActions, useTeamsState } from "@/contexts/TeamsContext";
 import { useEventCallback } from "@/hooks/infra/useEventCallback";
 import { useLatest } from "@/hooks/infra/useLatest";
+import { usePersistentState } from "@/hooks/infra/usePersistentState";
 import { useMacroGate } from "@/hooks/session/useMacroGate";
 import { useMasterPause } from "@/hooks/session/useMasterPause";
 import { useModeSwitch } from "@/hooks/session/useModeSwitch";
+import { enumCodec } from "@/lib/storage";
 import { GameStateSync, OperatingMode } from "@/modes/types";
+import { QuizInputMode, QuizScoringMode, StorageKey } from "@/types/enums";
 
 export interface GameStateStore {
   getSnapshot: () => GameStateSync;
@@ -56,8 +59,16 @@ function createGameStateStore(): GameStateStore {
   };
 }
 
+const QUIZ_INPUT_MODE_CODEC = enumCodec(
+  Object.values(QuizInputMode),
+  QuizInputMode.BuzzerRun
+);
+
 export interface GameSessionStateValue {
   mode: OperatingMode;
+  quizInputMode: QuizInputMode;
+  quizScoringMode: QuizScoringMode;
+  quizPointsEnabled: boolean;
   isMasterPaused: boolean;
   isRoundActive: boolean;
   hasAccessibility: boolean | null;
@@ -65,6 +76,12 @@ export interface GameSessionStateValue {
 
 export interface GameSessionActionsValue {
   switchMode: (mode: OperatingMode) => Promise<void>;
+  setQuizInputMode: (inputMode: QuizInputMode) => void;
+  setQuizProgramConfig: (config: {
+    inputMode: QuizInputMode;
+    scoringMode: QuizScoringMode;
+    pointsEnabled: boolean;
+  }) => void;
   toggleMasterPause: () => Promise<void>;
   setRoundActive: (isActive: boolean) => void;
   publishGameState: (partial: Partial<GameStateSync>) => void;
@@ -92,6 +109,30 @@ export function GameSessionProvider({ children }: { children: React.ReactNode })
   const store = storeRef.current;
 
   const [isRoundActive, setIsRoundActive] = useState<boolean>(false);
+  const [quizInputMode, setQuizInputModeState] = usePersistentState(
+    StorageKey.QuizActiveInputMode,
+    QUIZ_INPUT_MODE_CODEC
+  );
+  const [quizScoringMode, setQuizScoringMode] = useState<QuizScoringMode>(
+    QuizScoringMode.Teams
+  );
+  const [quizPointsEnabled, setQuizPointsEnabled] = useState<boolean>(true);
+
+  const setQuizInputMode = useEventCallback((inputMode: QuizInputMode) => {
+    setQuizInputModeState(inputMode);
+  });
+
+  const setQuizProgramConfig = useEventCallback(
+    (config: {
+      inputMode: QuizInputMode;
+      scoringMode: QuizScoringMode;
+      pointsEnabled: boolean;
+    }) => {
+      setQuizInputModeState(config.inputMode);
+      setQuizScoringMode(config.scoringMode);
+      setQuizPointsEnabled(config.pointsEnabled);
+    }
+  );
 
   const { isMasterPaused, toggleMasterPause } = useMasterPause({
     isConnected,
@@ -121,6 +162,9 @@ export function GameSessionProvider({ children }: { children: React.ReactNode })
     boxAssignments,
     sessionTeams,
     gameFormat,
+    quizInputMode,
+    quizScoringMode,
+    quizPointsEnabled,
     setMode,
     setRoundActive,
     resetGameState,
@@ -132,16 +176,29 @@ export function GameSessionProvider({ children }: { children: React.ReactNode })
   const stateValue = useMemo<GameSessionStateValue>(
     () => ({
       mode,
+      quizInputMode,
+      quizScoringMode,
+      quizPointsEnabled,
       isMasterPaused,
       isRoundActive,
       hasAccessibility,
     }),
-    [mode, isMasterPaused, isRoundActive, hasAccessibility]
+    [
+      mode,
+      quizInputMode,
+      quizScoringMode,
+      quizPointsEnabled,
+      isMasterPaused,
+      isRoundActive,
+      hasAccessibility,
+    ]
   );
 
   const actionsValue = useMemo<GameSessionActionsValue>(
     () => ({
       switchMode,
+      setQuizInputMode,
+      setQuizProgramConfig,
       toggleMasterPause,
       setRoundActive,
       publishGameState,
@@ -151,6 +208,8 @@ export function GameSessionProvider({ children }: { children: React.ReactNode })
     }),
     [
       switchMode,
+      setQuizInputMode,
+      setQuizProgramConfig,
       toggleMasterPause,
       setRoundActive,
       publishGameState,

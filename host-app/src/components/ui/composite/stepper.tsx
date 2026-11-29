@@ -11,7 +11,7 @@ export interface StepperProps {
   label?: string;
   className?: string;
   valueClassName?: string;
-  variant?: "sky" | "amber" | "green" | "pink" | "violet" | "orange" | "yellow" | "emerald" | "red" | "rose";
+  variant?: "sky" | "amber" | "green" | "pink" | "violet" | "orange" | "yellow" | "emerald" | "red" | "rose" | "indigo";
   disabled?: boolean;
 }
 
@@ -26,6 +26,7 @@ const variantColors = {
   emerald: "text-emerald-700 dark:text-emerald-400",
   red: "text-red-600 dark:text-red-400",
   rose: "text-rose-600 dark:text-rose-400",
+  indigo: "text-indigo-600 dark:text-indigo-400",
 };
 
 export function Stepper({

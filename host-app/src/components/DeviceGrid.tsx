@@ -2,7 +2,7 @@ import { Cpu, RotateCcw } from "lucide-react";
 import { DeviceCard } from "./DeviceCard";
 import { ModeSelector } from "./ModeSelector";
 import { RoundControlCenter } from "./RoundControlCenter";
-import { RoundStatus, ButtonAssignmentMode } from "../modes/types";
+import { OperatingMode, RoundStatus, ButtonAssignmentMode } from "../modes/types";
 import { ModalId } from "../types/enums";
 import { Grid, EmptyState, Button } from "@/components/ui";
 import { getAssignmentMode } from "../modes/config";
@@ -18,12 +18,19 @@ export function DeviceGrid() {
   const t = useT();
   const boxes = useBoxes();
   const { resetAllDevices, clearAllPressedStates } = useDevicesActions();
-  const { mode } = useGameSessionState();
+  const { mode, quizInputMode, quizScoringMode, quizPointsEnabled } =
+    useGameSessionState();
   const roundStatus = useGameState((s) => s.common?.roundStatus ?? RoundStatus.Active);
   const { openModal } = useShellUiActions();
   const gameFormat = useTeamsSelector((state) => state.gameFormat);
 
-  const assignmentMode = getAssignmentMode(mode, gameFormat);
+  const assignmentMode = getAssignmentMode(
+    mode,
+    gameFormat,
+    quizInputMode,
+    quizScoringMode,
+    quizPointsEnabled
+  );
   const isDedicatedMode = assignmentMode === ButtonAssignmentMode.DedicatedPerTeam;
   const isSharedRotationMode = assignmentMode === ButtonAssignmentMode.SharedTeamRotation;
 
@@ -43,6 +50,8 @@ export function DeviceGrid() {
           onOpenLeaderboard={() => openModal(ModalId.Leaderboard)}
           roundStatus={roundStatus}
           onResetRound={clearAllPressedStates}
+          hideAutoAdvance={mode === OperatingMode.Quiz}
+          hideLeaderboardButton={mode === OperatingMode.Quiz}
         />
       )}
 

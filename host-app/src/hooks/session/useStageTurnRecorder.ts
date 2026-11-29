@@ -39,9 +39,16 @@ function shallowEqualTurnSlice(a: TurnRecorderSlice, b: TurnRecorderSlice): bool
  */
 export function useStageTurnRecorder(): void {
   const t = useT();
-  const { mode } = useGameSessionState();
+  const { mode, quizInputMode, quizScoringMode, quizPointsEnabled } =
+    useGameSessionState();
   const gameFormat = useTeamsSelector((state) => state.gameFormat);
-  const assignmentMode = getAssignmentMode(mode, gameFormat);
+  const assignmentMode = getAssignmentMode(
+    mode,
+    gameFormat,
+    quizInputMode,
+    quizScoringMode,
+    quizPointsEnabled
+  );
   const activeTeam = useActiveTeam();
   const activeTeamRef = useLatest(activeTeam);
   const { recordStageTurnResult } = useTeamsActions();
@@ -87,6 +94,7 @@ export function useStageTurnRecorder(): void {
     const translate = tRef.current;
 
     if (
+      mode === OperatingMode.Quiz ||
       assignmentMode !== ButtonAssignmentMode.SharedTeamRotation ||
       !currentActiveTeam
     ) {

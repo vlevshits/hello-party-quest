@@ -30,16 +30,18 @@ describe("palettes helpers", () => {
   });
 
   describe("isLightHexColor", () => {
-    it("identifies light colors vs dark colors accurately", () => {
+    it("identifies WCAG light colors vs dark colors accurately", () => {
       expect(isLightHexColor("#ffffff")).toBe(true);
       expect(isLightHexColor("#fff")).toBe(true);
       expect(isLightHexColor("#ffe600")).toBe(true);
       expect(isLightHexColor("#00f5ff")).toBe(true);
       expect(isLightHexColor("#38bdf8")).toBe(true);
+      expect(isLightHexColor("#ff0055")).toBe(true);
+      expect(isLightHexColor("#ff0000")).toBe(true);
 
       expect(isLightHexColor("#000000")).toBe(false);
       expect(isLightHexColor("#000")).toBe(false);
-      expect(isLightHexColor("#ff0000")).toBe(false);
+      expect(isLightHexColor("#991b1b")).toBe(false);
       expect(isLightHexColor("#0044ff")).toBe(false);
       expect(isLightHexColor("#9d00ff")).toBe(false);
       expect(isLightHexColor("invalid")).toBe(false);

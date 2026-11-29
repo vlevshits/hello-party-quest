@@ -9,7 +9,59 @@ export enum OperatingMode {
   WhackMole       = 7,
   Elimination     = 8,
   GuessMovie      = 9,
-  GuessPicture    = 10
+  GuessPicture    = 10,
+  Quiz            = 11
+}
+
+export enum QuizInputMode {
+  BuzzerRun = "buzzer_run",
+  Choice    = "choice"
+}
+
+export enum QuizScoringMode {
+  Teams       = "teams",
+  SharedScore = "shared_score"
+}
+
+export enum QuizSlideType {
+  Info     = "info",
+  Question = "question"
+}
+
+export enum QuizStatus {
+  Idle         = "IDLE",
+  InfoSlide    = "INFO_SLIDE",
+  ShowQuestion = "SHOW_QUESTION",
+  InputOpen    = "INPUT_OPEN",
+  Buzzed       = "BUZZED",
+  LockedIn     = "LOCKED_IN",
+  TimeUp       = "TIME_UP",
+  RevealAnswer = "REVEAL_ANSWER",
+  Finished     = "FINISHED"
+}
+
+export enum QuizMediaKind {
+  Image = "image",
+  Audio = "audio",
+  Video = "video"
+}
+
+export enum QuizMediaSource {
+  Local = "local"
+}
+
+export enum QuizMediaTrack {
+  Question = "question",
+  Reveal   = "reveal"
+}
+
+export enum QuizSlideLayout {
+  ClassicTop     = "classic_top",
+  TopSingleRow   = "top_single_row",
+  SplitLeft      = "split_left",
+  SplitMediaLeft = "split_media_left",
+  StackedList    = "stacked_list",
+  MediaHero      = "media_hero",
 }
 
 export enum GuessPictureStatus {
@@ -216,7 +268,12 @@ export enum StorageKey {
   SoundIsMuted         = "quest_hub_sound_is_muted",
   CustomSoundFiles     = "quest_hub_custom_sound_files",
   PictureDbName        = "quest_hub_picture_db",
-  SoundDbName          = "quest_hub_sound_db"
+  SoundDbName          = "quest_hub_sound_db",
+  QuizDbName           = "quest_hub_quiz_db",
+  QuizProgramsFallback = "quest_hub_quiz_programs_v1",
+  QuizActiveProgramId  = "quest_hub_quiz_active_program_v1",
+  QuizActiveInputMode  = "quest_hub_quiz_active_input_mode_v1",
+  QuizOperatorPreviewMuted = "quest_hub_quiz_operator_muted_v1"
 }
 
 export enum ModalId {

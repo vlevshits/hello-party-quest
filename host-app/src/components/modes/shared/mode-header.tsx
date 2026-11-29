@@ -18,6 +18,7 @@ const modeHeaderIconVariants = cva(
         red: "bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400",
         rose: "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400",
         cyan: "bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-400",
+        indigo: "bg-indigo-500/10 border-indigo-500/30 text-indigo-600 dark:text-indigo-400",
         zinc: "bg-secondary border-border text-muted-foreground",
       },
     },
@@ -64,7 +65,11 @@ export function ModeHeader({
         )}
       </div>
 
-      {rightSlot && <div className="flex items-center gap-2 shrink-0">{rightSlot}</div>}
+      {rightSlot && (
+        <div className="flex items-center gap-2 min-w-0 max-w-full flex-wrap">
+          {rightSlot}
+        </div>
+      )}
     </div>
   );
 }

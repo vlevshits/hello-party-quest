@@ -1,4 +1,10 @@
-import { OperatingMode, ButtonAssignmentMode, GameFormat } from "../types/enums";
+import {
+  OperatingMode,
+  ButtonAssignmentMode,
+  GameFormat,
+  QuizInputMode,
+  QuizScoringMode,
+} from "../types/enums";
 import type { TranslateFn, TranslationKey } from "../hooks/useI18n";
 
 export const DEFAULT_BOX_COLOR_HEX = "#38bdf8";
@@ -187,6 +193,20 @@ export const MODE_METADATA_CONFIG: Record<OperatingMode, ModeMetadata> = {
     border: "border-cyan-500/40 dark:border-cyan-500/30 hover:border-cyan-500/60 dark:hover:border-cyan-500/50",
     glow: "shadow-cyan-500/10 dark:shadow-cyan-950/20",
   },
+  [OperatingMode.Quiz]: {
+    id: OperatingMode.Quiz,
+    nameKey: "modeQuiz",
+    descKey: "modeQuizDesc",
+    supportsTeamMode: true,
+    supportsSoloMode: true,
+    defaultFormat: GameFormat.Team,
+    assignmentStrategy: {
+      [GameFormat.Solo]: ButtonAssignmentMode.SoloIndividual,
+      [GameFormat.Team]: ButtonAssignmentMode.DedicatedPerTeam,
+    },
+    border: "border-indigo-500/40 dark:border-indigo-500/30 hover:border-indigo-500/60 dark:hover:border-indigo-500/50",
+    glow: "shadow-indigo-500/10 dark:shadow-indigo-950/20",
+  },
 };
 
 import { ButtonBox, Team } from "./types";
@@ -196,12 +216,31 @@ export interface ButtonDisplayLabelOptions {
   ordinal: number;
   mode: OperatingMode;
   gameFormat: GameFormat;
+  quizInputMode?: QuizInputMode;
+  quizScoringMode?: QuizScoringMode;
+  quizPointsEnabled?: boolean;
   assignedTeam?: Team | null;
   hotkey?: string;
   t: TranslateFn;
 }
 
-export function getAssignmentMode(mode: OperatingMode, format: GameFormat): ButtonAssignmentMode {
+export function getAssignmentMode(
+  mode: OperatingMode,
+  format: GameFormat,
+  quizInputMode: QuizInputMode = QuizInputMode.BuzzerRun,
+  quizScoringMode: QuizScoringMode = QuizScoringMode.Teams,
+  quizPointsEnabled = true
+): ButtonAssignmentMode {
+  if (mode === OperatingMode.Quiz) {
+    if (quizInputMode === QuizInputMode.Choice) {
+      return quizPointsEnabled && quizScoringMode === QuizScoringMode.Teams
+        ? ButtonAssignmentMode.SharedTeamRotation
+        : ButtonAssignmentMode.SoloIndividual;
+    }
+    return quizPointsEnabled && quizScoringMode === QuizScoringMode.SharedScore
+      ? ButtonAssignmentMode.SoloIndividual
+      : ButtonAssignmentMode.DedicatedPerTeam;
+  }
   const config = MODE_METADATA_CONFIG[mode];
   if (!config) return ButtonAssignmentMode.DirectEmulation;
   return config.assignmentStrategy[format] || ButtonAssignmentMode.DirectEmulation;
@@ -215,24 +254,29 @@ export function getButtonDisplayLabel({
   ordinal,
   mode,
   gameFormat,
+  quizInputMode,
+  quizScoringMode,
+  quizPointsEnabled,
   assignedTeam,
   hotkey,
   t,
 }: ButtonDisplayLabelOptions): string {
-  const assignmentMode = getAssignmentMode(mode, gameFormat);
+  const assignmentMode = getAssignmentMode(
+    mode,
+    gameFormat,
+    quizInputMode,
+    quizScoringMode,
+    quizPointsEnabled
+  );
 
-  // 1. SHARED_TEAM_ROTATION (WhackMole, PressAll, ColorMatch, Simon): Always neutral sensor "Кнопка #N" / "Button #N"
+  // 1. SHARED_TEAM_ROTATION (WhackMole, PressAll, ColorMatch, Simon, Quiz Choice): Always neutral sensor "Кнопка #N" / "Button #N"
   if (assignmentMode === ButtonAssignmentMode.SharedTeamRotation) {
     return `${t("buttonBoxPrefix")}${ordinal}`;
   }
 
-  // 2. DEDICATED_PER_TEAM (FirstWin, GuessMovie, GuessPicture, Elimination, FastestFinger):
+  // 2. DEDICATED_PER_TEAM (FirstWin, GuessMovie, GuessPicture, Elimination, FastestFinger, Quiz Buzzer):
   if (assignmentMode === ButtonAssignmentMode.DedicatedPerTeam) {
-    if (gameFormat === GameFormat.Team) {
-      return assignedTeam ? assignedTeam.name : t("unassignedBox");
-    }
-    // Solo format
-    return `${t("playerPrefix")} ${ordinal}`;
+    return assignedTeam ? assignedTeam.name : t("unassignedBox");
   }
 
   // 3. SOLO_INDIVIDUAL (HotPotato, Solo FirstWin):

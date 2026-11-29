@@ -109,4 +109,10 @@ export const ruCommon = {
   errorOpenProjector: "Не удалось открыть окно проектора.",
   errorSaveHotkey: "Не удалось сохранить горячую клавишу.",
   errorOpenSettings: "Не удалось открыть системные настройки доступа.",
+  rteBold: "Жирный",
+  rteItalic: "Курсив",
+  rteUnderline: "Подчёркнутый",
+  rteBulletList: "Маркированный список",
+  rteOrderedList: "Нумерованный список",
+  rteClearFormat: "Очистить форматирование",
 } as const;

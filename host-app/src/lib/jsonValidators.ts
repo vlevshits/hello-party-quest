@@ -1,5 +1,26 @@
-import { MovieCategory, MovieItem, MovieList, PictureItem, PictureSet } from "../modes/types";
+import {
+  MovieCategory,
+  MovieItem,
+  MovieList,
+  PictureItem,
+  PictureSet,
+  QuizInfoSlide,
+  QuizMediaAsset,
+  QuizOption,
+  QuizProgram,
+  QuizQuestionSlide,
+  QuizSlide,
+} from "../modes/types";
+import {
+  QuizInputMode,
+  QuizMediaKind,
+  QuizMediaSource,
+  QuizScoringMode,
+  QuizSlideLayout,
+  QuizSlideType,
+} from "../types/enums";
 import { Team, TeamRosterTemplate, TeamTemplateMember } from "../types/team";
+import { sanitizeRichText } from "./richText";
 
 /**
  * Allows only safe inline image data URLs (`data:image/...`) or HTTPS URLs (`https://...`).
@@ -303,5 +324,386 @@ export function validateImportedRostersPayload(raw: unknown): {
   }
 
   return { templates, ...(activeSession ? { activeSession } : {}) };
+}
+
+export const QUIZ_MAX_MEDIA_BYTES = 250 * 1024 * 1024;
+export const QUIZ_MAX_MANIFEST_BYTES = 10 * 1024 * 1024;
+export const QUIZ_MAX_BUNDLE_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
+export const QUIZ_MAX_ARCHIVE_ENTRIES = 500;
+
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const QHMEDIA_URL_RE = /^qhmedia:\/\/localhost\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})\.([a-z0-9]{1,10})$/;
+const BUNDLE_MEDIA_PATH_RE = /^media\/([A-Za-z0-9_-]{1,128})\.([a-z0-9]{1,10})$/;
+
+const VALID_QUIZ_INPUT_MODES = new Set<string>(Object.values(QuizInputMode));
+const VALID_QUIZ_MEDIA_KINDS = new Set<string>(Object.values(QuizMediaKind));
+const VALID_QUIZ_MEDIA_SOURCES = new Set<string>(Object.values(QuizMediaSource));
+const VALID_QUIZ_SLIDE_LAYOUTS = new Set<string>(Object.values(QuizSlideLayout));
+
+export interface QuizBundleManifestPayload {
+  schemaVersion: "1.0";
+  exportedAt: number;
+  program: QuizProgram;
+}
+
+export function isSafeQhMediaUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.includes("..") || trimmed.includes("\\") || trimmed.includes("\0")) {
+    return false;
+  }
+  return QHMEDIA_URL_RE.test(trimmed);
+}
+
+export function isSafeBundleMediaPath(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.includes("..") || trimmed.includes("\\") || trimmed.includes("\0")) {
+    return false;
+  }
+  return BUNDLE_MEDIA_PATH_RE.test(trimmed);
+}
+
+export function isSafeQuizMediaUrl(
+  value: unknown,
+  source?: QuizMediaSource,
+  allowBundleRelativePath = false
+): value is string {
+  if (source !== undefined && source !== QuizMediaSource.Local) {
+    return false;
+  }
+  return (
+    isSafeQhMediaUrl(value) ||
+    (allowBundleRelativePath && isSafeBundleMediaPath(value))
+  );
+}
+
+export function validateQuizMediaAsset(
+  raw: unknown,
+  opts?: { allowBundleRelativePath?: boolean }
+): QuizMediaAsset | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.id === "string" ? obj.id.trim() : "";
+  if (!SAFE_ID_RE.test(id)) return null;
+
+  const kind = typeof obj.kind === "string" ? obj.kind : "";
+  const source = typeof obj.source === "string" ? obj.source : "";
+  if (!VALID_QUIZ_MEDIA_KINDS.has(kind) || !VALID_QUIZ_MEDIA_SOURCES.has(source)) {
+    return null;
+  }
+
+  const typedSource = source as QuizMediaSource;
+  if (!isSafeQuizMediaUrl(obj.url, typedSource, opts?.allowBundleRelativePath ?? false)) {
+    return null;
+  }
+
+  const byteSize =
+    typeof obj.byteSize === "number" && Number.isFinite(obj.byteSize) && obj.byteSize >= 0
+      ? Math.trunc(obj.byteSize)
+      : 0;
+  if (byteSize > QUIZ_MAX_MEDIA_BYTES) return null;
+
+  const mimeType =
+    typeof obj.mimeType === "string" ? obj.mimeType.trim().slice(0, 128) : "";
+  const fileName =
+    typeof obj.fileName === "string" && obj.fileName.trim()
+      ? obj.fileName.trim().slice(0, 255)
+      : id;
+  const durationSec =
+    typeof obj.durationSec === "number" && Number.isFinite(obj.durationSec) && obj.durationSec >= 0
+      ? obj.durationSec
+      : undefined;
+
+  return {
+    id,
+    kind: kind as QuizMediaKind,
+    source: typedSource,
+    url: (obj.url as string).trim(),
+    mimeType,
+    fileName,
+    byteSize,
+    ...(durationSec !== undefined ? { durationSec } : {}),
+  };
+}
+
+function validateQuizOption(
+  raw: unknown,
+  opts?: { allowBundleRelativePath?: boolean }
+): QuizOption | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.id === "string" && obj.id.trim() ? obj.id.trim().slice(0, 128) : "";
+  if (!id) return null;
+
+  let image: QuizMediaAsset | undefined;
+  if (obj.image !== undefined && obj.image !== null) {
+    const parsed = validateQuizMediaAsset(obj.image, opts);
+    if (!parsed) return null;
+    image = parsed;
+  }
+
+  const label =
+    typeof obj.label === "string" && obj.label.trim()
+      ? obj.label.trim().slice(0, 240)
+      : undefined;
+  if (!label && !image) return null;
+
+  return {
+    id,
+    ...(label ? { label } : {}),
+    ...(image ? { image } : {}),
+    isCorrect: Boolean(obj.isCorrect),
+  };
+}
+
+function validateQuizSlide(
+  raw: unknown,
+  inputMode: QuizInputMode,
+  opts?: { allowBundleRelativePath?: boolean }
+): QuizSlide | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.id === "string" && obj.id.trim() ? obj.id.trim().slice(0, 128) : "";
+  if (!id) return null;
+
+  let media: QuizMediaAsset | undefined;
+  if (obj.media !== undefined && obj.media !== null) {
+    const parsedMedia = validateQuizMediaAsset(obj.media, opts);
+    if (!parsedMedia) return null;
+    media = parsedMedia;
+  }
+
+  let background: QuizMediaAsset | undefined;
+  if (obj.background !== undefined && obj.background !== null) {
+    const parsedBg = validateQuizMediaAsset(obj.background, opts);
+    if (!parsedBg || parsedBg.kind !== QuizMediaKind.Image) return null;
+    background = parsedBg;
+  }
+
+  let layout: QuizSlideLayout | undefined;
+  if (obj.layout !== undefined && obj.layout !== null) {
+    if (typeof obj.layout !== "string" || !VALID_QUIZ_SLIDE_LAYOUTS.has(obj.layout)) {
+      return null;
+    }
+    layout = obj.layout as QuizSlideLayout;
+  }
+
+  if (obj.type === QuizSlideType.Info) {
+    const title = typeof obj.title === "string" ? obj.title.trim().slice(0, 240) : "";
+    if (!title) return null;
+    const rawBody =
+      typeof obj.body === "string" ? sanitizeRichText(obj.body.slice(0, 6000)) : "";
+    const body = rawBody || undefined;
+    const slide: QuizInfoSlide = {
+      id,
+      type: QuizSlideType.Info,
+      title,
+      ...(body ? { body } : {}),
+      ...(media ? { media } : {}),
+      ...(background ? { background } : {}),
+      ...(layout ? { layout } : {}),
+    };
+    return slide;
+  }
+
+  if (obj.type === QuizSlideType.Question) {
+    const prompt = typeof obj.prompt === "string" ? obj.prompt.trim().slice(0, 1000) : "";
+    if (!prompt) return null;
+
+    let revealMedia: QuizMediaAsset | undefined;
+    if (obj.revealMedia !== undefined && obj.revealMedia !== null) {
+      const parsedReveal = validateQuizMediaAsset(obj.revealMedia, opts);
+      if (!parsedReveal) return null;
+      revealMedia = parsedReveal;
+    }
+
+    let options: QuizOption[] | undefined;
+    if (Array.isArray(obj.options)) {
+      const validOptions: QuizOption[] = [];
+      for (const rawOpt of obj.options) {
+        const parsedOpt = validateQuizOption(rawOpt, opts);
+        if (!parsedOpt) return null;
+        validOptions.push(parsedOpt);
+      }
+      options = validOptions;
+    }
+
+    if (inputMode === QuizInputMode.Choice) {
+      if (!options || options.length < 2 || options.length > 6) return null;
+    }
+
+    const acceptedAnswer =
+      typeof obj.acceptedAnswer === "string" && obj.acceptedAnswer.trim()
+        ? obj.acceptedAnswer.trim().slice(0, 500)
+        : undefined;
+    const rawExplanation =
+      typeof obj.explanation === "string"
+        ? sanitizeRichText(obj.explanation.slice(0, 4000))
+        : "";
+    const explanation = rawExplanation || undefined;
+    const points =
+      typeof obj.points === "number" && Number.isFinite(obj.points) && obj.points >= 0
+        ? Math.trunc(obj.points)
+        : undefined;
+    const penaltyPoints =
+      typeof obj.penaltyPoints === "number" && Number.isFinite(obj.penaltyPoints) && obj.penaltyPoints >= 0
+        ? Math.trunc(obj.penaltyPoints)
+        : undefined;
+    const timerSeconds =
+      typeof obj.timerSeconds === "number" && Number.isFinite(obj.timerSeconds) && obj.timerSeconds >= 0
+        ? Math.min(300, Math.trunc(obj.timerSeconds))
+        : undefined;
+
+    const slide: QuizQuestionSlide = {
+      id,
+      type: QuizSlideType.Question,
+      prompt,
+      ...(media ? { media } : {}),
+      ...(background ? { background } : {}),
+      ...(layout ? { layout } : {}),
+      ...(options ? { options } : {}),
+      ...(acceptedAnswer ? { acceptedAnswer } : {}),
+      ...(explanation ? { explanation } : {}),
+      ...(revealMedia ? { revealMedia } : {}),
+      ...(points !== undefined ? { points } : {}),
+      ...(penaltyPoints !== undefined ? { penaltyPoints } : {}),
+      ...(timerSeconds !== undefined ? { timerSeconds } : {}),
+      ...(typeof obj.allowSingleCorrectWin === "boolean"
+        ? { allowSingleCorrectWin: obj.allowSingleCorrectWin }
+        : {}),
+    };
+    return slide;
+  }
+
+  return null;
+}
+
+export function validateQuizProgram(
+  raw: unknown,
+  opts?: { allowBundleRelativePath?: boolean }
+): QuizProgram | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.id === "string" && obj.id.trim() ? obj.id.trim().slice(0, 128) : "";
+  const title = typeof obj.title === "string" ? obj.title.trim().slice(0, 200) : "";
+  if (!id || !title) return null;
+
+  const rawInputMode = typeof obj.inputMode === "string" ? obj.inputMode : "";
+  if (!VALID_QUIZ_INPUT_MODES.has(rawInputMode)) return null;
+  const inputMode = rawInputMode as QuizInputMode;
+  const scoringMode =
+    obj.scoringMode === QuizScoringMode.SharedScore
+      ? QuizScoringMode.SharedScore
+      : QuizScoringMode.Teams;
+
+  if (!Array.isArray(obj.slides)) return null;
+  const slides: QuizSlide[] = [];
+  for (const rawSlide of obj.slides) {
+    const parsedSlide = validateQuizSlide(rawSlide, inputMode, opts);
+    if (!parsedSlide) return null;
+    slides.push(parsedSlide);
+  }
+
+  const defaultPoints =
+    typeof obj.defaultPoints === "number" && Number.isFinite(obj.defaultPoints) && obj.defaultPoints >= 0
+      ? Math.trunc(obj.defaultPoints)
+      : 100;
+  const defaultPenalty =
+    typeof obj.defaultPenalty === "number" && Number.isFinite(obj.defaultPenalty) && obj.defaultPenalty >= 0
+      ? Math.trunc(obj.defaultPenalty)
+      : 0;
+  const defaultTimerSeconds =
+    typeof obj.defaultTimerSeconds === "number" && Number.isFinite(obj.defaultTimerSeconds) && obj.defaultTimerSeconds >= 0
+      ? Math.min(300, Math.trunc(obj.defaultTimerSeconds))
+      : 0;
+  const pointsEnabled =
+    typeof obj.pointsEnabled === "boolean" ? obj.pointsEnabled : true;
+  const timerEnabled =
+    typeof obj.timerEnabled === "boolean"
+      ? obj.timerEnabled
+      : defaultTimerSeconds > 0;
+  const createdAt =
+    typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt)
+      ? obj.createdAt
+      : Date.now();
+  const updatedAt =
+    typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt)
+      ? obj.updatedAt
+      : createdAt;
+
+  const sanitizedDescription =
+    typeof obj.description === "string"
+      ? sanitizeRichText(obj.description.slice(0, 2000))
+      : "";
+
+  let defaultBackground: QuizMediaAsset | undefined;
+  if (obj.defaultBackground !== undefined && obj.defaultBackground !== null) {
+    const parsedDefaultBg = validateQuizMediaAsset(obj.defaultBackground, opts);
+    if (!parsedDefaultBg || parsedDefaultBg.kind !== QuizMediaKind.Image) return null;
+    defaultBackground = parsedDefaultBg;
+  }
+
+  let defaultLayout: QuizSlideLayout | undefined;
+  if (obj.defaultLayout !== undefined && obj.defaultLayout !== null) {
+    if (typeof obj.defaultLayout !== "string" || !VALID_QUIZ_SLIDE_LAYOUTS.has(obj.defaultLayout)) {
+      return null;
+    }
+    defaultLayout = obj.defaultLayout as QuizSlideLayout;
+  }
+
+  return {
+    id,
+    title,
+    ...(sanitizedDescription ? { description: sanitizedDescription } : {}),
+    ...(defaultBackground ? { defaultBackground } : {}),
+    ...(defaultLayout ? { defaultLayout } : {}),
+    inputMode,
+    scoringMode,
+    pointsEnabled,
+    timerEnabled,
+    defaultPoints,
+    defaultPenalty,
+    defaultTimerSeconds,
+    hideOptionsUntilInputOpen: Boolean(obj.hideOptionsUntilInputOpen),
+    autoRevealOnCorrect: typeof obj.autoRevealOnCorrect === "boolean" ? obj.autoRevealOnCorrect : true,
+    autoOpenInput: Boolean(obj.autoOpenInput),
+    slides,
+    createdAt,
+    updatedAt,
+    ...(typeof obj.isBuiltIn === "boolean" ? { isBuiltIn: obj.isBuiltIn } : {}),
+  };
+}
+
+/**
+ * Validates a `.qhquiz` archive `manifest.json` payload (`schemaVersion === "1.0"`).
+ */
+export function validateQuizManifest(raw: unknown): QuizBundleManifestPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (obj.schemaVersion !== "1.0") return null;
+  const program = validateQuizProgram(obj.program, { allowBundleRelativePath: true });
+  if (!program) return null;
+  const exportedAt =
+    typeof obj.exportedAt === "number" && Number.isFinite(obj.exportedAt)
+      ? obj.exportedAt
+      : Date.now();
+  return {
+    schemaVersion: "1.0",
+    exportedAt,
+    program,
+  };
+}
+
+export function validateQuizProgramsList(raw: unknown): QuizProgram[] | null {
+  if (!Array.isArray(raw)) return null;
+  const programs: QuizProgram[] = [];
+  for (const entry of raw) {
+    const parsed = validateQuizProgram(entry);
+    if (parsed) {
+      programs.push(parsed);
+    }
+  }
+  return programs.length > 0 ? programs : null;
 }
 

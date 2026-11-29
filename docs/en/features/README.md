@@ -2,7 +2,7 @@
 
 > **Language:** English · [Русская версия](../../ru/features/README.md) · **Chapters:** [01 Architecture](../01_architecture.md) · [02 Gameplay](../02_gameplay_mechanics.md) · [03 Protocol](../03_serial_protocol.md) · [04 Setup & Build](../04_setup_and_build.md) · [05 Configuration](../05_configuration.md) · [06 Troubleshooting](../06_troubleshooting.md)
 
-Canonical specification catalog for **Quest Hub (Hello Party Quest)** (`v0.1.7`). Feature numbers (`00`–`11` platform & hardware, `20`–`30` game modes mapped to `OperatingMode` indices `0`–`10`) are shared 1:1 across `docs/en/features/`, `docs/ru/features/`, and `docs/memory-bank/features/`.
+Canonical specification catalog for **Quest Hub (Hello Party Quest)** (`v0.1.7`). Feature numbers (`00`–`11` platform & hardware, `20`–`31` game modes mapped to `OperatingMode` indices `0`–`11`) are shared 1:1 across `docs/en/features/`, `docs/ru/features/`, and `docs/memory-bank/features/`.
 
 ## Platform & Hardware Features (`00`–`11`)
 
@@ -21,7 +21,7 @@ Canonical specification catalog for **Quest Hub (Hello Party Quest)** (`v0.1.7`)
 | `10` | [Settings & Persistence](10-settings-and-persistence.md) | Implemented | `components/Settings/{GeneralSettingsModal.tsx,tabs/*.tsx}`, `lib/imageOptimizer.ts` | Modular 3-tab settings modal (Projector, Backlights, Audio) backed by 24 `localStorage` keys, 2 `IndexedDB` stores, CSP, and JSON export. |
 | `11` | [App Shell & Navigation](11-app-shell-and-navigation.md) | Implemented | `App.tsx`, `components/App/{OperatorApp,ProjectorApp}.tsx`, `IpadToolbar.tsx`, `Sidebar.tsx`, `src-tauri/src/lib.rs` | Lazy-split `OperatorApp`/`ProjectorApp` shell, safe-area Mac/iPad layout, `Space`/`⌘B` shortcuts, log dock, and macOS menu-bar tray. |
 
-## Game Modes (`20`–`30` → `OperatingMode` `0`–`10`)
+## Game Modes (`20`–`31` → `OperatingMode` `0`–`11`)
 
 | # | Mode (`OperatingMode`) | Status | Primary Code Locations | Summary |
 | :-: | :--- | :---: | :--- | :--- |
@@ -36,6 +36,7 @@ Canonical specification catalog for **Quest Hub (Hello Party Quest)** (`v0.1.7`)
 | `28` | [Mode 8 — Elimination](28-mode-elimination.md) (`Elimination = 8`) | Implemented | `modes/elimination/index.ts`, `components/modes/elimination/` | Last-player-standing survival across `N - 1` reflex rounds; slowest press (or false start) is eliminated each round. |
 | `29` | [Mode 9 — Guess the Movie](29-mode-guess-the-movie.md) (`GuessMovie = 9`) | Implemented | `modes/guessMovie/index.ts`, `data/defaultMovies.ts`, `components/modes/guessMovie/` | 3-stage (`3/2/1` pts) emoji movie quiz with 95 built-in titles, 7 playlists, CRUD/JSON manager, hardware LED sync, and same-stage rebound lockouts. |
 | `30` | [Mode 10 — Guess the Picture](30-mode-guess-the-picture.md) (`GuessPicture = 10`) | Implemented | `modes/guessPicture/index.ts`, `services/pictureStorage.ts`, `components/modes/guessPicture/` | 3-stage (`3/2/1` pts) Zoom/Blur/Random image reveal quiz with VS category matchups, hardware LED sync, and IndexedDB image sets. |
+| `31` | [Mode 11 — Quiz](31-mode-quiz.md) (`Quiz = 11`) | Implemented | `modes/quiz/`, `components/modes/quiz/`, `components/QuizManager/`, `services/quiz{Storage,Media,Bundle}.ts`, `src-tauri/src/quiz_media/`, `gen/apple/Sources/quest-hub/{ExternalDisplayManager+WebViewBridge,QuizMediaSchemeHandler,QuizBundlePicker}.swift` | Fullscreen slide-deck quiz with `BuzzerRun` & `Choice`, `pointsEnabled`/`timerEnabled`, `6` layouts, local `qhmedia://` media, `.qhquiz` ZIP packs, leaderboard overlay, and podium. |
 
 ## Cross-Cutting References
 - **Known Issues & Technical Debt:** [`docs/technical-debt.md`](../../technical-debt.md) (`TD-001`–`TD-015`)

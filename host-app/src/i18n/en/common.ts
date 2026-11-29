@@ -109,4 +109,10 @@ export const enCommon = {
   errorOpenProjector: "Failed to open projector window.",
   errorSaveHotkey: "Failed to save hotkey mapping.",
   errorOpenSettings: "Failed to open system accessibility settings.",
+  rteBold: "Bold",
+  rteItalic: "Italic",
+  rteUnderline: "Underline",
+  rteBulletList: "Bulleted list",
+  rteOrderedList: "Numbered list",
+  rteClearFormat: "Clear formatting",
 } as const;

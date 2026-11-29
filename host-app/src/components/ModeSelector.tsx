@@ -11,6 +11,7 @@ import {
   Swords,
   Film,
   Image as ImageIcon,
+  HelpCircle,
   ChevronDown,
   ChevronUp,
   Layers,
@@ -145,6 +146,16 @@ export function ModeSelector() {
       selectedClass:
         "border-cyan-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(6,182,212,0.15)] ring-1 ring-cyan-500/30",
       iconBg: "bg-cyan-500/10 border-cyan-500/30",
+    },
+    {
+      id: OperatingMode.Quiz,
+      label: t("modeQuiz"),
+      desc: t("modeQuizDesc"),
+      icon: HelpCircle,
+      color: "text-indigo-600 dark:text-indigo-400",
+      selectedClass:
+        "border-indigo-500/70 bg-card dark:bg-zinc-900/90 shadow-[0_0_12px_rgba(99,102,241,0.15)] ring-1 ring-indigo-500/30",
+      iconBg: "bg-indigo-500/10 border-indigo-500/30",
     },
   ];
 

@@ -31,7 +31,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex flex-col">
           <label
             htmlFor={titleEnId}
@@ -86,7 +86,7 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
         </Field>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex flex-col">
           <label
             htmlFor={categoryEnId}
@@ -152,7 +152,10 @@ export function MovieForm({ state, dispatch, onSubmit }: MovieFormProps) {
           }
           className="flex-1 min-w-[180px] font-mono text-sm min-h-11"
         />
-        <Button type="submit" className="gap-1.5 bg-rose-600 hover:bg-rose-500 text-white">
+        <Button
+          type="submit"
+          className="gap-1.5 bg-rose-700 hover:bg-rose-800 text-white dark:bg-rose-700 dark:hover:bg-rose-600 dark:text-white"
+        >
           <Check className="w-4 h-4" />
           {t("saveChanges")}
         </Button>

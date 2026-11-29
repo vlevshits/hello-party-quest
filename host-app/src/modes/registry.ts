@@ -273,4 +273,24 @@ export const MODE_REGISTRY: Record<OperatingMode, ModeDefinition> = {
       boxes: snap.boxes,
     }),
   },
+  [OperatingMode.Quiz]: {
+    id: OperatingMode.Quiz,
+    meta: MODE_METADATA_CONFIG[OperatingMode.Quiz],
+    Admin: lazy(() =>
+      import("@/components/modes/quiz/admin-controls").then((m) => ({
+        default: m.AdminControls,
+      }))
+    ),
+    Presenter: lazy(() =>
+      import("@/components/modes/quiz/presenter-view").then((m) => ({
+        default: m.PresenterView,
+      }))
+    ),
+    selectProjectorSlice: (snap) => ({
+      quizState: snap.gameState.quiz,
+      boxes: snap.boxes,
+      sessionTeams: snap.gameState.sessionTeams ?? [],
+      gameFormat: snap.gameState.gameFormat ?? GameFormat.Team,
+    }),
+  },
 };

@@ -10,12 +10,16 @@ interface TeamTurnBannerProps {
   onOpenLeaderboard: () => void;
   roundStatus?: RoundStatus;
   onResetRound?: () => void;
+  hideAutoAdvance?: boolean;
+  hideLeaderboardButton?: boolean;
 }
 
 export function TeamTurnBanner({
   onOpenLeaderboard,
   roundStatus,
   onResetRound,
+  hideAutoAdvance = false,
+  hideLeaderboardButton = false,
 }: TeamTurnBannerProps) {
   const t = useT();
   const {
@@ -52,13 +56,13 @@ export function TeamTurnBanner({
       prevRoundStatusRef.current === RoundStatus.Checking ||
       prevRoundStatusRef.current === RoundStatus.Waiting;
 
-    if (autoAdvanceTurns && isFinished && wasActive && sessionTeams.length > 1) {
+    if (!hideAutoAdvance && autoAdvanceTurns && isFinished && wasActive && sessionTeams.length > 1) {
       setCountdown(3);
-    } else if (!isFinished) {
+    } else if (!isFinished || hideAutoAdvance) {
       setCountdown(null);
     }
     prevRoundStatusRef.current = roundStatus;
-  }, [roundStatus, autoAdvanceTurns, sessionTeams.length]);
+  }, [roundStatus, autoAdvanceTurns, hideAutoAdvance, sessionTeams.length]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -162,13 +166,15 @@ export function TeamTurnBanner({
           </div>
         )}
 
-        <div className="flex items-center gap-2 min-h-11 px-3 py-1 bg-muted/50 dark:bg-zinc-950/70 border border-border rounded-xl">
-          <Switch
-            checked={autoAdvanceTurns}
-            onCheckedChange={(checked) => setAutoAdvanceTurns(checked)}
-            label={t("autoAdvanceTurns")}
-          />
-        </div>
+        {!hideAutoAdvance && (
+          <div className="flex items-center gap-2 min-h-11 px-3 py-1 bg-muted/50 dark:bg-zinc-950/70 border border-border rounded-xl">
+            <Switch
+              checked={autoAdvanceTurns}
+              onCheckedChange={(checked) => setAutoAdvanceTurns(checked)}
+              label={t("autoAdvanceTurns")}
+            />
+          </div>
+        )}
 
         <Button
           type="button"
@@ -212,16 +218,18 @@ export function TeamTurnBanner({
           </Button>
         )}
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onOpenLeaderboard}
-          className="px-3.5 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 rounded-xl gap-1.5"
-        >
-          <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-          <span>{t("viewStageLeaderboard")}</span>
-        </Button>
+        {!hideLeaderboardButton && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={onOpenLeaderboard}
+            className="px-3.5 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 rounded-xl gap-1.5"
+          >
+            <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            <span>{t("viewStageLeaderboard")}</span>
+          </Button>
+        )}
       </div>
     </div>
   );

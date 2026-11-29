@@ -8,6 +8,10 @@ import {
   FastestFingerPhase,
   GameFormat,
   OperatingMode,
+  QuizInputMode,
+  QuizScoringMode,
+  QuizSlideType,
+  QuizStatus,
   RoundResult,
   RoundStatus,
   SimonPhase,
@@ -19,7 +23,7 @@ const ALL_MODES = Object.values(OperatingMode).filter(
 
 describe("MODE_REGISTRY", () => {
   it("contains an entry for every OperatingMode enum value", () => {
-    expect(ALL_MODES.length).toBe(11);
+    expect(ALL_MODES.length).toBe(12);
     for (const mode of ALL_MODES) {
       expect(MODE_REGISTRY[mode]).toBeDefined();
       expect(MODE_REGISTRY[mode].id).toBe(mode);
@@ -106,6 +110,36 @@ describe("MODE_REGISTRY", () => {
           score: 2,
           misses: 0,
         },
+        quiz: {
+          programId: "prog-1",
+          programTitle: "Sample Quiz",
+          inputMode: QuizInputMode.Choice,
+          scoringMode: QuizScoringMode.Teams,
+          pointsEnabled: true,
+          timerEnabled: true,
+          sharedScore: 0,
+          status: QuizStatus.ShowQuestion,
+          slideIndex: 0,
+          totalSlides: 3,
+          currentSlide: {
+            id: "s-1",
+            type: QuizSlideType.Question,
+            prompt: "Question 1",
+          },
+          optionsVisible: true,
+          mappedOptionBoxes: {},
+          optionColors: {},
+          selectedOptionIds: [],
+          buzzedTeamId: null,
+          lockedOutIds: [],
+          timerDurationMs: 20000,
+          timerRemainingMs: 20000,
+          timerAnchorAt: null,
+          playback: null,
+          showLeaderboard: false,
+          isLastSlideCorrect: null,
+          podiumEntries: [],
+        },
         assignmentMode: ButtonAssignmentMode.DedicatedPerTeam,
         boxAssignments: { 1: "team-1" },
         sessionTeams: [],
@@ -149,6 +183,15 @@ describe("MODE_REGISTRY", () => {
       roundsLimit: 5,
       score: 2,
       misses: 0,
+    });
+    expect(MODE_REGISTRY[OperatingMode.Quiz].selectProjectorSlice(snapshot)).toMatchObject({
+      boxes: sampleBoxes,
+      quizState: {
+        programId: "prog-1",
+        programTitle: "Sample Quiz",
+        inputMode: QuizInputMode.Choice,
+        status: QuizStatus.ShowQuestion,
+      },
     });
   });
 });

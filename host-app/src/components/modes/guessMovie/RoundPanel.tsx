@@ -100,7 +100,7 @@ export function RoundPanel({
               status === GuessMovieStatus.MovieSuccess ||
               status === GuessMovieStatus.MovieFailed
             }
-            className="flex-1 min-h-11 bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:hover:bg-rose-600 text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-rose-950/40 cursor-pointer text-xs"
+            className="flex-1 min-h-11 bg-rose-700 hover:bg-rose-800 disabled:opacity-40 disabled:hover:bg-rose-700 text-white dark:bg-rose-700 dark:hover:bg-rose-600 dark:text-white font-bold py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-rose-950/40 cursor-pointer text-xs"
           >
             <Eye className="w-4 h-4" /> {t("pictureNextStageBtn")}
           </Button>

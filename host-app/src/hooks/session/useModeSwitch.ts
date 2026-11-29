@@ -9,6 +9,8 @@ import {
   ButtonBox,
   GameFormat,
   OperatingMode,
+  QuizInputMode,
+  QuizScoringMode,
   Team,
 } from "../../modes/types";
 
@@ -17,6 +19,9 @@ interface UseModeSwitchOptions {
   boxAssignments: Record<number, string>;
   sessionTeams: Team[];
   gameFormat: GameFormat;
+  quizInputMode?: QuizInputMode;
+  quizScoringMode?: QuizScoringMode;
+  quizPointsEnabled?: boolean;
   setMode: (mode: OperatingMode) => void;
   setRoundActive: (isActive: boolean) => void;
   resetGameState: () => void;
@@ -30,6 +35,9 @@ export function useModeSwitch({
   boxAssignments,
   sessionTeams,
   gameFormat,
+  quizInputMode = QuizInputMode.BuzzerRun,
+  quizScoringMode = QuizScoringMode.Teams,
+  quizPointsEnabled = true,
   setMode,
   setRoundActive,
   resetGameState,
@@ -47,7 +55,13 @@ export function useModeSwitch({
       await reapplyStandbyColors();
       await clearAllPressedStates();
 
-      const nextAssignmentMode = getAssignmentMode(newMode, gameFormat);
+      const nextAssignmentMode = getAssignmentMode(
+        newMode,
+        gameFormat,
+        quizInputMode,
+        quizScoringMode,
+        quizPointsEnabled
+      );
       if (nextAssignmentMode === ButtonAssignmentMode.DedicatedPerTeam) {
         for (const box of boxes) {
           const teamId = boxAssignments[box.id];

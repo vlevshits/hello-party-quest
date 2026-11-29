@@ -67,6 +67,9 @@ extension ExternalDisplayManager {
         let config = WKWebViewConfiguration()
         config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
         config.defaultWebpagePreferences.allowsContentJavaScript = true
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.setURLSchemeHandler(QuizMediaSchemeHandler.shared, forURLScheme: "qhmedia")
 
         let ucc = WKUserContentController()
         let weakHandler = WeakScriptMessageHandler(delegate: self)

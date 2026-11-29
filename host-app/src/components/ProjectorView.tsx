@@ -4,6 +4,7 @@ import { Button, EmptyState, ErrorBoundary } from "@/components/ui";
 import { ButtonAssignmentMode, OperatingMode, ProjectorSnapshot } from "../modes/types";
 import { ProjectorColumns } from "../types/enums";
 import { MODE_REGISTRY } from "../modes/registry";
+import { useResolvedQuizMedia } from "../modes/quiz";
 import { useT } from "../contexts/I18nContext";
 import { ProjectorHeader } from "./ProjectorView/projector-header";
 import { ProjectorLayoutProvider } from "./ProjectorView/projector-card-grid";
@@ -34,21 +35,27 @@ export function ProjectorView({ snapshot, display }: ProjectorViewProps) {
   const activeTeamTurnId = gameState.activeTeamTurnId ?? null;
   const assignmentMode = gameState.assignmentMode ?? ButtonAssignmentMode.DirectEmulation;
   const activeTeam = sessionTeams.find((team) => team.id === activeTeamTurnId) || null;
+  const quizBgSrc = useResolvedQuizMedia(
+    mode === OperatingMode.Quiz ? gameState.quiz?.backgroundAsset : null
+  );
+  const hasQuizBg = mode === OperatingMode.Quiz && Boolean(quizBgSrc);
+  const activeBgImage = hasQuizBg ? quizBgSrc : projectorBgImage;
 
   const { Presenter, selectProjectorSlice } = MODE_REGISTRY[mode] ?? MODE_REGISTRY[OperatingMode.Simple];
   const showEmptyState =
     boxes.length === 0 &&
     mode !== OperatingMode.GuessMovie &&
-    mode !== OperatingMode.GuessPicture;
+    mode !== OperatingMode.GuessPicture &&
+    mode !== OperatingMode.Quiz;
 
   return (
     <div
       style={{
-        paddingTop: "max(2rem, env(safe-area-inset-top, 0px))",
-        paddingBottom: "max(2rem, env(safe-area-inset-bottom, 0px))",
-        paddingLeft: "max(2rem, env(safe-area-inset-left, 0px))",
-        paddingRight: "max(2rem, env(safe-area-inset-right, 0px))",
-        backgroundImage: projectorBgImage ? `url(${projectorBgImage})` : undefined,
+        paddingTop: "max(1.25rem, env(safe-area-inset-top, 0px))",
+        paddingBottom: "max(1.25rem, env(safe-area-inset-bottom, 0px))",
+        paddingLeft: "max(1.25rem, env(safe-area-inset-left, 0px))",
+        paddingRight: "max(1.25rem, env(safe-area-inset-right, 0px))",
+        backgroundImage: activeBgImage ? `url("${activeBgImage}")` : undefined,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
@@ -68,7 +75,9 @@ export function ProjectorView({ snapshot, display }: ProjectorViewProps) {
         </div>
       )}
 
-      {projectorBgImage ? (
+      {hasQuizBg ? (
+        <div className="absolute inset-0 bg-background/70 dark:bg-black/60 backdrop-blur-[2px] pointer-events-none" />
+      ) : projectorBgImage ? (
         <div className="absolute inset-0 bg-background/80 backdrop-blur-sm pointer-events-none" />
       ) : (
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -81,7 +90,7 @@ export function ProjectorView({ snapshot, display }: ProjectorViewProps) {
         <ProjectorHeader mode={mode} projectorTitle={projectorTitle} activeTeam={activeTeam} assignmentMode={assignmentMode} />
       )}
 
-      <main className="projector-canvas flex-1 min-h-0 flex flex-col justify-center items-center relative z-10 py-6 w-full">
+      <main className="projector-canvas flex-1 min-h-0 flex flex-col items-center relative z-10 py-4 w-full overflow-y-auto">
         <ErrorBoundary
           resetKeys={[mode]}
           onError={(error, info) => console.error("[ProjectorPresenterError]", error, info)}

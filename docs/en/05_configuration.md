@@ -27,6 +27,10 @@ All gameplay modes expose configurable timing, round count, and difficulty param
 | **Whack-a-Mole** | Time Limit | `moleTimeLimit` | `60s` | $5\text{s}$ – $300\text{s}$ | Global countdown timer for the entire session. |
 | **Guess the Movie** | Total Rounds | `totalRounds` | `10` | $1$ – $50$ | Number of movies queued per game session (`+3 / +2 / +1` pts across Stages 1–3; no verbal buzz timer). |
 | **Guess the Picture** | Reveal Mode | `revealMode` | `Zoom` | `Zoom` / `Blur` / `Random` | Progressive visual deduction filter technique (`+3 / +2 / +1` pts across Stages 1–3; no verbal buzz timer). |
+| **Quiz** | Answer Format | `inputMode` | `BuzzerRun` / `Choice` | `buzzer_run` / `choice` | Built-in demo programs seed both `BuzzerRun` and `Choice` decks (`2–6` options in `Choice`). |
+| **Quiz** | Scoring & Toggles | `scoringMode`, `pointsEnabled` | `Teams`, `true` | `teams` / `shared_score`, `boolean` | `defaultPoints` (`100`, `0–10000` step `25`), `defaultPenalty` (`0`, `0–5000` step `25`), or score-free `pointsEnabled: false`. |
+| **Quiz** | Countdown Timer | `timerEnabled`, `defaultTimerSeconds` | `false` (`20s` in demos) | `1s` – `300s` (step `5s`) | Program-level toggle + per-slide optional timer override (`OptionalTimerCard`); `0` disables slide timer. |
+| **Quiz** | Slide Layout | `defaultLayout` / `slide.layout` | `ClassicTop` | `6` `QuizSlideLayout` presets | `ClassicTop`, `TopSingleRow`, `SplitLeft`, `SplitMediaLeft`, `StackedList`, `MediaHero`. |
 
 ### 1.2. Tournament Scoring & Projector Zoom Presets
 

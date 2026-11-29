@@ -2,7 +2,7 @@
 
 > **Язык:** Русский · [English version](../../en/features/README.md) · **Главы:** [01 Архитектура](../01_architecture.md) · [02 Механики игры](../02_gameplay_mechanics.md) · [03 Протокол](../03_serial_protocol.md) · [04 Сборка и настройка](../04_setup_and_build.md) · [05 Конфигурация](../05_configuration.md) · [06 Диагностика](../06_troubleshooting.md)
 
-Канонический каталог спецификаций **Quest Hub (Hello Party Quest)** (`v0.1.7`). Нумерация функций (`00`–`11` платформа и оборудование, `20`–`30` игровые режимы по индексам `OperatingMode` `0`–`10`) совпадает 1:1 между `docs/en/features/`, `docs/ru/features/` и `docs/memory-bank/features/`.
+Канонический каталог спецификаций **Quest Hub (Hello Party Quest)** (`v0.1.7`). Нумерация функций (`00`–`11` платформа и оборудование, `20`–`31` игровые режимы по индексам `OperatingMode` `0`–`11`) совпадает 1:1 между `docs/en/features/`, `docs/ru/features/` и `docs/memory-bank/features/`.
 
 ## Функции платформы и оборудования (`00`–`11`)
 
@@ -21,7 +21,7 @@
 | `10` | [Настройки и хранение данных](10-settings-and-persistence.md) | Реализовано | `components/Settings/GeneralSettingsModal.tsx`, `lib/imageOptimizer.ts` | Модальное окно настроек на 3 вкладки (Проектор, Подсветка, Аудио), 24 ключа `localStorage`, 2 базы `IndexedDB` и экспорт JSON. |
 | `11` | [Оболочка приложения и навигация](11-app-shell-and-navigation.md) | Реализовано | `App.tsx`, `IpadToolbar.tsx`, `Sidebar.tsx`, `Console.tsx`, `src-tauri/src/lib.rs` | Адаптивная оболочка оператора Mac/iPad с учетом safe-area, маршрутизация `?view=projector`, клавиши `Space`/`⌘B`, консоль и системный трей. |
 
-## Игровые режимы (`20`–`30` → `OperatingMode` `0`–`10`)
+## Игровые режимы (`20`–`31` → `OperatingMode` `0`–`11`)
 
 | # | Режим (`OperatingMode`) | Статус | Основные модули кода | Краткое описание |
 | :-: | :--- | :---: | :--- | :--- |
@@ -36,6 +36,7 @@
 | `28` | [Режим 8 — Выбывание](28-mode-elimination.md) (`Elimination = 8`) | Реализовано | `modes/elimination/index.ts`, `components/modes/elimination/` | Турнир на выживание из `N - 1` раундов: самый медленный участник (или допустивший фальстарт) выбывает в каждом раунде. |
 | `29` | [Режим 9 — Угадай фильм](29-mode-guess-the-movie.md) (`GuessMovie = 9`) | Реализовано | `modes/guessMovie/index.ts`, `data/defaultMovies.ts`, `components/modes/guessMovie/` | Киновикторина по эмодзи в 3 этапа (`3/2/1` балла): 95 встроенных тайтлов, 7 подборок, менеджер JSON и блокировка на 1 этап при ошибке. |
 | `30` | [Режим 10 — Угадай картинку](30-mode-guess-the-picture.md) (`GuessPicture = 10`) | Реализовано | `modes/guessPicture/index.ts`, `services/pictureStorage.ts`, `components/modes/guessPicture/` | Визуальная викторина в 3 этапа (`3/2/1` балла) с эффектами Зум/Размытие/Случайный, режимом VS и хранением наборов в IndexedDB. |
+| `31` | [Режим 11 — Квиз](31-mode-quiz.md) (`Quiz = 11`) | Реализовано | `modes/quiz/`, `components/modes/quiz/`, `components/QuizManager/`, `services/quiz{Storage,Media,Bundle}.ts`, `src-tauri/src/quiz_media/`, `gen/apple/Sources/quest-hub/{ExternalDisplayManager+WebViewBridge,QuizMediaSchemeHandler,QuizBundlePicker}.swift` | Полноэкранный слайдовый квиз (`BuzzerRun` и `Choice`), `pointsEnabled`/`timerEnabled`, `6` макетов, локальное медиа `qhmedia://`, пакеты `.qhquiz`, лидерборд и пьедестал. |
 
 ## Сквозные справочники
 - **Реестр технического долга и известных проблем:** [`docs/technical-debt.md`](../../technical-debt.md) (`TD-001`–`TD-015`)

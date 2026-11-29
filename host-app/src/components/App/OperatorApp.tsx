@@ -33,11 +33,14 @@ function ProjectorSyncBridge() {
   const { projector } = useSettingsState();
   const { isConnected, isConnecting } = useConnectionState();
   const { boxes } = useDevicesState();
-  const { mode, isMasterPaused } = useGameSessionState();
+  const { mode, quizInputMode, isMasterPaused } = useGameSessionState();
   const { sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, stageLeaderboard } = useTeamsState();
   const gameState = useGameState((s) => s);
 
-  const assignmentMode = useMemo(() => getAssignmentMode(mode, gameFormat), [mode, gameFormat]);
+  const assignmentMode = useMemo(
+    () => getAssignmentMode(mode, gameFormat, quizInputMode),
+    [mode, gameFormat, quizInputMode]
+  );
   const fullSyncedState = useMemo(
     () => ({ ...gameState, v: 2 as const, sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, isMasterPaused, assignmentMode, stageLeaderboard }),
     [gameState, sessionTeams, boxAssignments, activeTeamTurnId, gameFormat, scoringMode, stageLeaderboard, isMasterPaused, assignmentMode]

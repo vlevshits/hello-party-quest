@@ -18,7 +18,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' tauri: asset:; script-src 'self' tauri:; style-src 'self' 'unsafe-inline' tauri:; img-src 'self' data: blob: https: asset: http://asset.localhost; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: tauri: ipc: http://ipc.localhost https://ipc.localhost ws://localhost:1420 http://localhost:1420"
+      "csp": "default-src 'self' tauri: asset:; script-src 'self' tauri:; style-src 'self' 'unsafe-inline' tauri:; img-src 'self' data: blob: https: asset: http://asset.localhost qhmedia: http://qhmedia.localhost; media-src 'self' data: blob: https: asset: http://asset.localhost qhmedia: http://qhmedia.localhost; font-src 'self' data:; connect-src 'self' data: blob: tauri: ipc: http://ipc.localhost https://ipc.localhost ws://localhost:1420 http://localhost:1420"
     }
   },
   "bundle": {

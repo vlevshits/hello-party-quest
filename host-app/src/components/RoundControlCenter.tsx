@@ -35,7 +35,9 @@ export function RoundControlCenter() {
         </span>
       </div>
 
-      {boxes.length === 0 && mode !== OperatingMode.Simple && (
+      {boxes.length === 0 &&
+        mode !== OperatingMode.Simple &&
+        mode !== OperatingMode.Quiz && (
         <Alert variant="warning" className="mb-4">
           <AlertCircle className="w-4 h-4" />
           <AlertDescription>{t("connectDevicesToStart")}</AlertDescription>

@@ -6,12 +6,14 @@ import { enTeams } from "./en/teams";
 import { enModes } from "./en/modes";
 import { enProjector } from "./en/projector";
 import { enTrivia } from "./en/trivia";
+import { enQuiz } from "./en/quiz";
 import { ruCommon } from "./ru/common";
 import { ruSettings } from "./ru/settings";
 import { ruTeams } from "./ru/teams";
 import { ruModes } from "./ru/modes";
 import { ruProjector } from "./ru/projector";
 import { ruTrivia } from "./ru/trivia";
+import { ruQuiz } from "./ru/quiz";
 
 export type Language = `${LanguageCode}`;
 
@@ -23,6 +25,7 @@ export const translations = {
     ...enModes,
     ...enProjector,
     ...enTrivia,
+    ...enQuiz,
   },
   ru: {
     ...ruCommon,
@@ -31,6 +34,7 @@ export const translations = {
     ...ruModes,
     ...ruProjector,
     ...ruTrivia,
+    ...ruQuiz,
   },
 };
 

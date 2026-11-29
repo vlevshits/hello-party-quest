@@ -26,6 +26,10 @@
 | **Поймай крота** | Общий таймер | `moleTimeLimit` | `60с` | $5\text{с}$ – $300\text{с}$ | Общая продолжительность аркадной сессии. |
 | **Угадай фильм** | Лимит раундов | `totalRounds` | `10` | $1$ – $50$ | Количество фильмов в вопросах за одну игру. |
 | **Угадай картинку** | Эффект проявления | `revealMode` | `Zoom` | `Zoom` / `Blur` / `Random` | Механика скрытия изображения (Зум, Размытие, Случайно). |
+| **Квиз** | Формат ответа | `inputMode` | `BuzzerRun` / `Choice` | `buzzer_run` / `choice` | Встроенные демо-программы содержат оба формата (`2–6` вариантов в `Choice`). |
+| **Квиз** | Подсчёт и переключатели | `scoringMode`, `pointsEnabled` | `Teams`, `true` | `teams` / `shared_score`, `boolean` | `defaultPoints` (`100`, `0–10000` шаг `25`), `defaultPenalty` (`0`, `0–5000` шаг `25`) или режим без очков (`pointsEnabled: false`). |
+| **Квиз** | Таймер отсчёта | `timerEnabled`, `defaultTimerSeconds` | `false` (`20с` в демо) | `1с` – `300с` (шаг `5с`) | Переключатель уровня программы + опциональный таймер на слайде (`OptionalTimerCard`); `0` отключает таймер слайда. |
+| **Квиз** | Макет слайда | `defaultLayout` / `slide.layout` | `ClassicTop` | `6` пресетов `QuizSlideLayout` | `ClassicTop`, `TopSingleRow`, `SplitLeft`, `SplitMediaLeft`, `StackedList`, `MediaHero`. |
 
 ---
 

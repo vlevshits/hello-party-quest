@@ -18,7 +18,15 @@ import {
   MovieCategory,
   ConnectionMode,
   LanguageCode,
-  ExternalDisplayEvent
+  ExternalDisplayEvent,
+  QuizInputMode,
+  QuizScoringMode,
+  QuizSlideType,
+  QuizStatus,
+  QuizMediaKind,
+  QuizMediaSource,
+  QuizMediaTrack,
+  QuizSlideLayout
 } from "../types/enums";
 import {
   Team,
@@ -49,7 +57,15 @@ export {
   MovieCategory,
   ConnectionMode,
   LanguageCode,
-  ExternalDisplayEvent
+  ExternalDisplayEvent,
+  QuizInputMode,
+  QuizScoringMode,
+  QuizSlideType,
+  QuizStatus,
+  QuizMediaKind,
+  QuizMediaSource,
+  QuizMediaTrack,
+  QuizSlideLayout
 };
 export type {
   Team,
@@ -246,6 +262,124 @@ export interface ColorMatchSyncState {
   autoDelay?: number;
 }
 
+export interface QuizMediaAsset {
+  id: string;
+  kind: QuizMediaKind;
+  source: QuizMediaSource;
+  url: string;
+  mimeType: string;
+  fileName: string;
+  byteSize: number;
+  durationSec?: number;
+}
+
+export interface QuizOption {
+  id: string;
+  label?: string;
+  image?: QuizMediaAsset;
+  isCorrect: boolean;
+}
+
+export interface QuizInfoSlide {
+  id: string;
+  type: QuizSlideType.Info;
+  title: string;
+  body?: string;
+  media?: QuizMediaAsset;
+  background?: QuizMediaAsset;
+  layout?: QuizSlideLayout;
+}
+
+export interface QuizQuestionSlide {
+  id: string;
+  type: QuizSlideType.Question;
+  prompt: string;
+  media?: QuizMediaAsset;
+  background?: QuizMediaAsset;
+  layout?: QuizSlideLayout;
+  options?: QuizOption[];
+  acceptedAnswer?: string;
+  explanation?: string;
+  revealMedia?: QuizMediaAsset;
+  points?: number;
+  penaltyPoints?: number;
+  timerSeconds?: number;
+  allowSingleCorrectWin?: boolean;
+}
+
+export type InfoSlide = QuizInfoSlide;
+export type QuestionSlide = QuizQuestionSlide;
+export type QuizSlide = QuizInfoSlide | QuizQuestionSlide;
+
+export interface QuizProgram {
+  id: string;
+  title: string;
+  description?: string;
+  defaultBackground?: QuizMediaAsset;
+  defaultLayout?: QuizSlideLayout;
+  inputMode: QuizInputMode;
+  scoringMode: QuizScoringMode;
+  pointsEnabled: boolean;
+  timerEnabled: boolean;
+  defaultPoints: number;
+  defaultPenalty: number;
+  defaultTimerSeconds: number;
+  hideOptionsUntilInputOpen: boolean;
+  autoRevealOnCorrect: boolean;
+  autoOpenInput: boolean;
+  slides: QuizSlide[];
+  createdAt: number;
+  updatedAt: number;
+  isBuiltIn?: boolean;
+}
+
+export interface QuizPlaybackSync {
+  track: QuizMediaTrack;
+  assetId: string | null;
+  isPlaying: boolean;
+  positionSec: number;
+  anchorEpochMs: number;
+  playbackRate: number;
+  commandSeq: number;
+}
+
+export interface QuizLeaderboardEntry {
+  id: string;
+  name: string;
+  color: string;
+  score: number;
+  rank: number;
+}
+
+export interface QuizSyncState {
+  programId: string | null;
+  programTitle: string;
+  inputMode: QuizInputMode;
+  scoringMode: QuizScoringMode;
+  pointsEnabled: boolean;
+  timerEnabled: boolean;
+  sharedScore: number;
+  status: QuizStatus;
+  slideIndex: number;
+  totalSlides: number;
+  currentSlide: QuizSlide | null;
+  backgroundAsset?: QuizMediaAsset | null;
+  slideLayout?: QuizSlideLayout;
+  optionsVisible: boolean;
+  mappedOptionBoxes: Record<string, number>;
+  optionColors: Record<string, string>;
+  selectedOptionIds: string[];
+  buzzedTeamId: string | null;
+  lockedOutIds: string[];
+  timerDurationMs: number;
+  timerRemainingMs: number;
+  timerAnchorAt: number | null;
+  playback: QuizPlaybackSync | null;
+  showLeaderboard: boolean;
+  isLastSlideCorrect: boolean | null;
+  podiumEntries: QuizLeaderboardEntry[];
+}
+
 export interface GameStateSync {
   v?: 2;
   common?: CommonGameStateSync;
@@ -258,6 +392,7 @@ export interface GameStateSync {
   colorMatch?: ColorMatchSyncState;
   guessMovie?: GameState;
   guessPicture?: GuessPictureSyncState;
+  quiz?: QuizSyncState;
   // Team Rosters & Session State Sync
   sessionTeams?: Team[];
   activeTeamTurnId?: string | null;

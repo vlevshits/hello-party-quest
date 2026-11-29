@@ -79,7 +79,7 @@ export function PictureManagerModal({
       closeLabel={t("close")}
       icon={<ImageIcon className="w-5 h-5" />}
       tone="cyan"
-      size="xl"
+      size="fullscreen"
       title={t("manageSets")}
       titleBadge={
         <Badge variant="outline" className="text-[10px] border-cyan-500/30 text-cyan-700 dark:text-cyan-400">
@@ -90,7 +90,7 @@ export function PictureManagerModal({
       feedback={{ message: feedback?.text, tone: feedback?.isError ? "error" : "success" }}
       overlay={
         state.isOptimizing ? (
-          <div className="absolute inset-0 z-50 bg-background/85 dark:bg-black/80 backdrop-blur-md rounded-3xl flex flex-col items-center justify-center gap-3 p-6 animate-in fade-in duration-200">
+          <div className="absolute inset-0 z-50 bg-background/85 dark:bg-black/80 backdrop-blur-md rounded-none flex flex-col items-center justify-center gap-3 p-6 animate-in fade-in duration-200">
             <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 dark:bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-700 dark:text-cyan-400">
               <Sparkles className="w-6 h-6 animate-spin" />
             </div>
@@ -168,9 +168,9 @@ export function PictureManagerModal({
         ],
       }}
     >
-      <TabsContent value="pictures" className="flex-1 flex flex-col overflow-hidden m-0">
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-2.5 flex-1 max-w-sm">
+      <TabsContent value="pictures" className="flex-1 min-h-0 flex flex-col overflow-hidden m-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3 shrink-0">
+          <div className="flex items-center gap-2.5 flex-1 min-w-[220px] max-w-sm">
             <span className="text-xs font-semibold text-muted-foreground font-sans whitespace-nowrap">
               {t("selectCategoryForPicture")}:
             </span>
@@ -211,24 +211,28 @@ export function PictureManagerModal({
           )}
         </div>
 
-        {(state.isAddPictureOpen || state.editingPicture) && (
-          <PictureForm
-            sets={sets}
-            state={state}
-            dispatch={dispatch}
-            defaultSetId={defaultSetId}
-            addImageFileInputRef={addImageFileInputRef}
-            onSingleImageUpload={handleSingleImageUpload}
-            onBulkImageUpload={handleBulkImageUpload}
-            onSubmit={handlePictureSubmit}
-          />
-        )}
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 overflow-y-auto lg:overflow-hidden">
+          {(state.isAddPictureOpen || state.editingPicture) && (
+            <div className="lg:w-[420px] xl:w-[460px] shrink-0 lg:overflow-y-auto pr-1 custom-scrollbar">
+              <PictureForm
+                sets={sets}
+                state={state}
+                dispatch={dispatch}
+                defaultSetId={defaultSetId}
+                addImageFileInputRef={addImageFileInputRef}
+                onSingleImageUpload={handleSingleImageUpload}
+                onBulkImageUpload={handleBulkImageUpload}
+                onSubmit={handlePictureSubmit}
+              />
+            </div>
+          )}
 
-        <PictureGrid
-          pictures={displayedPictures}
-          onEdit={(setId, picture) => dispatch({ type: "EDIT_PICTURE", setId, picture })}
-          onRemove={onRemovePicture}
-        />
+          <PictureGrid
+            pictures={displayedPictures}
+            onEdit={(setId, picture) => dispatch({ type: "EDIT_PICTURE", setId, picture })}
+            onRemove={onRemovePicture}
+          />
+        </div>
       </TabsContent>
 
       <SetsTab

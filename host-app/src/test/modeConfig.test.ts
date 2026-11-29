@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { getAssignmentMode, getButtonDisplayLabel } from "@/modes/config";
 import { getBilingualText } from "@/modes/types";
 import { getTranslation } from "@/hooks/useI18n";
-import { BoxEventStatus, ButtonAssignmentMode, GameFormat, LanguageCode, OperatingMode } from "@/types/enums";
+import { BoxEventStatus, ButtonAssignmentMode, GameFormat, LanguageCode, OperatingMode, QuizInputMode, QuizScoringMode } from "@/types/enums";
 
 describe("getAssignmentMode", () => {
   it.each([
@@ -36,6 +36,34 @@ describe("getAssignmentMode", () => {
     expect(getAssignmentMode(999 as OperatingMode, GameFormat.Solo)).toBe(
       ButtonAssignmentMode.DirectEmulation
     );
+  });
+
+  it("resolves OperatingMode.Quiz dynamically by quizInputMode, scoringMode, and pointsEnabled regardless of gameFormat", () => {
+    expect(
+      getAssignmentMode(OperatingMode.Quiz, GameFormat.Team, QuizInputMode.BuzzerRun, QuizScoringMode.Teams, true)
+    ).toBe(ButtonAssignmentMode.DedicatedPerTeam);
+    expect(
+      getAssignmentMode(OperatingMode.Quiz, GameFormat.Solo, QuizInputMode.BuzzerRun, QuizScoringMode.Teams, true)
+    ).toBe(ButtonAssignmentMode.DedicatedPerTeam);
+    expect(
+      getAssignmentMode(OperatingMode.Quiz, GameFormat.Team, QuizInputMode.BuzzerRun, QuizScoringMode.SharedScore, true)
+    ).toBe(ButtonAssignmentMode.SoloIndividual);
+    expect(
+      getAssignmentMode(OperatingMode.Quiz, GameFormat.Solo, QuizInputMode.BuzzerRun, QuizScoringMode.SharedScore, false)
+    ).toBe(ButtonAssignmentMode.DedicatedPerTeam);
+
+    expect(
+      getAssignmentMode(OperatingMode.Quiz, GameFormat.Team, QuizInputMode.Choice, QuizScoringMode.Teams, true)
+    ).toBe(ButtonAssignmentMode.SharedTeamRotation);
+    expect(
+      getAssignmentMode(OperatingMode.Quiz, GameFormat.Solo, QuizInputMode.Choice, QuizScoringMode.Teams, true)
+    ).toBe(ButtonAssignmentMode.SharedTeamRotation);
+    expect(
+      getAssignmentMode(OperatingMode.Quiz, GameFormat.Team, QuizInputMode.Choice, QuizScoringMode.SharedScore, true)
+    ).toBe(ButtonAssignmentMode.SoloIndividual);
+    expect(
+      getAssignmentMode(OperatingMode.Quiz, GameFormat.Team, QuizInputMode.Choice, QuizScoringMode.Teams, false)
+    ).toBe(ButtonAssignmentMode.SoloIndividual);
   });
 });
 
@@ -108,5 +136,52 @@ describe("getButtonDisplayLabel", () => {
         t: ruT,
       })
     ).toBe("Кнопка #1 — Старт");
+  });
+
+  it("adapts Quiz button labels for BuzzerRun (always team/unassigned even in Solo) and Choice", () => {
+    const team = {
+      id: "t1",
+      name: "Alpha",
+      color: "#ef4444",
+      score: 0,
+      isLockedOut: false,
+      buttonKey: "KeyA",
+    };
+
+    expect(
+      getButtonDisplayLabel({
+        box: baseBox,
+        ordinal: 1,
+        mode: OperatingMode.Quiz,
+        gameFormat: GameFormat.Team,
+        quizInputMode: QuizInputMode.BuzzerRun,
+        assignedTeam: team,
+        t: enT,
+      })
+    ).toBe("Alpha");
+
+    expect(
+      getButtonDisplayLabel({
+        box: baseBox,
+        ordinal: 1,
+        mode: OperatingMode.Quiz,
+        gameFormat: GameFormat.Solo,
+        quizInputMode: QuizInputMode.BuzzerRun,
+        assignedTeam: null,
+        t: enT,
+      })
+    ).toBe("Unassigned");
+
+    expect(
+      getButtonDisplayLabel({
+        box: baseBox,
+        ordinal: 1,
+        mode: OperatingMode.Quiz,
+        gameFormat: GameFormat.Team,
+        quizInputMode: QuizInputMode.Choice,
+        assignedTeam: team,
+        t: enT,
+      })
+    ).toBe("Button #1");
   });
 });

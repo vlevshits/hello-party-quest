@@ -1,5 +1,6 @@
 mod ble;
 mod macros;
+mod quiz_media;
 mod serial;
 
 #[cfg(not(target_os = "ios"))]
@@ -11,6 +12,11 @@ use tauri::{
 };
 
 use ble::{connect_ble_device, disconnect_ble_device, list_ble_devices, send_ble_cmd, BleState};
+use quiz_media::{
+    begin_quiz_media_upload, delete_quiz_media, duplicate_quiz_media_dir, export_quiz_bundle,
+    finish_quiz_media_upload, import_quiz_bundle, pick_and_import_quiz_media, prune_quiz_media,
+    reconcile_quiz_media_dirs, write_quiz_media_chunk, QuizMediaState,
+};
 use serial::{
     connect_serial_port, disconnect_serial_port, emulate_button_press, get_hotkey_map,
     has_accessibility_permission, list_serial_ports, open_accessibility_settings, send_serial_cmd,
@@ -123,6 +129,15 @@ pub fn run() {
             .plugin(tauri_plugin_opener::init())
             .manage(AppState::default())
             .manage(BleState::default())
+            .manage(QuizMediaState::default())
+            .register_asynchronous_uri_scheme_protocol(
+                "qhmedia",
+                quiz_media::protocol::handle_qhmedia_protocol,
+            )
+            .setup(|app| {
+                quiz_media::init_quiz_media(app.handle()).map_err(std::io::Error::other)?;
+                Ok(())
+            })
             .invoke_handler(tauri::generate_handler![
                 is_ios,
                 has_external_display,
@@ -142,7 +157,17 @@ pub fn run() {
                 list_ble_devices,
                 connect_ble_device,
                 disconnect_ble_device,
-                send_ble_cmd
+                send_ble_cmd,
+                pick_and_import_quiz_media,
+                begin_quiz_media_upload,
+                write_quiz_media_chunk,
+                finish_quiz_media_upload,
+                delete_quiz_media,
+                prune_quiz_media,
+                reconcile_quiz_media_dirs,
+                duplicate_quiz_media_dir,
+                export_quiz_bundle,
+                import_quiz_bundle
             ])
             .run(tauri::generate_context!())
             .expect("error while running tauri application");
@@ -154,6 +179,11 @@ pub fn run() {
             .plugin(tauri_plugin_opener::init())
             .manage(AppState::default())
             .manage(BleState::default())
+            .manage(QuizMediaState::default())
+            .register_asynchronous_uri_scheme_protocol(
+                "qhmedia",
+                quiz_media::protocol::handle_qhmedia_protocol,
+            )
             .invoke_handler(tauri::generate_handler![
                 is_ios,
                 has_external_display,
@@ -173,9 +203,21 @@ pub fn run() {
                 list_ble_devices,
                 connect_ble_device,
                 disconnect_ble_device,
-                send_ble_cmd
+                send_ble_cmd,
+                pick_and_import_quiz_media,
+                begin_quiz_media_upload,
+                write_quiz_media_chunk,
+                finish_quiz_media_upload,
+                delete_quiz_media,
+                prune_quiz_media,
+                reconcile_quiz_media_dirs,
+                duplicate_quiz_media_dir,
+                export_quiz_bundle,
+                import_quiz_bundle
             ])
             .setup(|app| {
+                quiz_media::init_quiz_media(app.handle()).map_err(std::io::Error::other)?;
+
                 #[cfg(target_os = "macos")]
                 set_macos_dock_icon();
 

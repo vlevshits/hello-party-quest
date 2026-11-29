@@ -42,7 +42,7 @@ export function PictureForm({
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="flex flex-col">
           <label
             htmlFor={titleId}
@@ -127,7 +127,7 @@ export function PictureForm({
         <Button
           type="submit"
           disabled={!state.uploadedPreviewUrl}
-          className="gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-white"
+          className="gap-1.5 bg-cyan-700 hover:bg-cyan-800 text-white dark:bg-cyan-700 dark:hover:bg-cyan-600 dark:text-white"
         >
           <Check className="w-4 h-4" />
           {t("saveChanges")}

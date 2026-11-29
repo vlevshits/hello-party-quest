@@ -11,12 +11,13 @@ import { IconTile, IconTileTone } from "./icon-tile";
 import { FeedbackBadge, FeedbackTone } from "./feedback-badge";
 import { cn } from "@/lib/utils";
 
-export type ModalShellSize = "md" | "lg" | "xl";
+export type ModalShellSize = "md" | "lg" | "xl" | "fullscreen";
 
 const SIZE_CLASSES: Record<ModalShellSize, string> = {
   md: "max-w-xl",
   lg: "max-w-2xl h-[85vh] max-h-[85vh]",
   xl: "max-w-3xl max-h-[90vh]",
+  fullscreen: "w-screen h-[100dvh] max-w-none max-h-none",
 };
 
 export interface ModalShellTabItem<T extends string = string> {
@@ -72,19 +73,30 @@ export function ModalShell<T extends string = string>({
   className,
   children,
 }: ModalShellProps<T>) {
+  const isFullscreen = size === "fullscreen";
+
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent
         closeLabel={closeLabel}
+        fullscreen={isFullscreen}
         className={cn(
-          "flex flex-col min-h-0 bg-popover border-border/80 text-foreground rounded-3xl sm:rounded-3xl p-6 shadow-2xl overflow-hidden",
+          "flex flex-col min-h-0 bg-popover border-border/80 text-foreground overflow-hidden",
+          isFullscreen
+            ? "rounded-none sm:rounded-none border-0 shadow-none"
+            : "rounded-3xl sm:rounded-3xl p-6 shadow-2xl",
           SIZE_CLASSES[size],
           className
         )}
       >
         {overlay}
 
-        <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/80 shrink-0 pr-8 text-left space-y-0">
+        <DialogHeader
+          className={cn(
+            "flex flex-row flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/80 shrink-0 text-left space-y-0",
+            !isFullscreen && "pr-8"
+          )}
+        >
           <div className="flex items-center gap-3 min-w-0">
             <IconTile tone={tone} size="md">
               {icon}

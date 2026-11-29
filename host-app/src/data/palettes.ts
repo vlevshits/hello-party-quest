@@ -246,13 +246,22 @@ export function normalizeHexColor(
   return fallback;
 }
 
+function linearizeChannel(channel255: number): number {
+  const s = channel255 / 255;
+  return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+}
+
 /**
- * Returns true if the perceived luminance of the hex color exceeds the light threshold.
+ * Returns true if the WCAG 2.2 relative luminance of the hex color favors dark foreground text.
  */
 export function isLightHexColor(hex: string): boolean {
   const norm = normalizeHexColor(hex, "#000000");
   const { r, g, b } = parseNormalizedRgb(norm);
-  return 0.299 * r + 0.587 * g + 0.114 * b > 145;
+  const luminance =
+    0.2126 * linearizeChannel(r) +
+    0.7152 * linearizeChannel(g) +
+    0.0722 * linearizeChannel(b);
+  return luminance > 0.1791;
 }
 
 /**

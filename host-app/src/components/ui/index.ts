@@ -12,6 +12,7 @@ export * from "./primitives/separator";
 export * from "./primitives/sheet";
 export * from "./primitives/switch";
 export * from "./primitives/tabs";
+export * from "./primitives/textarea";
 export * from "./primitives/tooltip";
 
 // Composite
@@ -29,6 +30,7 @@ export * from "./composite/keybinding-input";
 export * from "./composite/modal-shell";
 export * from "./composite/monospace-readout";
 export * from "./composite/progress";
+export * from "./composite/rich-text-editor";
 export * from "./composite/scoreboard";
 export * from "./composite/segmented-control";
 export * from "./composite/settings-row";

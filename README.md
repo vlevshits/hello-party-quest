@@ -22,16 +22,16 @@ Comprehensive, production-grade technical documentation is maintained in English
 | Chapter | English Documentation | Russian Documentation | Key Topics Covered |
 | :---: | :--- | :--- | :--- |
 | **01** | [**System Architecture**](docs/en/01_architecture.md) | [**Архитектура системы**](docs/ru/01_architecture.md) | Three-tier hardware topology, 5-module FreeRTOS Hub, Rust/Tauri v2 IPC, iPadOS `UIWindowScene` external display, Web Audio synthesis. |
-| **02** | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | 11 Game modes, Finite State Machine (FSM), Grand Prix scoring, hardware LED sync & lockouts. |
+| **02** | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | 12 Game modes, Finite State Machine (FSM), Grand Prix scoring, hardware LED sync & lockouts. |
 | **03** | [**Serial & Radio Protocol**](docs/en/03_serial_protocol.md) | [**Протокол связи**](docs/ru/03_serial_protocol.md) | ESP-NOW C packed structs, BLE NUS chunking & FreeRTOS queues, Hard Red vs Custom-RGB Soft Lock opcodes. |
 | **04** | [**Setup & Compilation**](docs/en/04_setup_and_build.md) | [**Сборка и прошивка**](docs/ru/04_setup_and_build.md) | PlatformIO flashing, Tauri v2 + React 19 build, iPadOS multi-scene & physical `devicectl` deployment. |
 | **05** | [**Configuration & Tuning**](docs/en/05_configuration.md) | [**Конфигурация и профили**](docs/ru/05_configuration.md) | Game balance & Grand Prix tables, team roster presets, 8-cue audio sound packs, projector zoom & hardware timers. |
 | **06** | [**Troubleshooting**](docs/en/06_troubleshooting.md) | [**Диагностика неполадок**](docs/ru/06_troubleshooting.md) | BLE discovery, iPadOS external display scene routing, macOS Accessibility permissions, ESP-NOW channel lockouts. |
-| **Features** | [**Feature Specifications**](docs/en/features/README.md) | [**Спецификации функций**](docs/ru/features/README.md) | Per-feature specifications (`00`–`11` platform, `20`–`30` game modes). |
+| **Features** | [**Feature Specifications**](docs/en/features/README.md) | [**Спецификации функций**](docs/ru/features/README.md) | Per-feature specifications (`00`–`11` platform, `20`–`31` game modes). |
 
 ---
 
-## 🎮 11 Supported Game Formats
+## 🎮 12 Supported Game Formats
 
 | Mode | Name | Assignment Model | Description |
 | :---: | :--- | :--- | :--- |
@@ -46,6 +46,7 @@ Comprehensive, production-grade technical documentation is maintained in English
 | **8** | **Elimination** | `DEDICATED_PER_TEAM` | Battle Royale tournament where the slowest responder is eliminated each round. |
 | **9** | **Guess the Movie** | `DEDICATED_PER_TEAM` | 3-stage multimedia emoji quiz with progressive clues and team lockouts. |
 | **10** | **Guess the Picture** | `DEDICATED_PER_TEAM` | Visual deduction game with progressive reveals (Zoom, Blur, Random). |
+| **11** | **Quiz** | `DEDICATED_PER_TEAM` / `SHARED_TEAM_ROTATION` / `SOLO_INDIVIDUAL` | Slide-deck trivia with `BuzzerRun` & `Choice`, local rich media, `6` slide layouts, `.qhquiz` packs, and podium. |
 
 ---
 

@@ -39,7 +39,8 @@ export const DeviceCard = memo(function DeviceCard({
   ordinal,
 }: DeviceCardProps) {
   const t = useT();
-  const { mode } = useGameSessionState();
+  const { mode, quizInputMode, quizScoringMode, quizPointsEnabled } =
+    useGameSessionState();
   const roundStatus = useGameState((s) => s.common?.roundStatus);
   const winnerId = useGameState((s) => s.common?.winnerId ?? null);
   const roundResult = useGameState((s) => s.common?.roundResult ?? null);
@@ -54,7 +55,13 @@ export const DeviceCard = memo(function DeviceCard({
   const assignedTeam = useBoxTeam(boxId);
   const sessionTeams = useTeamSelectOptions();
   const gameFormat = useTeamsSelector((state) => state.gameFormat);
-  const assignmentMode = getAssignmentMode(mode, gameFormat);
+  const assignmentMode = getAssignmentMode(
+    mode,
+    gameFormat,
+    quizInputMode,
+    quizScoringMode,
+    quizPointsEnabled
+  );
   const isBuzzToAssignTarget = useTeamsSelector((state) => state.buzzToAssignTeamId !== null);
   const { assignBoxToTeam } = useTeamsActions();
   const {
@@ -94,6 +101,9 @@ export const DeviceCard = memo(function DeviceCard({
     ordinal,
     mode,
     gameFormat,
+    quizInputMode,
+    quizScoringMode,
+    quizPointsEnabled,
     assignedTeam,
     hotkey,
     t,

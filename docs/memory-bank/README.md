@@ -146,8 +146,9 @@ _Last curated: YYYY-MM-DD (<reason>)_
 | 28 | Mode 8 — Elimination | [features/28-mode-elimination.md](features/28-mode-elimination.md) |
 | 29 | Mode 9 — Guess the Movie | [features/29-mode-guess-the-movie.md](features/29-mode-guess-the-movie.md) |
 | 30 | Mode 10 — Guess the Picture | [features/30-mode-guess-the-picture.md](features/30-mode-guess-the-picture.md) |
+| 31 | Mode 11 — Quiz | [features/31-mode-quiz.md](features/31-mode-quiz.md) |
 | xx | Design system (shadcn/ui, tokens) | [features/xx-design-system.md](features/xx-design-system.md) |
 | xx | Build, release & website | [features/xx-build-and-release.md](features/xx-build-and-release.md) |
 
-_Last curated: 2026-11-11 (memory bank bootstrap)_
+_Last curated: 2026-11-29 (Added feature 31: Mode 11 Quiz)_
 

@@ -23,6 +23,8 @@ export const enModes = {
   modeGuessMovieDesc: "Multi-stage movie emoji duel! Identify movies from emoji hints with temporary lockouts.",
   modeGuessPicture: "Guess the Picture",
   modeGuessPictureDesc: "Identify what is shown in the picture! 3 reveal stages with temporary team lockouts.",
+  modeQuiz: "Quiz",
+  modeQuizDesc: "Slide-deck trivia with buzzers, multiple choice, rich media & leaderboard.",
   roundControl: "Round Control Center",
   startRound: "Start Game",
   startSession: "Start Game",

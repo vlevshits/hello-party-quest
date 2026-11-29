@@ -21,8 +21,8 @@ export function PictureGrid({ pictures, onEdit, onRemove }: PictureGridProps) {
   const [pendingDeletePic, setPendingDeletePic] = useState<PictureWithSet | null>(null);
 
   return (
-    <div className="flex-1 overflow-y-auto pr-1 space-y-2 custom-scrollbar">
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+    <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto pr-1 space-y-2 custom-scrollbar">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3">
         {pictures.map((pic) => (
           <div
             key={pic.id}

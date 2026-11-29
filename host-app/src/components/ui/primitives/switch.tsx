@@ -12,7 +12,8 @@ export type SwitchVariant =
   | "pink"
   | "green"
   | "yellow"
-  | "red";
+  | "red"
+  | "indigo";
 
 const CHECKED_VARIANT_CLASSES: Record<SwitchVariant, string> = {
   sky: "bg-sky-500",
@@ -26,6 +27,7 @@ const CHECKED_VARIANT_CLASSES: Record<SwitchVariant, string> = {
   green: "bg-green-600 dark:bg-green-500",
   yellow: "bg-yellow-500",
   red: "bg-red-600 dark:bg-red-500",
+  indigo: "bg-indigo-600 dark:bg-indigo-500",
 };
 
 export interface SwitchProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

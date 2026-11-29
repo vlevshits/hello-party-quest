@@ -22,16 +22,16 @@
 | Раздел | Документация на русском | English Documentation | Ключевые темы |
 | :---: | :--- | :--- | :--- |
 | **01** | [**Архитектура системы**](docs/ru/01_architecture.md) | [**System Architecture**](docs/en/01_architecture.md) | Трехуровневая топология, бэкенд на Rust, IPC Tauri, полифония Web Audio. |
-| **02** | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | 11 игровых режимов, конечный автомат (FSM), система очков Grand Prix. |
+| **02** | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | 12 игровых режимов, конечный автомат (FSM), система очков Grand Prix. |
 | **03** | [**Протокол связи**](docs/ru/03_serial_protocol.md) | [**Serial & Radio Protocol**](docs/en/03_serial_protocol.md) | Бинарные структуры ESP-NOW, Nordic UART Service (NUS), опкоды команд. |
 | **04** | [**Сборка и прошивка**](docs/ru/04_setup_and_build.md) | [**Setup & Compilation**](docs/en/04_setup_and_build.md) | Прошивка в PlatformIO, сборка Tauri v2, установка на iPad через `devicectl`. |
 | **05** | [**Конфигурация и профили**](docs/ru/05_configuration.md) | [**Configuration & Tuning**](docs/en/05_configuration.md) | Баланс игр, пресеты командных ростеров, звуковые паки, тайминги. |
 | **06** | [**Диагностика неполадок**](docs/ru/06_troubleshooting.md) | [**Troubleshooting**](docs/en/06_troubleshooting.md) | Поиск BLE, права Accessibility в macOS, фиксация каналов ESP-NOW. |
-| **Фичи** | [**Спецификации функций**](docs/ru/features/README.md) | [**Feature Specifications**](docs/en/features/README.md) | Пофункциональные спецификации (`00`–`11` платформа, `20`–`30` игровые режимы). |
+| **Фичи** | [**Спецификации функций**](docs/ru/features/README.md) | [**Feature Specifications**](docs/en/features/README.md) | Пофункциональные спецификации (`00`–`11` платформа, `20`–`31` игровые режимы). |
 
 ---
 
-## 🎮 11 поддерживаемых игровых режимов
+## 🎮 12 поддерживаемых игровых режимов
 
 | Режим | Название (RU) | Модель назначения | Описание |
 | :---: | :--- | :--- | :--- |
@@ -46,6 +46,7 @@
 | **8** | **На выбывание** | `DEDICATED_PER_TEAM` | Королевская битва: самый медленный участник выбывает каждый раунд. |
 | **9** | **Угадай фильм** | `DEDICATED_PER_TEAM` | 3-стадийная викторина по эмодзи с подсказками и блокировками команд. |
 | **10** | **Угадай картинку** | `DEDICATED_PER_TEAM` | Визуальная викторина с постепенным проявлением (Зум, Размытие, Случайный). |
+| **11** | **Квиз** | `DEDICATED_PER_TEAM` / `SHARED_TEAM_ROTATION` / `SOLO_INDIVIDUAL` | Слайдовый квиз (`BuzzerRun` и `Choice`), локальное медиа, `6` макетов, `.qhquiz` и пьедестал. |
 
 ---
 

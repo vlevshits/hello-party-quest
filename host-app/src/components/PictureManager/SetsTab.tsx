@@ -18,57 +18,63 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
   const t = useT();
   const [pendingDeleteSet, setPendingDeleteSet] = useState<PictureSet | null>(null);
 
+  const isFormOpen = Boolean(state.isAddCategoryOpen || state.editingCategoryId);
+
   return (
-    <TabsContent value="categories" className="flex-1 flex flex-col overflow-hidden m-0">
-      {!state.isAddCategoryOpen && !state.editingCategoryId && (
+    <TabsContent value="categories" className="flex-1 min-h-0 flex flex-col overflow-hidden m-0">
+      {!isFormOpen && (
         <Button
           type="button"
           variant="secondary"
           onClick={() => dispatch({ type: "OPEN_ADD_CATEGORY" })}
-          className="w-full mb-3 gap-2 text-cyan-700 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 border-border/80"
+          className="w-full mb-3 gap-2 text-cyan-700 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 border-border/80 shrink-0"
         >
           <Plus className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
           <span>{t("addCategory")}</span>
         </Button>
       )}
 
-      {(state.isAddCategoryOpen || state.editingCategoryId) && (
-        <form
-          onSubmit={onSubmit}
-          className="bg-card/70 border border-border/80 rounded-2xl p-4 mb-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150 backdrop-blur-sm"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
-              <FolderHeart className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
-              {state.editingCategoryId ? t("editCategory") : t("addCategory")}
-            </span>
-          </div>
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 overflow-y-auto lg:overflow-hidden">
+        {isFormOpen && (
+          <form
+            onSubmit={onSubmit}
+            className="lg:w-[380px] xl:w-[420px] shrink-0 self-start w-full bg-card/70 border border-border/80 rounded-2xl p-4 flex flex-col gap-3 animate-in zoom-in-95 duration-150 backdrop-blur-sm"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wider font-sans flex items-center gap-1.5">
+                <FolderHeart className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
+                {state.editingCategoryId ? t("editCategory") : t("addCategory")}
+              </span>
+            </div>
 
-          <div className="flex flex-wrap gap-2 items-center">
-            <Input
-              required
-              aria-label={t("categoryNamePlaceholder")}
-              placeholder={t("categoryNamePlaceholder")}
-              value={state.categoryName}
-              onChange={(e) => dispatch({ type: "SET_CATEGORY_NAME", name: e.target.value })}
-              className="flex-1 min-w-[180px] min-h-11"
-            />
-            <Button type="submit" className="gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-white">
-              <Check className="w-4 h-4" />
-              {t("saveChanges")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => dispatch({ type: "RESET_CATEGORY_FORM" })}
-            >
-              {t("cancelEdit")}
-            </Button>
-          </div>
-        </form>
-      )}
+            <div className="flex flex-wrap gap-2 items-center">
+              <Input
+                required
+                aria-label={t("categoryNamePlaceholder")}
+                placeholder={t("categoryNamePlaceholder")}
+                value={state.categoryName}
+                onChange={(e) => dispatch({ type: "SET_CATEGORY_NAME", name: e.target.value })}
+                className="flex-1 min-w-[180px] min-h-11"
+              />
+              <Button
+                type="submit"
+                className="gap-1.5 bg-cyan-700 hover:bg-cyan-800 text-white dark:bg-cyan-700 dark:hover:bg-cyan-600 dark:text-white"
+              >
+                <Check className="w-4 h-4" />
+                {t("saveChanges")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => dispatch({ type: "RESET_CATEGORY_FORM" })}
+              >
+                {t("cancelEdit")}
+              </Button>
+            </div>
+          </form>
+        )}
 
-      <div className="flex-1 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
+        <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
         {sets.map((set) => (
           <div
             key={set.id}
@@ -114,6 +120,7 @@ export function SetsTab({ sets, state, dispatch, onSubmit, onDeleteSet }: SetsTa
             </div>
           </div>
         ))}
+        </div>
       </div>
 
       <ConfirmDialog

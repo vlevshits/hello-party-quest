@@ -8,7 +8,7 @@
 
 ## 1. Core Game Loop & Finite State Machine (FSM)
 
-The Hello Party Quest engine operates as a deterministic, event-driven finite state machine. All 11 game modes transition across standardized round states (`RoundStatus`), handling user input, physical hardware lockouts, timers, and scoring in real time.
+The Hello Party Quest engine operates as a deterministic, event-driven finite state machine. All 12 game modes transition across standardized round states (`RoundStatus` or mode-specific enums such as `QuizStatus`), handling user input, physical hardware lockouts, timers, and scoring in real time.
 
 ```mermaid
 stateDiagram-v2
@@ -67,7 +67,7 @@ stateDiagram-v2
 
 ---
 
-## 2. Summary Table of All 11 Game Modes
+## 2. Summary Table of All 12 Game Modes
 
 | ID | System Enum | Mode Name (EN) | Assignment Strategy | Team Support | Win Condition / Rule | Default Limit |
 | :-: | :--- | :--- | :--- | :---: | :--- | :--- |
@@ -82,6 +82,7 @@ stateDiagram-v2
 | **8** | `OperatingMode.Elimination` | **Elimination** | `DEDICATED_PER_TEAM` / `SOLO` | ✔️ | Battle Royale: slowest player eliminated each round | Last Surviving Player |
 | **9** | `OperatingMode.GuessMovie` | **Guess the Movie** | `DEDICATED_PER_TEAM` | ✔️ | 3-stage emoji quiz with progressive clues & lockouts | 10 Rounds (1–50) |
 | **10** | `OperatingMode.GuessPicture` | **Guess the Picture** | `DEDICATED_PER_TEAM` | ✔️ | Progressive visual reveal (Zoom, Blur, Random) | 10 Rounds (1–50) |
+| **11** | `OperatingMode.Quiz` | **Quiz** | `DEDICATED_PER_TEAM` / `SHARED_TEAM_ROTATION` / `SOLO_INDIVIDUAL` | ✔️ | Slide-deck trivia (`BuzzerRun` & `Choice`), local media, `.qhquiz` packs | Custom Slide Deck |
 
 ---
 
@@ -94,13 +95,13 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
    * Used for third-party software integration (OBS, PowerPoint, Keynote, vMix).
 2. **`DEDICATED_PER_TEAM` (1 Button per Team)**:
    * Each team has exactly one physical wireless remote illuminated in their team palette color.
-   * Applied in *Buzzer Duel*, *Fastest Finger*, *Elimination*, *Guess the Movie*, and *Guess the Picture*.
+   * Applied in *Buzzer Duel*, *Fastest Finger*, *Elimination*, *Guess the Movie*, *Guess the Picture*, and *Quiz* (`BuzzerRun` when not in `SharedScore`).
 3. **`SHARED_TEAM_ROTATION` (Shared Arena Rotation)**:
    * A shared pool of $N$ physical buttons is placed on a table or across the room.
    * Teams take turns playing rounds according to the `TeamTurnBanner` schedule.
-   * Applied in *Simon Says*, *All-Press Challenge*, *Color Match*, and *Whack-a-Mole*.
+   * Applied in *Simon Says*, *All-Press Challenge*, *Color Match*, *Whack-a-Mole*, and *Quiz* (`Choice` with `pointsEnabled && Teams`).
 4. **`SOLO_INDIVIDUAL` (Individual Free-for-All)**:
-   * Every physical button represents an individual contestant.
+   * Every physical button represents an individual contestant (also used in *Quiz* when `SharedScore` or `!pointsEnabled` in `Choice`).
 
 ---
 
@@ -112,7 +113,7 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 * **Objective**: Universal macro trigger for streaming tools, presentation slides, or raw hardware testing.
 * **Mechanics**:
   1. All active wireless boxes remain unlocked (`unlockAll`).
-  2. Entering `OperatingMode.Simple` enables the Rust backend macro gate (`set_macros_enabled(true)` when unpaused and not in buzz-to-assign capture); switching to any other game mode (`1`–`10`), activating Master Pause, or capturing a buzz-to-assign button immediately sets `set_macros_enabled(false)`.
+  2. Entering `OperatingMode.Simple` enables the Rust backend macro gate (`set_macros_enabled(true)` when unpaused and not in buzz-to-assign capture); switching to any other game mode (`1`–`11`), activating Master Pause, or capturing a buzz-to-assign button immediately sets `set_macros_enabled(false)`.
   3. Button clicks dispatch `PRESSED` events to the host and fire configured OS virtual keycodes (`set_hotkey` / `update_hotkey_map`, defaulting to `"1"`–`"9"` for Boxes `1`–`9` and `"0"` for Box `10`) via Enigo.
   4. No automatic lockout or scoring evaluation is enforced.
 
@@ -248,6 +249,17 @@ The system supports four distinct operational assignment strategies (`ButtonAssi
 * **Buzz, Hardware Sync & Lockout Rule**:
   * Uses the shared `quizHardwareSync.ts` LED lifecycle (`HIGHLIGHT_WINNER` on buzz, per-team `LOCK` on lockout, `RESTORE_STANDBY` on round end/reset) and slim `GuessPictureSyncState` projector payloads.
   * No automatic answer countdown timer is enforced on buzz. A wrong answer locks out the erring team (`isLockedOut = true`) while keeping the **current stage** active if other unlocked teams remain, advancing to the next stage only when all teams miss.
+
+---
+
+### Mode 11: Quiz (`OperatingMode.Quiz = 11`)
+* **Objective**: Authorable slide-deck trivia and party-game mode supporting both **Buzzer** (`QuizInputMode.BuzzerRun`) and **Multiple-Choice** (`QuizInputMode.Choice`) formats, `InfoSlide` + `QuestionSlide` items, local rich media (`qhmedia://` / IndexedDB), `6` `QuizSlideLayout` options, and `.qhquiz` ZIP packs.
+* **Dynamic Assignment & Setup Guard**:
+  * **`BuzzerRun`:** Resolves `DedicatedPerTeam` whenever `!(pointsEnabled && SharedScore)` (with `<QuickAssignmentToolbar />` and a `Start Quiz` setup guard requiring team-to-box assignments) or `SoloIndividual` in `SharedScore`.
+  * **`Choice`:** Maps active online boxes in ascending `box.id` order to `options[0..N-1]` (`2–6` options), using `SharedTeamRotation` (`TeamTurnBanner` with `hideAutoAdvance` and `hideLeaderboardButton`) in `Teams` mode or `SoloIndividual` otherwise.
+* **Scoring, Timer & Resolution**:
+  * Program toggles `pointsEnabled` (`Teams` vs `SharedScore` vs score-free) and `timerEnabled` (`0–300s` per slide) control scoring, countdowns, `QuizLeaderboardOverlay`, and the finish screen (`QuizPodiumView`, `Final Score`, or `Quiz complete!`).
+  * See [Mode 11: Quiz](features/31-mode-quiz.md) for the complete `QuizStatus` FSM, LED choreography, and `.qhquiz` specification.
 
 ---
 

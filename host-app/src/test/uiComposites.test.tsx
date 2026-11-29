@@ -97,6 +97,30 @@ describe("UI Composites (UI-T-012)", () => {
     expect(screen.getByText("Panel A")).toBeInTheDocument();
   });
 
+  it("renders ModalShell with size='fullscreen' as a full-viewport dialog without floating X close button", () => {
+    render(
+      <ModalShell
+        open
+        onClose={() => {}}
+        closeLabel="Close fullscreen"
+        icon={<SlidersHorizontal />}
+        tone="indigo"
+        size="fullscreen"
+        title="Fullscreen Workspace"
+      >
+        <div>Workspace Content</div>
+      </ModalShell>
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Fullscreen Workspace" });
+    expect(dialog.className).toContain("inset-0");
+    expect(dialog.className).toContain("w-screen");
+    expect(dialog.className).toContain("h-[100dvh]");
+    expect(dialog.className).toContain("rounded-none");
+    expect(screen.queryByRole("button", { name: "Close fullscreen" })).not.toBeInTheDocument();
+    expect(screen.getByText("Workspace Content")).toBeInTheDocument();
+  });
+
   it("renders SettingsRow and SidebarActionButton", () => {
     const onClick = vi.fn();
     render(

@@ -10,3 +10,4 @@ export * from "./whackMole";
 export * from "./elimination";
 export * from "./guessMovie";
 export * from "./guessPicture";
+export * from "./quiz";

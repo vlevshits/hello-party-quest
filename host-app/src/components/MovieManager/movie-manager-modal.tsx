@@ -62,7 +62,7 @@ export function MovieManagerModal({
       closeLabel={t("close")}
       icon={<Film className="w-5 h-5" />}
       tone="rose"
-      size="xl"
+      size="fullscreen"
       title={t("manageMovies")}
       titleBadge={
         <Badge variant="outline" className="text-[10px] border-rose-500/30 text-rose-600 dark:text-rose-400">
