@@ -144,4 +144,16 @@ Verified against current source code with exact `file:line` citations and cross-
 - **Where:** `host-app/e2e/quiz-mode.spec.ts:119-121`
 - **Pitfall:** In Playwright, nesting a locator anchored to a root `dialog` inside a child `locator.filter({ has })` breaks relative element matching; pass a page- or container-rooted sub-locator (such as `projectorPage.locator("div.z-30").filter({ has: projectorPage.getByRole("heading", { name: /Leaderboard/i }) })`) rather than mixing cross-container anchors.
 
-_Last curated: 2026-11-29 (Resolved GOT-027 npm ERESOLVE peer-dependency conflict)_
+### GOT-036: Tailwind v4 `font-sans` Overrides Ancestor `style={{ fontFamily }}` in Customizable Views
+- **Where:** `host-app/src/components/modes/quiz/presenter-view.tsx:240`, `host-app/src/components/modes/quiz/QuizOptionGrid.tsx:77`, `host-app/src/components/modes/quiz/QuizPodiumView.tsx:22,89,97`
+- **Pitfall:** Applying Tailwind v4's `font-sans` class on child paragraphs, badges, or cards overrides any inherited `style={{ fontFamily: activeFontCss }}` set on an ancestor (`presenter-view.tsx:240`). Omit `font-sans` on customizable slide text inside `PresenterView`, `QuizOptionGrid`, and `QuizPodiumView` so `slide.font` / `program.defaultFont` propagates cleanly, while intentionally keeping `font-mono tabular-nums` on HUD badges, option letters (`QuizOptionGrid.tsx:77`), scores, and countdown timers.
+
+### GOT-037: Post-`npm install` Vite `504 Outdated Optimize Dep` on Running Dev Server
+- **Where:** `host-app/package.json:18-44`, `host-app/vite.config.ts`
+- **Pitfall:** Installing new npm dependencies (such as `@fontsource*` font packages) while `npm run dev` is already running causes Vite's dependency pre-bundler to serve HTTP `504 Outdated Optimize Dep` for dynamic imports (`await import("fflate")` in `quizBundle.ts`). Always `touch host-app/vite.config.ts` and wait ~3 s for Vite to restart/re-optimize before running Playwright E2E against `:1420`.
+
+### GOT-038: Bundled `@fontsource*` Offline Cyrillic Subsets & Wide Bitmap Font Sizing (`Press Start 2P`)
+- **Where:** `host-app/src/index.css:2-28`, `host-app/src-tauri/tauri.conf.json:21`, `host-app/src/components/QuizManager/SlideFontPicker.tsx:66-79`
+- **Pitfall:** (1) `@fontsource-variable/*` (`20`) and `@fontsource/*` (`7`) packages imported in `index.css:2-28` bundle offline `unicode-range` `.woff2` subsets (including Cyrillic `U+400-45F`, zero startup decode cost until rendered, permitted by `font-src 'self' data:;` in `tauri.conf.json:21`). (2) Wide pixel/bitmap fonts like `QuizFontFamily.PressStart2P` overflow compact specimen tiles at `text-base`, so `FontSpecimenTile` (`SlideFontPicker.tsx:68-74`) must combine `overflow-hidden` with `text-xs` when `font === QuizFontFamily.PressStart2P`.
+
+_Last curated: 2026-11-29 (Added GOT-036..GOT-038 for Quiz 28-font QuizFontFamily & Vite dep re-opt)_
