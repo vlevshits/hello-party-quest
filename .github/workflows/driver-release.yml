@@ -127,7 +127,7 @@ jobs:
           fi
 
   build-windows:
-    name: Build Windows (x86_64 .zip)
+    name: Build Windows (x86_64 .msi)
     runs-on: windows-latest
     defaults:
       run:
@@ -140,6 +140,17 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+
+      - name: Setup .NET SDK (for WiX v5)
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install WiX Toolset v5
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add -g WixToolset.UI.wixext/5.0.2
+          Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\.dotnet\tools"
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
@@ -155,34 +166,14 @@ jobs:
       - name: Build release binaries
         run: cargo build --release --manifest-path driver-app/Cargo.toml -p quest-driver-app --bin quest-driver-app --bin quest-driver-mcp
 
-      - name: Package Windows release archive
-        run: |
-          $toml = Get-Content -Raw 'driver-app/Cargo.toml'
-          $match = [regex]::Match($toml, '(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"')
-          if (-not $match.Success) {
-            throw "Failed to extract workspace version from driver-app/Cargo.toml"
-          }
-          $version = $match.Groups[1].Value
-
-          $stageRoot = "$env:RUNNER_TEMP/quest-driver-win"
-          $bundleDir = "$stageRoot/Quest-Hub-Driver-$version-windows-x86_64"
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stageRoot
-          New-Item -ItemType Directory -Force -Path "$bundleDir/skill" | Out-Null
-
-          Copy-Item 'driver-app/target/release/quest-driver-app.exe' "$bundleDir/"
-          Copy-Item 'driver-app/target/release/quest-driver-mcp.exe' "$bundleDir/"
-          Copy-Item -Recurse 'driver-app/skill/quest-driver' "$bundleDir/skill/"
-
-          New-Item -ItemType Directory -Force -Path 'driver-app/dist' | Out-Null
-          $zipPath = "driver-app/dist/Quest-Hub-Driver-$version-windows-x86_64.zip"
-          Remove-Item -Force -ErrorAction SilentlyContinue $zipPath
-          Compress-Archive -Path "$bundleDir/*" -DestinationPath $zipPath
+      - name: Package Windows MSI installer
+        run: ./driver-app/packaging/windows/build-msi.ps1 -SkipBuild
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: quest-driver-windows
-          path: driver-app/dist/*.zip
+          path: driver-app/dist/*.msi
           if-no-files-found: error
 
   publish-release:

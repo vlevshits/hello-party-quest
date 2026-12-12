@@ -324,16 +324,25 @@ def generate_dmg_background() -> Image.Image:
     return bg.convert("RGB")
 
 
+def save_windows_ico(icon_1024: Image.Image, out_path: Path) -> None:
+    """Save multi-resolution Windows .ico (16..256 px) cropped to the hardware squircle."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    cropped = icon_1024.crop((56, 56, 968, 968)).resize((256, 256), Image.Resampling.LANCZOS)
+    sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+    cropped.save(out_path, format="ICO", sizes=sizes)
+
+
 def main() -> None:
     icon = generate_app_icon()
     icon.save(PACKAGING_DIR / "AppIcon.png", format="PNG")
     save_iconset(icon, PACKAGING_DIR / "AppIcon.iconset")
+    save_windows_ico(icon, PACKAGING_DIR.parent / "windows" / "AppIcon.ico")
 
     bg_2x = generate_dmg_background()
     bg_2x.save(PACKAGING_DIR / "dmg-background@2x.png", format="PNG", dpi=(144, 144))
     bg_1x = bg_2x.resize((660, 400), Image.Resampling.LANCZOS)
     bg_1x.save(PACKAGING_DIR / "dmg-background.png", format="PNG", dpi=(72, 72))
-    print(f"Generated AppIcon.png, AppIcon.iconset, and HiDPI dmg-background PNGs in {PACKAGING_DIR}")
+    print(f"Generated AppIcon.png, AppIcon.iconset, Windows AppIcon.ico, and HiDPI dmg-background PNGs in {PACKAGING_DIR}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,108 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="Quest Hub Driver"
+           Manufacturer="Quest Hub Contributors"
+           Version="$(var.Version)"
+           UpgradeCode="8D4E2A91-6C15-4B7F-9E3A-1F2C8B740D5E"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <MediaTemplate EmbedCab="yes" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+
+    <Icon Id="AppIcon.exe" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.exe" />
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+
+    <Feature Id="MainFeature" Title="Quest Hub Driver" Level="1">
+      <ComponentGroupRef Id="AppComponents" />
+      <ComponentGroupRef Id="AgentSkillFiles" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Quest Hub Driver">
+        <Directory Id="SkillRootDir" Name="skill">
+          <Directory Id="QuestDriverSkillDir" Name="quest-driver">
+            <Directory Id="SkillRefsDir" Name="references" />
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Quest Hub Driver" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="AppComponents" Directory="INSTALLFOLDER">
+      <Component Id="QuestDriverAppComponent" Guid="1F6C9E42-3A7D-4C2B-8B1E-9A5D3C7E0F11">
+        <File Id="QuestDriverAppExe"
+              Source="$(var.BinDir)\quest-driver-app.exe"
+              KeyPath="yes" />
+
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ApplicationProgramsFolder"
+                  Name="Quest Hub Driver"
+                  Description="Hardware driver for Quest Hub ESP-NOW button boxes"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon.exe"
+                  Advertise="yes" />
+
+        <Shortcut Id="DesktopShortcut"
+                  Directory="DesktopFolder"
+                  Name="Quest Hub Driver"
+                  Description="Hardware driver for Quest Hub ESP-NOW button boxes"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon.exe"
+                  Advertise="yes" />
+
+        <RemoveFolder Id="RemoveStartMenuFolder"
+                      Directory="ApplicationProgramsFolder"
+                      On="uninstall" />
+      </Component>
+
+      <Component Id="QuestDriverMcpComponent" Guid="7E2B8D14-9F3C-4A86-B2E1-4C6F8A9D2B33">
+        <File Id="QuestDriverMcpExe"
+              Source="$(var.BinDir)\quest-driver-mcp.exe"
+              KeyPath="yes" />
+
+        <Environment Id="UpdateSystemPath"
+                     Name="PATH"
+                     Value="[INSTALLFOLDER]"
+                     Permanent="no"
+                     Part="last"
+                     Action="set"
+                     System="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="AgentSkillFiles">
+      <Component Id="SkillMdComponent" Directory="QuestDriverSkillDir" Guid="A3C5E709-2B4D-4E1F-98C2-6D4E8F0A1B55">
+        <File Id="SkillMdFile"
+              Source="$(var.SkillDir)\SKILL.md"
+              KeyPath="yes" />
+      </Component>
+
+      <Component Id="SkillProtocolRefComponent" Directory="SkillRefsDir" Guid="B4D6F810-3C5E-4F2A-A9D3-7E5F9A1B2C66">
+        <File Id="SkillProtocolFile"
+              Source="$(var.SkillDir)\references\protocol.md"
+              KeyPath="yes" />
+      </Component>
+
+      <Component Id="SkillRecipesRefComponent" Directory="SkillRefsDir" Guid="C5E7A921-4D6F-4A3B-BAE4-8F6A0B2C3D77">
+        <File Id="SkillRecipesFile"
+              Source="$(var.SkillDir)\references\recipes.md"
+              KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+</Wix>
