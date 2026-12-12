@@ -8,7 +8,7 @@
 // Serial communication settings
 #define SERIAL_BAUD 115200
 #define HUB_FW_VERSION_MAJOR 2
-#define HUB_FW_VERSION_MINOR 1
+#define HUB_FW_VERSION_MINOR 2
 
 extern bool hubOtaRequested;
 

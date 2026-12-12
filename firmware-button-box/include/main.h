@@ -15,7 +15,7 @@
 // Serial & Firmware Metadata
 #define SERIAL_BAUD             115200
 #define FW_VERSION_MAJOR        2
-#define FW_VERSION_MINOR        0
+#define FW_VERSION_MINOR        1
 #define DEFAULT_SLEEP_TIMEOUT_MIN 10
 #define DEFAULT_BRIGHTNESS      200
 
