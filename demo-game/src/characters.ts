@@ -12,7 +12,7 @@ export interface CartoonCharacter {
 const ROSTER: CartoonCharacter[] = [
   {
     boxId: 1,
-    name: "Ribbit",
+    name: "Кваки",
     emoji: "🐸",
     hex: "#22C55E",
     softBg: "#DCFCE7",
@@ -20,7 +20,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 2,
-    name: "Quackers",
+    name: "Кряки",
     emoji: "🦆",
     hex: "#FACC15",
     softBg: "#FEF9C3",
@@ -28,7 +28,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 3,
-    name: "Mochi",
+    name: "Моти",
     emoji: "🐱",
     hex: "#EC4899",
     softBg: "#FCE7F3",
@@ -36,7 +36,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 4,
-    name: "Chomp",
+    name: "Хрум",
     emoji: "🦖",
     hex: "#38BDF8",
     softBg: "#E0F2FE",
@@ -44,7 +44,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 5,
-    name: "Zorp",
+    name: "Зорп",
     emoji: "👾",
     hex: "#A855F7",
     softBg: "#F3E8FF",
@@ -52,7 +52,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 6,
-    name: "Bloop",
+    name: "Бульк",
     emoji: "🐙",
     hex: "#FB7185",
     softBg: "#FFE4E6",
@@ -60,7 +60,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 7,
-    name: "Foxy",
+    name: "Рыжик",
     emoji: "🦊",
     hex: "#F97316",
     softBg: "#FFEDD5",
@@ -68,7 +68,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 8,
-    name: "Puff",
+    name: "Пухляш",
     emoji: "🐻",
     hex: "#F59E0B",
     softBg: "#FEF3C7",
@@ -76,7 +76,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 9,
-    name: "Boo",
+    name: "Бу",
     emoji: "👻",
     hex: "#6366F1",
     softBg: "#E0E7FF",
@@ -84,7 +84,7 @@ const ROSTER: CartoonCharacter[] = [
   },
   {
     boxId: 10,
-    name: "Peep",
+    name: "Цыпа",
     emoji: "🐥",
     hex: "#14B8A6",
     softBg: "#CCFBF1",
@@ -96,7 +96,7 @@ export function getCharacter(boxId: number): CartoonCharacter {
   return (
     ROSTER.find((c) => c.boxId === boxId) ?? {
       boxId,
-      name: `Box #${boxId}`,
+      name: "Игрок",
       emoji: "🕹️",
       hex: "#38BDF8",
       softBg: "#E0F2FE",

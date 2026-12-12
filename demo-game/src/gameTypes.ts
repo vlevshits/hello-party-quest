@@ -1,8 +1,37 @@
-export type GameModeChoice = "party" | "dont_blink" | "golden_snack" | "balloon";
 export type RoundTwist = "dont_blink" | "golden_snack" | "balloon";
+export type GameModeChoice = RoundTwist;
+
+export const ROUNDS_PER_GAME = 5;
+export const DONUTS_PER_TURN = 5;
+export const DONUT_TARGET_WINDOW_MS = 3000;
+export const DONUT_COUNTDOWN_TICKS = [255, 204, 153, 102, 51, 0] as const;
+export const DONUT_COUNTDOWN_STEP_MS = 200;
+export const BALLOON_TIMEOUT_MS = 10000;
+
+export interface TeamPersona {
+  id: number;
+  name: string;
+  emoji: string;
+  hex: string;
+  softBg: string;
+}
+
+export const TEAM_PRESETS: TeamPersona[] = [
+  { id: 1, name: "Красные", emoji: "🔴", hex: "#F43F5E", softBg: "#FFE4E6" },
+  { id: 2, name: "Синие", emoji: "🔵", hex: "#38BDF8", softBg: "#E0F2FE" },
+  { id: 3, name: "Зелёные", emoji: "🟢", hex: "#22C55E", softBg: "#DCFCE7" },
+  { id: 4, name: "Фиолетовые", emoji: "🟣", hex: "#A855F7", softBg: "#F3E8FF" },
+];
+
+export interface TeamScoreEntry {
+  teamId: number;
+  caught: number;
+  reactionSamplesMs: number[];
+}
 
 export type GamePhase =
   | "lobby"
+  | "team_ready"
   | "ready_wait"
   | "countdown"
   | "go_active"
@@ -22,6 +51,10 @@ export interface GameViewState {
   twist: RoundTwist;
   roundIndex: number;
   totalRounds: number;
+  donutTeamCount: number;
+  activeTeamIndex: number;
+  donutStep: number;
+  teamScores: TeamScoreEntry[];
   paused: boolean;
   controlRevoked: boolean;
   scores: Record<number, number>;
@@ -37,23 +70,21 @@ export interface GameViewState {
   statusError: string | null;
 }
 
-export const PARTY_SEQUENCE: RoundTwist[] = [
-  "dont_blink",
-  "golden_snack",
-  "balloon",
-  "dont_blink",
-  "golden_snack",
-];
-
 export function createInitialGameState(
-  modeChoice: GameModeChoice,
+  modeChoice: GameModeChoice = "dont_blink",
+  donutTeamCount = 2,
 ): GameViewState {
+  const isDonut = modeChoice === "golden_snack";
   return {
     modeChoice,
     phase: "lobby",
-    twist: modeChoice === "party" ? PARTY_SEQUENCE[0] : modeChoice,
+    twist: modeChoice,
     roundIndex: 0,
-    totalRounds: modeChoice === "party" ? PARTY_SEQUENCE.length : 1,
+    totalRounds: isDonut ? donutTeamCount : ROUNDS_PER_GAME,
+    donutTeamCount,
+    activeTeamIndex: 0,
+    donutStep: 0,
+    teamScores: [],
     paused: false,
     controlRevoked: false,
     scores: {},
@@ -62,8 +93,10 @@ export function createInitialGameState(
     targetBoxId: null,
     winnerBoxId: null,
     winnerReactionMs: null,
-    calloutText: "PRESS START TO BOOP!",
-    calloutSub: "Connect physical boxes or use Virtual Test Mode.",
+    calloutText: "НАЖМИ «СТАРТ», ЧТОБЫ НАЧАТЬ!",
+    calloutSub: isDonut
+      ? `Команды по очереди ловят ${DONUTS_PER_TURN} золотых пончиков на скорость!`
+      : "Выбери режим и жми кнопки на скорость!",
     countdownRatio: 1,
     playerBanners: {},
     statusError: null,

@@ -1,8 +1,18 @@
 import { getCharacter, rgbToCss } from "./characters";
 import { BoopBashGame, GameModeChoice, RoundTwist } from "./gameEngine";
-import { DeviceState, PROTOCOL_VERSION, ServerMessage } from "./protocol";
+import { DONUTS_PER_TURN } from "./gameTypes";
+import { avgReactionMs, getTeamPersona } from "./goldenDonutHelpers";
+import { renderMascotSvg } from "./mascots";
+import {
+  DeviceState,
+  ServerMessage,
+  TransportKind,
+  TransportState,
+} from "./protocol";
 import { QuestClient } from "./questClient";
+import { renderSpyDrawer, escHtml as esc } from "./spyDrawer";
 import { CartoonSfx } from "./sfx";
+import "./animations.css";
 import "./styles.css";
 
 const client = new QuestClient();
@@ -11,41 +21,67 @@ const game = new BoopBashGame(client, sfx);
 
 let spyOpen = false;
 let pinVisible = false;
-let holdTimers = new Map<number, ReturnType<typeof setTimeout>>();
+let adminCollapsed = false;
+const holdTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+const TRANSPORT_KIND_LABELS: Record<TransportKind, string> = {
+  none: "нет",
+  serial: "USB Serial",
+  ble: "BLE",
+  test_mode: "Тест",
+};
+
+const TRANSPORT_STATE_LABELS: Record<TransportState, string> = {
+  disconnected: "отключён",
+  connecting: "подключение",
+  connected: "подключён",
+  reconnecting: "переподключение",
+  test_mode: "тестовый режим",
+};
 
 const root = document.getElementById("app")!;
 
 root.innerHTML = `
   <div class="app-shell">
-    <header class="comic-card topbar">
-      <div class="brand">
-        <div class="brand-badge" aria-hidden="true">🐸</div>
-        <div>
-          <h1 class="brand-title">BOOP! BASH</h1>
-          <p class="brand-sub">Quest Hub Driver v${PROTOCOL_VERSION} Cartoon Arcade Demo</p>
+    <header id="topbar" class="comic-card topbar">
+      <div class="topbar-row">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">🐸</div>
+          <div>
+            <h1 class="brand-title">БУП! БАШ</h1>
+            <p class="brand-sub">Весёлая игра на реакцию</p>
+          </div>
+        </div>
+
+        <div class="topbar-quick">
+          <span id="mini-status" class="pill pill-red"></span>
+          <button id="btn-mute" class="btn btn-sm" type="button">🔊 Звук</button>
+          <button id="btn-admin-toggle" class="btn btn-sm btn-sky" type="button" aria-expanded="true">▲ Скрыть</button>
         </div>
       </div>
 
-      <div class="conn-bar">
-        <div class="field-chip">
-          <label for="cfg-host">Host</label>
-          <input id="cfg-host" class="input-host" type="text" value="127.0.0.1" />
+      <div id="admin-body" class="admin-body">
+        <div class="conn-bar">
+          <div class="field-chip">
+            <label for="cfg-host">Хост</label>
+            <input id="cfg-host" class="input-host" type="text" value="127.0.0.1" />
+          </div>
+          <div class="field-chip">
+            <label for="cfg-port">Порт</label>
+            <input id="cfg-port" class="input-port" type="number" value="4777" min="1" max="65535" />
+          </div>
+          <div id="pin-wrap" class="field-chip hidden">
+            <label for="cfg-pin">PIN</label>
+            <input id="cfg-pin" class="input-pin" type="password" placeholder="6 цифр" maxlength="12" />
+          </div>
+          <button id="btn-pin-toggle" class="btn btn-sm" type="button" title="Показать или скрыть LAN PIN">🔑 PIN</button>
+          <button id="btn-connect" class="btn btn-mint" type="button">Подключить</button>
+          <button id="btn-standby" class="btn btn-sm" type="button">✨ Сбросить кнопки</button>
+          <button id="btn-spy" class="btn btn-sm btn-sunny" type="button">🕵️ Протокол</button>
         </div>
-        <div class="field-chip">
-          <label for="cfg-port">Port</label>
-          <input id="cfg-port" class="input-port" type="number" value="4777" min="1" max="65535" />
-        </div>
-        <div id="pin-wrap" class="field-chip hidden">
-          <label for="cfg-pin">PIN</label>
-          <input id="cfg-pin" class="input-pin" type="password" placeholder="6-digit" maxlength="12" />
-        </div>
-        <button id="btn-pin-toggle" class="btn btn-sm" type="button" title="Show/hide LAN PIN">🔑 PIN</button>
-        <button id="btn-connect" class="btn btn-mint" type="button">Connect</button>
-        <button id="btn-mute" class="btn btn-sm" type="button">🔊 SFX</button>
-        <button id="btn-spy" class="btn btn-sm btn-sunny" type="button">🕵️ Protocol Spy</button>
-      </div>
 
-      <div id="header-pills" class="header-pills"></div>
+        <div id="header-pills" class="header-pills"></div>
+      </div>
     </header>
 
     <div id="banners" class="banners-stack"></div>
@@ -55,12 +91,17 @@ root.innerHTML = `
   </div>
 `;
 
+const topbarEl = document.getElementById("topbar")!;
+const adminBodyEl = document.getElementById("admin-body")!;
+const miniStatusEl = document.getElementById("mini-status")!;
+const btnAdminToggle = document.getElementById("btn-admin-toggle")!;
 const hostInput = document.getElementById("cfg-host") as HTMLInputElement;
 const portInput = document.getElementById("cfg-port") as HTMLInputElement;
 const pinInput = document.getElementById("cfg-pin") as HTMLInputElement;
 const pinWrap = document.getElementById("pin-wrap")!;
 const btnPinToggle = document.getElementById("btn-pin-toggle")!;
 const btnConnect = document.getElementById("btn-connect") as HTMLButtonElement;
+const btnStandby = document.getElementById("btn-standby") as HTMLButtonElement;
 const btnMute = document.getElementById("btn-mute")!;
 const btnSpy = document.getElementById("btn-spy")!;
 const headerPillsEl = document.getElementById("header-pills")!;
@@ -69,147 +110,92 @@ const arenaEl = document.getElementById("arena")!;
 const playersAreaEl = document.getElementById("players-area")!;
 const spyDrawerEl = document.getElementById("spy-drawer")!;
 
-function esc(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
 function twistLabel(twist: RoundTwist): string {
   switch (twist) {
     case "dont_blink":
-      return "👀 Twist 1: Don't Blink!";
+      return "👀 Не моргай!";
     case "golden_snack":
-      return "🍩 Twist 2: Golden Snack!";
+      return "🍩 Золотой пончик!";
     case "balloon":
-      return "🎈 Twist 3: Pump the Balloon!";
+      return "🎈 Надуй шарик!";
   }
-}
-
-function renderMascotSvg(twist: RoundTwist): string {
-  const { phase, winnerBoxId, inflatingSinceMs } = game.state;
-  if (phase === "match_over") {
-    return `
-      <svg class="mascot-svg mascot-bounce" viewBox="0 0 160 160" aria-hidden="true">
-        <circle cx="80" cy="80" r="68" fill="#FEF08A" stroke="#1E1B4B" stroke-width="5"/>
-        <path d="M48 44 H112 V72 C112 95 98 108 80 108 C62 108 48 95 48 72 Z" fill="#FACC15" stroke="#1E1B4B" stroke-width="5"/>
-        <path d="M48 52 H32 C28 74 38 82 48 80" fill="none" stroke="#1E1B4B" stroke-width="5" stroke-linecap="round"/>
-        <path d="M112 52 H128 C132 74 122 82 112 80" fill="none" stroke="#1E1B4B" stroke-width="5" stroke-linecap="round"/>
-        <rect x="72" y="108" width="16" height="18" fill="#FACC15" stroke="#1E1B4B" stroke-width="5"/>
-        <rect x="54" y="126" width="52" height="14" rx="6" fill="#FB923C" stroke="#1E1B4B" stroke-width="5"/>
-        <text x="80" y="82" text-anchor="middle" font-size="26">⭐</text>
-      </svg>
-    `;
-  }
-
-  if (twist === "golden_snack") {
-    const cls = phase === "go_active" ? "mascot-bounce" : "";
-    return `
-      <svg class="mascot-svg ${cls}" viewBox="0 0 160 160" aria-hidden="true">
-        <circle cx="80" cy="82" r="56" fill="#FACC15" stroke="#1E1B4B" stroke-width="5"/>
-        <path d="M30 78 C35 45 60 32 80 32 C105 32 128 48 130 78 C118 86 105 74 92 84 C80 92 66 76 52 84 C40 90 34 84 30 78 Z" fill="#F472B6" stroke="#1E1B4B" stroke-width="5"/>
-        <circle cx="80" cy="82" r="18" fill="#FFFBEB" stroke="#1E1B4B" stroke-width="5"/>
-        <rect x="54" y="48" width="14" height="6" rx="3" transform="rotate(-20 54 48)" fill="#38BDF8" stroke="#1E1B4B" stroke-width="2"/>
-        <rect x="92" y="46" width="14" height="6" rx="3" transform="rotate(24 92 46)" fill="#4ADE80" stroke="#1E1B4B" stroke-width="2"/>
-        <rect x="104" y="64" width="14" height="6" rx="3" transform="rotate(-12 104 64)" fill="#FDE047" stroke="#1E1B4B" stroke-width="2"/>
-        <text x="24" y="34" font-size="22">✨</text>
-        <text x="122" y="36" font-size="22">✨</text>
-      </svg>
-    `;
-  }
-
-  if (twist === "balloon") {
-    const pumping = Object.keys(inflatingSinceMs).length > 0;
-    const scale = phase === "round_result" && winnerBoxId !== null ? 0.65 : pumping ? 1.12 : 0.92;
-    const cls = pumping ? "mascot-wobble" : "mascot-bounce";
-    return `
-      <svg class="mascot-svg ${cls}" style="transform: scale(${scale})" viewBox="0 0 160 160" aria-hidden="true">
-        <path d="M80 116 Q70 134 86 150" fill="none" stroke="#1E1B4B" stroke-width="4" stroke-linecap="round"/>
-        <ellipse cx="80" cy="68" rx="46" ry="54" fill="#F472B6" stroke="#1E1B4B" stroke-width="5"/>
-        <polygon points="80,118 71,128 89,128" fill="#EC4899" stroke="#1E1B4B" stroke-width="4"/>
-        <ellipse cx="62" cy="48" rx="10" ry="18" transform="rotate(-20 62 48)" fill="#FBCFE8" opacity="0.85"/>
-        <circle cx="65" cy="68" r="5" fill="#1E1B4B"/>
-        <circle cx="95" cy="68" r="5" fill="#1E1B4B"/>
-        <path d="M70 84 Q80 94 90 84" fill="none" stroke="#1E1B4B" stroke-width="4.5" stroke-linecap="round"/>
-      </svg>
-    `;
-  }
-
-  // Don't Blink Monster
-  const isGo = phase === "go_active";
-  const isReady = phase === "ready_wait";
-  const bodyColor = isGo ? "#4ADE80" : isReady ? "#FB7185" : "#38BDF8";
-  const cls = isGo ? "mascot-bounce" : isReady ? "mascot-wobble" : "";
-  return `
-    <svg class="mascot-svg ${cls}" viewBox="0 0 160 160" aria-hidden="true">
-      <rect x="26" y="34" width="108" height="98" rx="38" fill="${bodyColor}" stroke="#1E1B4B" stroke-width="5"/>
-      <circle cx="58" cy="72" r="${isGo ? 19 : 14}" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="4.5"/>
-      <circle cx="102" cy="72" r="${isGo ? 19 : 14}" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="4.5"/>
-      ${
-        isReady
-          ? `<line x1="44" y1="66" x2="72" y2="70" stroke="#1E1B4B" stroke-width="5" stroke-linecap="round"/>
-             <line x1="88" y1="70" x2="116" y2="66" stroke="#1E1B4B" stroke-width="5" stroke-linecap="round"/>`
-          : ""
-      }
-      <circle cx="58" cy="74" r="${isGo ? 8 : 6}" fill="#1E1B4B"/>
-      <circle cx="102" cy="74" r="${isGo ? 8 : 6}" fill="#1E1B4B"/>
-      <path d="${isGo ? "M56 102 Q80 124 104 102 Z" : "M60 105 Q80 112 100 105"}" fill="${isGo ? "#1E1B4B" : "none"}" stroke="#1E1B4B" stroke-width="5" stroke-linecap="round"/>
-    </svg>
-  `;
 }
 
 function renderHeader(): void {
   const connected = client.isConnected();
+  const snap = client.snapshot;
+
+  topbarEl.classList.toggle("topbar-collapsed", adminCollapsed);
+  adminBodyEl.classList.toggle("hidden", adminCollapsed);
+  btnAdminToggle.textContent = adminCollapsed ? "⚙️ Панель ▼" : "▲ Скрыть";
+  btnAdminToggle.setAttribute("aria-expanded", String(!adminCollapsed));
+
+  if (connected && snap) {
+    const tState = snap.transport.state;
+    const isOk = tState === "connected" || tState === "test_mode";
+    miniStatusEl.className = `pill ${isOk ? "pill-green" : "pill-amber"}`;
+    miniStatusEl.innerHTML = `<span class="status-dot ${isOk ? "dot-green" : "dot-amber"}"></span>${isOk ? `Готово (${snap.devices.length})` : esc(TRANSPORT_STATE_LABELS[tState])}`;
+  } else if (client.phase === "connecting" || client.phase === "reconnecting") {
+    miniStatusEl.className = "pill pill-amber";
+    miniStatusEl.innerHTML = `<span class="status-dot dot-amber"></span>${client.phase === "connecting" ? "Подключение..." : "Переподключение..."}`;
+  } else {
+    miniStatusEl.className = "pill pill-red";
+    miniStatusEl.innerHTML = `<span class="status-dot dot-red"></span>Отключено`;
+  }
+
   btnConnect.textContent =
     client.phase === "connecting"
-      ? "Connecting..."
+      ? "Подключение..."
       : client.phase === "reconnecting"
-        ? "Reconnecting..."
+        ? "Переподключение..."
         : connected
-          ? "Disconnect"
-          : "Connect";
+          ? "Отключить"
+          : "Подключить";
   btnConnect.className = `btn ${connected ? "btn-danger" : "btn-mint"}`;
+  btnStandby.disabled = !connected;
 
-  btnMute.textContent = sfx.muted ? "🔇 Muted" : "🔊 SFX";
+  btnMute.textContent = sfx.muted ? "🔇 Без звука" : "🔊 Звук";
   pinWrap.classList.toggle("hidden", !pinVisible);
 
-  const snap = client.snapshot;
   const pills: string[] = [];
 
   if (!connected) {
-    pills.push(
-      `<span class="pill pill-red">WS: ${esc(client.phase.toUpperCase())}</span>`,
-    );
+    const phaseLabel =
+      client.phase === "connecting"
+        ? "подключение"
+        : client.phase === "reconnecting"
+          ? "переподключение"
+          : "отключено";
+    pills.push(`<span class="pill pill-red">WS: ${esc(phaseLabel)}</span>`);
   } else if (snap) {
-    const tKind = snap.transport.kind.toUpperCase();
-    const tState = snap.transport.state;
+    const tKind = TRANSPORT_KIND_LABELS[snap.transport.kind];
+    const tState = TRANSPORT_STATE_LABELS[snap.transport.state];
     const tClass =
-      tState === "connected" || tState === "test_mode"
+      snap.transport.state === "connected" ||
+      snap.transport.state === "test_mode"
         ? "pill-green"
-        : tState === "reconnecting"
+        : snap.transport.state === "reconnecting"
           ? "pill-amber"
           : "pill-red";
     pills.push(
-      `<span class="pill ${tClass}">Transport: ${esc(tKind)} (${esc(tState)})</span>`,
+      `<span class="pill ${tClass}">Транспорт: ${esc(tKind)} (${esc(tState)})</span>`,
     );
 
     if (snap.test_mode) {
-      pills.push(`<span class="pill pill-pink">🧪 Virtual Test Mode</span>`);
+      pills.push(`<span class="pill pill-pink">🧪 Тестовый режим</span>`);
     }
 
     if (client.isController()) {
-      pills.push(`<span class="pill pill-sky">🎮 Active Controller: YOU</span>`);
+      pills.push(`<span class="pill pill-sky">🎮 Управление: ТЫ</span>`);
     } else if (snap.controller) {
       pills.push(
-        `<span class="pill pill-amber">🔒 Held by ${esc(snap.controller.client_name)}</span>
-         <button id="btn-takeover" class="btn btn-sm btn-tangerine" type="button">Take Over</button>`,
+        `<span class="pill pill-amber">🔒 Занято: ${esc(snap.controller.client_name)}</span>
+         <button id="btn-takeover" class="btn btn-sm btn-tangerine" type="button">Перехватить</button>`,
       );
     } else {
       pills.push(
-        `<span class="pill">Lease: Free</span>
-         <button id="btn-claim" class="btn btn-sm btn-sky" type="button">Claim Control</button>`,
+        `<span class="pill">Управление свободно</span>
+         <button id="btn-claim" class="btn btn-sm btn-sky" type="button">Забрать управление</button>`,
       );
     }
   }
@@ -231,7 +217,7 @@ function renderBanners(): void {
   if (client.phase === "reconnecting") {
     list.push(`
       <div class="banner banner-warn">
-        <span>🔄 WebSocket disconnected — reconnecting to Quest Hub Driver automatically...</span>
+        <span>🔄 Связь прервалась — переподключаемся...</span>
       </div>
     `);
   }
@@ -247,8 +233,8 @@ function renderBanners(): void {
   if (game.state.controlRevoked) {
     list.push(`
       <div class="banner banner-danger">
-        <span>🚨 Active Controller lease was taken over! Game paused safely.</span>
-        <button id="btn-reclaim" class="btn btn-sm btn-sunny" type="button">Take Control Back</button>
+        <span>🚨 Управление перехвачено другим приложением! Игра на паузе.</span>
+        <button id="btn-reclaim" class="btn btn-sm btn-sunny" type="button">Вернуть управление</button>
       </div>
     `);
   }
@@ -264,19 +250,19 @@ function renderBanners(): void {
   if (snap && snap.transport.state === "reconnecting") {
     list.push(`
       <div class="banner banner-warn">
-        <span>📡 Driver hardware transport is reconnecting (attempt #${snap.transport.reconnect_attempt})...</span>
+        <span>📡 Идёт переподключение к кнопкам (попытка #${snap.transport.reconnect_attempt})...</span>
       </div>
     `);
   }
 
   if (snap && snap.devices.some((d) => !d.online)) {
-    const offlineIds = snap.devices
+    const offlineNames = snap.devices
       .filter((d) => !d.online)
-      .map((d) => `#${d.box_id}`)
+      .map((d) => game.displayName(d.box_id))
       .join(", ");
     list.push(`
       <div class="banner banner-info">
-        <span>😴 Sleeping / offline boxes detected: ${esc(offlineIds)} — press their button to wake!</span>
+        <span>😴 Спят кнопки: ${esc(offlineNames)} — нажмите кнопку, чтобы разбудить!</span>
       </div>
     `);
   }
@@ -290,22 +276,28 @@ function renderBanners(): void {
 function renderArena(): void {
   const st = game.state;
   const connected = client.isConnected();
+  const isDonut = st.modeChoice === "golden_snack";
 
   arenaEl.className = "comic-card arena";
   if (st.paused) arenaEl.classList.add("arena-paused");
   else if (st.phase === "go_active") arenaEl.classList.add("arena-go");
-  else if (st.phase === "ready_wait") arenaEl.classList.add("arena-ready");
+  else if (st.phase === "ready_wait" || st.phase === "team_ready") {
+    arenaEl.classList.add("arena-ready");
+  }
 
   const roundBadge =
     st.phase === "lobby"
-      ? `Lobby • ${st.totalRounds === 5 ? "5-Round Party" : "Single Twist"}`
-      : `Round ${st.roundIndex} / ${st.totalRounds}`;
+      ? isDonut
+        ? `Лобби • ${st.donutTeamCount} команды`
+        : `Лобби • ${st.totalRounds} раундов`
+      : isDonut
+        ? `Команда ${st.roundIndex} из ${st.totalRounds}`
+        : `Раунд ${st.roundIndex} из ${st.totalRounds}`;
 
   const modeButtons: Array<{ id: GameModeChoice; label: string }> = [
-    { id: "party", label: "🎉 5-Round Party" },
-    { id: "dont_blink", label: "👀 Don't Blink" },
-    { id: "golden_snack", label: "🍩 Golden Snack" },
-    { id: "balloon", label: "🎈 Pump Balloon" },
+    { id: "dont_blink", label: "👀 Не моргай!" },
+    { id: "golden_snack", label: "🍩 Золотой пончик!" },
+    { id: "balloon", label: "🎈 Надуй шарик!" },
   ];
 
   const modeHtml =
@@ -322,69 +314,100 @@ function renderArena(): void {
         </div>`
       : "";
 
+  const teamCountHtml =
+    st.phase === "lobby" && isDonut
+      ? `<div class="mode-select">
+          ${[2, 3, 4]
+            .map(
+              (n) => `
+              <button class="mode-chip ${st.donutTeamCount === n ? "mode-chip-active" : ""}" data-teams="${n}" type="button">
+                👥 ${n} команды
+              </button>`,
+            )
+            .join("")}
+        </div>`
+      : "";
+
   const progressHtml =
     st.twist === "golden_snack" && st.phase === "countdown"
-      ? `<div class="progress-track" aria-label="Countdown">
+      ? `<div class="progress-track" aria-label="Обратный отсчёт">
            <div class="progress-fill" style="width: ${Math.round(st.countdownRatio * 100)}%"></div>
          </div>`
       : "";
 
   const controls: string[] = [];
   if (st.phase === "lobby") {
+    const startLabel = isDonut
+      ? "🚀 НАЧАТЬ ТУРНИР!"
+      : `🚀 СТАРТ (${st.totalRounds} РАУНДОВ)!`;
     controls.push(
-      `<button id="btn-start" class="btn btn-lg btn-mint" type="button" ${connected ? "" : "disabled"}>🚀 START PARTY!</button>`,
+      `<button id="btn-start" class="btn btn-lg btn-mint" type="button" ${connected ? "" : "disabled"}>${startLabel}</button>`,
+    );
+  } else if (st.phase === "team_ready") {
+    controls.push(
+      `<button id="btn-sprint" class="btn btn-lg btn-mint" type="button">▶️ ПОЕХАЛИ!</button>`,
+      `<button id="btn-stop" class="btn btn-sm" type="button">🏠 В лобби</button>`,
     );
   } else if (st.phase === "round_result") {
-    const nextLabel =
-      st.roundIndex >= st.totalRounds ? "🏆 SHOW PODIUM" : "➡️ NEXT ROUND";
+    const isLast =
+      st.twist === "golden_snack"
+        ? st.activeTeamIndex + 1 >= st.teamScores.length
+        : st.roundIndex >= st.totalRounds;
+    const nextLabel = isLast
+      ? "🏆 ПОКАЗАТЬ ИТОГИ"
+      : st.twist === "golden_snack"
+        ? "➡️ СЛЕДУЮЩАЯ КОМАНДА"
+        : "➡️ СЛЕДУЮЩИЙ РАУНД";
     controls.push(
       `<button id="btn-next" class="btn btn-lg btn-sunny" type="button">${nextLabel}</button>`,
-      `<button id="btn-stop" class="btn btn-sm" type="button">🏠 Lobby + Standby</button>`,
+      `<button id="btn-stop" class="btn btn-sm" type="button">🏠 В лобби</button>`,
     );
   } else if (st.phase === "match_over") {
     controls.push(
-      `<button id="btn-play-again" class="btn btn-lg btn-mint" type="button">🔁 PLAY AGAIN</button>`,
-      `<button id="btn-stop" class="btn btn-sm" type="button">🏠 Lobby + Standby</button>`,
+      `<button id="btn-play-again" class="btn btn-lg btn-mint" type="button">🔁 ИГРАТЬ ЕЩЁ</button>`,
+      `<button id="btn-stop" class="btn btn-sm" type="button">🏠 В лобби</button>`,
     );
   } else {
     controls.push(
       st.paused
-        ? `<button id="btn-resume" class="btn btn-lg btn-mint" type="button" ${st.controlRevoked ? "disabled" : ""}>▶️ RESUME</button>`
-        : `<button id="btn-pause" class="btn btn-lg btn-sunny" type="button">⏸️ PAUSE</button>`,
-      `<button id="btn-stop" class="btn btn-sm btn-danger" type="button">⏹️ End & Restore Standby</button>`,
-    );
-  }
-
-  if (connected && st.phase === "lobby") {
-    controls.push(
-      `<button id="btn-standby" class="btn btn-sm" type="button">✨ Restore Standby</button>`,
+        ? `<button id="btn-resume" class="btn btn-lg btn-mint" type="button" ${st.controlRevoked ? "disabled" : ""}>▶️ ПРОДОЛЖИТЬ</button>`
+        : `<button id="btn-pause" class="btn btn-lg btn-sunny" type="button">⏸️ ПАУЗА</button>`,
+      `<button id="btn-stop" class="btn btn-sm btn-danger" type="button">⏹️ Стоп</button>`,
     );
   }
 
   arenaEl.innerHTML = `
-    <div class="arena-mascot">${renderMascotSvg(st.twist)}</div>
+    <div class="arena-mascot">${renderMascotSvg(st.twist, st.phase, st.winnerBoxId, Object.keys(st.inflatingSinceMs).length)}</div>
     <div class="arena-body">
       <div class="arena-top-meta">
         <span class="round-badge">${esc(roundBadge)}</span>
         <span class="twist-badge">${esc(twistLabel(st.twist))}</span>
       </div>
-      <h2 class="callout-title">${esc(st.paused ? "⏸️ GAME PAUSED" : st.calloutText)}</h2>
-      <p class="callout-sub">${esc(st.paused ? "Boxes are soft-locked in amber until resumed." : st.calloutSub)}</p>
+      <h2 class="callout-title">${esc(st.paused ? "⏸️ ИГРА НА ПАУЗЕ" : st.calloutText)}</h2>
+      <p class="callout-sub">${esc(st.paused ? "Игра приостановлена — жми «Продолжить»!" : st.calloutSub)}</p>
       ${progressHtml}
       ${modeHtml}
+      ${teamCountHtml}
       <div class="arena-controls">${controls.join("")}</div>
     </div>
   `;
 
   arenaEl.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const m = btn.dataset.mode as GameModeChoice;
-      game.setModeChoice(m);
+      game.setModeChoice(btn.dataset.mode as GameModeChoice);
+    });
+  });
+  arenaEl.querySelectorAll<HTMLButtonElement>("[data-teams]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      game.setDonutTeamCount(Number(btn.dataset.teams));
     });
   });
 
   document.getElementById("btn-start")?.addEventListener("click", () => {
     void game.startMatch();
+  });
+  document.getElementById("btn-sprint")?.addEventListener("click", () => {
+    void game.beginTeamSprint();
   });
   document.getElementById("btn-next")?.addEventListener("click", () => {
     void game.nextRound();
@@ -401,9 +424,90 @@ function renderArena(): void {
   document.getElementById("btn-stop")?.addEventListener("click", () => {
     void game.stopToLobby();
   });
-  document.getElementById("btn-standby")?.addEventListener("click", () => {
-    void client.send({ type: "restore_standby" }).catch(() => undefined);
-  });
+}
+
+function ringAnimationClass(dev: DeviceState): string {
+  if (
+    dev.animation === "pulse" ||
+    dev.animation === "breathing" ||
+    dev.animation === "circle" ||
+    dev.animation === "chase_dual" ||
+    dev.animation === "rainbow" ||
+    dev.animation === "confetti" ||
+    dev.animation === "strobe"
+  ) {
+    return `led-ring-${dev.animation === "breathing" ? "breathe" : dev.animation}`;
+  }
+  return "";
+}
+
+function renderTeamScoreboard(): string {
+  const st = game.state;
+  if (
+    st.twist !== "golden_snack" ||
+    st.phase === "lobby" ||
+    st.teamScores.length === 0
+  ) {
+    return "";
+  }
+
+  const pills = st.teamScores
+    .map((entry, idx) => {
+      const team = getTeamPersona(entry.teamId);
+      const isActive =
+        idx === st.activeTeamIndex && st.phase !== "match_over";
+      const avg = avgReactionMs(entry.reactionSamplesMs);
+      const avgText = avg !== null ? ` • ~${avg} мс` : "";
+      return `
+        <div class="team-pill ${isActive ? "team-pill-active" : ""}" style="background-color: ${team.softBg}">
+          <span>${team.emoji} ${esc(team.name)}</span>
+          <span>🍩 ${entry.caught}/${DONUTS_PER_TURN}${esc(avgText)}</span>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `<div class="team-scoreboard">${pills}</div>`;
+}
+
+function renderTargetCard(dev: DeviceState): string {
+  const isTarget =
+    game.state.phase === "go_active" && game.state.targetBoxId === dev.box_id;
+  const isTestMode = Boolean(client.snapshot?.test_mode);
+  const banner = game.state.playerBanners[dev.box_id];
+  const showBanner = banner && banner.expiresAt > Date.now();
+  const isBlackedOut =
+    dev.color.r === 0 && dev.color.g === 0 && dev.color.b === 0;
+  const ringCss = rgbToCss(dev.color);
+
+  const cardClasses = ["comic-card", "player-card"];
+  if (isTarget) cardClasses.push("target-card-active");
+  if (!dev.online) cardClasses.push("player-card-offline");
+  if (showBanner && banner.shake) cardClasses.push("player-card-shake");
+
+  return `
+    <article class="${cardClasses.join(" ")}" style="background-color: ${isTarget ? "#FEF08A" : "#FFFFFF"}">
+      <div class="led-mirror-wrap">
+        <div
+          class="led-ring ${isBlackedOut ? "led-ring-off" : ringAnimationClass(dev)}"
+          style="--ring-color: ${ringCss};"
+        >
+          <span class="avatar-emoji" aria-hidden="true">${isTarget ? "🍩" : "🎯"}</span>
+          ${dev.locked ? `<span class="lock-badge" title="Кнопка заблокирована">🔒</span>` : ""}
+        </div>
+      </div>
+
+      ${!dev.online ? `<span class="offline-pill">😴 Спит</span>` : ""}
+      ${showBanner ? `<div class="player-callout tone-${banner.tone}">${esc(banner.text)}</div>` : ""}
+      ${
+        isTestMode
+          ? `<div class="player-actions">
+               <button class="btn btn-sm btn-mint" data-boop="${dev.box_id}" type="button">👆 НАЖАТЬ!</button>
+             </div>`
+          : ""
+      }
+    </article>
+  `;
 }
 
 function renderPlayerCard(dev: DeviceState): string {
@@ -424,59 +528,39 @@ function renderPlayerCard(dev: DeviceState): string {
   if (!dev.online) cardClasses.push("player-card-offline");
   if (showBanner && banner.shake) cardClasses.push("player-card-shake");
 
-  const ringAnimClass =
-    dev.animation === "pulse" ||
-    dev.animation === "breathing" ||
-    dev.animation === "circle" ||
-    dev.animation === "chase_dual" ||
-    dev.animation === "rainbow" ||
-    dev.animation === "confetti" ||
-    dev.animation === "strobe"
-      ? `led-ring-${dev.animation === "breathing" ? "breathe" : dev.animation}`
-      : "";
-
   const testButtons = isTestMode
     ? `
-      <button class="btn btn-sm btn-mint" data-boop="${dev.box_id}" type="button">👆 BOOP!</button>
-      <button class="btn btn-sm btn-pink" data-hold="${dev.box_id}" type="button">🎈 HOLD (1s)</button>
+      <button class="btn btn-sm btn-mint" data-boop="${dev.box_id}" type="button">👆 БУП!</button>
+      <button class="btn btn-sm btn-pink" data-hold="${dev.box_id}" type="button">🎈 ДЕРЖАТЬ (1с)</button>
     `
     : "";
 
   const probeBtn =
-    game.state.phase === "lobby"
+    game.state.phase === "lobby" && game.state.modeChoice !== "golden_snack"
       ? `<button class="btn btn-sm ${isProbing ? "btn-sunny" : ""}" data-probe="${dev.box_id}" type="button">
-           ${isProbing ? "🔦 Probing..." : "🔍 Probe"}
+           ${isProbing ? "🔦 Светится..." : "🔍 Найти кнопку"}
          </button>`
       : "";
 
   return `
     <article class="${cardClasses.join(" ")}" style="background-color: ${isWinner ? "#FEF9C3" : char.softBg}">
       <div class="player-head">
-        <span class="player-id-tag">BOX #${dev.box_id}</span>
         <span class="player-score">⭐ ${score}</span>
       </div>
 
       <div class="led-mirror-wrap">
         <div
-          class="led-ring ${isBlackedOut ? "led-ring-off" : ringAnimClass}"
+          class="led-ring ${isBlackedOut ? "led-ring-off" : ringAnimationClass(dev)}"
           style="--ring-color: ${ringCss};"
-          title="LED: rgb(${dev.color.r},${dev.color.g},${dev.color.b}) • ${dev.animation}"
         >
           <span class="avatar-emoji" aria-hidden="true">${char.emoji}</span>
-          ${dev.locked ? `<span class="lock-badge" title="Box locked">🔒</span>` : ""}
+          ${dev.locked ? `<span class="lock-badge" title="Кнопка заблокирована">🔒</span>` : ""}
         </div>
       </div>
 
       <h3 class="player-name">${esc(name)}</h3>
-      <div class="player-telemetry">
-        ${esc(dev.animation)} • ${dev.online ? esc(dev.status) : "offline"}
-      </div>
-
-      ${
-        showBanner
-          ? `<div class="player-callout tone-${banner.tone}">${esc(banner.text)}</div>`
-          : ""
-      }
+      ${!dev.online ? `<span class="offline-pill">😴 Спит</span>` : ""}
+      ${showBanner ? `<div class="player-callout tone-${banner.tone}">${esc(banner.text)}</div>` : ""}
 
       <div class="player-actions">
         ${probeBtn}
@@ -492,10 +576,9 @@ function renderPlayers(): void {
     playersAreaEl.innerHTML = `
       <div class="comic-card empty-stage">
         <div style="font-size: 46px">🕹️</div>
-        <h3 style="margin: 0">Ready to Connect to Quest Hub Driver!</h3>
+        <h3 style="margin: 0">Готово к подключению!</h3>
         <p style="margin: 0; max-width: 560px; font-weight: 600; opacity: 0.8">
-          Make sure <strong>Quest Hub Driver</strong> is running on <code>127.0.0.1:4777</code>, then click <strong>Connect</strong>.
-          Works with physical ESP32 button boxes or hardware-free <strong>Virtual Test Mode</strong>!
+          Откройте панель сверху и нажмите <strong>Подключить</strong>, чтобы начать игру.
         </p>
       </div>
     `;
@@ -506,19 +589,22 @@ function renderPlayers(): void {
     playersAreaEl.innerHTML = `
       <div class="comic-card empty-stage">
         <div style="font-size: 46px">📡</div>
-        <h3 style="margin: 0">Connected to Driver — Waiting for Button Boxes</h3>
+        <h3 style="margin: 0">Ожидание кнопок</h3>
         <p style="margin: 0; max-width: 580px; font-weight: 600; opacity: 0.8">
-          Turn on your physical button boxes (connected via Receiver Hub) or toggle
-          <strong>Virtual Test Mode</strong> inside the Quest Hub Driver window to spawn simulated boxes.
+          Включите кнопки или активируйте тестовый режим в драйвере.
         </p>
       </div>
     `;
     return;
   }
 
+  const isDonutRun =
+    game.state.twist === "golden_snack" && game.state.phase !== "lobby";
+
   playersAreaEl.innerHTML = `
+    ${renderTeamScoreboard()}
     <div class="players-grid">
-      ${snap.devices.map(renderPlayerCard).join("")}
+      ${snap.devices.map(isDonutRun ? renderTargetCard : renderPlayerCard).join("")}
     </div>
   `;
 
@@ -526,8 +612,7 @@ function renderPlayers(): void {
     .querySelectorAll<HTMLButtonElement>("[data-probe]")
     .forEach((btn) => {
       btn.addEventListener("click", () => {
-        const boxId = Number(btn.dataset.probe);
-        void game.toggleProbe(boxId);
+        void game.toggleProbe(Number(btn.dataset.probe));
       });
     });
 
@@ -535,8 +620,7 @@ function renderPlayers(): void {
     .querySelectorAll<HTMLButtonElement>("[data-boop]")
     .forEach((btn) => {
       btn.addEventListener("click", () => {
-        const boxId = Number(btn.dataset.boop);
-        void emulateBoop(boxId);
+        void emulateBoop(Number(btn.dataset.boop));
       });
     });
 
@@ -544,8 +628,7 @@ function renderPlayers(): void {
     .querySelectorAll<HTMLButtonElement>("[data-hold]")
     .forEach((btn) => {
       btn.addEventListener("click", () => {
-        const boxId = Number(btn.dataset.hold);
-        void emulateLongHold(boxId);
+        void emulateLongHold(Number(btn.dataset.hold));
       });
     });
 }
@@ -588,53 +671,7 @@ async function emulateLongHold(boxId: number): Promise<void> {
 }
 
 function renderSpy(): void {
-  spyDrawerEl.classList.toggle("hidden", !spyOpen);
-  if (!spyOpen) return;
-
-  const snap = client.snapshot;
-  const pingInfo =
-    client.lastPingRttMs !== null
-      ? `RTT ${client.lastPingRttMs} ms • server_ts_ms=${client.lastServerTsMs}`
-      : "No ping yet";
-
-  const leaseInfo = snap?.controller
-    ? `${snap.controller.client_name} (${snap.controller.client_id})`
-    : "unclaimed";
-
-  const rows = client.traffic
-    .map((entry) => {
-      const time = new Date(entry.tsMs).toLocaleTimeString();
-      return `
-        <div class="spy-row ${entry.dir === "tx" ? "spy-row-tx" : ""}">
-          <span class="spy-tag">[${time}] ${entry.dir.toUpperCase()} ${esc(entry.summary)}</span>
-          <code>${esc(entry.json)}</code>
-        </div>
-      `;
-    })
-    .join("");
-
-  spyDrawerEl.innerHTML = `
-    <div class="spy-header">
-      <div>
-        <h3 class="spy-title">🕵️ Protocol Spy (Driver v${PROTOCOL_VERSION} WebSocket JSON)</h3>
-        <div class="spy-meta">Lease: ${esc(leaseInfo)} • ${esc(pingInfo)}</div>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <button id="btn-ping" class="btn btn-sm btn-sky" type="button" ${client.isConnected() ? "" : "disabled"}>🏓 Ping Clock</button>
-        <button id="btn-clear-spy" class="btn btn-sm" type="button">🧹 Clear</button>
-      </div>
-    </div>
-    <div class="spy-log">
-      ${rows || `<div class="spy-meta">No WebSocket frames captured yet.</div>`}
-    </div>
-  `;
-
-  document.getElementById("btn-ping")?.addEventListener("click", () => {
-    void client.ping().catch(() => undefined);
-  });
-  document.getElementById("btn-clear-spy")?.addEventListener("click", () => {
-    client.clearTraffic();
-  });
+  renderSpyDrawer(spyDrawerEl, client, spyOpen);
 }
 
 function renderAll(): void {
@@ -651,6 +688,11 @@ client.onServerEvent = (msg: ServerMessage) => {
 };
 game.onViewChange = () => renderAll();
 
+btnAdminToggle.addEventListener("click", () => {
+  adminCollapsed = !adminCollapsed;
+  renderHeader();
+});
+
 btnPinToggle.addEventListener("click", () => {
   pinVisible = !pinVisible;
   renderHeader();
@@ -664,6 +706,10 @@ btnMute.addEventListener("click", () => {
 btnSpy.addEventListener("click", () => {
   spyOpen = !spyOpen;
   renderSpy();
+});
+
+btnStandby.addEventListener("click", () => {
+  void client.send({ type: "restore_standby" }).catch(() => undefined);
 });
 
 btnConnect.addEventListener("click", () => {
@@ -697,7 +743,6 @@ btnConnect.addEventListener("click", () => {
     });
 });
 
-// Auto-probe local driver on load to surface auth requirement if needed
 void QuestClient.probeHealth("127.0.0.1", 4777)
   .then((h) => {
     if (h.auth_required) {

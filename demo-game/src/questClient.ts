@@ -83,7 +83,7 @@ export class QuestClient {
     if (!resp.ok) {
       throw new DriverError(
         "client_error",
-        `Health probe failed with HTTP ${resp.status}`,
+        `Проверка /health завершилась с кодом HTTP ${resp.status}`,
       );
     }
     return (await resp.json()) as HealthResponse;
@@ -108,7 +108,7 @@ export class QuestClient {
   private async openSocketAndHello(): Promise<HelloAckData> {
     const cfg = this.config;
     if (!cfg) {
-      throw new DriverError("client_error", "Missing connection configuration");
+      throw new DriverError("client_error", "Отсутствуют настройки подключения");
     }
 
     this.closeSocketSilently();
@@ -117,16 +117,16 @@ export class QuestClient {
       const health = await QuestClient.probeHealth(cfg.host, cfg.port);
       this.health = health;
       if (!health.ok) {
-        throw new DriverError("client_error", "Driver reported ok=false");
+        throw new DriverError("client_error", "Драйвер вернул ok=false");
       }
       if (health.protocol_version !== PROTOCOL_VERSION) {
         throw new DriverError(
           "invalid_params",
-          `Protocol mismatch: expected v${PROTOCOL_VERSION}, got v${health.protocol_version}`,
+          `Несовпадение версии протокола: ожидалась v${PROTOCOL_VERSION}, получена v${health.protocol_version}`,
         );
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Driver unreachable";
+      const msg = err instanceof Error ? err.message : "Драйвер недоступен";
       this.lastError = msg;
       this.phase = "disconnected";
       this.emitChange();
@@ -144,14 +144,14 @@ export class QuestClient {
       };
       const onError = () => {
         cleanup();
-        reject(new DriverError("client_error", `Failed to connect to ${wsUrl}`));
+        reject(new DriverError("client_error", `Не удалось подключиться к ${wsUrl}`));
       };
       const onClose = (ev: CloseEvent) => {
         cleanup();
         reject(
           new DriverError(
             "client_error",
-            `WebSocket closed during connect (${ev.code})`,
+            `WebSocket закрылся при подключении (код ${ev.code})`,
           ),
         );
       };
@@ -184,7 +184,7 @@ export class QuestClient {
 
     const helloData = helloAck.data as HelloAckData | null | undefined;
     if (!helloData || !helloData.client_id || !helloData.state) {
-      throw new DriverError("client_error", "Malformed hello ack payload");
+      throw new DriverError("client_error", "Некорректный ответ hello ack");
     }
 
     this.clientId = helloData.client_id;
@@ -215,7 +215,7 @@ export class QuestClient {
   private handleSocketClosed(ev: CloseEvent): void {
     this.ws = null;
     this.rejectAllPending(
-      new DriverError("client_error", `Socket closed (${ev.code})`),
+      new DriverError("client_error", `Соединение закрыто (код ${ev.code})`),
     );
 
     if (this.manualDisconnect) {
@@ -229,7 +229,7 @@ export class QuestClient {
     if (ev.code === 4001) {
       this.phase = "disconnected";
       this.clientId = null;
-      this.lastError = "Unauthorized: check your 6-digit LAN PIN";
+      this.lastError = "Ошибка авторизации: проверьте 6-значный LAN PIN";
       this.emitChange();
       return;
     }
@@ -294,7 +294,7 @@ export class QuestClient {
       }
     }
 
-    this.rejectAllPending(new DriverError("client_error", "Disconnected"));
+    this.rejectAllPending(new DriverError("client_error", "Отключено"));
     this.closeSocketSilently();
     this.phase = "disconnected";
     this.clientId = null;
@@ -351,7 +351,7 @@ export class QuestClient {
   send(cmd: ClientCommand): Promise<AckMessage> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       return Promise.reject(
-        new DriverError("not_connected", "WebSocket is not open"),
+        new DriverError("not_connected", "WebSocket не подключён"),
       );
     }
 
@@ -367,7 +367,7 @@ export class QuestClient {
           reject(
             new DriverError(
               "client_error",
-              `Timed out waiting for ack to ${cmd.type}`,
+              `Истёк таймаут ожидания ответа на ${cmd.type}`,
             ),
           );
         }
@@ -382,7 +382,7 @@ export class QuestClient {
         reject(
           err instanceof Error
             ? err
-            : new DriverError("client_error", "WebSocket send failed"),
+            : new DriverError("client_error", "Ошибка отправки в WebSocket"),
         );
       }
     });
