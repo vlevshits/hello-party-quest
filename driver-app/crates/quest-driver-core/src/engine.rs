@@ -1438,12 +1438,16 @@ impl DriverEngine {
     ) -> ServerMessage {
         let schedule_flush = {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            if st.simulator.is_none() {
+            let connected = matches!(
+                st.transport_status.state,
+                TransportState::Connected | TransportState::TestMode
+            );
+            if !connected {
                 return ServerMessage::Error {
                     req_id,
                     command: Some(cmd_name),
-                    code: ErrorCode::UnsupportedCommand,
-                    message: "emulate_event is only available when Test Mode is enabled".to_string(),
+                    code: ErrorCode::NotConnected,
+                    message: "No active Receiver Hub transport or Virtual Test Mode".to_string(),
                     ts_ms,
                 };
             }
@@ -1478,16 +1482,41 @@ impl DriverEngine {
                 }
             }
 
-            let lines = match st.simulator.as_mut().unwrap().emulate_event(box_id, event) {
-                Ok(l) => l,
-                Err((code, message)) => {
+            let lines = if let Some(sim) = st.simulator.as_mut() {
+                match sim.emulate_event(box_id, event) {
+                    Ok(l) => l,
+                    Err((code, message)) => {
+                        return ServerMessage::Error {
+                            req_id,
+                            command: Some(cmd_name),
+                            code,
+                            message,
+                            ts_ms,
+                        };
+                    }
+                }
+            } else {
+                let Some(dev) = st.registry.get(box_id) else {
                     return ServerMessage::Error {
                         req_id,
                         command: Some(cmd_name),
-                        code,
-                        message,
+                        code: ErrorCode::InvalidBoxId,
+                        message: format!("Box {box_id} is not active"),
                         ts_ms,
                     };
+                };
+                match event {
+                    EmulateEventKind::Pressed => {
+                        if dev.locked {
+                            vec![format!("BOX_ID:{box_id}:STATUS:LOCKED")]
+                        } else {
+                            vec![format!("BOX_ID:{box_id}:STATUS:PRESSED")]
+                        }
+                    }
+                    EmulateEventKind::Released => vec![format!("BOX_ID:{box_id}:EVENT:RELEASED")],
+                    EmulateEventKind::LongPress => {
+                        vec![format!("BOX_ID:{box_id}:EVENT:LONG_PRESS")]
+                    }
                 }
             };
             let now = Instant::now();

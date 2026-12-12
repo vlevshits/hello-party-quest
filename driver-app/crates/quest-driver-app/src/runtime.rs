@@ -18,6 +18,8 @@ use quest_driver_protocol::{ClientCommand, EmulateEventKind, TransportKind};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+const VIRTUAL_LONG_PRESS_MS: u64 = 1000;
+
 #[derive(Debug, Clone, Default)]
 pub struct OtaRuntimeState {
     pub latest_release: Option<ButtonBoxRelease>,
@@ -49,6 +51,8 @@ pub struct DriverRuntime {
     pub server_error: Mutex<Option<String>>,
     pub gh_client: GitHubReleaseClient,
     pub ota_state: Mutex<OtaRuntimeState>,
+    held_boxes: Mutex<HashMap<u8, CancellationToken>>,
+    emulate_tx: mpsc::UnboundedSender<ClientCommand>,
 }
 
 impl DriverRuntime {
@@ -111,6 +115,16 @@ impl DriverRuntime {
             }
         });
 
+        let (emulate_tx, mut emulate_rx) = mpsc::unbounded_channel::<ClientCommand>();
+        tokio_rt.spawn({
+            let engine = Arc::clone(&engine);
+            async move {
+                while let Some(cmd) = emulate_rx.recv().await {
+                    let _ = engine.execute_operator_command(cmd).await;
+                }
+            }
+        });
+
         let runtime = Arc::new(Self {
             tokio_rt,
             engine,
@@ -120,6 +134,8 @@ impl DriverRuntime {
             server_error: Mutex::new(initial_err),
             gh_client,
             ota_state: Mutex::new(OtaRuntimeState::default()),
+            held_boxes: Mutex::new(HashMap::new()),
+            emulate_tx,
         });
 
         if let Some(last) = startup_reconnect {
@@ -259,22 +275,75 @@ impl DriverRuntime {
         });
     }
 
-    pub fn trigger_test_press(self: &Arc<Self>, box_id: u8) {
-        let engine = Arc::clone(&self.engine);
+    /// Starts holding a virtual/hardware button dome: immediately queues `Pressed`,
+    /// then emits `LongPress` after `VIRTUAL_LONG_PRESS_MS` (`1000 ms`) if still held.
+    pub fn begin_virtual_press(self: &Arc<Self>, box_id: u8) {
+        let token = CancellationToken::new();
+        {
+            let mut held = self.held_boxes.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(prev) = held.insert(box_id, token.clone()) {
+                prev.cancel();
+            }
+        }
+
+        let _ = self.emulate_tx.send(ClientCommand::EmulateEvent {
+            box_id,
+            event: EmulateEventKind::Pressed,
+        });
+
+        let tx = self.emulate_tx.clone();
         self.tokio_rt.spawn(async move {
-            let _ = engine
-                .execute_operator_command(ClientCommand::EmulateEvent {
-                    box_id,
-                    event: EmulateEventKind::Pressed,
-                })
-                .await;
-            tokio::time::sleep(Duration::from_millis(180)).await;
-            let _ = engine
-                .execute_operator_command(ClientCommand::EmulateEvent {
-                    box_id,
-                    event: EmulateEventKind::Released,
-                })
-                .await;
+            tokio::select! {
+                _ = token.cancelled() => {}
+                _ = tokio::time::sleep(Duration::from_millis(VIRTUAL_LONG_PRESS_MS)) => {
+                    if !token.is_cancelled() {
+                        let _ = tx.send(ClientCommand::EmulateEvent {
+                            box_id,
+                            event: EmulateEventKind::LongPress,
+                        });
+                    }
+                }
+            }
+        });
+    }
+
+    /// Ends an active dome hold and queues `Released` (no-op if not currently held).
+    pub fn end_virtual_press(self: &Arc<Self>, box_id: u8) {
+        let prev = {
+            let mut held = self.held_boxes.lock().unwrap_or_else(|e| e.into_inner());
+            held.remove(&box_id)
+        };
+        let Some(token) = prev else {
+            return;
+        };
+        token.cancel();
+
+        let _ = self.emulate_tx.send(ClientCommand::EmulateEvent {
+            box_id,
+            event: EmulateEventKind::Released,
+        });
+    }
+
+    /// Emulates a complete physical `1s` hold sequence (`Pressed` -> `1000 ms` `LongPress` -> `Released`).
+    pub fn trigger_virtual_long_press(self: &Arc<Self>, box_id: u8) {
+        self.begin_virtual_press(box_id);
+        let token_opt = self
+            .held_boxes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&box_id)
+            .cloned();
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            if let Some(tok) = token_opt {
+                tokio::select! {
+                    _ = tok.cancelled() => return,
+                    _ = tokio::time::sleep(Duration::from_millis(VIRTUAL_LONG_PRESS_MS + 150)) => {}
+                }
+            } else {
+                tokio::time::sleep(Duration::from_millis(VIRTUAL_LONG_PRESS_MS + 150)).await;
+            }
+            rt.end_virtual_press(box_id);
         });
     }
 

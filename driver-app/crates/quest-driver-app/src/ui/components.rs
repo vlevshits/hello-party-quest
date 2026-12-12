@@ -10,7 +10,14 @@ use quest_driver_protocol::{AnimationMode, RgbColor};
 
 use crate::theme::Palette;
 
-pub type DomeClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+pub type DomeActionHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+
+#[derive(Clone)]
+pub struct DomePressHandlers {
+    pub on_press_down: DomeActionHandler,
+    pub on_press_up: DomeActionHandler,
+}
+
 pub type ValueChangeHandler = Rc<dyn Fn(u8, &mut Window, &mut App)>;
 pub type TextSubmitHandler = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
@@ -260,7 +267,7 @@ pub fn led_ring_widget(
     pressed: bool,
     tick: u64,
     clickable_dome: bool,
-    on_dome_click: Option<DomeClickHandler>,
+    dome_handlers: Option<DomePressHandlers>,
     pal: &Palette,
 ) -> AnyElement {
     let center = size_px * 0.5;
@@ -358,11 +365,25 @@ pub fn led_ring_widget(
         dome = dome
             .cursor_pointer()
             .hover(move |s| s.border_color(accent));
-        if let Some(handler) = on_dome_click {
-            dome = dome.on_click(move |_, window, cx| {
-                cx.stop_propagation();
-                handler(window, cx);
-            });
+        if let Some(handlers) = dome_handlers {
+            let on_down = handlers.on_press_down;
+            let on_up = handlers.on_press_up.clone();
+            let on_up_out = handlers.on_press_up;
+            dome = dome
+                .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                    cx.stop_propagation();
+                    (on_down)(window, cx);
+                })
+                .on_mouse_up(gpui::MouseButton::Left, move |_, window, cx| {
+                    cx.stop_propagation();
+                    (on_up)(window, cx);
+                })
+                .on_mouse_up_out(gpui::MouseButton::Left, move |_, window, cx| {
+                    (on_up_out)(window, cx);
+                })
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                });
         }
     }
 

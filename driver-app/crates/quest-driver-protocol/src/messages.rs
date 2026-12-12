@@ -200,7 +200,7 @@ pub enum ClientCommand {
     RawCommand {
         line: String,
     },
-    /// Virtual Test Mode only: injects a simulated `pressed`, `released`, or `long_press` event for box `1..=10`.
+    /// Injects a virtual `pressed`, `released`, or `long_press` event for box `1..=10` (in Virtual Test Mode or on an active box of a connected Receiver Hub).
     EmulateEvent {
         #[schemars(range(min = 1, max = 10))]
         box_id: u8,

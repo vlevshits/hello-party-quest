@@ -9,7 +9,7 @@ use quest_driver_protocol::{
 
 use crate::theme::Palette;
 use crate::ui::components::{
-    DomeClickHandler, hairline_button, human_animation_name, kv_row, led_ring_widget,
+    DomePressHandlers, hairline_button, human_animation_name, kv_row, led_ring_widget,
     primary_button, rgb_u8, section_card, sidebar_nav_item, standby_color_presets, status_pill,
     value_bar_control,
 };
@@ -236,14 +236,17 @@ fn render_overview_tab(
     let box_id = dev.box_id;
     let locked = dev.locked;
     let is_probing = snap.probing_box_id == Some(box_id);
-    let rt_press = Arc::clone(&view.runtime);
-    let dome_click: Option<DomeClickHandler> = if snap.test_mode {
-        Some(Rc::new(move |_, _| {
-            rt_press.trigger_test_press(box_id);
-        }))
-    } else {
-        None
-    };
+    let can_emulate = dev.online || snap.test_mode;
+    let rt_down = Arc::clone(&view.runtime);
+    let rt_up = Arc::clone(&view.runtime);
+    let dome_handlers: Option<DomePressHandlers> = can_emulate.then(|| DomePressHandlers {
+        on_press_down: Rc::new(move |_, _| {
+            rt_down.begin_virtual_press(box_id);
+        }),
+        on_press_up: Rc::new(move |_, _| {
+            rt_up.end_virtual_press(box_id);
+        }),
+    });
 
     let ring_color = if dev.online {
         dev.color
@@ -300,7 +303,7 @@ fn render_overview_tab(
         },
         pal,
         compact_stage,
-        if snap.test_mode {
+        if can_emulate {
             Some(
                 div()
                     .flex()
@@ -339,10 +342,7 @@ fn render_overview_tab(
                         false,
                         false,
                         cx.listener(move |v, _, _, _| {
-                            v.runtime.send_operator_command(ClientCommand::EmulateEvent {
-                                box_id,
-                                event: EmulateEventKind::LongPress,
-                            });
+                            v.runtime.trigger_virtual_long_press(box_id);
                         }),
                     ))
                     .into_any_element(),
@@ -389,8 +389,8 @@ fn render_overview_tab(
         dev.locked,
         dev.status == BoxStatus::Pressed,
         view.tick,
-        snap.test_mode,
-        dome_click,
+        can_emulate,
+        dome_handlers,
         pal,
     );
 

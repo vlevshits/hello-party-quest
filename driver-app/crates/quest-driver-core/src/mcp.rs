@@ -130,7 +130,7 @@ pub async fn handle_mcp_request(engine: &Arc<DriverEngine>, body: &str) -> Optio
                     },
                     {
                         "name": "emulate_button_event",
-                        "description": "Triggers a simulated pressed, released, or long_press event in Virtual Test Mode (enable via set_test_mode first). Runs out-of-band without acquiring, checking, or revoking any connected game client's Active Controller lease. Inspect questhub://state afterward to verify updated DeviceState.",
+                        "description": "Triggers a simulated pressed, released, or long_press event in Virtual Test Mode or on any active box of a connected physical Receiver Hub. Runs out-of-band without acquiring, checking, or revoking any connected game client's Active Controller lease. Inspect questhub://state afterward to verify updated DeviceState.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {

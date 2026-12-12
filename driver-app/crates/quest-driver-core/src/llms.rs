@@ -46,7 +46,7 @@ pub fn render_llms_txt(port: u16, lan_enabled: bool) -> String {
 | `claim_control` | `ControllerInfo` (`client_id`, `client_name`, `claimed_at_ms`) | No | None if free or `force: true`; fails `control_held_by_another` otherwise |
 | `release_control` | *omitted* (`null`) | No (runs `restore_standby` if true & connected) | Must hold lease (no-op `ack` if unclaimed) |
 | `list_devices` | `{{"devices": DeviceState[]}}` | Yes | Auto-claims if free; fails `control_held_by_another` if held by another |
-| `emulate_event` | *omitted* (`null`) | Yes (Test Mode only) | Auto-claims if free; fails `control_held_by_another` if held by another |
+| `emulate_event` | *omitted* (`null`) | Yes (Test Mode or Connected Hub) | Auto-claims if free; fails `control_held_by_another` if held by another |
 | All other hardware commands | *omitted* (`null`) | Yes (Physical or Test Mode) | Auto-claims if free; fails `control_held_by_another` if held by another |
 
 ## High-Level Stage & Control Command Semantics
@@ -95,7 +95,7 @@ Global rule: `RGB(0, 0, 0)` forces LEDs off regardless of animation mode. `resto
   - Leading edge (`< 1 ms` latency, `50 ms` debounce lockout, `150 ms` rapid-tap cooldown): emits `button_pressed` if unlocked, or `button_locked_attempt` if locked (`15 ms` driver lookahead separates real locked taps from wake `ANNOUNCE` echoes).
   - Holding continuously `>= 1000 ms` emits `button_long_press` while still held (after the initial `button_pressed` / `button_locked_attempt`).
   - Release (`30 ms` stable HIGH) emits `button_released` whenever the leading edge fired (for both unlocked and locked presses).
-  - In Virtual Test Mode, `emulate_event` emits only the single requested event (`pressed` emits `button_pressed` or `button_locked_attempt` depending on lock state).
+  - When sent directly via WebSocket or MCP, `emulate_event` / `emulate_button_event` injects a single event (`pressed` emits `button_pressed` or `button_locked_attempt` depending on lock state); holding a button dome in the Driver UI emits `button_pressed`, `button_long_press` at `1000 ms`, and `button_released` on release.
 - **`DeviceState.status` vs `locked` vs `online`:** `online` reflects Hub presence (`true` unless silent `> 12 s` or disconnected). `locked` is the authoritative lock boolean. `status` is `"idle" | "pressed" | "locked" | "unregistered"` (`pressed` while held, then returns to `locked` or `idle`).
 - **Clock domain & reaction times:** All `*_ms` fields (`ts_ms`, `last_seen_ms`, `claimed_at_ms`, `server_ts_ms`, `transport.last_rx_ms`) are **Unix epoch milliseconds** from the driver host clock. Compute reaction time directly via `button_pressed.ts_ms - stage_go_ack.ts_ms`, or synchronize client clocks with `ping.server_ts_ms`.
 - **Transport drops & offline box detection:** Hardware commands are **never queued** across transport drops (when `disconnected` or `reconnecting`, writes immediately return `not_connected`). Transport loss clears cached devices and broadcasts `transport_changed` + `state_snapshot`; auto-reconnect retries with backoff. Individual boxes silent for `> 12 s` emit `device_updated` with `online: false` (and `device_connected` with `online: true` on wake/reconnect).
@@ -108,7 +108,7 @@ Global rule: `RGB(0, 0, 0)` forces LEDs off regardless of animation mode. `resto
   - `unregister` (`box_id`): deletes box from Receiver Hub NVS pairing table (`device_unregistered`).
   - `reset_all`: wipes **all** paired boxes and Hub NVS storage (`RESET_ALL`).
   - `raw_command` (`line`): escape hatch sending an arbitrary Hub v2 ASCII command (`<= 127 B`, no CR/LF/NUL); prefer typed commands so driver state stays in sync.
-- **Virtual Test Mode:** Enable/disable Test Mode (`1..=10` simulated boxes) via the Driver UI or MCP `set_test_mode`. `emulate_event` (WebSocket) and `emulate_button_event` (MCP) inject button events only while Test Mode is active (`unsupported_command` otherwise).
+- **Virtual Test Mode & Event Emulation:** Enable/disable Test Mode (`1..=10` simulated boxes) via the Driver UI or MCP `set_test_mode`. `emulate_event` (WebSocket) and `emulate_button_event` (MCP) inject virtual button events in Virtual Test Mode or for active boxes on a connected physical Receiver Hub (`not_connected` if disconnected).
 
 ## Quick-Start Snippets (Awaiting `hello` Before Commands)
 

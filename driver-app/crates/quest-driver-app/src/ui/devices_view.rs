@@ -9,7 +9,7 @@ use quest_driver_protocol::{
 
 use crate::theme::Palette;
 use crate::ui::components::{
-    CardIconKind, DomeClickHandler, hairline_button, icon_action_button, led_ring_widget,
+    CardIconKind, DomePressHandlers, hairline_button, icon_action_button, led_ring_widget,
     primary_button, rgb_u8, status_pill,
 };
 use crate::ui::{DetailTab, DriverAppView, WorkspaceSection};
@@ -177,7 +177,7 @@ pub fn render_devices_home(
                             div()
                                 .text_xs()
                                 .text_color(pal.text_secondary)
-                                .child("Click any button dome to simulate a player press."),
+                                .child("Press or hold any button dome to simulate a tap or 1s long press."),
                         ),
                 )
                 .child(hairline_button(
@@ -394,14 +394,17 @@ fn render_device_card(
         .map(|v| format!("v{v}"))
         .unwrap_or_else(|| "Legacy".to_string());
 
-    let rt_press = Arc::clone(&view.runtime);
-    let dome_click: Option<DomeClickHandler> = if test_mode {
-        Some(Rc::new(move |_, _| {
-            rt_press.trigger_test_press(box_id);
-        }))
-    } else {
-        None
-    };
+    let can_emulate = dev.online || test_mode;
+    let rt_down = Arc::clone(&view.runtime);
+    let rt_up = Arc::clone(&view.runtime);
+    let dome_handlers: Option<DomePressHandlers> = can_emulate.then(|| DomePressHandlers {
+        on_press_down: Rc::new(move |_, _| {
+            rt_down.begin_virtual_press(box_id);
+        }),
+        on_press_up: Rc::new(move |_, _| {
+            rt_up.end_virtual_press(box_id);
+        }),
+    });
 
     let menu_open = view.open_menu_box_id == Some(box_id);
     let hover_bg = pal.card_hover;
@@ -472,8 +475,8 @@ fn render_device_card(
                 dev.locked,
                 dev.status == BoxStatus::Pressed,
                 view.tick,
-                test_mode,
-                dome_click,
+                can_emulate,
+                dome_handlers,
                 pal,
             )),
         )

@@ -730,3 +730,146 @@ async fn mcp_emulate_button_event_does_not_compete_for_lease() {
     bound.shutdown.cancel();
     let _ = bound.task.await;
 }
+
+#[tokio::test]
+async fn emulate_event_works_in_test_mode_and_on_connected_hardware() {
+    use quest_driver_protocol::{ClientCommand, EmulateEventKind, ServerMessage, TransportKind};
+
+    let engine = DriverEngine::new(DriverConfig::default());
+    let mut events = engine.subscribe_events();
+
+    // 1. Disconnected: emulate_event returns NotConnected
+    let disc_reply = engine
+        .execute_operator_command(ClientCommand::EmulateEvent {
+            box_id: 1,
+            event: EmulateEventKind::Pressed,
+        })
+        .await;
+    assert!(matches!(
+        disc_reply,
+        ServerMessage::Error {
+            code: ErrorCode::NotConnected,
+            ..
+        }
+    ));
+
+    // 2. Test Mode: full Pressed -> LongPress -> Released sequence updates status and broadcasts events
+    engine.set_test_mode(true, Some(2)).await;
+    while events.try_recv().is_ok() {}
+
+    for ev in [
+        EmulateEventKind::Pressed,
+        EmulateEventKind::LongPress,
+        EmulateEventKind::Released,
+    ] {
+        let reply = engine
+            .execute_operator_command(ClientCommand::EmulateEvent {
+                box_id: 1,
+                event: ev,
+            })
+            .await;
+        assert!(matches!(reply, ServerMessage::Ack { .. }));
+    }
+
+    let mut seen_tm = Vec::new();
+    while let Ok(msg) = events.try_recv() {
+        match msg {
+            ServerMessage::ButtonPressed { box_id: 1, .. } => seen_tm.push("pressed"),
+            ServerMessage::ButtonLongPress { box_id: 1, .. } => {
+                seen_tm.push("long_press")
+            }
+            ServerMessage::ButtonReleased { box_id: 1, .. } => {
+                seen_tm.push("released")
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(seen_tm, vec!["pressed", "long_press", "released"]);
+    assert_eq!(
+        engine
+            .snapshot()
+            .devices
+            .iter()
+            .find(|d| d.box_id == 1)
+            .unwrap()
+            .status,
+        BoxStatus::Idle
+    );
+
+    // 3. Connected physical transport: works for active box and emits button_locked_attempt when locked
+    let (hw_tx, _hw_rx) = tokio::sync::mpsc::channel::<String>(16);
+    engine
+        .attach_hardware_transport(
+            TransportKind::Serial,
+            "/dev/tty.test".to_string(),
+            None,
+            hw_tx,
+        )
+        .await;
+    engine.on_hub_line("BOX_ID:2:CONNECTED");
+    engine.on_hub_line("BOX_ID:2:STATUS:IDLE");
+    while events.try_recv().is_ok() {}
+
+    for ev in [
+        EmulateEventKind::Pressed,
+        EmulateEventKind::LongPress,
+        EmulateEventKind::Released,
+    ] {
+        let reply = engine
+            .execute_operator_command(ClientCommand::EmulateEvent {
+                box_id: 2,
+                event: ev,
+            })
+            .await;
+        assert!(matches!(reply, ServerMessage::Ack { .. }));
+    }
+
+    let mut seen_hw = Vec::new();
+    while let Ok(msg) = events.try_recv() {
+        match msg {
+            ServerMessage::ButtonPressed { box_id: 2, .. } => seen_hw.push("pressed"),
+            ServerMessage::ButtonLongPress { box_id: 2, .. } => {
+                seen_hw.push("long_press")
+            }
+            ServerMessage::ButtonReleased { box_id: 2, .. } => {
+                seen_hw.push("released")
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(seen_hw, vec!["pressed", "long_press", "released"]);
+
+    // Locked physical box emits button_locked_attempt (after 15ms lookahead)
+    engine.on_hub_line("BOX_ID:2:STATUS:LOCKED");
+    while events.try_recv().is_ok() {}
+    let locked_reply = engine
+        .execute_operator_command(ClientCommand::EmulateEvent {
+            box_id: 2,
+            event: EmulateEventKind::Pressed,
+        })
+        .await;
+    assert!(matches!(locked_reply, ServerMessage::Ack { .. }));
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    let mut got_locked_attempt = false;
+    while let Ok(msg) = events.try_recv() {
+        if matches!(msg, ServerMessage::ButtonLockedAttempt { box_id: 2, .. }) {
+            got_locked_attempt = true;
+        }
+    }
+    assert!(got_locked_attempt);
+
+    // Inactive box ID returns InvalidBoxId
+    let inactive_reply = engine
+        .execute_operator_command(ClientCommand::EmulateEvent {
+            box_id: 9,
+            event: EmulateEventKind::Pressed,
+        })
+        .await;
+    assert!(matches!(
+        inactive_reply,
+        ServerMessage::Error {
+            code: ErrorCode::InvalidBoxId,
+            ..
+        }
+    ));
+}
