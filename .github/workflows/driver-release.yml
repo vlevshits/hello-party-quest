@@ -208,13 +208,15 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" release-assets/* --clobber
+          if gh release view "$TAG_NAME" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" release-assets/* --repo "$GH_REPO" --clobber
           else
             TITLE="Quest Hub Driver ${TAG_NAME#driver-}"
             gh release create "$TAG_NAME" release-assets/* \
+              --repo "$GH_REPO" \
               --title "$TITLE" \
               --generate-notes
           fi
