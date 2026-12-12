@@ -290,6 +290,9 @@ void broadcastBoxState(const RegisteredDevice &dev) {
     broadcastPrintf("BOX_ID:%u:STATUS:%s", dev.box_id, dev.locked ? "LOCKED" : "IDLE");
     broadcastPrintf("BOX_ID:%u:COLOR:%u,%u,%u", dev.box_id, dev.r, dev.g, dev.b);
     broadcastPrintf("BOX_ID:%u:ANIM:%s", dev.box_id, getAnimName(dev.anim_mode));
+    if (dev.fw_major > 0) {
+        broadcastPrintf("BOX_ID:%u:FW:%u.%u", dev.box_id, dev.fw_major, dev.fw_minor);
+    }
     if (!dev.isOnline) {
         broadcastPrintf("BOX_ID:%u:DISCONNECTED", dev.box_id);
     }
@@ -556,7 +559,7 @@ void handleEspNowPacket(const EspNowRxItem &item) {
             broadcastPrintf("BOX_ID:%u:CONNECTED", assigned_id);
             broadcastPrintf("SYSTEM_MSG:[CONNECTED] Box ID:%u online", assigned_id);
         }
-        if (isV2Packet && (isNewConnection || fwChanged || !dev.fwReported)) {
+        if (isV2Packet && dev.fw_major > 0 && (isNewConnection || fwChanged || !dev.fwReported)) {
             dev.fwReported = true;
             broadcastPrintf("BOX_ID:%u:FW:%u.%u", assigned_id, dev.fw_major, dev.fw_minor);
         }
@@ -579,6 +582,10 @@ void handleEspNowPacket(const EspNowRxItem &item) {
     if (isNewConnection) {
         broadcastPrintf("BOX_ID:%u:CONNECTED", assigned_id);
         broadcastPrintf("SYSTEM_MSG:[CONNECTED] Box ID:%u online", assigned_id);
+    }
+    if (isV2Packet && dev.fw_major > 0 && (isNewConnection || fwChanged || !dev.fwReported)) {
+        dev.fwReported = true;
+        broadcastPrintf("BOX_ID:%u:FW:%u.%u", assigned_id, dev.fw_major, dev.fw_minor);
     }
 
     if (item.packet.status == BTN_STATUS_RELEASED) {

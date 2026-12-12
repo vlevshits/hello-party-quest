@@ -369,6 +369,10 @@ pub fn led_ring_widget(
             let on_down = handlers.on_press_down;
             let on_up = handlers.on_press_up.clone();
             let on_up_out = handlers.on_press_up;
+            // Do not attach `.on_click(...)` here: in GPUI `on_click` registers after
+            // `on_mouse_up`, so in reverse bubble order it would swallow `on_mouse_up`
+            // and leave virtual dome holds stuck in `Pressed`. Stopping `MouseDown`
+            // propagation already prevents the parent card's `on_click` from arming.
             dome = dome
                 .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
                     cx.stop_propagation();
@@ -380,9 +384,6 @@ pub fn led_ring_widget(
                 })
                 .on_mouse_up_out(gpui::MouseButton::Left, move |_, window, cx| {
                     (on_up_out)(window, cx);
-                })
-                .on_click(move |_, _, cx| {
-                    cx.stop_propagation();
                 });
         }
     }

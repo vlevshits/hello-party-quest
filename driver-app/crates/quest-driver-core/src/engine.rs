@@ -597,6 +597,14 @@ impl DriverEngine {
     ) -> Result<(), String> {
         self.teardown_active_transport().await;
 
+        {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.simulator = None;
+            st.hardware_tx = None;
+            st.registry.clear();
+            st.transport_status.hub_fw_version = None;
+        }
+
         let engine_line = Arc::clone(self);
         let engine_drop = Arc::clone(self);
         let session = SerialSession::open(
@@ -618,8 +626,8 @@ impl DriverEngine {
         let ts_ms = Self::now_ms();
         let now = Instant::now();
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let discovered_hub_fw = st.transport_status.hub_fw_version.clone();
         st.simulator = None;
-        st.registry.clear();
         st.hardware_tx = Some(writer);
         st.last_rx_at = Some(now);
         st.auto_reconnect_paused = false;
@@ -631,7 +639,7 @@ impl DriverEngine {
             reconnect_attempt: 0,
             last_rx_ms: Some(ts_ms),
             error: None,
-            hub_fw_version: None,
+            hub_fw_version: discovered_hub_fw,
         };
         Self::push_console(
             &mut st,
@@ -678,6 +686,14 @@ impl DriverEngine {
     ) -> Result<(), String> {
         self.teardown_active_transport().await;
 
+        {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.simulator = None;
+            st.hardware_tx = None;
+            st.registry.clear();
+            st.transport_status.hub_fw_version = None;
+        }
+
         let engine_line = Arc::clone(self);
         let engine_drop = Arc::clone(self);
         let session = BleSession::connect(
@@ -701,8 +717,8 @@ impl DriverEngine {
         let ts_ms = Self::now_ms();
         let now = Instant::now();
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let discovered_hub_fw = st.transport_status.hub_fw_version.clone();
         st.simulator = None;
-        st.registry.clear();
         st.hardware_tx = Some(writer);
         st.last_rx_at = Some(now);
         st.auto_reconnect_paused = false;
@@ -714,7 +730,7 @@ impl DriverEngine {
             reconnect_attempt: 0,
             last_rx_ms: Some(ts_ms),
             error: None,
-            hub_fw_version: None,
+            hub_fw_version: discovered_hub_fw,
         };
         Self::push_console(
             &mut st,

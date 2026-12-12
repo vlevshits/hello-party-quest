@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{AnyElement, Context, SharedString, Window, div, prelude::*, px};
-use quest_driver_core::ota::is_newer_fw;
+use quest_driver_core::ota::{any_update_available, box_has_available_update, ButtonBoxRelease};
 use quest_driver_protocol::{
     AnimationMode, BoxStatus, ClientCommand, DeviceState, RgbColor, StateSnapshot, TransportState,
 };
@@ -38,7 +38,6 @@ pub fn render_devices_home(
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clone();
-    let latest_ver = ota.latest_release.as_ref().map(|r| (r.major, r.minor));
 
     let dev_count = snap.devices.len();
     let offline_count = snap.devices.iter().filter(|d| !d.online).count();
@@ -69,13 +68,11 @@ pub fn render_devices_home(
         primary_button("cta-connect", "Connect Receiver", pal, false, cx.listener(|v, _, _, cx| {
             v.open_workspace(WorkspaceSection::Connection, cx);
         }))
-    } else if ota.latest_release.is_some()
-        && snap
-            .devices
-            .iter()
-            .any(|d| latest_ver.is_some_and(|lv| is_newer_fw(d.fw_version.as_deref(), lv)))
-        && !snap.test_mode
-    {
+    } else if any_update_available(
+        snap,
+        ota.latest_release.as_ref(),
+        ota.latest_receiver_release.as_ref(),
+    ) {
         primary_button("cta-updates", "Review Updates", pal, false, cx.listener(|v, _, _, cx| {
             v.open_workspace(WorkspaceSection::Connection, cx);
         }))
@@ -345,7 +342,15 @@ pub fn render_devices_home(
             .gap_4()
             .children(snap.devices.iter().map(|dev| {
                 let is_probing = snap.probing_box_id == Some(dev.box_id);
-                render_device_card(view, dev, snap.test_mode, is_probing, latest_ver, pal, cx)
+                render_device_card(
+                    view,
+                    dev,
+                    snap.test_mode,
+                    is_probing,
+                    ota.latest_release.as_ref(),
+                    pal,
+                    cx,
+                )
             }))
             .into_any_element()
     };
@@ -379,15 +384,14 @@ fn render_device_card(
     dev: &DeviceState,
     test_mode: bool,
     is_probing: bool,
-    latest_ver: Option<(u32, u32)>,
+    latest_box: Option<&ButtonBoxRelease>,
     pal: &Palette,
     cx: &mut Context<DriverAppView>,
 ) -> AnyElement {
     let box_id = dev.box_id;
     let locked = dev.locked;
     let (dot, status_text) = box_status_meta(dev, pal);
-    let has_update = !test_mode
-        && latest_ver.is_some_and(|lv| is_newer_fw(dev.fw_version.as_deref(), lv));
+    let has_update = !test_mode && box_has_available_update(dev, latest_box);
     let fw_label = dev
         .fw_version
         .as_deref()

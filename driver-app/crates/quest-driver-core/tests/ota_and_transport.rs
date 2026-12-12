@@ -9,16 +9,18 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use quest_driver_core::ota::{
-    is_newer_fw, parse_fw_major_minor, run_bulk_ota, run_receiver_ota, sanitize_cache_filename,
-    validate_firmware_bytes, BulkOtaConfig, GitHubReleaseClient, OtaBoxOutcome, OtaBoxPhase,
-    OtaError, OtaProgressEvent, ReceiverOtaConfig, ReleaseCatalogCheckResult, ReleaseCheckResult,
-    WifiController,
+    any_update_available, box_has_available_update, is_newer_fw, parse_fw_major_minor,
+    receiver_has_available_update, run_bulk_ota, run_receiver_ota, sanitize_cache_filename,
+    validate_firmware_bytes, BulkOtaConfig, ButtonBoxRelease, GitHubReleaseClient, OtaBoxOutcome,
+    OtaBoxPhase, OtaError, OtaProgressEvent, ReceiverOtaConfig, ReleaseCatalogCheckResult,
+    ReleaseCheckResult, WifiController,
 };
 use quest_driver_core::transport::reconnect_backoff;
 use quest_driver_core::{DriverConfig, DriverEngine};
 use quest_driver_protocol::{
-    ClientCommand, ClientMessage, TransportKind, TransportState, ESP32_IMAGE_MAGIC,
-    MAX_OTA_BINARY_BYTES,
+    AnimationMode, BoxStatus, ClientCommand, ClientMessage, DeviceState, RgbColor, StateSnapshot,
+    TransportKind, TransportState, TransportStatus, ESP32_IMAGE_MAGIC, MAX_OTA_BINARY_BYTES,
+    PROTOCOL_VERSION,
 };
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -621,4 +623,137 @@ async fn receiver_hub_ota_uploads_restores_wifi_and_verifies_hub_fw() {
 
     hub_task.abort();
     softap_task.abort();
+}
+
+#[test]
+fn update_availability_respects_online_state_hub_version_and_test_mode() {
+    let make_rel = |version: &str, major: u32, minor: u32| ButtonBoxRelease {
+        tag_name: format!("firmware-v{version}"),
+        version: version.to_string(),
+        major,
+        minor,
+        asset_name: format!("fw-v{version}.bin"),
+        download_url: "https://example.invalid/fw.bin".to_string(),
+        size_bytes: 1024,
+        sha256_url: None,
+    };
+    let make_box = |box_id: u8, online: bool, fw_version: Option<&str>| DeviceState {
+        box_id,
+        name: None,
+        online,
+        status: BoxStatus::Idle,
+        locked: false,
+        color: RgbColor::new(0, 128, 255),
+        animation: AnimationMode::Breathing,
+        brightness: 200,
+        anim_param: 0,
+        fw_version: fw_version.map(ToOwned::to_owned),
+        last_seen_ms: 100,
+    };
+    let make_transport = |state: TransportState, hub_fw: Option<&str>| TransportStatus {
+        state,
+        kind: TransportKind::Serial,
+        target: Some("/dev/cu.mock".to_string()),
+        display_name: Some("Mock Hub".to_string()),
+        reconnect_attempt: 0,
+        last_rx_ms: Some(100),
+        error: None,
+        hub_fw_version: hub_fw.map(ToOwned::to_owned),
+    };
+
+    let rel_box_21 = make_rel("2.1", 2, 1);
+    let rel_rx_22 = make_rel("2.2", 2, 2);
+
+    // Hub 2.1 vs latest receiver 2.2 with up-to-date box -> Hub update triggers CTA
+    let snap_hub_only = StateSnapshot {
+        protocol_version: PROTOCOL_VERSION,
+        driver_version: "0.1.1".to_string(),
+        transport: make_transport(TransportState::Connected, Some("2.1")),
+        controller: None,
+        test_mode: false,
+        paused: false,
+        probing_box_id: None,
+        devices: vec![make_box(1, true, Some("2.1"))],
+    };
+    assert!(receiver_has_available_update(
+        &snap_hub_only.transport,
+        Some(&rel_rx_22)
+    ));
+    assert!(any_update_available(
+        &snap_hub_only,
+        Some(&rel_box_21),
+        Some(&rel_rx_22)
+    ));
+
+    // Hub 2.2 vs latest receiver 2.2 -> no Hub update
+    assert!(!receiver_has_available_update(
+        &make_transport(TransportState::Connected, Some("2.2")),
+        Some(&rel_rx_22)
+    ));
+
+    // Legacy Hub (hub_fw_version: None) -> cannot run wireless Hub OTA
+    assert!(!receiver_has_available_update(
+        &make_transport(TransportState::Connected, None),
+        Some(&rel_rx_22)
+    ));
+
+    // Offline boxes (2.0 or Legacy None) must NOT be flagged as updatable
+    let offline_v20 = make_box(1, false, Some("2.0"));
+    let offline_legacy = make_box(2, false, None);
+    assert!(!box_has_available_update(&offline_v20, Some(&rel_box_21)));
+    assert!(!box_has_available_update(&offline_legacy, Some(&rel_box_21)));
+    let snap_offline_only = StateSnapshot {
+        transport: make_transport(TransportState::Connected, Some("2.2")),
+        devices: vec![offline_v20, offline_legacy],
+        ..snap_hub_only.clone()
+    };
+    assert!(!any_update_available(
+        &snap_offline_only,
+        Some(&rel_box_21),
+        Some(&rel_rx_22)
+    ));
+
+    // Online box 2.0 -> update available; online box 2.1 -> up to date
+    let online_v20 = make_box(1, true, Some("2.0"));
+    let online_v21 = make_box(2, true, Some("2.1"));
+    assert!(box_has_available_update(&online_v20, Some(&rel_box_21)));
+    assert!(!box_has_available_update(&online_v21, Some(&rel_box_21)));
+    let snap_box_only = StateSnapshot {
+        transport: make_transport(TransportState::Connected, Some("2.2")),
+        devices: vec![online_v20.clone(), online_v21],
+        ..snap_hub_only.clone()
+    };
+    assert!(any_update_available(
+        &snap_box_only,
+        Some(&rel_box_21),
+        Some(&rel_rx_22)
+    ));
+
+    // None releases -> nothing available
+    assert!(!box_has_available_update(&online_v20, None));
+    assert!(!receiver_has_available_update(
+        &make_transport(TransportState::Connected, Some("2.1")),
+        None
+    ));
+    assert!(!any_update_available(&snap_hub_only, None, None));
+
+    // Test mode or Disconnected transport -> never flag updates
+    let snap_test = StateSnapshot {
+        test_mode: true,
+        ..snap_hub_only.clone()
+    };
+    assert!(!any_update_available(
+        &snap_test,
+        Some(&rel_box_21),
+        Some(&rel_rx_22)
+    ));
+    let snap_disc = StateSnapshot {
+        transport: make_transport(TransportState::Disconnected, Some("2.1")),
+        ..snap_hub_only
+    };
+    assert!(!any_update_available(
+        &snap_disc,
+        Some(&rel_box_21),
+        Some(&rel_rx_22)
+    ));
 }

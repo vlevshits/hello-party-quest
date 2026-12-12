@@ -7,7 +7,8 @@ use std::time::Duration;
 use directories::ProjectDirs;
 use futures_util::Stream;
 use quest_driver_protocol::{
-    ServerMessage, ESP32_IMAGE_MAGIC, MAX_DEVICES, MAX_OTA_BINARY_BYTES,
+    DeviceState, ServerMessage, StateSnapshot, TransportState, TransportStatus, ESP32_IMAGE_MAGIC,
+    MAX_DEVICES, MAX_OTA_BINARY_BYTES,
 };
 use reqwest::header;
 use serde::{Deserialize, Serialize};
@@ -131,6 +132,44 @@ pub fn is_newer_fw(current: Option<&str>, latest: (u32, u32)) -> bool {
         Some(cur) => latest > cur,
         None => true,
     }
+}
+
+/// Returns `true` when an online button box needs a firmware update relative to `latest_box`.
+pub fn box_has_available_update(
+    dev: &DeviceState,
+    latest_box: Option<&ButtonBoxRelease>,
+) -> bool {
+    dev.online
+        && latest_box.is_some_and(|rel| {
+            is_newer_fw(dev.fw_version.as_deref(), (rel.major, rel.minor))
+        })
+}
+
+/// Returns `true` when the connected Receiver Hub reports a known `hub_fw_version` older than
+/// `latest_receiver`. Pre-2.1 legacy Hubs without `hub_fw_version` cannot run wireless OTA.
+pub fn receiver_has_available_update(
+    transport: &TransportStatus,
+    latest_receiver: Option<&ButtonBoxRelease>,
+) -> bool {
+    transport.state == TransportState::Connected
+        && transport.hub_fw_version.as_deref().is_some_and(|cur| {
+            latest_receiver.is_some_and(|rel| is_newer_fw(Some(cur), (rel.major, rel.minor)))
+        })
+}
+
+/// Returns `true` when the connected hardware session has any available Hub or online Box update.
+pub fn any_update_available(
+    snap: &StateSnapshot,
+    latest_box: Option<&ButtonBoxRelease>,
+    latest_receiver: Option<&ButtonBoxRelease>,
+) -> bool {
+    !snap.test_mode
+        && snap.transport.state == TransportState::Connected
+        && (receiver_has_available_update(&snap.transport, latest_receiver)
+            || snap
+                .devices
+                .iter()
+                .any(|d| box_has_available_update(d, latest_box)))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

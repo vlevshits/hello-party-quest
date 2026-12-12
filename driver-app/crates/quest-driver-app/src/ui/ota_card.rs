@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use gpui::{AnyElement, Context, PathPromptOptions, SharedString, div, prelude::*, px};
-use quest_driver_core::ota::{is_newer_fw, OtaBoxOutcome, OtaBoxPhase};
-use quest_driver_protocol::{StateSnapshot, TransportState};
+use quest_driver_core::ota::{
+    box_has_available_update, receiver_has_available_update, OtaBoxOutcome, OtaBoxPhase,
+};
+use quest_driver_protocol::{ClientCommand, StateSnapshot, TransportState};
 
 use crate::theme::Palette;
 use crate::ui::components::{
@@ -23,51 +25,58 @@ pub fn render_ota_card(
         .unwrap_or_else(|e| e.into_inner())
         .clone();
 
-    let release_summary = if let Some((name, bytes)) = &ota.local_bin {
-        format!(
-            "Local firmware selected: {} ({} KB)",
-            name,
-            bytes.len() / 1024
-        )
-    } else if ota.checking {
+    let release_summary = if ota.checking {
         "Checking vlevshits/hello-party-quest releases on GitHub...".to_string()
-    } else if let Some(rel) = &ota.latest_release {
-        format!(
-            "Latest GitHub release: v{} ({}, {} KB)",
-            rel.version,
-            rel.asset_name,
-            rel.size_bytes / 1024
-        )
     } else if let Some(err) = &ota.check_error {
         format!("GitHub check unavailable: {err}")
     } else {
-        "No release checked yet. Check GitHub or select a local .bin firmware file.".to_string()
+        match (&ota.latest_receiver_release, &ota.latest_release) {
+            (Some(rx), Some(bx)) => format!(
+                "GitHub releases synced · Hub v{} · Button Box v{}",
+                rx.version, bx.version
+            ),
+            (Some(rx), None) => format!("GitHub releases synced · Hub v{}", rx.version),
+            (None, Some(bx)) => format!("GitHub releases synced · Button Box v{}", bx.version),
+            (None, None) => {
+                "No release checked yet. Check GitHub or browse a local .bin firmware file."
+                    .to_string()
+            }
+        }
     };
 
     let any_ota_running = ota.running || ota.receiver_running;
+    let is_connected = snap.transport.state == TransportState::Connected;
     let has_firmware = ota.local_bin.is_some() || ota.latest_release.is_some();
     let has_receiver_fw = ota.local_receiver_bin.is_some() || ota.latest_receiver_release.is_some();
-    let latest_ver = ota.latest_release.as_ref().map(|r| (r.major, r.minor));
 
-    // Prune selections that no longer exist unless OTA is currently running
+    // Prune offline or removed selections unless OTA is currently running
     if !any_ota_running {
         view.ota_selected_boxes
-            .retain(|id| snap.devices.iter().any(|d| d.box_id == *id));
+            .retain(|id| snap.devices.iter().any(|d| d.box_id == *id && d.online));
     }
 
     let selected_ids: Vec<u8> = view.ota_selected_boxes.iter().copied().collect();
     let controller_blocks = snap.controller.is_some() && !view.ota_confirm_takeover;
     let can_start = !snap.test_mode
+        && is_connected
         && !snap.devices.is_empty()
         && !any_ota_running
         && !selected_ids.is_empty()
         && has_firmware
         && !controller_blocks;
     let can_start_receiver = !snap.test_mode
-        && snap.transport.state == TransportState::Connected
+        && is_connected
+        && snap.transport.hub_fw_version.is_some()
         && !any_ota_running
         && has_receiver_fw
         && !controller_blocks;
+
+    let hub_newer =
+        receiver_has_available_update(&snap.transport, ota.latest_receiver_release.as_ref());
+    let show_receiver_outcome = ota
+        .receiver_outcome
+        .as_ref()
+        .filter(|out| !(hub_newer && matches!(out, OtaBoxOutcome::Updated { .. })));
 
     let hub_status_pill = if let Some(phase) = &ota.receiver_phase {
         let (dot, txt) = match phase {
@@ -80,7 +89,7 @@ pub fn render_ota_card(
             OtaBoxPhase::VerifyingReboot => (pal.dot_blue, "Verifying reboot".to_string()),
         };
         status_pill(dot, txt, pal)
-    } else if let Some(outcome) = &ota.receiver_outcome {
+    } else if let Some(outcome) = show_receiver_outcome {
         match outcome {
             OtaBoxOutcome::Updated { fw_version } => status_pill(
                 pal.dot_green,
@@ -95,14 +104,12 @@ pub fn render_ota_card(
     } else if snap.transport.state == TransportState::Disconnected {
         status_pill(pal.dot_neutral, "Disconnected", pal)
     } else if let Some(cur) = snap.transport.hub_fw_version.as_deref() {
-        let hub_newer = ota
-            .latest_receiver_release
-            .as_ref()
-            .is_some_and(|r| is_newer_fw(Some(cur), (r.major, r.minor)));
         if hub_newer {
             status_pill(pal.dot_blue, format!("v{cur} -> Update available"), pal)
+        } else if ota.latest_receiver_release.is_some() {
+            status_pill(pal.dot_green, format!("v{cur} · Up to date"), pal)
         } else {
-            status_pill(pal.dot_green, format!("Current: v{cur}"), pal)
+            status_pill(pal.dot_neutral, format!("v{cur}"), pal)
         }
     } else {
         status_pill(
@@ -317,6 +324,7 @@ pub fn render_ota_card(
         .w_full()
         .min_w(px(0.0))
         .flex()
+        .flex_wrap()
         .items_center()
         .justify_between()
         .gap_3()
@@ -324,24 +332,62 @@ pub fn render_ota_card(
             div()
                 .flex_1()
                 .min_w(px(0.0))
-                .flex()
-                .flex_col()
-                .gap_0p5()
-                .child(
-                    div()
-                        .text_xs()
-                        .font_weight(gpui::FontWeight::MEDIUM)
-                        .text_color(pal.text_primary)
-                        .child(release_summary),
-                )
-                .when(ota.local_bin.is_some(), |el| {
-                    el.child(
-                        div()
-                            .text_xs()
-                            .text_color(pal.text_secondary)
-                            .child("Using validated local binary override."),
-                    )
-                }),
+                .text_xs()
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(pal.text_primary)
+                .child(release_summary),
+        )
+        .child(hairline_button(
+            "ota-check-gh",
+            if ota.checking {
+                "Checking..."
+            } else {
+                "Check for Updates"
+            },
+            pal,
+            false,
+            ota.checking || any_ota_running,
+            cx.listener(move |v, _, _, cx| {
+                v.runtime.check_github_updates();
+                if is_connected {
+                    v.runtime.send_operator_command(ClientCommand::ListDevices);
+                }
+                cx.notify();
+            }),
+        ));
+
+    let box_release_summary = if let Some((name, bytes)) = &ota.local_bin {
+        format!(
+            "Local Button Box firmware: {} ({} KB)",
+            name,
+            bytes.len() / 1024
+        )
+    } else if let Some(rel) = &ota.latest_release {
+        format!(
+            "Latest Button Box release: v{} ({}, {} KB)",
+            rel.version,
+            rel.asset_name,
+            rel.size_bytes / 1024
+        )
+    } else {
+        "Check GitHub or browse a Button Box .bin file.".to_string()
+    };
+
+    let box_release_controls = div()
+        .w_full()
+        .min_w(px(0.0))
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .text_xs()
+                .text_color(pal.text_secondary)
+                .child(box_release_summary),
         )
         .child(
             div()
@@ -349,23 +395,8 @@ pub fn render_ota_card(
                 .items_center()
                 .gap_2()
                 .child(hairline_button(
-                    "ota-check-gh",
-                    if ota.checking {
-                        "Checking..."
-                    } else {
-                        "Check for Updates"
-                    },
-                    pal,
-                    false,
-                    ota.checking || any_ota_running,
-                    cx.listener(|v, _, _, cx| {
-                        v.runtime.check_github_updates();
-                        cx.notify();
-                    }),
-                ))
-                .child(hairline_button(
                     "ota-browse-bin",
-                    "Browse Local .bin",
+                    "Browse Box .bin",
                     pal,
                     false,
                     any_ota_running,
@@ -454,7 +485,11 @@ pub fn render_ota_card(
                     .as_deref()
                     .map(|v| format!("v{v}"))
                     .unwrap_or_else(|| "Legacy".to_string());
-                let newer = latest_ver.is_some_and(|lv| is_newer_fw(dev.fw_version.as_deref(), lv));
+                let box_newer = box_has_available_update(dev, ota.latest_release.as_ref());
+                let show_box_outcome = ota
+                    .result_by_box
+                    .get(&id)
+                    .filter(|res| !(box_newer && matches!(res, OtaBoxOutcome::Updated { .. })));
 
                 let status_pill_el = if let Some(phase) = ota.phase_by_box.get(&id) {
                     let (dot, txt) = match phase {
@@ -469,7 +504,7 @@ pub fn render_ota_card(
                         OtaBoxPhase::VerifyingReboot => (pal.dot_blue, "Verifying reboot".to_string()),
                     };
                     status_pill(dot, txt, pal)
-                } else if let Some(res) = ota.result_by_box.get(&id) {
+                } else if let Some(res) = show_box_outcome {
                     match res {
                         OtaBoxOutcome::Updated { fw_version } => status_pill(
                             pal.dot_green,
@@ -486,10 +521,14 @@ pub fn render_ota_card(
                     }
                 } else if !dev.online {
                     status_pill(pal.dot_amber, format!("{fw} · Connection Lost"), pal)
-                } else if newer {
+                } else if box_newer && dev.fw_version.is_none() {
+                    status_pill(pal.dot_amber, "Legacy / Unknown -> Update", pal)
+                } else if box_newer {
                     status_pill(pal.dot_blue, format!("{fw} -> Update available"), pal)
+                } else if ota.latest_release.is_some() {
+                    status_pill(pal.dot_green, format!("{fw} · Up to date"), pal)
                 } else {
-                    status_pill(pal.dot_neutral, format!("{fw} (up to date)"), pal)
+                    status_pill(pal.dot_neutral, fw, pal)
                 };
 
                 div()
@@ -503,9 +542,8 @@ pub fn render_ota_card(
                     .bg(pal.surface_inset)
                     .border_1()
                     .border_color(if checked { pal.accent } else { pal.border_subtle })
-                    .cursor_pointer()
-                    .when(!any_ota_running, |el| {
-                        el.on_click(cx.listener(move |v, _, _, cx| {
+                    .when(!any_ota_running && dev.online, |el| {
+                        el.cursor_pointer().on_click(cx.listener(move |v, _, _, cx| {
                             if v.ota_selected_boxes.contains(&id) {
                                 v.ota_selected_boxes.remove(&id);
                             } else {
@@ -524,15 +562,31 @@ pub fn render_ota_card(
                                     .w(px(14.0))
                                     .h(px(14.0))
                                     .rounded_sm()
-                                    .bg(if checked { pal.accent } else { pal.card })
+                                    .bg(if checked {
+                                        pal.accent
+                                    } else if dev.online {
+                                        pal.card
+                                    } else {
+                                        pal.surface_inset
+                                    })
                                     .border_1()
-                                    .border_color(if checked { pal.accent } else { pal.border }),
+                                    .border_color(if checked {
+                                        pal.accent
+                                    } else if dev.online {
+                                        pal.border
+                                    } else {
+                                        pal.border_subtle
+                                    }),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .text_color(pal.text_primary)
+                                    .text_color(if dev.online {
+                                        pal.text_primary
+                                    } else {
+                                        pal.text_secondary
+                                    })
                                     .child(match &dev.name {
                                         Some(custom) => format!("{custom} (Box {id})"),
                                         None => format!("Box {id}"),
@@ -553,6 +607,35 @@ pub fn render_ota_card(
         }
     });
 
+    let online_ids: Vec<u8> = snap
+        .devices
+        .iter()
+        .filter(|d| d.online)
+        .map(|d| d.box_id)
+        .collect();
+    let outdated_online_ids: Vec<u8> = snap
+        .devices
+        .iter()
+        .filter(|d| box_has_available_update(d, ota.latest_release.as_ref()))
+        .map(|d| d.box_id)
+        .collect();
+    let select_ids = if ota.local_bin.is_none() && !outdated_online_ids.is_empty() {
+        outdated_online_ids
+    } else {
+        online_ids.clone()
+    };
+    let all_target_selected = !select_ids.is_empty()
+        && select_ids
+            .iter()
+            .all(|id| view.ota_selected_boxes.contains(id));
+    let select_label = if all_target_selected {
+        "Clear Selection"
+    } else if select_ids.len() < online_ids.len() {
+        "Select Outdated"
+    } else {
+        "Select Online"
+    };
+
     section_card(
         "Firmware Updates",
         Some("Sequential one-by-one updates over each box's temporary setup network, restoring your Wi-Fi afterward.".into()),
@@ -562,18 +645,6 @@ pub fn render_ota_card(
             .flex_col()
             .gap_3()
             .child(release_bar)
-            .child(receiver_section)
-            .child(
-                div()
-                    .w_full()
-                    .pt_2()
-                    .border_t_1()
-                    .border_color(pal.border_subtle)
-                    .text_xs()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(pal.text_primary)
-                    .child("Button Boxes"),
-            )
             .when_some(snap.controller.as_ref(), |el, ctrl| {
                 el.child(
                     div()
@@ -595,7 +666,7 @@ pub fn render_ota_card(
                                 .text_xs()
                                 .text_color(pal.text_secondary)
                                 .child(format!(
-                                    "'{}' currently holds hardware control. Release control before rebooting boxes into update mode.",
+                                    "'{}' currently holds hardware control. Confirm release before starting Receiver Hub or Button Box updates.",
                                     ctrl.client_name
                                 )),
                         )
@@ -616,6 +687,25 @@ pub fn render_ota_card(
                         )),
                 )
             })
+            .child(receiver_section)
+            .child(
+                div()
+                    .w_full()
+                    .pt_2()
+                    .border_t_1()
+                    .border_color(pal.border_subtle)
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(pal.text_primary)
+                            .child("Button Boxes"),
+                    )
+                    .child(box_release_controls),
+            )
             .child(queue_list)
             .when_some(active_guided_ssid, |el, (box_id, ssid)| {
                 el.child(
@@ -675,16 +765,22 @@ pub fn render_ota_card(
                             .items_center()
                             .gap_2()
                             .when(!snap.devices.is_empty() && !snap.test_mode, |el| {
-                                let all_ids: Vec<u8> = snap.devices.iter().map(|d| d.box_id).collect();
+                                let disabled = select_ids.is_empty() || any_ota_running;
                                 el.child(hairline_button(
                                     "ota-select-all",
-                                    "Select All",
+                                    select_label,
                                     pal,
                                     false,
-                                    any_ota_running,
+                                    disabled,
                                     cx.listener(move |v, _, _, cx| {
-                                        for id in &all_ids {
-                                            v.ota_selected_boxes.insert(*id);
+                                        if all_target_selected {
+                                            for id in &select_ids {
+                                                v.ota_selected_boxes.remove(id);
+                                            }
+                                        } else {
+                                            for id in &select_ids {
+                                                v.ota_selected_boxes.insert(*id);
+                                            }
                                         }
                                         cx.notify();
                                     }),

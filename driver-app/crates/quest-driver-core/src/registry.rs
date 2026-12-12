@@ -260,7 +260,7 @@ impl DeviceRegistry {
                 });
             }
             HubLine::BoxFirmware { box_id, fw_version } => {
-                let (dev, _) = self.ensure_device(box_id, ts_ms, true);
+                let (dev, _) = self.ensure_device(box_id, ts_ms, false);
                 dev.fw_version = Some(fw_version);
                 let snapshot = dev.clone();
                 events.push(ServerMessage::DeviceUpdated {
@@ -492,7 +492,9 @@ mod tests {
         reg.apply_hub_line("BOX_ID:1:COLOR:255,0,0", 210, now);
         reg.apply_hub_line("BOX_ID:1:ANIM:RAINBOW", 211, now);
         reg.apply_hub_line("BOX_ID:1:STATUS:IDLE", 212, now);
+        reg.apply_hub_line("BOX_ID:1:FW:2.0", 213, now);
         assert!(!reg.get(1).unwrap().online);
+        assert_eq!(reg.get(1).unwrap().fw_version.as_deref(), Some("2.0"));
 
         // Live reconnect brings box back online
         let ev_reconn = reg.apply_hub_line("BOX_ID:1:CONNECTED", 300, now);

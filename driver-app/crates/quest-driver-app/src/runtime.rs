@@ -347,7 +347,28 @@ impl DriverRuntime {
         });
     }
 
+    /// Clears transient per-run OTA errors and outcome pills when idle.
+    pub fn clear_stale_ota_outcomes(&self) {
+        let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+        if !st.running && !st.receiver_running {
+            st.result_by_box.clear();
+            st.receiver_outcome = None;
+            st.last_error = None;
+            st.last_cancelled = false;
+        }
+    }
+
+    /// Cancels all active virtual dome hold timers across transport/mode transitions.
+    fn clear_held_virtual_presses(&self) {
+        let mut held = self.held_boxes.lock().unwrap_or_else(|e| e.into_inner());
+        for (_, token) in held.drain() {
+            token.cancel();
+        }
+    }
+
     pub fn set_test_mode(self: &Arc<Self>, enabled: bool, box_count: Option<u8>) {
+        self.clear_held_virtual_presses();
+        self.clear_stale_ota_outcomes();
         if let Some(count) = box_count {
             let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
             cached.test_mode_box_count = count;
@@ -365,6 +386,8 @@ impl DriverRuntime {
     }
 
     pub fn connect_serial(self: &Arc<Self>, port_name: String, display_name: Option<String>) {
+        self.clear_held_virtual_presses();
+        self.clear_stale_ota_outcomes();
         {
             let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
             cached.last_transport = Some(LastTransportConfig {
@@ -385,6 +408,8 @@ impl DriverRuntime {
     }
 
     pub fn connect_ble(self: &Arc<Self>, device_id: String, display_name: Option<String>) {
+        self.clear_held_virtual_presses();
+        self.clear_stale_ota_outcomes();
         {
             let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
             cached.last_transport = Some(LastTransportConfig {
@@ -405,6 +430,8 @@ impl DriverRuntime {
     }
 
     pub fn disconnect_transport(self: &Arc<Self>) {
+        self.clear_held_virtual_presses();
+        self.clear_stale_ota_outcomes();
         let engine = Arc::clone(&self.engine);
         self.tokio_rt.spawn(async move {
             engine.disconnect().await;
@@ -455,6 +482,10 @@ impl DriverRuntime {
                     let cat = *catalog;
                     st.latest_release = cat.button_box;
                     st.latest_receiver_release = cat.receiver;
+                    if !st.running && !st.receiver_running {
+                        st.receiver_outcome = None;
+                        st.result_by_box.clear();
+                    }
                     if etag.is_some() {
                         st.etag = etag;
                     }

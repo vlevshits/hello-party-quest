@@ -707,7 +707,7 @@ fn render_device_tab(
                 "detail-update-fw",
                 "Update Firmware",
                 pal,
-                test_mode,
+                test_mode || !dev.online,
                 cx.listener(move |v, _, _, cx| {
                     v.ota_selected_boxes.insert(box_id);
                     v.open_workspace(WorkspaceSection::Connection, cx);
