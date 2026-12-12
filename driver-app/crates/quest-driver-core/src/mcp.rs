@@ -14,14 +14,14 @@ Quest Hub Driver MCP Server (Protocol v1).
 
 Before writing client code for games or companion apps, read these MCP resources:
 1. questhub://protocol/llms.txt — WebSocket/HTTP protocol guide, auth/CORS, stage & LED command semantics, anim_param formulas, button event lifecycle, AckData mapping, and BLE/ESP-NOW pacing limits.
-2. questhub://protocol/schema.json — Draft 2020-12 JSON Schema for ClientMessage, ClientCommand, ServerMessage, StateSnapshot, DeviceState, and HealthResponse.
+2. questhub://protocol/schema.json — Draft 2020-12 JSON Schema for ClientMessage, ServerMessage, StateSnapshot, DeviceState, and HealthResponse.
 
 Hardware-free development & verification loop:
   set_test_mode(enabled=true, box_count=4) -> emulate_button_event(box_id, event) -> inspect questhub://state (or list_devices / get_driver_status) -> restore_standby()
 
 Active Controller lease semantics for MCP tools:
-- send_hardware_command and emulate_button_event execute under client_id 'mcp-agent'. When no WebSocket client holds the lease, they auto-claim it; if another WS client holds it, they return control_held_by_another unless send_hardware_command is called with force_control=true (which revokes the WS client's lease via control_revoked).
-- restore_standby and set_test_mode run as out-of-band operator actions and never acquire or revoke a connected game client's Active Controller lease.
+- send_hardware_command executes under client_id 'mcp-agent'. When no WebSocket client holds the lease, it auto-claims it; if another WS client holds it, send_hardware_command returns control_held_by_another unless called with force_control=true (which revokes the WS client's lease via control_revoked).
+- emulate_button_event, restore_standby, and set_test_mode run as out-of-band operator actions and never acquire, check, or revoke a connected game client's Active Controller lease.
 - Read-only tools (get_driver_status, list_devices) and resources (questhub://state, questhub://protocol/*) never modify the lease.";
 
 #[derive(Debug, Deserialize)]
@@ -130,7 +130,7 @@ pub async fn handle_mcp_request(engine: &Arc<DriverEngine>, body: &str) -> Optio
                     },
                     {
                         "name": "emulate_button_event",
-                        "description": "Triggers a simulated pressed, released, or long_press event in Virtual Test Mode (enable via set_test_mode first). Auto-claims the Active Controller lease as 'mcp-agent' if currently unclaimed (fails with control_held_by_another if a WS client holds control). Inspect questhub://state afterward to verify updated DeviceState.",
+                        "description": "Triggers a simulated pressed, released, or long_press event in Virtual Test Mode (enable via set_test_mode first). Runs out-of-band without acquiring, checking, or revoking any connected game client's Active Controller lease. Inspect questhub://state afterward to verify updated DeviceState.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {
@@ -151,13 +151,13 @@ pub async fn handle_mcp_request(engine: &Arc<DriverEngine>, body: &str) -> Optio
                     },
                     {
                         "name": "send_hardware_command",
-                        "description": "Dispatches a typed v1 ClientCommand JSON object (from questhub://protocol/schema.json $defs.ClientCommand / ClientMessage) to physical hardware or Virtual Test Mode. Omit 'req_id' (this expects the inner ClientCommand fields directly), and do not pass session/lease commands (hello, ping, get_state, claim_control, release_control). Auto-claims Active Controller as 'mcp-agent' when unclaimed; set force_control=true only when another WebSocket client holds the lease and you intentionally want to revoke it (control_revoked). See questhub://protocol/llms.txt for semantics and defaults.",
+                        "description": "Dispatches a typed v1 command JSON object (matching one variant of questhub://protocol/schema.json $defs.ClientMessage) to physical hardware or Virtual Test Mode. Omit 'req_id', and do not pass session/lease commands (hello, ping, get_state, claim_control, release_control). Auto-claims Active Controller as 'mcp-agent' when unclaimed; set force_control=true only when another WebSocket client holds the lease and you intentionally want to revoke it (control_revoked). See questhub://protocol/llms.txt for semantics and defaults.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {
                                 "command": {
                                     "type": "object",
-                                    "description": "ClientCommand variant object tagged by 'type' (e.g. {\"type\":\"stage_ready\"} or {\"type\":\"highlight_winner\",\"box_id\":1}). Omit 'req_id'. See questhub://protocol/schema.json for all variants and constraints.",
+                                    "description": "Typed command variant object tagged by 'type' from $defs.ClientMessage (e.g. {\"type\":\"stage_ready\"} or {\"type\":\"highlight_winner\",\"box_id\":1}). Omit 'req_id'. See questhub://protocol/schema.json for all variants and constraints.",
                                     "properties": {
                                         "type": {
                                             "type": "string",
@@ -278,7 +278,7 @@ async fn handle_tool_call(engine: &Arc<DriverEngine>, id: Value, params: &Value)
                 Err(e) => return json_rpc_error(id, -32602, format!("Invalid 'event': {e}")),
             };
             let reply = engine
-                .execute_mcp_command(ClientCommand::EmulateEvent { box_id, event }, false)
+                .execute_operator_command(ClientCommand::EmulateEvent { box_id, event })
                 .await;
             let is_err = matches!(reply, ServerMessage::Error { .. });
             tool_text_result(id, serde_json::to_value(reply).unwrap_or(Value::Null), is_err)

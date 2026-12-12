@@ -9,14 +9,14 @@ APP_NAME="Quest Hub Driver"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 ARCH="$(uname -m)"
 
-OFFLINE_FLAG=()
+OFFLINE=0
 SKIP_BUILD=0
 REGEN_ICON=0
 
 for arg in "$@"; do
   case "$arg" in
     --offline)
-      OFFLINE_FLAG=(--offline)
+      OFFLINE=1
       ;;
     --skip-build)
       SKIP_BUILD=1
@@ -66,11 +66,11 @@ fi
 
 if [ "$SKIP_BUILD" -eq 0 ]; then
   echo "Building release binaries..."
-  cargo build --release "${OFFLINE_FLAG[@]}" \
-    --manifest-path "$CARGO_TOML" \
-    -p quest-driver-app \
-    --bin quest-driver-app \
-    --bin quest-driver-mcp
+  CARGO_ARGS=(build --release --manifest-path "$CARGO_TOML" -p quest-driver-app --bin quest-driver-app --bin quest-driver-mcp)
+  if [ "$OFFLINE" -eq 1 ]; then
+    CARGO_ARGS+=(--offline)
+  fi
+  cargo "${CARGO_ARGS[@]}"
 fi
 
 APP_BIN="$DRIVER_DIR/target/release/quest-driver-app"

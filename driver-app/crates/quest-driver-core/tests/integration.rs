@@ -231,6 +231,8 @@ async fn http_discovery_mcp_and_lan_security_boundaries() {
     let send_hw_tool = get_tool("send_hardware_command");
     let send_desc = send_hw_tool["description"].as_str().unwrap();
     assert!(send_desc.contains("questhub://protocol/schema.json"));
+    assert!(send_desc.contains("$defs.ClientMessage"));
+    assert!(!send_desc.contains("$defs.ClientCommand"));
     assert!(send_desc.contains("req_id"));
     assert!(send_desc.contains("force_control"));
     assert!(get_tool("get_driver_status")["description"]
@@ -623,4 +625,108 @@ async fn non_loopback_ws_enforces_pin_and_closes_4001_on_bad_hello_token() {
     assert_eq!(ack["data"]["state"]["devices"].as_array().unwrap().len(), 2);
 
     task.abort();
+}
+
+#[tokio::test]
+async fn mcp_emulate_button_event_does_not_compete_for_lease() {
+    let engine = DriverEngine::new(DriverConfig::default());
+    let bound = serve(engine.clone(), SocketAddr::from(([127, 0, 0, 1], 0)))
+        .await
+        .unwrap();
+    let base_http = format!("http://{}/mcp", bound.local_addr);
+    let ws_url = format!("ws://{}/ws", bound.local_addr);
+
+    let mcp_call = |id: u64, method: &str, params: Value| {
+        let endpoint = base_http.clone();
+        let method = method.to_string();
+        async move {
+            let client = reqwest::Client::new();
+            let resp = client
+                .post(endpoint)
+                .json(&json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "method": method,
+                    "params": params
+                }))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK);
+            resp.json::<Value>().await.unwrap()
+        }
+    };
+
+    // Enable Test Mode via MCP -> does not acquire lease
+    let tm = mcp_call(
+        1,
+        "tools/call",
+        json!({"name": "set_test_mode", "arguments": {"enabled": true, "box_count": 3}}),
+    )
+    .await;
+    assert_eq!(tm["result"]["isError"], false);
+    assert!(engine.snapshot().controller.is_none());
+
+    // Failure case B: emulate_button_event before WS client writes must NOT steal/claim lease
+    let emu_before = mcp_call(
+        2,
+        "tools/call",
+        json!({"name": "emulate_button_event", "arguments": {"box_id": 1, "event": "pressed"}}),
+    )
+    .await;
+    assert_eq!(emu_before["result"]["isError"], false);
+    assert!(
+        engine.snapshot().controller.is_none(),
+        "emulate_button_event must stay out-of-band and leave lease unclaimed"
+    );
+
+    // Connect a game WS client, hello, and send stage_go -> auto-claims lease for GameClient
+    let (mut ws, _) = connect_async(&ws_url).await.unwrap();
+    ws.send(WsMessage::Text(
+        json!({"type": "hello", "req_id": "h1", "client_name": "GameClient", "protocol_version": 1})
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    let _ = read_ack(&mut ws, "h1").await;
+
+    ws.send(WsMessage::Text(
+        json!({"type": "stage_go", "req_id": "g1"}).to_string().into(),
+    ))
+    .await
+    .unwrap();
+    let go_ack = read_ack(&mut ws, "g1").await;
+    assert_eq!(go_ack["command"], "stage_go");
+    assert_eq!(
+        engine
+            .snapshot()
+            .controller
+            .as_ref()
+            .map(|c| c.client_name.as_str()),
+        Some("GameClient")
+    );
+
+    // Failure case A: emulate_button_event while GameClient holds lease must still succeed
+    // and deliver button_pressed to WS without failing control_held_by_another or revoking lease
+    let emu_during = mcp_call(
+        3,
+        "tools/call",
+        json!({"name": "emulate_button_event", "arguments": {"box_id": 1, "event": "pressed"}}),
+    )
+    .await;
+    assert_eq!(emu_during["result"]["isError"], false);
+    let ev = read_until_type(&mut ws, "button_pressed").await;
+    assert_eq!(ev["box_id"], 1);
+    assert_eq!(
+        engine
+            .snapshot()
+            .controller
+            .as_ref()
+            .map(|c| c.client_name.as_str()),
+        Some("GameClient")
+    );
+
+    bound.shutdown.cancel();
+    let _ = bound.task.await;
 }

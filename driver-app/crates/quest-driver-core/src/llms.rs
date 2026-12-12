@@ -35,7 +35,7 @@ pub fn render_llms_txt(port: u16, lan_enabled: bool) -> String {
   - Calling a hardware command while unclaimed **auto-claims** the lease (`control_changed` reason `auto_claimed`).
   - Calling `claim_control` with `"force":true` revokes any current holder (`control_revoked` sent to prior holder; `control_changed` reason `forced`).
   - Disconnecting the Active Controller automatically sends `RESTORE_STANDBY` (`control_changed` reason `disconnected`) so boxes unlock cleanly.
-  - *MCP tools:* `send_hardware_command` and `emulate_button_event` execute as `"mcp-agent"` (auto-claim if unclaimed; require `force_control: true` to take over an active WS lease). `restore_standby` and `set_test_mode` act out-of-band without claiming or revoking a game client's lease.
+  - *MCP tools:* `send_hardware_command` executes as `"mcp-agent"` (auto-claims if unclaimed; requires `force_control: true` to take over an active WS lease). `emulate_button_event`, `restore_standby`, and `set_test_mode` act out-of-band without claiming or revoking a game client's lease.
 
 ### Command -> `ack.data` & Lease Matrix
 | `ClientCommand` | `ack.data` shape | Transport required? | Active Controller lease rule |

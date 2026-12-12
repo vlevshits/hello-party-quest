@@ -72,7 +72,7 @@ pub enum ClientCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         animation: Option<AnimationMode>,
     },
-    /// Persists a box's standby LED `animation` mode (`1..=10`) in Hub NVS.
+    /// Persists a standby LED `animation` mode for box `1..=10` in Hub NVS.
     SetAnimation {
         #[schemars(range(min = 1, max = 10))]
         box_id: u8,
