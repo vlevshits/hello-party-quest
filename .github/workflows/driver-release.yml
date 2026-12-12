@@ -149,7 +149,7 @@ jobs:
       - name: Install WiX Toolset v5
         run: |
           dotnet tool install --global wix --version 5.0.2
-          "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add -g WixToolset.UI.wixext/5.0.2
+          & "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add -g WixToolset.UI.wixext/5.0.2
           Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\.dotnet\tools"
 
       - name: Cache Cargo dependencies
