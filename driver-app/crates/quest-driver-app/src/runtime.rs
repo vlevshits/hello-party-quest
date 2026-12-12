@@ -1,0 +1,665 @@
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use quest_driver_core::config::LastTransportConfig;
+use quest_driver_core::ota::{
+    run_bulk_ota, run_receiver_ota, validate_firmware_bytes, BulkOtaConfig, ButtonBoxRelease,
+    GitHubReleaseClient, OsWifiController, OtaBoxOutcome, OtaBoxPhase, OtaProgressEvent,
+    ReceiverOtaConfig, ReleaseCatalogCheckResult, DEFAULT_GITHUB_API_BASE,
+};
+use quest_driver_core::transport::{
+    list_ble_devices, list_serial_ports, BleDeviceInfo, SerialPortInfo, HEARTBEAT_TIMEOUT,
+};
+use quest_driver_core::{serve, BoundServer, DriverConfig, DriverEngine};
+use quest_driver_protocol::{ClientCommand, EmulateEventKind, TransportKind};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+#[derive(Debug, Clone, Default)]
+pub struct OtaRuntimeState {
+    pub latest_release: Option<ButtonBoxRelease>,
+    pub latest_receiver_release: Option<ButtonBoxRelease>,
+    pub etag: Option<String>,
+    pub checking: bool,
+    pub check_error: Option<String>,
+    pub local_bin: Option<(String, Vec<u8>)>,
+    pub local_receiver_bin: Option<(String, Vec<u8>)>,
+    pub running: bool,
+    pub active_box_id: Option<u8>,
+    pub phase_by_box: HashMap<u8, OtaBoxPhase>,
+    pub result_by_box: HashMap<u8, OtaBoxOutcome>,
+    pub receiver_running: bool,
+    pub receiver_phase: Option<OtaBoxPhase>,
+    pub receiver_outcome: Option<OtaBoxOutcome>,
+    pub last_error: Option<String>,
+    pub last_cancelled: bool,
+    pub cancel_token: Option<CancellationToken>,
+}
+
+/// Bridges the async headless `DriverEngine` / Axum runtime with the synchronous GPUI main thread.
+pub struct DriverRuntime {
+    pub tokio_rt: tokio::runtime::Runtime,
+    pub engine: Arc<DriverEngine>,
+    pub config_path: Option<PathBuf>,
+    config_cache: Mutex<DriverConfig>,
+    bound_server: Mutex<Option<BoundServer>>,
+    pub server_error: Mutex<Option<String>>,
+    pub gh_client: GitHubReleaseClient,
+    pub ota_state: Mutex<OtaRuntimeState>,
+}
+
+impl DriverRuntime {
+    pub fn start() -> Arc<Self> {
+        let tokio_rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .thread_name("quest-driver-tokio")
+            .build()
+            .expect("failed to start Tokio runtime");
+
+        let config_path = DriverConfig::default_config_path();
+        let config = match &config_path {
+            Some(path) => {
+                let existed = path.exists();
+                let mut loaded = DriverConfig::load_from_path(path);
+                loaded.normalize();
+                if !existed {
+                    let _ = loaded.save_to_path(path);
+                }
+                loaded
+            }
+            None => DriverConfig::default(),
+        };
+
+        let check_startup = config.check_updates_on_startup;
+        let startup_reconnect = if config.auto_reconnect {
+            config.last_transport.clone()
+        } else {
+            None
+        };
+        let port = config.server_port;
+        let lan_enabled = config.lan_enabled;
+
+        let initial_cache = config.clone();
+        let engine = DriverEngine::new(config);
+        let gh_client = GitHubReleaseClient::new(DEFAULT_GITHUB_API_BASE, None);
+
+        let bind_ip = if lan_enabled {
+            IpAddr::V4(Ipv4Addr::UNSPECIFIED)
+        } else {
+            IpAddr::V4(Ipv4Addr::LOCALHOST)
+        };
+        let bind_addr = SocketAddr::new(bind_ip, port);
+
+        let (initial_server, initial_err) = tokio_rt.block_on(async {
+            match serve(Arc::clone(&engine), bind_addr).await {
+                Ok(bound) => (Some(bound), None),
+                Err(err) => (
+                    None,
+                    Some(format!("Failed to bind {bind_addr}: {err}")),
+                ),
+            }
+        });
+
+        tokio_rt.spawn({
+            let engine = Arc::clone(&engine);
+            async move {
+                let _watchdog = engine.spawn_heartbeat_watchdog(HEARTBEAT_TIMEOUT, Duration::from_secs(1));
+                std::future::pending::<()>().await;
+            }
+        });
+
+        let runtime = Arc::new(Self {
+            tokio_rt,
+            engine,
+            config_path,
+            config_cache: Mutex::new(initial_cache),
+            bound_server: Mutex::new(initial_server),
+            server_error: Mutex::new(initial_err),
+            gh_client,
+            ota_state: Mutex::new(OtaRuntimeState::default()),
+        });
+
+        if let Some(last) = startup_reconnect {
+            let rt = Arc::clone(&runtime);
+            runtime.tokio_rt.spawn(async move {
+                match last.kind {
+                    TransportKind::Serial => {
+                        let _ = rt
+                            .engine
+                            .connect_serial(&last.target, last.display_name)
+                            .await;
+                    }
+                    TransportKind::Ble => {
+                        let _ = rt.engine.connect_ble(&last.target, last.display_name).await;
+                    }
+                    TransportKind::None | TransportKind::TestMode => {}
+                }
+            });
+        }
+
+        if check_startup {
+            runtime.check_github_updates();
+        }
+
+        runtime
+    }
+
+    pub fn config_snapshot(&self) -> DriverConfig {
+        self.config_cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub fn update_config_async<F>(self: &Arc<Self>, mutate: F)
+    where
+        F: Fn(&mut DriverConfig) + Send + Sync + 'static,
+    {
+        {
+            let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
+            mutate(&mut cached);
+            cached.normalize();
+        }
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let snapshot = {
+                let mut cfg = rt.engine.config.write().await;
+                mutate(&mut cfg);
+                cfg.normalize();
+                cfg.clone()
+            };
+            if let Some(path) = &rt.config_path {
+                let _ = snapshot.save_to_path(path);
+            }
+        });
+    }
+
+    pub fn save_config_now(self: &Arc<Self>) {
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let cfg = rt.engine.config.read().await.clone();
+            if let Some(path) = &rt.config_path {
+                let _ = cfg.save_to_path(path);
+            }
+        });
+    }
+
+    pub fn rename_box(self: &Arc<Self>, box_id: u8, name: Option<String>) {
+        {
+            let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
+            cached.set_box_name(box_id, name.clone());
+        }
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let _ = rt.engine.set_box_name(box_id, name).await;
+            let cfg = rt.engine.config.read().await.clone();
+            *rt.config_cache.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
+            if let Some(path) = &rt.config_path {
+                let _ = cfg.save_to_path(path);
+            }
+        });
+    }
+
+    pub fn forget_all_devices(self: &Arc<Self>) {
+        {
+            let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
+            cached.box_names.clear();
+        }
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let _ = rt.engine.execute_operator_command(ClientCommand::ResetAll).await;
+            rt.engine.clear_all_box_names().await;
+            let cfg = rt.engine.config.read().await.clone();
+            *rt.config_cache.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
+            if let Some(path) = &rt.config_path {
+                let _ = cfg.save_to_path(path);
+            }
+        });
+    }
+
+    pub fn restart_server(self: &Arc<Self>) {
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let old = {
+                let mut guard = rt.bound_server.lock().unwrap_or_else(|e| e.into_inner());
+                guard.take()
+            };
+            if let Some(bound) = old {
+                bound.shutdown.cancel();
+                let _ = bound.task.await;
+            }
+
+            let cfg = rt.engine.config.read().await.clone();
+            let ip = if cfg.lan_enabled {
+                IpAddr::V4(Ipv4Addr::UNSPECIFIED)
+            } else {
+                IpAddr::V4(Ipv4Addr::LOCALHOST)
+            };
+            let addr = SocketAddr::new(ip, cfg.server_port);
+            match serve(Arc::clone(&rt.engine), addr).await {
+                Ok(bound) => {
+                    *rt.bound_server.lock().unwrap_or_else(|e| e.into_inner()) = Some(bound);
+                    *rt.server_error.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                }
+                Err(err) => {
+                    *rt.server_error.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some(format!("Failed to bind {addr}: {err}"));
+                }
+            }
+        });
+    }
+
+    pub fn send_operator_command(self: &Arc<Self>, cmd: ClientCommand) {
+        let engine = Arc::clone(&self.engine);
+        self.tokio_rt.spawn(async move {
+            let _ = engine.execute_operator_command(cmd).await;
+        });
+    }
+
+    pub fn trigger_test_press(self: &Arc<Self>, box_id: u8) {
+        let engine = Arc::clone(&self.engine);
+        self.tokio_rt.spawn(async move {
+            let _ = engine
+                .execute_operator_command(ClientCommand::EmulateEvent {
+                    box_id,
+                    event: EmulateEventKind::Pressed,
+                })
+                .await;
+            tokio::time::sleep(Duration::from_millis(180)).await;
+            let _ = engine
+                .execute_operator_command(ClientCommand::EmulateEvent {
+                    box_id,
+                    event: EmulateEventKind::Released,
+                })
+                .await;
+        });
+    }
+
+    pub fn set_test_mode(self: &Arc<Self>, enabled: bool, box_count: Option<u8>) {
+        if let Some(count) = box_count {
+            let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
+            cached.test_mode_box_count = count;
+            cached.normalize();
+        }
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            rt.engine.set_test_mode(enabled, box_count).await;
+            let cfg = rt.engine.config.read().await.clone();
+            *rt.config_cache.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
+            if let Some(path) = &rt.config_path {
+                let _ = cfg.save_to_path(path);
+            }
+        });
+    }
+
+    pub fn connect_serial(self: &Arc<Self>, port_name: String, display_name: Option<String>) {
+        {
+            let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
+            cached.last_transport = Some(LastTransportConfig {
+                kind: TransportKind::Serial,
+                target: port_name.clone(),
+                display_name: display_name.clone(),
+            });
+        }
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let _ = rt.engine.connect_serial(&port_name, display_name).await;
+            let cfg = rt.engine.config.read().await.clone();
+            *rt.config_cache.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
+            if let Some(path) = &rt.config_path {
+                let _ = cfg.save_to_path(path);
+            }
+        });
+    }
+
+    pub fn connect_ble(self: &Arc<Self>, device_id: String, display_name: Option<String>) {
+        {
+            let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
+            cached.last_transport = Some(LastTransportConfig {
+                kind: TransportKind::Ble,
+                target: device_id.clone(),
+                display_name: display_name.clone(),
+            });
+        }
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let _ = rt.engine.connect_ble(&device_id, display_name).await;
+            let cfg = rt.engine.config.read().await.clone();
+            *rt.config_cache.lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
+            if let Some(path) = &rt.config_path {
+                let _ = cfg.save_to_path(path);
+            }
+        });
+    }
+
+    pub fn disconnect_transport(self: &Arc<Self>) {
+        let engine = Arc::clone(&self.engine);
+        self.tokio_rt.spawn(async move {
+            engine.disconnect().await;
+        });
+    }
+
+    pub fn list_serial_ports_sync(&self, show_all_windows: bool) -> Vec<SerialPortInfo> {
+        list_serial_ports(show_all_windows)
+    }
+
+    pub fn scan_ble_async<F>(self: &Arc<Self>, on_done: F)
+    where
+        F: FnOnce(Result<Vec<BleDeviceInfo>, String>) + Send + 'static,
+    {
+        self.tokio_rt.spawn(async move {
+            let res = list_ble_devices().await;
+            on_done(res);
+        });
+    }
+
+    pub fn check_github_updates(self: &Arc<Self>) {
+        {
+            let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+            if st.checking {
+                return;
+            }
+            st.checking = true;
+            st.check_error = None;
+        }
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let etag = {
+                rt.ota_state
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .etag
+                    .clone()
+            };
+            let res = rt
+                .gh_client
+                .check_latest_releases(etag.as_deref())
+                .await;
+            let mut st = rt.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+            st.checking = false;
+            match res {
+                Ok(ReleaseCatalogCheckResult::NotModified) => {}
+                Ok(ReleaseCatalogCheckResult::Found { catalog, etag }) => {
+                    let cat = *catalog;
+                    st.latest_release = cat.button_box;
+                    st.latest_receiver_release = cat.receiver;
+                    if etag.is_some() {
+                        st.etag = etag;
+                    }
+                    st.check_error = None;
+                }
+                Err(err) => {
+                    st.check_error = Some(err.to_string());
+                }
+            }
+        });
+    }
+
+    pub fn load_local_firmware(&self, path: PathBuf) -> Result<String, String> {
+        let bytes = std::fs::read(&path).map_err(|e| format!("Failed to read file: {e}"))?;
+        validate_firmware_bytes(&bytes, None).map_err(|e| e.to_string())?;
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("firmware.bin")
+            .to_string();
+        let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+        st.local_bin = Some((name.clone(), bytes));
+        st.last_error = None;
+        Ok(name)
+    }
+
+    pub fn clear_local_firmware(&self) {
+        let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+        st.local_bin = None;
+    }
+
+    pub fn load_local_receiver_firmware(&self, path: PathBuf) -> Result<String, String> {
+        let bytes = std::fs::read(&path).map_err(|e| format!("Failed to read file: {e}"))?;
+        validate_firmware_bytes(&bytes, None).map_err(|e| e.to_string())?;
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("firmware-receiver.bin")
+            .to_string();
+        let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+        st.local_receiver_bin = Some((name.clone(), bytes));
+        st.last_error = None;
+        Ok(name)
+    }
+
+    pub fn clear_local_receiver_firmware(&self) {
+        let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+        st.local_receiver_bin = None;
+    }
+
+    pub fn start_receiver_ota(
+        self: &Arc<Self>,
+        force_release_controller: bool,
+    ) -> Result<(), String> {
+        let (local_bin, latest_release) = {
+            let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+            if st.running || st.receiver_running {
+                return Err("A firmware update is already running".to_string());
+            }
+            let pair = (
+                st.local_receiver_bin.clone(),
+                st.latest_receiver_release.clone(),
+            );
+            if pair.0.is_none() && pair.1.is_none() {
+                return Err("No Receiver Hub firmware binary selected or release available".to_string());
+            }
+            st.receiver_running = true;
+            st.receiver_phase = None;
+            st.receiver_outcome = None;
+            st.last_error = None;
+            st.last_cancelled = false;
+            pair
+        };
+
+        let cancel = CancellationToken::new();
+        {
+            let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+            st.cancel_token = Some(cancel.clone());
+        }
+
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let binary_res = if let Some((name, bytes)) = local_bin {
+                    Ok((name, bytes, None))
+                } else if let Some(rel) = latest_release {
+                    match rt.gh_client.download_release_binary(&rel).await {
+                        Ok((_, bytes)) => Ok((rel.asset_name, bytes, Some((rel.major, rel.minor)))),
+                        Err(e) => Err(e.to_string()),
+                    }
+                } else {
+                    Err("No Receiver Hub firmware image available".to_string())
+                };
+
+            let (filename, bytes, expected_version) = match binary_res {
+                Ok(v) => v,
+                Err(err) => {
+                    let mut st = rt.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+                    st.receiver_running = false;
+                    st.cancel_token = None;
+                    st.last_error = Some(err);
+                    return;
+                }
+            };
+
+            let mut cfg = ReceiverOtaConfig::new(filename, bytes);
+            cfg.expected_version = expected_version;
+            cfg.force_release_controller = force_release_controller;
+
+            let wifi = OsWifiController;
+            let ota_res = run_receiver_ota(
+                Arc::clone(&rt.engine),
+                &wifi,
+                cfg,
+                cancel.clone(),
+                |phase| {
+                    let mut st = rt.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+                    st.receiver_phase = Some(phase);
+                },
+            )
+            .await;
+
+            let mut st = rt.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+            st.receiver_running = false;
+            st.receiver_phase = None;
+            st.cancel_token = None;
+            st.last_cancelled = cancel.is_cancelled();
+            match ota_res {
+                Ok(outcome) => {
+                    if let OtaBoxOutcome::Failed { error } = &outcome {
+                        st.last_error = Some(error.clone());
+                    }
+                    st.receiver_outcome = Some(outcome);
+                }
+                Err(err) => {
+                    st.last_error = Some(err.to_string());
+                }
+            }
+        });
+
+        Ok(())
+    }
+
+    pub fn start_bulk_ota(
+        self: &Arc<Self>,
+        box_ids: Vec<u8>,
+        force_release_controller: bool,
+    ) -> Result<(), String> {
+        let (local_bin, latest_release) = {
+            let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+            if st.running || st.receiver_running {
+                return Err("A firmware update is already running".to_string());
+            }
+            if box_ids.is_empty() {
+                return Err("Select at least one paired box to update".to_string());
+            }
+            let pair = (st.local_bin.clone(), st.latest_release.clone());
+            if pair.0.is_none() && pair.1.is_none() {
+                return Err("No firmware binary selected or release available".to_string());
+            }
+            st.running = true;
+            st.active_box_id = None;
+            st.phase_by_box.clear();
+            st.result_by_box.clear();
+            st.last_error = None;
+            st.last_cancelled = false;
+            pair
+        };
+
+        let cancel = CancellationToken::new();
+        {
+            let mut st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+            st.cancel_token = Some(cancel.clone());
+        }
+
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            let binary_res: Result<(String, Vec<u8>, Option<String>), String> =
+                if let Some((name, bytes)) = local_bin {
+                    Ok((name, bytes, None))
+                } else if let Some(rel) = latest_release {
+                    match rt.gh_client.download_release_binary(&rel).await {
+                        Ok((_, bytes)) => {
+                            Ok((rel.asset_name, bytes, Some(rel.version)))
+                        }
+                        Err(e) => Err(e.to_string()),
+                    }
+                } else {
+                    Err("No firmware image available".to_string())
+                };
+
+            let (filename, bytes, target_version) = match binary_res {
+                Ok(v) => v,
+                Err(err) => {
+                    let mut st = rt.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+                    st.running = false;
+                    st.cancel_token = None;
+                    st.last_error = Some(err);
+                    return;
+                }
+            };
+
+            let mut cfg = BulkOtaConfig::new(box_ids, filename, bytes);
+            cfg.target_version = target_version;
+            cfg.force_release_controller = force_release_controller;
+
+            let (tx, mut rx) = mpsc::channel::<OtaProgressEvent>(64);
+            let rt_events = Arc::clone(&rt);
+            let progress_task = tokio::spawn(async move {
+                while let Some(ev) = rx.recv().await {
+                    let mut st = rt_events.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+                    match ev {
+                        OtaProgressEvent::Started { .. } => {}
+                        OtaProgressEvent::BoxPhase { box_id, phase } => {
+                            st.active_box_id = Some(box_id);
+                            st.phase_by_box.insert(box_id, phase);
+                        }
+                        OtaProgressEvent::BoxFinished { result } => {
+                            st.phase_by_box.remove(&result.box_id);
+                            st.result_by_box.insert(result.box_id, result.outcome);
+                        }
+                        OtaProgressEvent::Completed { cancelled, .. } => {
+                            st.last_cancelled = cancelled;
+                        }
+                    }
+                }
+            });
+
+            let wifi = OsWifiController;
+            let ota_res = run_bulk_ota(
+                Arc::clone(&rt.engine),
+                &wifi,
+                cfg,
+                cancel,
+                Some(tx),
+            )
+            .await;
+
+            let _ = progress_task.await;
+            let mut st = rt.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+            st.running = false;
+            st.active_box_id = None;
+            st.cancel_token = None;
+            if let Err(err) = ota_res {
+                st.last_error = Some(err.to_string());
+            }
+        });
+
+        Ok(())
+    }
+
+    pub fn cancel_ota(&self) {
+        let st = self.ota_state.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(tok) = &st.cancel_token {
+            tok.cancel();
+        }
+    }
+
+    pub fn graceful_shutdown(&self) {
+        self.cancel_ota();
+        let bound = {
+            let mut guard = self.bound_server.lock().unwrap_or_else(|e| e.into_inner());
+            guard.take()
+        };
+        let engine = Arc::clone(&self.engine);
+        self.tokio_rt.block_on(async {
+            let _ = tokio::time::timeout(Duration::from_secs(2), async {
+                let _ = engine.restore_standby().await;
+                engine.disconnect().await;
+                if let Some(srv) = bound {
+                    srv.shutdown.cancel();
+                    let _ = srv.task.await;
+                }
+            })
+            .await;
+        });
+    }
+}

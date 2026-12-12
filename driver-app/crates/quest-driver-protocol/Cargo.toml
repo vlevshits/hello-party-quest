@@ -1,0 +1,12 @@
+[package]
+name = "quest-driver-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Pure serde + JSON Schema v1 protocol types for the Quest Hub Hardware Driver"
+
+[dependencies]
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true

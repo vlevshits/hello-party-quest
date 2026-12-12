@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 void initBLE();
+void stopBLE();
 bool isBleConnected();
 
 // Pop next newline-terminated command received via BLE NUS RX characteristic

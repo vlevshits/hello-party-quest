@@ -2,7 +2,10 @@
 #include "ble_nus.h"
 #include "device_registry.h"
 #include "espnow_transport.h"
+#include "ota_mode.h"
 #include "serial_protocol.h"
+
+bool hubOtaRequested = false;
 
 namespace {
 constexpr uint32_t HEARTBEAT_INTERVAL_MS = 3000;
@@ -18,9 +21,16 @@ void setup() {
     initESPNow();
     initBLE();
     loadRegistry();
+    confirmHubOtaBootValid();
+    broadcastPrintf("SYSTEM_MSG:HUB_FW:%u.%u", HUB_FW_VERSION_MAJOR, HUB_FW_VERSION_MINOR);
 }
 
 void loop() {
+    if (hubOtaRequested) {
+        hubOtaRequested = false;
+        enterHubOtaMode();
+    }
+
     // 1. Drain upstream ESP-NOW packets received on Wi-Fi Core 0
     EspNowRxItem espNowItem;
     while (dequeueEspNowPacket(espNowItem)) {
@@ -39,9 +49,14 @@ void loop() {
     // 4. Drain non-blocking BLE NUS TX notifications (>= 4 ms pacing) & re-advertising
     drainBleTxQueue();
 
-    // 5. Emit 3-second host keepalive heartbeat
+    // 5. Poll device presence timeout (1s interval) and emit 3-second host keepalive heartbeat
+    static uint32_t lastPresenceCheckMs = 0;
     static uint32_t lastHeartbeatMs = 0;
     uint32_t now = millis();
+    if ((uint32_t)(now - lastPresenceCheckMs) >= 1000UL) {
+        pollDevicePresence();
+        lastPresenceCheckMs = now;
+    }
     if ((uint32_t)(now - lastHeartbeatMs) > HEARTBEAT_INTERVAL_MS) {
         broadcastOutput("SYSTEM_MSG:Receiver hub is active and listening...");
         lastHeartbeatMs = now;

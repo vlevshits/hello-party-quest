@@ -601,6 +601,7 @@ void processCommand(const String &rawInput) {
             }
         }
     } else if (cmd == "LIST_DEVICES") {
+        broadcastPrintf("SYSTEM_MSG:HUB_FW:%u.%u", HUB_FW_VERSION_MAJOR, HUB_FW_VERSION_MINOR);
         int reported = 0;
         for (int i = 0; i < MAX_DEVICES; i++) {
             if (registry[i].active) {
@@ -679,6 +680,8 @@ void processCommand(const String &rawInput) {
                 broadcastPrintf("SYSTEM_MSG:ENTER_OTA_SENT:%u", box_id);
             }
         }
+    } else if (cmd == "ENTER_HUB_OTA") {
+        hubOtaRequested = true;
     } else if (cmd.startsWith("SET_BRIGHTNESS:")) {
         // SET_BRIGHTNESS:<val> or SET_BRIGHTNESS:<box_id>:<val>
         int c1 = cmd.indexOf(':');

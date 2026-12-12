@@ -10,6 +10,7 @@ bool isProbing = false;
 
 namespace {
 constexpr uint32_t RECONNECT_SILENCE_MS = 8000;
+constexpr uint32_t BOX_OFFLINE_TIMEOUT_MS = 12000;
 constexpr uint32_t EVENT_DEDUP_WINDOW_MS = 100;
 constexpr uint8_t DEFAULT_BOX_BRIGHTNESS = 200;
 constexpr uint8_t DEFAULT_BOX_SLEEP_MIN = 10;
@@ -56,6 +57,7 @@ void resetSlot(int idx) {
     registry[idx].hasEventSeq = false;
     registry[idx].fwReported = false;
     registry[idx].lastSeenMs = 0;
+    registry[idx].isOnline = false;
 }
 
 void removeNvsKeysForId(Preferences &prefs, uint8_t box_id) {
@@ -288,6 +290,9 @@ void broadcastBoxState(const RegisteredDevice &dev) {
     broadcastPrintf("BOX_ID:%u:STATUS:%s", dev.box_id, dev.locked ? "LOCKED" : "IDLE");
     broadcastPrintf("BOX_ID:%u:COLOR:%u,%u,%u", dev.box_id, dev.r, dev.g, dev.b);
     broadcastPrintf("BOX_ID:%u:ANIM:%s", dev.box_id, getAnimName(dev.anim_mode));
+    if (!dev.isOnline) {
+        broadcastPrintf("BOX_ID:%u:DISCONNECTED", dev.box_id);
+    }
 }
 
 void restoreBackupStates() {
@@ -409,6 +414,7 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
         RegisteredDevice &dev = registry[idx];
         if (!dev.active) {
             dev.active = true;
+            dev.isOnline = true;
             saveDevice(idx);
             broadcastBoxState(dev);
             broadcastPrintf(
@@ -462,6 +468,7 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
 
     if (!dev.active) {
         dev.active = true;
+        dev.isOnline = true;
         saveDevice(idx);
         broadcastBoxState(dev);
         broadcastPrintf(
@@ -471,6 +478,7 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
             dev.locked ? "YES" : "NO"
         );
     } else if (macChanged) {
+        dev.isOnline = true;
         saveDevice(idx);
         broadcastBoxState(dev);
         broadcastPrintf(
@@ -529,7 +537,9 @@ void handleEspNowPacket(const EspNowRxItem &item) {
 
     RegisteredDevice &dev = registry[idx];
     uint32_t now = millis();
-    bool isNewConnection = (dev.lastSeenMs == 0) || ((uint32_t)(now - dev.lastSeenMs) > RECONNECT_SILENCE_MS);
+    bool isNewConnection =
+        (dev.lastSeenMs == 0) || !dev.isOnline || ((uint32_t)(now - dev.lastSeenMs) > RECONNECT_SILENCE_MS);
+    dev.isOnline = true;
     dev.lastSeenMs = (now == 0) ? 1 : now;
 
     bool isV2Packet = (item.packetLen >= sizeof(button_box_packet_t));
@@ -566,6 +576,11 @@ void handleEspNowPacket(const EspNowRxItem &item) {
         dev.lastEventMs = now;
     }
 
+    if (isNewConnection) {
+        broadcastPrintf("BOX_ID:%u:CONNECTED", assigned_id);
+        broadcastPrintf("SYSTEM_MSG:[CONNECTED] Box ID:%u online", assigned_id);
+    }
+
     if (item.packet.status == BTN_STATUS_RELEASED) {
         broadcastPrintf("BOX_ID:%u:EVENT:RELEASED", assigned_id);
         return;
@@ -584,4 +599,19 @@ void handleEspNowPacket(const EspNowRxItem &item) {
     }
     broadcastPrintf("BOX_ID:%u:STATUS:%s", assigned_id, statusStr);
     sendConfigToBox(idx, false);
+}
+
+void pollDevicePresence() {
+    uint32_t now = millis();
+    for (int i = 0; i < MAX_DEVICES; i++) {
+        RegisteredDevice &dev = registry[i];
+        if (!dev.active || !dev.isOnline || dev.lastSeenMs == 0) {
+            continue;
+        }
+        if ((uint32_t)(now - dev.lastSeenMs) > BOX_OFFLINE_TIMEOUT_MS) {
+            dev.isOnline = false;
+            broadcastPrintf("BOX_ID:%u:DISCONNECTED", dev.box_id);
+            broadcastPrintf("SYSTEM_MSG:[DISCONNECTED] Box ID:%u offline", dev.box_id);
+        }
+    }
 }

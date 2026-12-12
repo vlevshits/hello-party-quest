@@ -7,6 +7,10 @@
 
 // Serial communication settings
 #define SERIAL_BAUD 115200
+#define HUB_FW_VERSION_MAJOR 2
+#define HUB_FW_VERSION_MINOR 1
+
+extern bool hubOtaRequested;
 
 // ESP-NOW and Device Registry Configuration
 #define MAX_DEVICES 10

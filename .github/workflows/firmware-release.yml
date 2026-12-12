@@ -1,0 +1,160 @@
+name: Release ESP32 Firmware
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'firmware-button-box/**'
+      - 'firmware-receiver/**'
+      - '.github/workflows/firmware-release.yml'
+    tags:
+      - 'firmware-v*'
+  pull_request:
+    paths:
+      - 'firmware-button-box/**'
+      - 'firmware-receiver/**'
+      - '.github/workflows/firmware-release.yml'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish firmware GitHub Release (creates/updates firmware-v<MAJ>.<MIN>)'
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  build-and-publish:
+    name: Build & Publish ESP32 Firmware
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache PlatformIO toolchains and packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('firmware-button-box/platformio.ini', 'firmware-receiver/platformio.ini') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-
+
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install --upgrade platformio
+
+      - name: Extract firmware version and verify tag alignment
+        run: |
+          BOX_MAJOR="$(awk '/^#define[[:space:]]+FW_VERSION_MAJOR[[:space:]]+/ { print $3; exit }' firmware-button-box/include/main.h)"
+          BOX_MINOR="$(awk '/^#define[[:space:]]+FW_VERSION_MINOR[[:space:]]+/ { print $3; exit }' firmware-button-box/include/main.h)"
+          HUB_MAJOR="$(awk '/^#define[[:space:]]+HUB_FW_VERSION_MAJOR[[:space:]]+/ { print $3; exit }' firmware-receiver/include/main.h)"
+          HUB_MINOR="$(awk '/^#define[[:space:]]+HUB_FW_VERSION_MINOR[[:space:]]+/ { print $3; exit }' firmware-receiver/include/main.h)"
+          if [ -z "$BOX_MAJOR" ] || [ -z "$BOX_MINOR" ] || [ -z "$HUB_MAJOR" ] || [ -z "$HUB_MINOR" ]; then
+            echo "Failed to extract FW versions from firmware-button-box/include/main.h or firmware-receiver/include/main.h" >&2
+            exit 1
+          fi
+          BOX_FW_VERSION="${BOX_MAJOR}.${BOX_MINOR}"
+          HUB_FW_VERSION="${HUB_MAJOR}.${HUB_MINOR}"
+          echo "BOX_FW_VERSION=$BOX_FW_VERSION" >> "$GITHUB_ENV"
+          echo "HUB_FW_VERSION=$HUB_FW_VERSION" >> "$GITHUB_ENV"
+          echo "Detected firmware versions: Button Box v${BOX_FW_VERSION}, Receiver Hub v${HUB_FW_VERSION}"
+
+          if [[ "${GITHUB_REF:-}" == refs/tags/firmware-v* ]]; then
+            TAG_VER="${GITHUB_REF_NAME#firmware-v}"
+            matches_ver() {
+              local v="$1"
+              [[ "$TAG_VER" == "$v" || "$TAG_VER" == "${v}." || "$TAG_VER" == "${v}."* || "$TAG_VER" == "${v}-"* ]]
+            }
+            if ! matches_ver "$BOX_FW_VERSION" && ! matches_ver "$HUB_FW_VERSION"; then
+              echo "Tag '$GITHUB_REF_NAME' matches neither Button Box v${BOX_FW_VERSION} nor Receiver Hub v${HUB_FW_VERSION}" >&2
+              exit 1
+            fi
+          fi
+
+      - name: Build ESP32-C3 Button Box firmware
+        run: pio run -d firmware-button-box
+
+      - name: Build ESP32 Receiver Hub firmware
+        run: pio run -d firmware-receiver
+
+      - name: Validate OTA binary and stage release assets
+        run: |
+          BOX_BIN="firmware-button-box/.pio/build/esp32-c3-devkitm-1/firmware.bin"
+          RX_BIN="firmware-receiver/.pio/build/esp32dev/firmware.bin"
+          RX_FACTORY_BIN="firmware-receiver/.pio/build/esp32dev/firmware.factory.bin"
+
+          python3 - "$BOX_BIN" "$RX_BIN" <<'PY'
+          import pathlib, sys
+
+          box_path = pathlib.Path(sys.argv[1])
+          rx_path = pathlib.Path(sys.argv[2])
+          if not box_path.is_file():
+              raise SystemExit(f"Missing Button Box firmware binary: {box_path}")
+          if not rx_path.is_file():
+              raise SystemExit(f"Missing Receiver Hub firmware binary: {rx_path}")
+
+          max_ota = 1_966_080  # 1.9 MB min_spiffs.csv OTA limit
+          for label, p in [("Button Box", box_path), ("Receiver Hub", rx_path)]:
+              data = p.read_bytes()
+              size = len(data)
+              if size < 32 or size > max_ota:
+                  raise SystemExit(f"{label} binary size {size} bytes out of OTA range (32..={max_ota})")
+              if data[0] != 0xE9:
+                  raise SystemExit(f"{label} binary missing ESP32 magic byte 0xE9 (got 0x{data[0]:02X})")
+              print(f"Validated {label} OTA binary: {size} bytes, magic=0x{data[0]:02X}")
+          PY
+
+          rm -rf firmware-dist
+          mkdir -p firmware-dist
+
+          BOX_ASSET="firmware-button-box-v${BOX_FW_VERSION}.bin"
+          RX_ASSET="firmware-receiver-v${HUB_FW_VERSION}.bin"
+          RX_FACTORY_ASSET="firmware-receiver-v${HUB_FW_VERSION}-factory.bin"
+
+          cp "$BOX_BIN" "firmware-dist/${BOX_ASSET}"
+          cp "$RX_BIN" "firmware-dist/${RX_ASSET}"
+          if [ -f "$RX_FACTORY_BIN" ]; then
+            cp "$RX_FACTORY_BIN" "firmware-dist/${RX_FACTORY_ASSET}"
+          fi
+
+          (
+            cd firmware-dist
+            sha256sum "${BOX_ASSET}" > "${BOX_ASSET}.sha256"
+            sha256sum "${RX_ASSET}" > "${RX_ASSET}.sha256"
+            sha256sum *.bin > SHA256SUMS.txt
+            ls -lh
+          )
+
+      - name: Upload firmware workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32-firmware
+          path: firmware-dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release for OTA updates
+        if: ${{ startsWith(github.ref, 'refs/tags/firmware-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true) }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${GITHUB_REF:-}" == refs/tags/firmware-v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          else
+            TAG_NAME="firmware-v${HUB_FW_VERSION}"
+          fi
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" firmware-dist/* --clobber
+          else
+            gh release create "$TAG_NAME" firmware-dist/* \
+              --title "ESP32 Firmware (Box v${BOX_FW_VERSION} / Hub v${HUB_FW_VERSION})" \
+              --generate-notes
+          fi

@@ -1,0 +1,220 @@
+name: Release Quest Hub Driver
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'driver-app/**'
+      - '.github/workflows/driver-release.yml'
+    tags:
+      - 'driver-v*'
+  pull_request:
+    paths:
+      - 'driver-app/**'
+      - '.github/workflows/driver-release.yml'
+  workflow_dispatch:
+    inputs:
+      notarize:
+        description: 'Submit signed macOS DMG for Apple notarization (requires Apple secrets)'
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  build-macos:
+    name: Build macOS (.app + .dmg)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'driver-app -> target'
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets --workspace --manifest-path driver-app/Cargo.toml -- -D warnings
+
+      - name: Run workspace tests
+        run: cargo test --workspace --manifest-path driver-app/Cargo.toml
+
+      - name: Configure Apple Developer signing (optional)
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -n "${APPLE_CERTIFICATE:-}" ] && [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            KEYCHAIN_PATH="$RUNNER_TEMP/driver-signing.keychain-db"
+            KEYCHAIN_PASS="$(openssl rand -hex 24)"
+            CERT_PATH="$RUNNER_TEMP/apple-cert.p12"
+
+            printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$CERT_PATH"
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security import "$CERT_PATH" -P "${APPLE_CERTIFICATE_PASSWORD:-}" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+            rm -f "$CERT_PATH"
+
+            echo "DRIVER_KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+            echo "SIGN_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+            echo "Configured Developer ID signing identity."
+          else
+            echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"
+            echo "No Apple signing secrets configured; using ad-hoc signing (-)."
+          fi
+
+      - name: Build and package macOS .app and .dmg
+        env:
+          SIGN_IDENTITY: ${{ env.SIGN_IDENTITY }}
+        run: ./driver-app/packaging/macos/build-dmg.sh
+
+      - name: Notarize and staple DMG (release tags or manual dispatch)
+        if: ${{ startsWith(github.ref, 'refs/tags/driver-v') || inputs.notarize == true }}
+        env:
+          SIGN_IDENTITY: ${{ env.SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ "${SIGN_IDENTITY:-}" = "-" ] || [ -z "${SIGN_IDENTITY:-}" ]; then
+            echo "Skipping notarization: DMG is ad-hoc signed."
+            exit 0
+          fi
+          if [ -z "${APPLE_ID:-}" ] || [ -z "${APPLE_PASSWORD:-}" ] || [ -z "${APPLE_TEAM_ID:-}" ]; then
+            echo "Skipping notarization: APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID secrets are not all set."
+            exit 0
+          fi
+          for dmg in driver-app/dist/*.dmg; do
+            echo "Submitting $dmg for notarization..."
+            xcrun notarytool submit "$dmg" \
+              --apple-id "$APPLE_ID" \
+              --password "$APPLE_PASSWORD" \
+              --team-id "$APPLE_TEAM_ID" \
+              --wait
+            xcrun stapler staple "$dmg"
+            xcrun stapler validate "$dmg"
+          done
+
+      - name: Package portable AI agent skill
+        run: |
+          mkdir -p driver-app/dist
+          ditto -c -k --sequesterRsrc --keepParent driver-app/skill/quest-driver driver-app/dist/quest-driver-skill.zip
+
+      - name: Upload macOS and skill artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: quest-driver-macos
+          path: |
+            driver-app/dist/*.dmg
+            driver-app/dist/quest-driver-skill.zip
+          if-no-files-found: error
+
+      - name: Clean up temporary signing keychain
+        if: always()
+        run: |
+          if [ -n "${DRIVER_KEYCHAIN_PATH:-}" ] && [ -f "$DRIVER_KEYCHAIN_PATH" ]; then
+            security delete-keychain "$DRIVER_KEYCHAIN_PATH" || true
+          fi
+
+  build-windows:
+    name: Build Windows (x86_64 .zip)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'driver-app -> target'
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets --workspace --manifest-path driver-app/Cargo.toml -- -D warnings
+
+      - name: Run workspace tests
+        run: cargo test --workspace --manifest-path driver-app/Cargo.toml
+
+      - name: Build release binaries
+        run: cargo build --release --manifest-path driver-app/Cargo.toml -p quest-driver-app --bin quest-driver-app --bin quest-driver-mcp
+
+      - name: Package Windows release archive
+        run: |
+          $toml = Get-Content -Raw 'driver-app/Cargo.toml'
+          $match = [regex]::Match($toml, '(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"')
+          if (-not $match.Success) {
+            throw "Failed to extract workspace version from driver-app/Cargo.toml"
+          }
+          $version = $match.Groups[1].Value
+
+          $stageRoot = "$env:RUNNER_TEMP/quest-driver-win"
+          $bundleDir = "$stageRoot/Quest-Hub-Driver-$version-windows-x86_64"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stageRoot
+          New-Item -ItemType Directory -Force -Path "$bundleDir/skill" | Out-Null
+
+          Copy-Item 'driver-app/target/release/quest-driver-app.exe' "$bundleDir/"
+          Copy-Item 'driver-app/target/release/quest-driver-mcp.exe' "$bundleDir/"
+          Copy-Item -Recurse 'driver-app/skill/quest-driver' "$bundleDir/skill/"
+
+          New-Item -ItemType Directory -Force -Path 'driver-app/dist' | Out-Null
+          $zipPath = "driver-app/dist/Quest-Hub-Driver-$version-windows-x86_64.zip"
+          Remove-Item -Force -ErrorAction SilentlyContinue $zipPath
+          Compress-Archive -Path "$bundleDir/*" -DestinationPath $zipPath
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: quest-driver-windows
+          path: driver-app/dist/*.zip
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows]
+    if: ${{ startsWith(github.ref, 'refs/tags/driver-v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" release-assets/* --clobber
+          else
+            TITLE="Quest Hub Driver ${TAG_NAME#driver-}"
+            gh release create "$TAG_NAME" release-assets/* \
+              --title "$TITLE" \
+              --generate-notes
+          fi

@@ -1,0 +1,30 @@
+[package]
+name = "quest-driver-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "quest_driver_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "quest-driver-app"
+path = "src/main.rs"
+
+[[bin]]
+name = "quest-driver-mcp"
+path = "src/bin/quest_driver_mcp.rs"
+
+[dependencies]
+quest-driver-protocol = { path = "../quest-driver-protocol" }
+quest-driver-core = { path = "../quest-driver-core" }
+gpui.workspace = true
+tray-icon.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true

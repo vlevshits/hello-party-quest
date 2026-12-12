@@ -42,6 +42,7 @@ struct RegisteredDevice {
 
     // Timestamp for connection tracking
     uint32_t lastSeenMs;
+    bool isOnline;
 };
 
 using ButtonBoxDevice = RegisteredDevice;
@@ -70,5 +71,6 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac);
 void sendConfigToBox(int devIdx, bool isPingEcho = false);
 void broadcastBoxState(const RegisteredDevice &dev);
 void handleEspNowPacket(const EspNowRxItem &item);
+void pollDevicePresence();
 
 #endif // DEVICE_REGISTRY_H

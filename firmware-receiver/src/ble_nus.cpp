@@ -152,6 +152,15 @@ void initBLE() {
     broadcastOutput("SYSTEM_MSG:BLE Initialized. Advertising as 'QuestHub-Receiver'");
 }
 
+void stopBLE() {
+    BLEDevice::stopAdvertising();
+    BLEDevice::deinit(false);
+    pServer = nullptr;
+    pTxCharacteristic = nullptr;
+    deviceConnected = false;
+    oldDeviceConnected = false;
+}
+
 bool isBleConnected() {
     return deviceConnected;
 }

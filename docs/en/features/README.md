@@ -1,10 +1,10 @@
 # Quest Hub — Feature Specifications Index
 
-> **Language:** English · [Русская версия](../../ru/features/README.md) · **Chapters:** [01 Architecture](../01_architecture.md) · [02 Gameplay](../02_gameplay_mechanics.md) · [03 Protocol](../03_serial_protocol.md) · [04 Setup & Build](../04_setup_and_build.md) · [05 Configuration](../05_configuration.md) · [06 Troubleshooting](../06_troubleshooting.md)
+> **Language:** English · [Русская версия](../../ru/features/README.md) · **Chapters:** [01 Architecture](../01_architecture.md) · [02 Gameplay](../02_gameplay_mechanics.md) · [03 Protocol](../03_serial_protocol.md) · [04 Setup & Build](../04_setup_and_build.md) · [05 Configuration](../05_configuration.md) · [06 Troubleshooting](../06_troubleshooting.md) · [07 Driver Protocol](../07_driver_protocol.md)
 
-Canonical specification catalog for **Quest Hub (Hello Party Quest)** (`v0.1.7`). Feature numbers (`00`–`11` platform & hardware, `20`–`31` game modes mapped to `OperatingMode` indices `0`–`11`) are shared 1:1 across `docs/en/features/`, `docs/ru/features/`, and `docs/memory-bank/features/`.
+Canonical specification catalog for **Quest Hub (Hello Party Quest)** (`v0.1.7`). Feature numbers (`00`–`12` platform & hardware, `20`–`31` game modes mapped to `OperatingMode` indices `0`–`11`) are shared 1:1 across `docs/en/features/`, `docs/ru/features/`, and `docs/memory-bank/features/`.
 
-## Platform & Hardware Features (`00`–`11`)
+## Platform & Hardware Features (`00`–`12`)
 
 | # | Feature | Status | Primary Code Locations | Summary |
 | :-: | :--- | :---: | :--- | :--- |
@@ -20,6 +20,7 @@ Canonical specification catalog for **Quest Hub (Hello Party Quest)** (`v0.1.7`)
 | `09` | [Macro Emulation & Accessibility](09-macro-emulation-accessibility.md) | Implemented | `src-tauri/src/{macros,serial}.rs`, `hooks/useAccessibilityPermission.ts` | Mode-0-gated (`set_macros_enabled`) `enigo 0.6` OS keystroke synthesis with Carbon keycodes and macOS `AXIsProcessTrusted()` polling. |
 | `10` | [Settings & Persistence](10-settings-and-persistence.md) | Implemented | `components/Settings/{GeneralSettingsModal.tsx,tabs/*.tsx}`, `lib/imageOptimizer.ts` | Modular 3-tab settings modal (Projector, Backlights, Audio) backed by 24 `localStorage` keys, 2 `IndexedDB` stores, CSP, and JSON export. |
 | `11` | [App Shell & Navigation](11-app-shell-and-navigation.md) | Implemented | `App.tsx`, `components/App/{OperatorApp,ProjectorApp}.tsx`, `IpadToolbar.tsx`, `Sidebar.tsx`, `src-tauri/src/lib.rs` | Lazy-split `OperatorApp`/`ProjectorApp` shell, safe-area Mac/iPad layout, `Space`/`⌘B` shortcuts, log dock, and macOS menu-bar tray. |
+| `12` | [Hardware Driver App (GPUI)](12-hardware-driver-app.md) | Proposed | `driver-app/` | Standalone macOS/Windows GPUI + tray hardware driver (`115200` USB Serial, BLE NUS, Test Mode) with sequential bulk Auto-OTA, GitHub firmware update checks, WS/HTTP `v1`, `/schema`, `/llms.txt`, MCP server, and agent skill. |
 
 ## Game Modes (`20`–`31` → `OperatingMode` `0`–`11`)
 
