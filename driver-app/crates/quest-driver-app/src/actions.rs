@@ -1,0 +1,15 @@
+gpui::actions!(
+    quest_driver,
+    [
+        ShowWindow,
+        OpenMiniWidget,
+        SwitchToFullWindow,
+        ToggleMiniWidget,
+        CloseWindow,
+        HideApp,
+        HideOtherApps,
+        ShowAllApps,
+        RestoreStandbyAction,
+        QuitApp
+    ]
+);

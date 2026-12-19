@@ -25,6 +25,10 @@ tray-icon.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 reqwest.workspace = true
+raw-window-handle = "0.6"
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"

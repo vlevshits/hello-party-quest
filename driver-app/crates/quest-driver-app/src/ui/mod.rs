@@ -5,6 +5,7 @@ pub mod connection_view;
 pub mod developer_view;
 pub mod devices_view;
 pub mod lighting_view;
+pub mod mini_widget_view;
 pub mod ota_card;
 
 use std::collections::BTreeSet;

@@ -5,16 +5,18 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
     ToggleWindow,
+    ToggleMiniWidget,
     RestoreStandby,
     ToggleTestMode,
     Quit,
 }
 
-/// Manages the native OS menu bar / system tray icon and 5-item status menu.
+/// Manages the native OS menu bar / system tray icon and 6-item status menu.
 pub struct TrayController {
     tray_icon: TrayIcon,
     status_item: MenuItem,
     toggle_window_id: MenuId,
+    toggle_mini_widget_id: MenuId,
     restore_standby_id: MenuId,
     toggle_test_mode_id: MenuId,
     quit_id: MenuId,
@@ -28,11 +30,13 @@ impl TrayController {
 
         let status_item = MenuItem::new(&label, false, None);
         let toggle_window_item = MenuItem::new("Show / Hide Window", true, None);
+        let toggle_mini_widget_item = MenuItem::new("Mini Widget", true, None);
         let restore_standby_item = MenuItem::new("Restore Standby", true, None);
         let toggle_test_mode_item = MenuItem::new("Toggle Test Mode", true, None);
         let quit_item = MenuItem::new("Quit Quest Hub Driver", true, None);
 
         let toggle_window_id = toggle_window_item.id().clone();
+        let toggle_mini_widget_id = toggle_mini_widget_item.id().clone();
         let restore_standby_id = restore_standby_item.id().clone();
         let toggle_test_mode_id = toggle_test_mode_item.id().clone();
         let quit_id = quit_item.id().clone();
@@ -41,6 +45,8 @@ impl TrayController {
         menu.append(&PredefinedMenuItem::separator())
             .map_err(|e| e.to_string())?;
         menu.append(&toggle_window_item)
+            .map_err(|e| e.to_string())?;
+        menu.append(&toggle_mini_widget_item)
             .map_err(|e| e.to_string())?;
         menu.append(&restore_standby_item)
             .map_err(|e| e.to_string())?;
@@ -67,6 +73,7 @@ impl TrayController {
             tray_icon,
             status_item,
             toggle_window_id,
+            toggle_mini_widget_id,
             restore_standby_id,
             toggle_test_mode_id,
             quit_id,
@@ -87,6 +94,8 @@ impl TrayController {
         let ev = MenuEvent::receiver().try_recv().ok()?;
         if ev.id == self.toggle_window_id {
             Some(TrayAction::ToggleWindow)
+        } else if ev.id == self.toggle_mini_widget_id {
+            Some(TrayAction::ToggleMiniWidget)
         } else if ev.id == self.restore_standby_id {
             Some(TrayAction::RestoreStandby)
         } else if ev.id == self.toggle_test_mode_id {

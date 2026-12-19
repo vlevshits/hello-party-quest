@@ -7,6 +7,7 @@ use quest_driver_protocol::{
     AnimationMode, BoxStatus, ClientCommand, DeviceState, RgbColor, StateSnapshot, TransportState,
 };
 
+use crate::actions::OpenMiniWidget;
 use crate::theme::Palette;
 use crate::ui::components::{
     CardIconKind, DomePressHandlers, hairline_button, icon_action_button, led_ring_widget,
@@ -102,6 +103,8 @@ pub fn render_devices_home(
     } else {
         WorkspaceSection::Lighting
     };
+    let test_mode_active = snap.test_mode;
+    let ota_busy = ota.running || ota.receiver_running;
 
     let header = div()
         .w_full()
@@ -137,6 +140,27 @@ pub fn render_devices_home(
                 .flex()
                 .items_center()
                 .gap_2()
+                .child(hairline_button(
+                    "nav-test-mode",
+                    "Test Mode",
+                    pal,
+                    test_mode_active,
+                    ota_busy,
+                    cx.listener(move |v, _, _, cx| {
+                        v.runtime.set_test_mode(!test_mode_active, None);
+                        cx.notify();
+                    }),
+                ))
+                .child(hairline_button(
+                    "nav-mini-widget",
+                    "Mini Widget",
+                    pal,
+                    false,
+                    false,
+                    |_, window, cx| {
+                        window.dispatch_action(Box::new(OpenMiniWidget), cx);
+                    },
+                ))
                 .child(hairline_button(
                     "nav-settings",
                     "Settings",

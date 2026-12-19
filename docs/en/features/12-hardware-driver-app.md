@@ -243,15 +243,16 @@ Built with **`gpui`** + **`gpui-component`** and **`tray-icon`**, following an *
 - **Tray Context Menu:**
   1. `Status: <Connected / Test Mode / Disconnected>` (disabled info item + active controller name if held)
   2. `Show / Hide Window`
-  3. `Restore Standby` (sends `RESTORE_STANDBY` to active hardware/virtual boxes)
-  4. `Toggle Test Mode`
-  5. `Quit Quest Hub Driver`
+  3. `Mini Widget` (toggles the minimal always-on-top floating button widget)
+  4. `Restore Standby` (sends `RESTORE_STANDBY` to active hardware/virtual boxes)
+  5. `Toggle Test Mode`
+  6. `Quit Quest Hub Driver`
 - **Window Close vs Quit:** Clicking the window close button **hides** the GPUI window to the menu bar / system tray while keeping transports and the WebSocket/HTTP server running. Selecting **Quit Quest Hub Driver** releases the Active Controller (issuing `RESTORE_STANDBY` if boxes were held), disconnects Serial/BLE cleanly (`GOT-004`), cancels any idle OTA, stops Axum, and exits `0`.
 
 ### 7.3. 3-View Drill-Down Navigation
 
 1. **`Devices` Home (`devices_view.rs`):**
-   - **Header:** Title (`Devices`), `[Grid | List]` view toggle, quick-jump buttons (`[Lighting]`, `[API]`, `[Settings]` opening Driver Workspace), and a single primary blue CTA (e.g., `Connect Receiver` when disconnected or `Identify All` / `Check Updates` when applicable).
+   - **Header:** Title (`Devices`), `[Grid | List]` view toggle, quick-jump buttons (`[Test Mode]`, `[Mini Widget]`, `[Lighting]`, `[API]`, `[Settings]` opening Driver Workspace or floating Mini Widget), and a single primary blue CTA (e.g., `Connect Receiver` when disconnected or `Identify All` / `Check Updates` when applicable).
    - **Hardware Cards / Rows:** Minimal hardware-first tiles rendering a crisp 32-LED arcade button visual reflecting live color/animation/lock state, `Box N` title, `v2.0` firmware label (with subtle update dot when a newer GitHub release is available), neutral status pill, and a `···` action menu (`Identify / Probe`, `Lock / Unlock`, `Sleep`, `Update Firmware`, `Forget Device`). Clicking a box opens `Box Detail`; in Test Mode, clicking the dome itself triggers a virtual press.
 
 2. **`Box Detail` (`box_detail_view.rs` — `< Devices  Box N`):**
@@ -268,6 +269,11 @@ Built with **`gpui`** + **`gpui-component`** and **`tray-icon`**, following an *
        - **Hardware Connection:** Mutual-exclusive selector for **USB Serial** (macOS `/dev/cu.usb*`, Windows `UsbPort` `COM*` + "Show all COM ports"), **Bluetooth LE** (`QuestHub-Receiver` scan), and **Virtual Test Mode** (`1..10` boxes, default `4`), plus **Auto-Reconnect** toggle.
        - **`Firmware Updates` Card (`ota_card.rs`):** Shows latest `vlevshits/hello-party-quest` release vs per-box `fw_version`, **Check for Updates** button, **Browse Local `.bin`** fallback, per-box selection checkboxes, **Update Selected Boxes** sequential Auto-OTA queue with live step status (`Entering OTA` → `Joining QuestHub-Box-N` / `Guided Wi-Fi` → `Uploading %` → `Verifying Reboot`) and **Cancel**.
        - **Application Settings:** Theme (`System`, `Dark`, `Light`) and tray/startup preferences.
+
+4. **Mini Widget Window (`mini_widget_view.rs` — Always-On-Top Floating Panel):**
+   - Minimal floating window designed for side-by-side testing while another application stays focused (accessible from the `Devices` header **`Mini Widget`** button, the `Window` menu / `Cmd+Shift+M`, or the tray menu).
+   - **Window Behavior:** Uses a non-activating floating panel on macOS (`WindowKind::PopUp` configured via AppKit to `hidesOnDeactivate = NO`, `NSFloatingWindowLevel`, `CanJoinAllSpaces | FullScreenAuxiliary`) and `HWND_TOPMOST` on Windows so it stays visible above other windows without stealing focus when domes are clicked.
+   - **Scope:** Shows only an ultra-slim `30px` draggable header (transport status label, **`Full`** button to return to the main window, and close button on non-macOS) and a wrapping grid of `108×138px` button tiles containing the animated 32-LED pressable dome (`begin_virtual_press` / `end_virtual_press`), box name, and read-only status dot/label (`Unlocked`, `Locked`, `Pressed`, `Offline`, `Unreg.`). Automatically resizes whenever the device count changes (e.g., pairing a new box or toggling Test Mode) so all active buttons fit cleanly. No settings, lock/unlock toggles, identify controls, or drill-down views.
 
 ---
 
