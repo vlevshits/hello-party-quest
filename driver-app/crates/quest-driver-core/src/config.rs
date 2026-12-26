@@ -30,6 +30,10 @@ pub struct DriverConfig {
     pub check_updates_on_startup: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub box_names: BTreeMap<u8, String>,
+    pub phone_lan_enabled: bool,
+    pub phone_pin: String,
+    pub phone_ap_ssid: String,
+    pub phone_ap_password: String,
 }
 
 pub fn sanitize_box_name(raw: Option<&str>) -> Option<String> {
@@ -58,15 +62,33 @@ impl Default for DriverConfig {
             theme: "dark".to_string(),
             check_updates_on_startup: true,
             box_names: BTreeMap::new(),
+            phone_lan_enabled: false,
+            phone_pin: generate_pin(),
+            phone_ap_ssid: DEFAULT_PHONE_AP_SSID.to_string(),
+            phone_ap_password: generate_ap_password(),
         }
     }
 }
+
+pub const DEFAULT_PHONE_AP_SSID: &str = "QuestHub-Play";
 
 impl DriverConfig {
     /// Generates a fresh 6-digit numeric LAN access PIN.
     pub fn regenerate_pin(&mut self) -> String {
         self.lan_pin = generate_pin();
         self.lan_pin.clone()
+    }
+
+    /// Generates a fresh 6-digit numeric LAN phone remote PIN.
+    pub fn regenerate_phone_pin(&mut self) -> String {
+        self.phone_pin = generate_pin();
+        self.phone_pin.clone()
+    }
+
+    /// Generates a fresh 8-character lowercase alphanumeric WPA2 password.
+    pub fn regenerate_ap_password(&mut self) -> String {
+        self.phone_ap_password = generate_ap_password();
+        self.phone_ap_password.clone()
     }
 
     /// Sets or clears a custom human-readable label for a button box (`1..=10`).
@@ -101,6 +123,33 @@ impl DriverConfig {
         if self.lan_pin.trim().is_empty() {
             self.lan_pin = generate_pin();
         }
+        if self.phone_pin.trim().is_empty() {
+            self.phone_pin = generate_pin();
+        }
+        let clean_ssid: String = self
+            .phone_ap_ssid
+            .trim()
+            .chars()
+            .filter(|c| c.is_ascii() && !c.is_ascii_control() && *c != ':')
+            .take(31)
+            .collect();
+        self.phone_ap_ssid = if clean_ssid.is_empty() {
+            DEFAULT_PHONE_AP_SSID.to_string()
+        } else {
+            clean_ssid
+        };
+        let clean_pass: String = self
+            .phone_ap_password
+            .trim()
+            .chars()
+            .filter(|c| c.is_ascii() && !c.is_ascii_control() && *c != ':')
+            .take(32)
+            .collect();
+        self.phone_ap_password = if clean_pass.len() >= 8 {
+            clean_pass
+        } else {
+            generate_ap_password()
+        };
         let existing = std::mem::take(&mut self.box_names);
         for (id, raw) in existing {
             if (1..=MAX_DEVICES).contains(&id) {
@@ -142,4 +191,16 @@ impl DriverConfig {
 pub fn generate_pin() -> String {
     let mut rng = rand::thread_rng();
     format!("{:06}", rng.gen_range(100_000..=999_999u32))
+}
+
+/// Generates an 8-character lowercase alphanumeric WPA2 password.
+pub fn generate_ap_password() -> String {
+    const CHARSET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+    let mut rng = rand::thread_rng();
+    (0..8)
+        .map(|_| {
+            let idx = rng.gen_range(0..CHARSET.len());
+            CHARSET[idx] as char
+        })
+        .collect()
 }

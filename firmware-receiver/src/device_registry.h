@@ -43,6 +43,13 @@ struct RegisteredDevice {
     // Timestamp for connection tracking
     uint32_t lastSeenMs;
     bool isOnline;
+
+    // On-demand SoftAP virtual smartphone button fields (never persisted to NVS)
+    bool isVirtualPhone;
+    char phoneToken[20];
+    char displayName[33];
+    int phoneWsFd;
+    uint32_t phoneDisconnectMs;
 };
 
 using ButtonBoxDevice = RegisteredDevice;
@@ -72,5 +79,17 @@ void sendConfigToBox(int devIdx, bool isPingEcho = false);
 void broadcastBoxState(const RegisteredDevice &dev);
 void handleEspNowPacket(const EspNowRxItem &item);
 void pollDevicePresence();
+
+// Virtual SoftAP smartphone button helpers
+uint8_t registerVirtualPhone(const char *token, const char *name, int wsFd, bool &outIsNew);
+int findVirtualPhoneByFd(int wsFd);
+int findVirtualPhoneByToken(const char *token);
+void handleVirtualPhonePress(int idx);
+void handleVirtualPhoneRelease(int idx);
+void handleVirtualPhoneLongPress(int idx);
+void handleVirtualPhoneRename(int idx, const char *rawName);
+void handleVirtualPhoneDisconnectByFd(int wsFd);
+void setVirtualPhoneHostName(uint8_t box_id, const char *rawName);
+void sanitizePhoneNameInto(const char *raw, char *out, size_t outSize);
 
 #endif // DEVICE_REGISTRY_H

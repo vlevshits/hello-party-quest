@@ -640,6 +640,7 @@ fn update_availability_respects_online_state_hub_version_and_test_mode() {
     let make_box = |box_id: u8, online: bool, fw_version: Option<&str>| DeviceState {
         box_id,
         name: None,
+        source: quest_driver_protocol::DeviceSource::Physical,
         online,
         status: BoxStatus::Idle,
         locked: false,

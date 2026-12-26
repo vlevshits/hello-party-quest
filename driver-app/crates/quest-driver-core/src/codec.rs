@@ -1,5 +1,6 @@
 use quest_driver_protocol::{
-    AnimationMode, BoxStatus, ClientCommand, ErrorCode, RgbColor, CMD_MAX_PAYLOAD_BYTES, MAX_DEVICES,
+    AnimationMode, BoxStatus, ClientCommand, DeviceSource, ErrorCode, RgbColor,
+    CMD_MAX_PAYLOAD_BYTES, MAX_DEVICES,
 };
 
 /// Validates a firmware box ID (`1..=10`).
@@ -277,8 +278,23 @@ pub enum HubLine {
     BoxLongPress {
         box_id: u8,
     },
+    BoxSource {
+        box_id: u8,
+        source: DeviceSource,
+    },
+    BoxName {
+        box_id: u8,
+        name: String,
+    },
     HubFirmware {
         fw_version: String,
+    },
+    PhoneApStatus {
+        active: bool,
+        ssid: Option<String>,
+        password: Option<String>,
+        ip: Option<String>,
+        error: Option<String>,
     },
     SystemMsg {
         text: String,
@@ -328,6 +344,20 @@ pub fn decode_hub_line(raw: &str) -> HubLine {
                     }
                     (Some("EVENT"), Some("RELEASED")) => return HubLine::BoxReleased { box_id },
                     (Some("EVENT"), Some("LONG_PRESS")) => return HubLine::BoxLongPress { box_id },
+                    (Some("SOURCE"), Some(src)) => {
+                        let source = match src.trim().to_ascii_uppercase().as_str() {
+                            "PHONE" => DeviceSource::PhoneHub,
+                            "VIRTUAL" => DeviceSource::Virtual,
+                            _ => DeviceSource::Physical,
+                        };
+                        return HubLine::BoxSource { box_id, source };
+                    }
+                    (Some("NAME"), Some(name)) => {
+                        return HubLine::BoxName {
+                            box_id,
+                            name: name.trim().to_string(),
+                        };
+                    }
                     _ => {}
                 }
             }
@@ -338,6 +368,36 @@ pub fn decode_hub_line(raw: &str) -> HubLine {
             if !trimmed.is_empty() {
                 return HubLine::HubFirmware {
                     fw_version: trimmed.to_string(),
+                };
+            }
+        }
+        if msg == "PHONE_AP:OFF" {
+            return HubLine::PhoneApStatus {
+                active: false,
+                ssid: None,
+                password: None,
+                ip: None,
+                error: None,
+            };
+        }
+        if let Some(err) = msg.strip_prefix("PHONE_AP:ERROR:") {
+            return HubLine::PhoneApStatus {
+                active: false,
+                ssid: None,
+                password: None,
+                ip: None,
+                error: Some(err.trim().to_string()),
+            };
+        }
+        if let Some(rest) = msg.strip_prefix("PHONE_AP:ON:") {
+            let parts: Vec<&str> = rest.splitn(3, ':').collect();
+            if parts.len() == 3 {
+                return HubLine::PhoneApStatus {
+                    active: true,
+                    ssid: Some(parts[0].to_string()),
+                    password: Some(parts[1].to_string()),
+                    ip: Some(parts[2].trim().to_string()),
+                    error: None,
                 };
             }
         }

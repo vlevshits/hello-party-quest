@@ -3,6 +3,7 @@
 #include "device_registry.h"
 #include "espnow_transport.h"
 #include "ota_mode.h"
+#include "phone_ap.h"
 #include "serial_protocol.h"
 
 bool hubOtaRequested = false;
@@ -40,11 +41,14 @@ void loop() {
     // 2. Drain newline-framed BLE NUS commands received on BLE task
     CmdLineItem bleCmd;
     while (dequeueBleCommand(bleCmd)) {
-        processCommand(bleCmd.line);
+        processCommand(bleCmd.line, true);
     }
 
     // 3. Poll bounded USB Serial input
     handleSerialInput();
+
+    // 3b. Poll on-demand SoftAP DNS captive portal and smartphone WS queue
+    pollPhoneAp();
 
     // 4. Drain non-blocking BLE NUS TX notifications (>= 4 ms pacing) & re-advertising
     drainBleTxQueue();

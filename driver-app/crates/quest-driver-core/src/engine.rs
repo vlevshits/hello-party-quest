@@ -3,17 +3,18 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use quest_driver_protocol::{
-    AckData, ClientCommand, ClientMessage, ControlChangeReason, ControllerInfo,
-    EmulateEventKind, ErrorCode, HealthResponse, ServerMessage, StateSnapshot, TransportKind,
-    TransportState, TransportStatus, PROTOCOL_VERSION,
+    AckData, ClientCommand, ClientMessage, ControlChangeReason, ControllerInfo, DeviceSource,
+    EmulateEventKind, ErrorCode, HealthResponse, PhoneApStatus, ServerMessage, StateSnapshot,
+    TransportKind, TransportState, TransportStatus, PROTOCOL_VERSION,
 };
 use tokio::sync::{broadcast, mpsc, RwLock};
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use crate::codec::{encode_hub_command, validate_box_id};
+use crate::codec::{encode_hub_command, validate_box_id, HubLine};
 use crate::config::{sanitize_box_name, DriverConfig, LastTransportConfig};
 use crate::lease::{ClaimOutcome, LeaseManager};
+use crate::phone_remote::{PhoneManager, PhoneServerMsg};
 use crate::registry::DeviceRegistry;
 use crate::simulator::VirtualHubSimulator;
 use crate::transport::{reconnect_backoff, ActiveTransportHandle, BleSession, SerialSession};
@@ -56,6 +57,8 @@ struct EngineState {
     transport_status: TransportStatus,
     registry: DeviceRegistry,
     box_names: BTreeMap<u8, String>,
+    phone_manager: PhoneManager,
+    phone_ap_status: PhoneApStatus,
     simulator: Option<VirtualHubSimulator>,
     lease: LeaseManager,
     clients: HashMap<String, ClientRecord>,
@@ -73,6 +76,8 @@ impl Default for EngineState {
             transport_status: TransportStatus::default(),
             registry: DeviceRegistry::default(),
             box_names: BTreeMap::new(),
+            phone_manager: PhoneManager::default(),
+            phone_ap_status: PhoneApStatus::default(),
             simulator: None,
             lease: LeaseManager::default(),
             clients: HashMap::new(),
@@ -158,10 +163,7 @@ impl DriverEngine {
         drop(cfg);
 
         let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let transport_connected = matches!(
-            st.transport_status.state,
-            TransportState::Connected | TransportState::TestMode
-        );
+        let transport_connected = Self::is_writable_locked(&st);
         HealthResponse {
             ok: true,
             protocol_version: PROTOCOL_VERSION,
@@ -171,6 +173,23 @@ impl DriverEngine {
             test_mode: st.simulator.is_some(),
             auth_required,
         }
+    }
+
+    fn is_writable_locked(st: &EngineState) -> bool {
+        matches!(
+            st.transport_status.state,
+            TransportState::Connected | TransportState::TestMode
+        ) || st.phone_manager.has_any_slot()
+    }
+
+    pub fn phone_ap_status(&self) -> PhoneApStatus {
+        let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.phone_ap_status.clone()
+    }
+
+    pub fn connected_lan_phone_count(&self) -> usize {
+        let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        st.phone_manager.slot_ids().len()
     }
 
     pub fn snapshot(&self) -> StateSnapshot {
@@ -231,33 +250,57 @@ impl DriverEngine {
         }
 
         let ts_ms = Self::now_ms();
-        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        match &clean {
-            Some(val) => {
-                st.box_names.insert(box_id, val.clone());
-            }
-            None => {
-                st.box_names.remove(&box_id);
-            }
-        }
-        if let Some(updated_dev) = st.registry.set_device_name(box_id, clean.clone()) {
-            Self::broadcast_locked(
-                &st,
-                &ServerMessage::DeviceUpdated {
-                    ts_ms,
-                    device: updated_dev,
-                },
-            );
-        }
-        Self::push_console(
-            &mut st,
-            ConsoleCategory::System,
+        let hub_set_name_tx: Option<(mpsc::Sender<String>, String)> = {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let mut pending = None;
             match &clean {
-                Some(val) => format!("Renamed Box {box_id} to '{val}'"),
-                None => format!("Reset Box {box_id} name"),
-            },
-            ts_ms,
-        );
+                Some(val) => {
+                    st.box_names.insert(box_id, val.clone());
+                }
+                None => {
+                    st.box_names.remove(&box_id);
+                }
+            }
+            if st.phone_manager.contains(box_id) {
+                st.phone_manager.push_name_update(box_id, clean.as_deref());
+            } else if st
+                .registry
+                .get(box_id)
+                .is_some_and(|d| d.source == DeviceSource::PhoneHub)
+            {
+                if let Some(tx) = st.hardware_tx.clone() {
+                    let sanitized: String = clean
+                        .as_deref()
+                        .unwrap_or("")
+                        .chars()
+                        .filter(|c| !c.is_control() && *c != ':')
+                        .collect();
+                    pending = Some((tx, format!("SET_NAME:{box_id}:{sanitized}")));
+                }
+            }
+            if let Some(updated_dev) = st.registry.set_device_name(box_id, clean.clone()) {
+                Self::broadcast_locked(
+                    &st,
+                    &ServerMessage::DeviceUpdated {
+                        ts_ms,
+                        device: updated_dev,
+                    },
+                );
+            }
+            Self::push_console(
+                &mut st,
+                ConsoleCategory::System,
+                match &clean {
+                    Some(val) => format!("Renamed Box {box_id} to '{val}'"),
+                    None => format!("Reset Box {box_id} name"),
+                },
+                ts_ms,
+            );
+            pending
+        };
+        if let Some((tx, line)) = hub_set_name_tx {
+            let _ = tx.send(line).await;
+        }
         Ok(clean)
     }
 
@@ -447,7 +490,8 @@ impl DriverEngine {
             st.hardware_tx = None;
             st.last_rx_at = None;
             st.auto_reconnect_paused = true;
-            st.registry.clear();
+            st.phone_ap_status = PhoneApStatus::default();
+            st.registry.clear_non_lan_phones();
 
             if enabled {
                 let (sim, lines) = VirtualHubSimulator::new(count);
@@ -468,11 +512,16 @@ impl DriverEngine {
                     format!("Virtual Test Mode enabled ({count} boxes)"),
                     ts_ms,
                 );
+                let sim_ids: std::collections::BTreeSet<u8> = (1..=count).collect();
+                Self::evict_phone_collisions_locked(&mut st, &sim_ids, ts_ms, now);
                 for l in &lines {
                     let events = st.registry.apply_hub_line(l, ts_ms, now);
                     for ev in &events {
                         Self::broadcast_locked(&st, ev);
                     }
+                }
+                for id in 1..=count {
+                    st.registry.set_device_source(id, DeviceSource::Virtual);
                 }
                 let tc = ServerMessage::TransportChanged {
                     ts_ms,
@@ -542,7 +591,8 @@ impl DriverEngine {
         let now = Instant::now();
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         st.simulator = None;
-        st.registry.clear();
+        st.phone_ap_status = PhoneApStatus::default();
+        st.registry.clear_non_lan_phones();
         st.hardware_tx = Some(writer);
         st.last_rx_at = Some(now);
         st.auto_reconnect_paused = false;
@@ -601,7 +651,8 @@ impl DriverEngine {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             st.simulator = None;
             st.hardware_tx = None;
-            st.registry.clear();
+            st.phone_ap_status = PhoneApStatus::default();
+            st.registry.clear_non_lan_phones();
             st.transport_status.hub_fw_version = None;
         }
 
@@ -625,37 +676,42 @@ impl DriverEngine {
 
         let ts_ms = Self::now_ms();
         let now = Instant::now();
-        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let discovered_hub_fw = st.transport_status.hub_fw_version.clone();
-        st.simulator = None;
-        st.hardware_tx = Some(writer);
-        st.last_rx_at = Some(now);
-        st.auto_reconnect_paused = false;
-        st.transport_status = TransportStatus {
-            state: TransportState::Connected,
-            kind: TransportKind::Serial,
-            target: Some(port_name.to_string()),
-            display_name,
-            reconnect_attempt: 0,
-            last_rx_ms: Some(ts_ms),
-            error: None,
-            hub_fw_version: discovered_hub_fw,
-        };
-        Self::push_console(
-            &mut st,
-            ConsoleCategory::System,
-            format!("Connected USB Serial: {port_name}"),
-            ts_ms,
-        );
-        Self::broadcast_locked(
-            &st,
-            &ServerMessage::TransportChanged {
+        let tx_for_ap = {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let discovered_hub_fw = st.transport_status.hub_fw_version.clone();
+            st.simulator = None;
+            st.hardware_tx = Some(writer.clone());
+            st.last_rx_at = Some(now);
+            st.auto_reconnect_paused = false;
+            st.transport_status = TransportStatus {
+                state: TransportState::Connected,
+                kind: TransportKind::Serial,
+                target: Some(port_name.to_string()),
+                display_name,
+                reconnect_attempt: 0,
+                last_rx_ms: Some(ts_ms),
+                error: None,
+                hub_fw_version: discovered_hub_fw,
+            };
+            Self::push_console(
+                &mut st,
+                ConsoleCategory::System,
+                format!("Connected USB Serial: {port_name}"),
                 ts_ms,
-                transport: st.transport_status.clone(),
-            },
-        );
-        let snap = Self::snapshot_locked(&self.driver_version, &st);
-        Self::broadcast_locked(&st, &ServerMessage::StateSnapshot { ts_ms, state: snap });
+            );
+            Self::broadcast_locked(
+                &st,
+                &ServerMessage::TransportChanged {
+                    ts_ms,
+                    transport: st.transport_status.clone(),
+                },
+            );
+            let snap = Self::snapshot_locked(&self.driver_version, &st);
+            Self::broadcast_locked(&st, &ServerMessage::StateSnapshot { ts_ms, state: snap });
+            writer
+        };
+        let _ = tx_for_ap.send("LIST_DEVICES".to_string()).await;
+        let _ = tx_for_ap.send("PHONE_AP:STATUS".to_string()).await;
         Ok(())
     }
 
@@ -690,7 +746,8 @@ impl DriverEngine {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
             st.simulator = None;
             st.hardware_tx = None;
-            st.registry.clear();
+            st.phone_ap_status = PhoneApStatus::default();
+            st.registry.clear_non_lan_phones();
             st.transport_status.hub_fw_version = None;
         }
 
@@ -762,7 +819,8 @@ impl DriverEngine {
         st.hardware_tx = None;
         st.last_rx_at = None;
         st.auto_reconnect_paused = true;
-        st.registry.clear();
+        st.phone_ap_status = PhoneApStatus::default();
+        st.registry.clear_non_lan_phones();
         st.transport_status = TransportStatus {
             state: TransportState::Disconnected,
             kind: TransportKind::None,
@@ -819,7 +877,8 @@ impl DriverEngine {
 
             st.hardware_tx = None;
             st.last_rx_at = None;
-            st.registry.clear();
+            st.phone_ap_status = PhoneApStatus::default();
+            st.registry.clear_non_lan_phones();
 
             let can_retry = auto_reconnect
                 && !st.auto_reconnect_paused
@@ -972,6 +1031,7 @@ impl DriverEngine {
                         ))
                         .await;
                 }
+                engine.prune_expired_phones();
             }
         })
     }
@@ -1019,6 +1079,11 @@ impl DriverEngine {
 
             let events = st.registry.apply_hub_line(trimmed, ts_ms, now);
             for ev in &events {
+                if let ServerMessage::DeviceConnected { device, .. } = ev {
+                    let mut ext_ids = st.registry.external_box_ids();
+                    ext_ids.insert(device.box_id);
+                    Self::evict_phone_collisions_locked(&mut st, &ext_ids, ts_ms, now);
+                }
                 Self::broadcast_locked(&st, ev);
             }
             Self::apply_hub_metadata_locked(&mut st, trimmed, ts_ms);
@@ -1338,18 +1403,17 @@ impl DriverEngine {
         let hw_tx_opt: Option<mpsc::Sender<String>>;
         let list_devices_data: Option<AckData>;
 
+        let single_target = PhoneManager::validate_single_box_target(&cmd).unwrap_or(None);
+
         {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            let connected = matches!(
-                st.transport_status.state,
-                TransportState::Connected | TransportState::TestMode
-            );
-            if !connected {
+            if !Self::is_writable_locked(&st) {
                 return ServerMessage::Error {
                     req_id,
                     command: Some(cmd_name),
                     code: ErrorCode::NotConnected,
-                    message: "No active Receiver Hub transport or Virtual Test Mode".to_string(),
+                    message: "No active Receiver Hub transport, Virtual Test Mode, or Phone Remote"
+                        .to_string(),
                     ts_ms,
                 };
             }
@@ -1395,18 +1459,35 @@ impl DriverEngine {
             st.registry.record_command_sent(&cmd, now);
             Self::push_console(&mut st, ConsoleCategory::Tx, ascii_line.clone(), ts_ms);
 
-            if let Some(sim) = st.simulator.as_mut() {
-                let out_lines = sim.execute_ascii_line(&ascii_line);
-                Self::apply_sim_lines_locked(&mut st, out_lines, ts_ms, now);
+            let target_is_lan_phone = single_target.is_some_and(|id| st.phone_manager.contains(id));
+
+            if target_is_lan_phone {
+                let phone_lines = st.phone_manager.apply_command(&cmd);
+                let affected = single_target.unwrap_or(0);
+                Self::apply_phone_lines_locked(&mut st, phone_lines, &[affected], ts_ms, now);
                 hw_tx_opt = None;
             } else {
-                hw_tx_opt = st.hardware_tx.clone();
-                if hw_tx_opt.is_none() {
+                // Fan out broadcast/multi-box commands to LAN phones alongside any physical/virtual hub
+                if single_target.is_none() && st.phone_manager.has_any_slot() {
+                    let phone_ids = st.phone_manager.slot_ids();
+                    let phone_lines = st.phone_manager.apply_command(&cmd);
+                    Self::apply_phone_lines_locked(&mut st, phone_lines, &phone_ids, ts_ms, now);
+                }
+
+                if let Some(sim) = st.simulator.as_mut() {
+                    let out_lines = sim.execute_ascii_line(&ascii_line);
+                    Self::apply_sim_lines_locked(&mut st, out_lines, ts_ms, now);
+                    hw_tx_opt = None;
+                } else if let Some(tx) = st.hardware_tx.clone() {
+                    hw_tx_opt = Some(tx);
+                } else if single_target.is_none() && st.phone_manager.has_any_slot() {
+                    hw_tx_opt = None;
+                } else {
                     return ServerMessage::Error {
                         req_id,
                         command: Some(cmd_name),
-                        code: ErrorCode::NotConnected,
-                        message: "Hardware writer channel is not attached".to_string(),
+                        code: ErrorCode::InvalidBoxId,
+                        message: "Target box is not active on any connected transport".to_string(),
                         ts_ms,
                     };
                 }
@@ -1414,7 +1495,7 @@ impl DriverEngine {
 
             list_devices_data = if matches!(cmd, ClientCommand::ListDevices) {
                 Some(AckData::Devices {
-                    devices: st.registry.snapshot_devices(),
+                    devices: Self::snapshot_locked(&self.driver_version, &st).devices,
                 })
             } else {
                 None
@@ -1454,16 +1535,13 @@ impl DriverEngine {
     ) -> ServerMessage {
         let schedule_flush = {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            let connected = matches!(
-                st.transport_status.state,
-                TransportState::Connected | TransportState::TestMode
-            );
-            if !connected {
+            if !Self::is_writable_locked(&st) {
                 return ServerMessage::Error {
                     req_id,
                     command: Some(cmd_name),
                     code: ErrorCode::NotConnected,
-                    message: "No active Receiver Hub transport or Virtual Test Mode".to_string(),
+                    message: "No active Receiver Hub transport, Virtual Test Mode, or Phone Remote"
+                        .to_string(),
                     ts_ms,
                 };
             }
@@ -1498,7 +1576,10 @@ impl DriverEngine {
                 }
             }
 
-            let lines = if let Some(sim) = st.simulator.as_mut() {
+            let lines = if st.phone_manager.contains(box_id) {
+                st.phone_manager
+                    .apply_command(&ClientCommand::EmulateEvent { box_id, event })
+            } else if let Some(sim) = st.simulator.as_mut() {
                 match sim.emulate_event(box_id, event) {
                     Ok(l) => l,
                     Err((code, message)) => {
@@ -1582,20 +1663,113 @@ impl DriverEngine {
         }
     }
 
-    fn apply_hub_metadata_locked(st: &mut EngineState, raw_line: &str, ts_ms: u64) {
-        if let crate::codec::HubLine::HubFirmware { fw_version } =
-            crate::codec::decode_hub_line(raw_line)
-        {
-            if st.transport_status.hub_fw_version.as_deref() != Some(fw_version.as_str()) {
-                st.transport_status.hub_fw_version = Some(fw_version);
-                Self::broadcast_locked(
+    fn apply_phone_lines_locked(
+        st: &mut EngineState,
+        lines: Vec<String>,
+        phone_ids: &[u8],
+        ts_ms: u64,
+        now: Instant,
+    ) {
+        for id in phone_ids {
+            if st.phone_manager.contains(*id) {
+                st.registry.set_device_source(*id, DeviceSource::PhoneLan);
+            }
+        }
+        for line in lines {
+            Self::push_console(st, ConsoleCategory::Rx, line.clone(), ts_ms);
+            Self::broadcast_locked(
+                st,
+                &ServerMessage::RawRx {
+                    ts_ms,
+                    line: line.clone(),
+                },
+            );
+            let events = st.registry.apply_hub_line(&line, ts_ms, now);
+            for mut ev in events {
+                if let ServerMessage::DeviceConnected { device, .. }
+                | ServerMessage::DeviceUpdated { device, .. } = &mut ev
+                {
+                    if st.phone_manager.contains(device.box_id) {
+                        device.source = DeviceSource::PhoneLan;
+                        st.registry
+                            .set_device_source(device.box_id, DeviceSource::PhoneLan);
+                    }
+                }
+                Self::broadcast_locked(st, &ev);
+            }
+        }
+    }
+
+    fn evict_phone_collisions_locked(
+        st: &mut EngineState,
+        external_ids: &std::collections::BTreeSet<u8>,
+        ts_ms: u64,
+        now: Instant,
+    ) {
+        let moved = st
+            .phone_manager
+            .evict_collisions(external_ids, &st.box_names);
+        for (old_id, new_id_opt, new_lines) in moved {
+            if let Some(new_id) = new_id_opt {
+                Self::apply_phone_lines_locked(st, new_lines, &[new_id], ts_ms, now);
+                Self::push_console(
                     st,
-                    &ServerMessage::TransportChanged {
-                        ts_ms,
-                        transport: st.transport_status.clone(),
-                    },
+                    ConsoleCategory::System,
+                    format!("Moved phone button from Box {old_id} to Box {new_id} (physical box collision)"),
+                    ts_ms,
+                );
+            } else {
+                Self::push_console(
+                    st,
+                    ConsoleCategory::System,
+                    format!("Dropped phone button on Box {old_id} (all 10 slots full)"),
+                    ts_ms,
                 );
             }
+        }
+    }
+
+    fn apply_hub_metadata_locked(st: &mut EngineState, raw_line: &str, ts_ms: u64) {
+        match crate::codec::decode_hub_line(raw_line) {
+            HubLine::HubFirmware { fw_version } => {
+                if st.transport_status.hub_fw_version.as_deref() != Some(fw_version.as_str()) {
+                    st.transport_status.hub_fw_version = Some(fw_version);
+                    Self::broadcast_locked(
+                        st,
+                        &ServerMessage::TransportChanged {
+                            ts_ms,
+                            transport: st.transport_status.clone(),
+                        },
+                    );
+                }
+            }
+            HubLine::PhoneApStatus {
+                active,
+                ssid,
+                password,
+                ip,
+                error,
+            } => {
+                st.phone_ap_status.active = active;
+                if let Some(s) = ssid {
+                    st.phone_ap_status.ssid = s;
+                }
+                if let Some(p) = password {
+                    st.phone_ap_status.password = p;
+                }
+                if let Some(addr) = ip {
+                    st.phone_ap_status.ip = addr;
+                }
+                st.phone_ap_status.error = error;
+            }
+            HubLine::BoxName { box_id, name } => {
+                if name.is_empty() {
+                    st.box_names.remove(&box_id);
+                } else {
+                    st.box_names.insert(box_id, name);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -1603,11 +1777,7 @@ impl DriverEngine {
         st: &mut EngineState,
         ts_ms: u64,
     ) -> Option<mpsc::Sender<String>> {
-        let connected = matches!(
-            st.transport_status.state,
-            TransportState::Connected | TransportState::TestMode
-        );
-        if !connected {
+        if !Self::is_writable_locked(st) {
             return None;
         }
         Self::push_console(
@@ -1616,6 +1786,13 @@ impl DriverEngine {
             "RESTORE_STANDBY".to_string(),
             ts_ms,
         );
+        if st.phone_manager.has_any_slot() {
+            let phone_ids = st.phone_manager.slot_ids();
+            let lines = st
+                .phone_manager
+                .apply_command(&ClientCommand::RestoreStandby);
+            Self::apply_phone_lines_locked(st, lines, &phone_ids, ts_ms, Instant::now());
+        }
         if let Some(sim) = st.simulator.as_mut() {
             let out = sim.execute_ascii_line("RESTORE_STANDBY");
             Self::apply_sim_lines_locked(st, out, ts_ms, Instant::now());
@@ -1623,6 +1800,184 @@ impl DriverEngine {
         } else {
             st.hardware_tx.clone()
         }
+    }
+
+    // --- Smartphone Remote Button Lifecycle ---
+
+    pub fn phone_join(
+        &self,
+        token: &str,
+        name: &str,
+        tx: mpsc::Sender<PhoneServerMsg>,
+    ) -> Result<(u8, u64, PhoneServerMsg), (String, String)> {
+        let ts_ms = Self::now_ms();
+        let now = Instant::now();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let ext_ids = st.registry.external_box_ids();
+        let box_names_snapshot = st.box_names.clone();
+        let (box_id, session_id, _is_new, effective_name, joined, lines) = st
+            .phone_manager
+            .join_phone(token, name, &ext_ids, &box_names_snapshot, tx, now)?;
+        if let Some(n) = effective_name {
+            st.box_names.insert(box_id, n);
+        }
+        Self::apply_phone_lines_locked(&mut st, lines, &[box_id], ts_ms, now);
+        Self::push_console(
+            &mut st,
+            ConsoleCategory::System,
+            format!("Phone remote joined as Box {box_id}"),
+            ts_ms,
+        );
+        Ok((box_id, session_id, joined))
+    }
+
+    pub fn phone_set_name(&self, box_id: u8, session_id: u64, raw_name: &str) {
+        let ts_ms = Self::now_ms();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(clean_opt) = st.phone_manager.set_player_name(box_id, session_id, raw_name) else {
+            return;
+        };
+        match &clean_opt {
+            Some(val) => {
+                st.box_names.insert(box_id, val.clone());
+            }
+            None => {
+                st.box_names.remove(&box_id);
+            }
+        }
+        if let Some(updated) = st.registry.set_device_name(box_id, clean_opt) {
+            Self::broadcast_locked(
+                &st,
+                &ServerMessage::DeviceUpdated {
+                    ts_ms,
+                    device: updated,
+                },
+            );
+        }
+    }
+
+    pub fn phone_input(self: &Arc<Self>, box_id: u8, session_id: u64, event: EmulateEventKind) {
+        let ts_ms = Self::now_ms();
+        let now = Instant::now();
+        let schedule_flush = {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let lines = st.phone_manager.handle_input(box_id, session_id, event);
+            if lines.is_empty() {
+                return;
+            }
+            Self::apply_phone_lines_locked(&mut st, lines, &[box_id], ts_ms, now);
+            st.registry.has_pending_locked_attempt()
+        };
+        if schedule_flush {
+            let engine = Arc::clone(self);
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(LOCKED_ATTEMPT_LOOKAHEAD_MS)).await;
+                let mut st = engine.state.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(ev) = st.registry.flush_pending_locked_attempt() {
+                    Self::broadcast_locked(&st, &ev);
+                }
+            });
+        }
+    }
+
+    pub fn phone_disconnect(&self, box_id: u8, session_id: u64) {
+        let ts_ms = Self::now_ms();
+        let now = Instant::now();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let lines = st.phone_manager.disconnect_phone(box_id, session_id, now);
+        if !lines.is_empty() {
+            Self::apply_phone_lines_locked(&mut st, lines, &[box_id], ts_ms, now);
+        }
+    }
+
+    pub fn prune_expired_phones(&self) {
+        let ts_ms = Self::now_ms();
+        let now = Instant::now();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let pruned = st.phone_manager.prune_expired(now);
+        for (id, lines) in pruned {
+            Self::apply_phone_lines_locked(&mut st, lines, &[id], ts_ms, now);
+        }
+    }
+
+    pub fn kick_phone(&self, box_id: u8) {
+        let ts_ms = Self::now_ms();
+        let now = Instant::now();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let lines = st.phone_manager.kick_phone(box_id);
+        if !lines.is_empty() {
+            Self::apply_phone_lines_locked(&mut st, lines, &[box_id], ts_ms, now);
+            Self::push_console(
+                &mut st,
+                ConsoleCategory::System,
+                format!("Disconnected phone button on Box {box_id}"),
+                ts_ms,
+            );
+        }
+    }
+
+    pub fn disconnect_all_lan_phones(&self) {
+        let ts_ms = Self::now_ms();
+        let now = Instant::now();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let all = st.phone_manager.disconnect_all();
+        for (id, lines) in all {
+            Self::apply_phone_lines_locked(&mut st, lines, &[id], ts_ms, now);
+        }
+    }
+
+    pub async fn start_receiver_phone_ap(&self) -> Result<(), String> {
+        let (ssid, pass) = {
+            let cfg = self.config.read().await;
+            (cfg.phone_ap_ssid.clone(), cfg.phone_ap_password.clone())
+        };
+        let hw_tx = {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if st.transport_status.state != TransportState::Connected
+                || st.transport_status.kind != TransportKind::Serial
+            {
+                return Err("Receiver Wi-Fi AP requires a connected USB Serial Receiver Hub".to_string());
+            }
+            if let crate::ota::HubFwSupport::Unsupported { current, required } =
+                crate::ota::hub_fw_meets_min(
+                    st.transport_status.hub_fw_version.as_deref(),
+                    crate::ota::MIN_HUB_FW_PHONE_AP,
+                )
+            {
+                let msg = format!(
+                    "Receiver firmware v{current} does not support Wi-Fi Hotspot (requires v{}.{} or newer).",
+                    required.0, required.1
+                );
+                st.phone_ap_status.error = Some(msg.clone());
+                return Err(msg);
+            }
+            let Some(tx) = st.hardware_tx.clone() else {
+                return Err("Receiver Hub writer is not ready".to_string());
+            };
+            st.phone_ap_status.error = None;
+            tx
+        };
+        let cmd = format!("PHONE_AP:ON:{ssid}:{pass}");
+        hw_tx
+            .send(cmd)
+            .await
+            .map_err(|_| "Failed to send PHONE_AP:ON to Receiver Hub".to_string())
+    }
+
+    pub async fn stop_receiver_phone_ap(&self) -> Result<(), String> {
+        let hw_tx = {
+            let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if st.transport_status.state != TransportState::Connected {
+                return Err("Receiver Hub is not connected".to_string());
+            }
+            st.hardware_tx
+                .clone()
+                .ok_or_else(|| "Receiver Hub writer is not ready".to_string())?
+        };
+        hw_tx
+            .send("PHONE_AP:OFF".to_string())
+            .await
+            .map_err(|_| "Failed to send PHONE_AP:OFF to Receiver Hub".to_string())
     }
 
     /// Cleans up a disconnected WebSocket client and automatically issues `RESTORE_STANDBY`
@@ -1659,14 +2014,11 @@ impl DriverEngine {
         let ts_ms = Self::now_ms();
         let hw_tx = {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            let connected = matches!(
-                st.transport_status.state,
-                TransportState::Connected | TransportState::TestMode
-            );
-            if !connected {
+            if !Self::is_writable_locked(&st) {
                 return Err((
                     ErrorCode::NotConnected,
-                    "No active Receiver Hub transport or Virtual Test Mode".to_string(),
+                    "No active Receiver Hub transport, Virtual Test Mode, or Phone Remote"
+                        .to_string(),
                 ));
             }
             Self::apply_restore_standby_locked(&mut st, ts_ms)

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 use quest_driver_protocol::{
-    AnimationMode, BoxStatus, ClientCommand, DeviceState, EmulateEventKind, RgbColor,
+    AnimationMode, BoxStatus, ClientCommand, DeviceSource, DeviceState, EmulateEventKind, RgbColor,
     StateSnapshot,
 };
 
@@ -79,11 +79,16 @@ pub fn render_box_detail(
                 }),
         )
         .when_some(dev_opt.as_ref(), |el, dev| {
-            let fw = dev
-                .fw_version
-                .as_deref()
-                .map(|v| format!("Firmware v{v}"))
-                .unwrap_or_else(|| "Legacy firmware".to_string());
+            let fw = match dev.source {
+                DeviceSource::PhoneLan => "Smartphone (Wi-Fi)".to_string(),
+                DeviceSource::PhoneHub => "Smartphone (Receiver AP)".to_string(),
+                DeviceSource::Virtual => "Virtual Box".to_string(),
+                DeviceSource::Physical => dev
+                    .fw_version
+                    .as_deref()
+                    .map(|v| format!("Firmware v{v}"))
+                    .unwrap_or_else(|| "Legacy firmware".to_string()),
+            };
             let (dot, st) = if !dev.online {
                 (pal.dot_amber, "Connection Lost")
             } else if dev.locked {
@@ -628,11 +633,22 @@ fn render_device_tab(
 ) -> AnyElement {
     let box_id = dev.box_id;
     let has_custom_name = dev.name.is_some();
-    let fw_str = dev
-        .fw_version
-        .as_deref()
-        .map(|v| format!("v{v}"))
-        .unwrap_or_else(|| "Legacy (v1)".to_string());
+    let is_phone = matches!(dev.source, DeviceSource::PhoneLan | DeviceSource::PhoneHub);
+    let source = dev.source;
+    let source_str = match dev.source {
+        DeviceSource::Physical => "Physical Button Box",
+        DeviceSource::Virtual => "Virtual (Test Mode)",
+        DeviceSource::PhoneLan => "Smartphone (Wi-Fi)",
+        DeviceSource::PhoneHub => "Smartphone (Receiver AP)",
+    };
+    let fw_str = if is_phone {
+        "Web Remote".to_string()
+    } else {
+        dev.fw_version
+            .as_deref()
+            .map(|v| format!("v{v}"))
+            .unwrap_or_else(|| "Legacy (v1)".to_string())
+    };
 
     let rename_card = section_card(
         "Button Name",
@@ -675,7 +691,8 @@ fn render_device_tab(
             .flex()
             .flex_col()
             .child(kv_row("Hardware ID", format!("Box {box_id}"), pal))
-            .child(kv_row("Firmware", fw_str, pal))
+            .child(kv_row("Source", source_str, pal))
+            .when(!is_phone, |el| el.child(kv_row("Firmware", fw_str, pal)))
             .child(kv_row(
                 "Status",
                 if !dev.online {
@@ -703,26 +720,32 @@ fn render_device_tab(
             .items_center()
             .justify_between()
             .gap_2()
-            .child(primary_button(
-                "detail-update-fw",
-                "Update Firmware",
-                pal,
-                test_mode || !dev.online,
-                cx.listener(move |v, _, _, cx| {
-                    v.ota_selected_boxes.insert(box_id);
-                    v.open_workspace(WorkspaceSection::Connection, cx);
-                }),
-            ))
+            .when(!is_phone, |el| {
+                el.child(primary_button(
+                    "detail-update-fw",
+                    "Update Firmware",
+                    pal,
+                    test_mode || !dev.online,
+                    cx.listener(move |v, _, _, cx| {
+                        v.ota_selected_boxes.insert(box_id);
+                        v.open_workspace(WorkspaceSection::Connection, cx);
+                    }),
+                ))
+            })
             .child(hairline_button(
                 "detail-forget",
-                "Forget Device",
+                if is_phone { "Disconnect Phone" } else { "Forget Device" },
                 pal,
                 false,
                 false,
                 cx.listener(move |v, _, _, cx| {
-                    v.runtime
-                        .send_operator_command(ClientCommand::Unregister { box_id });
-                    v.runtime.rename_box(box_id, None);
+                    if source == DeviceSource::PhoneLan {
+                        v.runtime.kick_phone(box_id);
+                    } else {
+                        v.runtime
+                            .send_operator_command(ClientCommand::Unregister { box_id });
+                        v.runtime.rename_box(box_id, None);
+                    }
                     v.route = Route::DevicesHome;
                     cx.notify();
                 }),

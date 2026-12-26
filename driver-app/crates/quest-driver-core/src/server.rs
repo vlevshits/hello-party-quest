@@ -5,27 +5,33 @@ use std::time::Duration;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{header, HeaderMap, Method, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::{SinkExt, StreamExt};
 use quest_driver_protocol::{
-    parse_client_message, protocol_json_schema, ClientCommand, ErrorCode, ServerMessage,
-    MAX_WS_FRAME_BYTES, PENDING_HELLO_TIMEOUT_MS,
+    parse_client_message, protocol_json_schema, ClientCommand, EmulateEventKind, ErrorCode,
+    ServerMessage, MAX_WS_FRAME_BYTES, PENDING_HELLO_TIMEOUT_MS,
 };
 use serde::Deserialize;
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tower_http::cors::{Any, CorsLayer};
 
 use crate::engine::DriverEngine;
 use crate::llms::render_llms_txt;
 use crate::mcp::handle_mcp_request;
+use crate::phone_remote::{
+    PhoneClientMsg, PhoneServerMsg, MAX_PHONE_WS_FRAME_BYTES, REMOTE_HTML,
+};
 
 #[derive(Debug, Default, Deserialize)]
 pub struct TokenQuery {
     #[serde(default)]
     pub token: Option<String>,
+    #[serde(default)]
+    pub pin: Option<String>,
 }
 
 pub struct BoundServer {
@@ -34,8 +40,8 @@ pub struct BoundServer {
     pub task: tokio::task::JoinHandle<()>,
 }
 
-/// Builds the Axum router (`GET /health`, `/state`, `/schema`, `/llms.txt`, `/ws`, and
-/// loopback-only `POST /mcp`).
+/// Builds the Axum router (`GET /health`, `/state`, `/schema`, `/llms.txt`, `/ws`,
+/// `/remote`, `/remote/ws`, and loopback-only `POST /mcp`).
 pub fn build_router(engine: Arc<DriverEngine>) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(Any)
@@ -50,9 +56,16 @@ pub fn build_router(engine: Arc<DriverEngine>) -> Router {
         .route("/ws", get(ws_upgrade))
         .layer(cors);
 
+    let remote_routes = Router::new()
+        .route("/remote", get(http_remote_page))
+        .route("/remote/ws", get(ws_remote_upgrade));
+
     let mcp_route = Router::new().route("/mcp", post(http_mcp));
 
-    public_routes.merge(mcp_route).with_state(engine)
+    public_routes
+        .merge(remote_routes)
+        .merge(mcp_route)
+        .with_state(engine)
 }
 
 /// Binds and serves the HTTP/WebSocket/MCP server until `shutdown` is cancelled.
@@ -129,27 +142,45 @@ async fn http_state(
 ) -> Response {
     if !is_loopback_peer(&addr) {
         let cfg = engine.config.read().await;
-        if cfg.lan_enabled {
-            let presented = extract_bearer_or_query_token(&headers, &query);
-            let authorized = presented
-                .as_deref()
-                .is_some_and(|tok| constant_time_eq(tok, &cfg.lan_pin));
-            if !authorized {
-                return (
-                    StatusCode::UNAUTHORIZED,
-                    Json(serde_json::json!({
-                        "code": "unauthorized",
-                        "message": "Missing or invalid LAN access PIN"
-                    })),
-                )
-                    .into_response();
-            }
+        if !cfg.lan_enabled {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(serde_json::json!({
+                    "code": "forbidden",
+                    "message": "Driver API is restricted to loopback"
+                })),
+            )
+                .into_response();
+        }
+        let presented = extract_bearer_or_query_token(&headers, &query);
+        let authorized = presented
+            .as_deref()
+            .is_some_and(|tok| constant_time_eq(tok, &cfg.lan_pin));
+        if !authorized {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(serde_json::json!({
+                    "code": "unauthorized",
+                    "message": "Missing or invalid LAN access PIN"
+                })),
+            )
+                .into_response();
         }
     }
     Json(engine.snapshot()).into_response()
 }
 
-async fn http_schema() -> Response {
+async fn http_schema(
+    State(engine): State<Arc<DriverEngine>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> Response {
+    if !is_loopback_peer(&addr) && !engine.config.read().await.lan_enabled {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "Driver API is restricted to loopback" })),
+        )
+            .into_response();
+    }
     let schema = protocol_json_schema();
     (
         StatusCode::OK,
@@ -159,8 +190,18 @@ async fn http_schema() -> Response {
         .into_response()
 }
 
-async fn http_llms_txt(State(engine): State<Arc<DriverEngine>>) -> Response {
+async fn http_llms_txt(
+    State(engine): State<Arc<DriverEngine>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> Response {
     let lan_enabled = engine.config.read().await.lan_enabled;
+    if !is_loopback_peer(&addr) && !lan_enabled {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "Driver API is restricted to loopback" })),
+        )
+            .into_response();
+    }
     let body = render_llms_txt(engine.bound_port(), lan_enabled);
     (
         StatusCode::OK,
@@ -232,7 +273,7 @@ async fn ws_upgrade(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Query(query): Query<TokenQuery>,
-    ws: WebSocketUpgrade,
+    req: axum::extract::Request,
 ) -> Response {
     let loopback = is_loopback_peer(&addr);
     let presented_token = extract_bearer_or_query_token(&headers, &query);
@@ -241,7 +282,29 @@ async fn ws_upgrade(
         (cfg.lan_enabled, cfg.lan_pin.clone())
     };
 
-    let initially_authorized = if loopback || !lan_enabled {
+    if !loopback && !lan_enabled {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "code": "forbidden",
+                "message": "Driver WebSocket API is restricted to loopback"
+            })),
+        )
+            .into_response();
+    }
+
+    let (mut parts, _body) = req.into_parts();
+    let ws = match <WebSocketUpgrade as axum::extract::FromRequestParts<Arc<DriverEngine>>>::from_request_parts(
+        &mut parts,
+        &engine,
+    )
+    .await
+    {
+        Ok(ws) => ws,
+        Err(rejection) => return rejection.into_response(),
+    };
+
+    let initially_authorized = if loopback {
         true
     } else if let Some(tok) = presented_token.as_deref() {
         if constant_time_eq(tok, &lan_pin) {
@@ -458,4 +521,198 @@ fn extract_type(raw: &str) -> Option<String> {
         .get("type")?
         .as_str()
         .map(ToOwned::to_owned)
+}
+
+// --- Smartphone Remote Button Endpoints (/remote & /remote/ws) ---
+
+async fn http_remote_page(
+    State(engine): State<Arc<DriverEngine>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> Response {
+    if !is_loopback_peer(&addr) && !engine.config.read().await.phone_lan_enabled {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "Phone remote access is disabled" })),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        [(header::CACHE_CONTROL, "no-store")],
+        Html(REMOTE_HTML),
+    )
+        .into_response()
+}
+
+async fn ws_remote_upgrade(
+    State(engine): State<Arc<DriverEngine>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Query(query): Query<TokenQuery>,
+    ws: WebSocketUpgrade,
+) -> Response {
+    let loopback = is_loopback_peer(&addr);
+    let (enabled, phone_pin) = {
+        let cfg = engine.config.read().await;
+        (cfg.phone_lan_enabled, cfg.phone_pin.clone())
+    };
+    if !loopback && !enabled {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "error": "Phone remote access is disabled" })),
+        )
+            .into_response();
+    }
+    let query_pin = query.pin.filter(|s| !s.is_empty());
+
+    ws.max_frame_size(MAX_PHONE_WS_FRAME_BYTES)
+        .max_message_size(MAX_PHONE_WS_FRAME_BYTES)
+        .on_upgrade(move |socket| {
+            handle_phone_ws(engine, socket, loopback, phone_pin, query_pin)
+        })
+}
+
+async fn send_phone_json(
+    tx: &mut futures_util::stream::SplitSink<WebSocket, Message>,
+    msg: &PhoneServerMsg,
+) -> Result<(), ()> {
+    let json = serde_json::to_string(msg).map_err(|_| ())?;
+    tx.send(Message::Text(json.into())).await.map_err(|_| ())
+}
+
+async fn handle_phone_ws(
+    engine: Arc<DriverEngine>,
+    socket: WebSocket,
+    loopback: bool,
+    expected_pin: String,
+    query_pin: Option<String>,
+) {
+    let (mut ws_tx, mut ws_rx) = socket.split();
+
+    // Wait for initial `join` frame within PENDING_HELLO_TIMEOUT_MS
+    let deadline = tokio::time::sleep(Duration::from_millis(PENDING_HELLO_TIMEOUT_MS));
+    tokio::pin!(deadline);
+
+    let (join_tok, join_name, join_pin) = loop {
+        tokio::select! {
+            _ = &mut deadline => {
+                let _ = send_phone_json(&mut ws_tx, &PhoneServerMsg::Err {
+                    code: "timeout".to_string(),
+                    msg: "Timed out waiting for join message".to_string(),
+                }).await;
+                return;
+            }
+            next = ws_rx.next() => {
+                let Some(Ok(frame)) = next else { return; };
+                match frame {
+                    Message::Text(txt) if txt.len() <= MAX_PHONE_WS_FRAME_BYTES => {
+                        match serde_json::from_str::<PhoneClientMsg>(&txt) {
+                            Ok(PhoneClientMsg::Join { tok, name, pin }) => {
+                                break (tok, name, pin);
+                            }
+                            Ok(PhoneClientMsg::Ping) => {
+                                let _ = send_phone_json(&mut ws_tx, &PhoneServerMsg::Pong).await;
+                            }
+                            _ => {
+                                let _ = send_phone_json(&mut ws_tx, &PhoneServerMsg::Err {
+                                    code: "invalid".to_string(),
+                                    msg: "First message must be join".to_string(),
+                                }).await;
+                                return;
+                            }
+                        }
+                    }
+                    Message::Ping(p) => { let _ = ws_tx.send(Message::Pong(p)).await; }
+                    Message::Close(_) => return,
+                    _ => return,
+                }
+            }
+        }
+    };
+
+    if !loopback {
+        let presented = join_pin
+            .filter(|s| !s.is_empty())
+            .or(query_pin);
+        let ok = presented
+            .as_deref()
+            .is_some_and(|p| constant_time_eq(p, &expected_pin));
+        if !ok {
+            let _ = send_phone_json(
+                &mut ws_tx,
+                &PhoneServerMsg::Err {
+                    code: "unauthorized".to_string(),
+                    msg: "Invalid access PIN".to_string(),
+                },
+            )
+            .await;
+            return;
+        }
+    }
+
+    let (out_tx, mut out_rx) = mpsc::channel::<PhoneServerMsg>(64);
+    let (box_id, session_id, joined_msg) = match engine.phone_join(&join_tok, &join_name, out_tx) {
+        Ok(res) => res,
+        Err((code, msg)) => {
+            let _ = send_phone_json(&mut ws_tx, &PhoneServerMsg::Err { code, msg }).await;
+            return;
+        }
+    };
+
+    if send_phone_json(&mut ws_tx, &joined_msg).await.is_err() {
+        engine.phone_disconnect(box_id, session_id);
+        return;
+    }
+
+    loop {
+        tokio::select! {
+            outbound = out_rx.recv() => {
+                let Some(msg) = outbound else { break; };
+                let is_kick = matches!(&msg, PhoneServerMsg::Err { code, .. } if code == "kicked" || code == "full");
+                if send_phone_json(&mut ws_tx, &msg).await.is_err() || is_kick {
+                    break;
+                }
+            }
+            inbound = ws_rx.next() => {
+                let Some(Ok(frame)) = inbound else { break; };
+                match frame {
+                    Message::Text(txt) if txt.len() <= MAX_PHONE_WS_FRAME_BYTES => {
+                        match serde_json::from_str::<PhoneClientMsg>(&txt) {
+                            Ok(PhoneClientMsg::Press) => {
+                                engine.phone_input(box_id, session_id, EmulateEventKind::Pressed);
+                            }
+                            Ok(PhoneClientMsg::Release) => {
+                                engine.phone_input(box_id, session_id, EmulateEventKind::Released);
+                            }
+                            Ok(PhoneClientMsg::Long) => {
+                                engine.phone_input(box_id, session_id, EmulateEventKind::LongPress);
+                            }
+                            Ok(PhoneClientMsg::Name { v }) => {
+                                engine.phone_set_name(box_id, session_id, &v);
+                            }
+                            Ok(PhoneClientMsg::Ping) => {
+                                if send_phone_json(&mut ws_tx, &PhoneServerMsg::Pong).await.is_err() {
+                                    break;
+                                }
+                            }
+                            Ok(PhoneClientMsg::Join { name, .. }) => {
+                                if !name.is_empty() {
+                                    engine.phone_set_name(box_id, session_id, &name);
+                                }
+                            }
+                            Err(_) => {}
+                        }
+                    }
+                    Message::Ping(p) => {
+                        if ws_tx.send(Message::Pong(p)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Message::Close(_) => break,
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    engine.phone_disconnect(box_id, session_id);
 }

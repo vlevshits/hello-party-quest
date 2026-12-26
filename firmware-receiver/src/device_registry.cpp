@@ -1,4 +1,5 @@
 #include "device_registry.h"
+#include "phone_ap.h"
 #include "serial_protocol.h"
 
 #include <Preferences.h>
@@ -11,6 +12,7 @@ bool isProbing = false;
 namespace {
 constexpr uint32_t RECONNECT_SILENCE_MS = 8000;
 constexpr uint32_t BOX_OFFLINE_TIMEOUT_MS = 12000;
+constexpr uint32_t PHONE_RECLAIM_TIMEOUT_MS = 30000;
 constexpr uint32_t EVENT_DEDUP_WINDOW_MS = 100;
 constexpr uint8_t DEFAULT_BOX_BRIGHTNESS = 200;
 constexpr uint8_t DEFAULT_BOX_SLEEP_MIN = 10;
@@ -58,6 +60,11 @@ void resetSlot(int idx) {
     registry[idx].fwReported = false;
     registry[idx].lastSeenMs = 0;
     registry[idx].isOnline = false;
+    registry[idx].isVirtualPhone = false;
+    registry[idx].phoneToken[0] = '\0';
+    registry[idx].displayName[0] = '\0';
+    registry[idx].phoneWsFd = -1;
+    registry[idx].phoneDisconnectMs = 0;
 }
 
 void removeNvsKeysForId(Preferences &prefs, uint8_t box_id) {
@@ -123,7 +130,7 @@ void saveDevice(int idx) {
         return;
     }
     const RegisteredDevice &dev = registry[idx];
-    if (dev.box_id < 1 || dev.box_id > MAX_DEVICES) {
+    if (dev.isVirtualPhone || dev.box_id < 1 || dev.box_id > MAX_DEVICES) {
         return;
     }
 
@@ -234,7 +241,12 @@ bool unregisterDevice(uint8_t box_id) {
         return false;
     }
 
-    removePeer(registry[idx].mac);
+    bool wasVirtual = registry[idx].isVirtualPhone;
+    if (wasVirtual) {
+        kickPhoneSlot(idx);
+    } else {
+        removePeer(registry[idx].mac);
+    }
     resetSlot(idx);
 
     for (int i = 0; i < MAX_DEVICES; i++) {
@@ -243,16 +255,20 @@ bool unregisterDevice(uint8_t box_id) {
         }
     }
 
-    preferences.begin("receiver-hub", false);
-    removeNvsKeysForId(preferences, box_id);
-    preferences.end();
+    if (!wasVirtual) {
+        preferences.begin("receiver-hub", false);
+        removeNvsKeysForId(preferences, box_id);
+        preferences.end();
+    }
 
     return true;
 }
 
 void resetAllDevices() {
     for (int i = 0; i < MAX_DEVICES; i++) {
-        if (!isZeroMac(registry[i].mac)) {
+        if (registry[i].isVirtualPhone) {
+            kickPhoneSlot(i);
+        } else if (!isZeroMac(registry[i].mac)) {
             removePeer(registry[i].mac);
         }
         if (registry[i].active && registry[i].box_id >= 1) {
@@ -290,7 +306,12 @@ void broadcastBoxState(const RegisteredDevice &dev) {
     broadcastPrintf("BOX_ID:%u:STATUS:%s", dev.box_id, dev.locked ? "LOCKED" : "IDLE");
     broadcastPrintf("BOX_ID:%u:COLOR:%u,%u,%u", dev.box_id, dev.r, dev.g, dev.b);
     broadcastPrintf("BOX_ID:%u:ANIM:%s", dev.box_id, getAnimName(dev.anim_mode));
-    if (dev.fw_major > 0) {
+    if (dev.isVirtualPhone) {
+        broadcastPrintf("BOX_ID:%u:SOURCE:PHONE", dev.box_id);
+        if (dev.displayName[0] != '\0') {
+            broadcastPrintf("BOX_ID:%u:NAME:%s", dev.box_id, dev.displayName);
+        }
+    } else if (dev.fw_major > 0) {
         broadcastPrintf("BOX_ID:%u:FW:%u.%u", dev.box_id, dev.fw_major, dev.fw_minor);
     }
     if (!dev.isOnline) {
@@ -500,6 +521,13 @@ void sendConfigToBox(int devIdx, bool isPingEcho) {
     }
 
     RegisteredDevice &dev = registry[devIdx];
+    if (dev.isVirtualPhone) {
+        if (!dev.locked) {
+            dev.soft_locked = false;
+        }
+        notifyPhoneState(devIdx, false);
+        return;
+    }
     uint8_t flags = isPingEcho ? PKT_FLAG_PING_ECHO : 0;
 
     if (!dev.locked) {
@@ -612,7 +640,19 @@ void pollDevicePresence() {
     uint32_t now = millis();
     for (int i = 0; i < MAX_DEVICES; i++) {
         RegisteredDevice &dev = registry[i];
-        if (!dev.active || !dev.isOnline || dev.lastSeenMs == 0) {
+        if (!dev.active) {
+            continue;
+        }
+        if (dev.isVirtualPhone) {
+            if (!dev.isOnline && dev.phoneDisconnectMs != 0 &&
+                (uint32_t)(now - dev.phoneDisconnectMs) >= PHONE_RECLAIM_TIMEOUT_MS) {
+                uint8_t id = dev.box_id;
+                resetSlot(i);
+                broadcastPrintf("BOX_ID:%u:STATUS:UNREGISTERED", id);
+            }
+            continue;
+        }
+        if (!dev.isOnline || dev.lastSeenMs == 0) {
             continue;
         }
         if ((uint32_t)(now - dev.lastSeenMs) > BOX_OFFLINE_TIMEOUT_MS) {

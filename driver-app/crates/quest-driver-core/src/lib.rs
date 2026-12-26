@@ -9,7 +9,9 @@ pub mod engine;
 pub mod lease;
 pub mod llms;
 pub mod mcp;
+pub mod net_info;
 pub mod ota;
+pub mod phone_remote;
 pub mod registry;
 pub mod server;
 pub mod simulator;
@@ -17,4 +19,7 @@ pub mod transport;
 
 pub use config::DriverConfig;
 pub use engine::{ConnectedClientInfo, ConsoleCategory, ConsoleEntry, DriverEngine};
+pub use net_info::{discover_lan_ipv4_addresses, LanAddress};
+pub use ota::{hub_fw_meets_min, HubFwSupport, MIN_HUB_FW_PHONE_AP};
+pub use phone_remote::REMOTE_HTML;
 pub use server::{build_router, serve, BoundServer};

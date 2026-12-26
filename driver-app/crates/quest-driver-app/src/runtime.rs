@@ -84,13 +84,13 @@ impl DriverRuntime {
             None
         };
         let port = config.server_port;
-        let lan_enabled = config.lan_enabled;
+        let bind_any = config.lan_enabled || config.phone_lan_enabled;
 
         let initial_cache = config.clone();
         let engine = DriverEngine::new(config);
         let gh_client = GitHubReleaseClient::new(DEFAULT_GITHUB_API_BASE, None);
 
-        let bind_ip = if lan_enabled {
+        let bind_ip = if bind_any {
             IpAddr::V4(Ipv4Addr::UNSPECIFIED)
         } else {
             IpAddr::V4(Ipv4Addr::LOCALHOST)
@@ -249,7 +249,7 @@ impl DriverRuntime {
             }
 
             let cfg = rt.engine.config.read().await.clone();
-            let ip = if cfg.lan_enabled {
+            let ip = if cfg.lan_enabled || cfg.phone_lan_enabled {
                 IpAddr::V4(Ipv4Addr::UNSPECIFIED)
             } else {
                 IpAddr::V4(Ipv4Addr::LOCALHOST)
@@ -435,6 +435,32 @@ impl DriverRuntime {
         let engine = Arc::clone(&self.engine);
         self.tokio_rt.spawn(async move {
             engine.disconnect().await;
+        });
+    }
+
+    pub fn set_phone_lan_enabled(self: &Arc<Self>, enabled: bool) {
+        self.update_config_async(move |c| c.phone_lan_enabled = enabled);
+        if !enabled {
+            self.engine.disconnect_all_lan_phones();
+        }
+        self.restart_server();
+    }
+
+    pub fn kick_phone(&self, box_id: u8) {
+        self.engine.kick_phone(box_id);
+    }
+
+    pub fn start_receiver_phone_ap(self: &Arc<Self>) {
+        let engine = Arc::clone(&self.engine);
+        self.tokio_rt.spawn(async move {
+            let _ = engine.start_receiver_phone_ap().await;
+        });
+    }
+
+    pub fn stop_receiver_phone_ap(self: &Arc<Self>) {
+        let engine = Arc::clone(&self.engine);
+        self.tokio_rt.spawn(async move {
+            let _ = engine.stop_receiver_phone_ap().await;
         });
     }
 

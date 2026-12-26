@@ -405,6 +405,7 @@ mod tests {
         DeviceState {
             box_id: 1,
             name: None,
+            source: quest_driver_protocol::DeviceSource::Physical,
             online,
             status,
             locked,

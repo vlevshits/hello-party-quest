@@ -12,6 +12,7 @@ btleplug.workspace = true
 directories.workspace = true
 futures-util.workspace = true
 hex.workspace = true
+if-addrs.workspace = true
 quest-driver-protocol = { path = "../quest-driver-protocol" }
 rand.workspace = true
 reqwest.workspace = true

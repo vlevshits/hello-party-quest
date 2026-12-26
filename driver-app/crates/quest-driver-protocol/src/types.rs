@@ -99,7 +99,18 @@ pub enum BoxStatus {
     Unregistered,
 }
 
-/// Live state of a single paired or virtual Button Box (`box_id` `1..=10`).
+/// Origin source of a registered button box slot (`1..=10`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceSource {
+    #[default]
+    Physical,
+    Virtual,
+    PhoneLan,
+    PhoneHub,
+}
+
+/// Live state of a single paired, virtual, or smartphone Button Box (`box_id` `1..=10`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct DeviceState {
     /// Paired or virtual box identifier (`1..=10`).
@@ -107,6 +118,8 @@ pub struct DeviceState {
     pub box_id: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(default)]
+    pub source: DeviceSource,
     pub online: bool,
     pub status: BoxStatus,
     pub locked: bool,
@@ -119,6 +132,17 @@ pub struct DeviceState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fw_version: Option<String>,
     pub last_seen_ms: u64,
+}
+
+/// Live status of the Receiver Hub's on-demand SoftAP (`QuestHub-Play`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+pub struct PhoneApStatus {
+    pub active: bool,
+    pub ssid: String,
+    pub password: String,
+    pub ip: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// Transport connection lifecycle state.

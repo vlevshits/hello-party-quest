@@ -7,12 +7,17 @@ pub mod devices_view;
 pub mod lighting_view;
 pub mod mini_widget_view;
 pub mod ota_card;
+pub mod phones_view;
+pub mod qr;
 
 use std::collections::BTreeSet;
+use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gpui::{AnyElement, Context, Entity, Timer, Window, div, prelude::*, px};
+use quest_driver_core::discover_lan_ipv4_addresses;
+use quest_driver_core::net_info::LanAddress;
 use quest_driver_core::transport::{BleDeviceInfo, SerialPortInfo};
 use quest_driver_protocol::{CMD_MAX_PAYLOAD_BYTES, ClientCommand, RgbColor, TransportState};
 
@@ -25,6 +30,7 @@ use crate::ui::connection_view::render_connection_section;
 use crate::ui::developer_view::render_developer_section;
 use crate::ui::devices_view::render_devices_home;
 use crate::ui::lighting_view::render_lighting_section;
+use crate::ui::phones_view::render_phones_section;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DetailTab {
@@ -35,18 +41,20 @@ pub enum DetailTab {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceSection {
     Lighting,
+    Connection,
+    Phones,
     Api,
     Developer,
-    Connection,
 }
 
 impl WorkspaceSection {
     pub const fn title(self) -> &'static str {
         match self {
             Self::Lighting => "Lighting",
+            Self::Connection => "Connection & Hub",
+            Self::Phones => "Phone Buttons",
             Self::Api => "API & Clients",
             Self::Developer => "Developer & MCP",
-            Self::Connection => "Connection & Hub",
         }
     }
 }
@@ -83,6 +91,8 @@ pub struct DriverAppView {
     pub active_palette_preset: Option<&'static str>,
     pub standby_solid_color: RgbColor,
     pub selected_multi_palette: &'static str,
+    pub lan_addresses: Vec<LanAddress>,
+    pub selected_lan_ip: Option<Ipv4Addr>,
 }
 
 impl DriverAppView {
@@ -204,6 +214,8 @@ impl DriverAppView {
             active_palette_preset: None,
             standby_solid_color: RgbColor::new(0, 128, 255),
             selected_multi_palette: "Classic",
+            lan_addresses: Vec::new(),
+            selected_lan_ip: None,
         }
     }
 
@@ -211,6 +223,11 @@ impl DriverAppView {
         self.confirm_forget_all = false;
         if section == WorkspaceSection::Connection {
             self.serial_ports = self.runtime.list_serial_ports_sync(self.show_all_com_ports);
+        } else if section == WorkspaceSection::Phones {
+            self.lan_addresses = discover_lan_ipv4_addresses();
+            if self.selected_lan_ip.is_none() {
+                self.selected_lan_ip = self.lan_addresses.first().map(|a| a.ip);
+            }
         }
         self.route = Route::Workspace(section);
         cx.notify();
@@ -399,9 +416,10 @@ impl DriverAppView {
             .gap_1()
             .children([
                 WorkspaceSection::Lighting,
+                WorkspaceSection::Connection,
+                WorkspaceSection::Phones,
                 WorkspaceSection::Api,
                 WorkspaceSection::Developer,
-                WorkspaceSection::Connection,
             ]
             .into_iter()
             .map(|sec| {
@@ -416,6 +434,7 @@ impl DriverAppView {
 
         let content = match section {
             WorkspaceSection::Lighting => render_lighting_section(self, snap, pal, cx),
+            WorkspaceSection::Phones => render_phones_section(self, snap, pal, cx),
             WorkspaceSection::Api => render_api_section(self, snap, pal, cx),
             WorkspaceSection::Developer => render_developer_section(self, snap, pal, cx),
             WorkspaceSection::Connection => render_connection_section(self, snap, pal, cx),

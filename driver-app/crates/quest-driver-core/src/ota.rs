@@ -7,8 +7,8 @@ use std::time::Duration;
 use directories::ProjectDirs;
 use futures_util::Stream;
 use quest_driver_protocol::{
-    DeviceState, ServerMessage, StateSnapshot, TransportState, TransportStatus, ESP32_IMAGE_MAGIC,
-    MAX_DEVICES, MAX_OTA_BINARY_BYTES,
+    DeviceSource, DeviceState, ServerMessage, StateSnapshot, TransportState, TransportStatus,
+    ESP32_IMAGE_MAGIC, MAX_DEVICES, MAX_OTA_BINARY_BYTES,
 };
 use reqwest::header;
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,39 @@ pub const DEFAULT_GITHUB_API_BASE: &str = "https://api.github.com";
 pub const GITHUB_REPO_PATH: &str = "repos/vlevshits/hello-party-quest/releases";
 pub const DEFAULT_SOFTAP_BASE_URL: &str = "http://192.168.4.1";
 pub const RECEIVER_OTA_SSID: &str = "QuestHub-Receiver";
+/// Minimum Receiver Hub firmware version required for on-demand SoftAP (`PHONE_AP:ON`).
+pub const MIN_HUB_FW_PHONE_AP: (u32, u32) = (2, 3);
+
+/// Result of checking whether the connected Receiver Hub firmware meets a feature requirement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HubFwSupport {
+    Supported,
+    Unsupported {
+        current: String,
+        required: (u32, u32),
+    },
+    Unknown {
+        required: (u32, u32),
+    },
+}
+
+/// Evaluates whether `hub_fw_version` satisfies `required` `(major, minor)`.
+pub fn hub_fw_meets_min(hub_fw_version: Option<&str>, required: (u32, u32)) -> HubFwSupport {
+    let Some(raw) = hub_fw_version.map(str::trim).filter(|s| !s.is_empty()) else {
+        return HubFwSupport::Unknown { required };
+    };
+    let Some(parsed) = parse_fw_major_minor(raw) else {
+        return HubFwSupport::Unknown { required };
+    };
+    if parsed >= required {
+        HubFwSupport::Supported
+    } else {
+        HubFwSupport::Unsupported {
+            current: raw.trim_start_matches('v').to_string(),
+            required,
+        }
+    }
+}
 
 #[derive(Debug, Error)]
 pub enum OtaError {
@@ -134,12 +167,13 @@ pub fn is_newer_fw(current: Option<&str>, latest: (u32, u32)) -> bool {
     }
 }
 
-/// Returns `true` when an online button box needs a firmware update relative to `latest_box`.
+/// Returns `true` when an online physical button box needs a firmware update relative to `latest_box`.
 pub fn box_has_available_update(
     dev: &DeviceState,
     latest_box: Option<&ButtonBoxRelease>,
 ) -> bool {
-    dev.online
+    dev.source == DeviceSource::Physical
+        && dev.online
         && latest_box.is_some_and(|rel| {
             is_newer_fw(dev.fw_version.as_deref(), (rel.major, rel.minor))
         })

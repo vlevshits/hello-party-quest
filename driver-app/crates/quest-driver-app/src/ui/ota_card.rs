@@ -4,7 +4,7 @@ use gpui::{AnyElement, Context, PathPromptOptions, SharedString, div, prelude::*
 use quest_driver_core::ota::{
     box_has_available_update, receiver_has_available_update, OtaBoxOutcome, OtaBoxPhase,
 };
-use quest_driver_protocol::{ClientCommand, StateSnapshot, TransportState};
+use quest_driver_protocol::{ClientCommand, DeviceSource, DeviceState, StateSnapshot, TransportState};
 
 use crate::theme::Palette;
 use crate::ui::components::{
@@ -49,17 +49,26 @@ pub fn render_ota_card(
     let has_firmware = ota.local_bin.is_some() || ota.latest_release.is_some();
     let has_receiver_fw = ota.local_receiver_bin.is_some() || ota.latest_receiver_release.is_some();
 
-    // Prune offline or removed selections unless OTA is currently running
+    let physical_devices: Vec<&DeviceState> = snap
+        .devices
+        .iter()
+        .filter(|d| d.source == DeviceSource::Physical)
+        .collect();
+
+    // Prune offline, non-physical, or removed selections unless OTA is currently running
     if !any_ota_running {
-        view.ota_selected_boxes
-            .retain(|id| snap.devices.iter().any(|d| d.box_id == *id && d.online));
+        view.ota_selected_boxes.retain(|id| {
+            physical_devices
+                .iter()
+                .any(|d| d.box_id == *id && d.online)
+        });
     }
 
     let selected_ids: Vec<u8> = view.ota_selected_boxes.iter().copied().collect();
     let controller_blocks = snap.controller.is_some() && !view.ota_confirm_takeover;
     let can_start = !snap.test_mode
         && is_connected
-        && !snap.devices.is_empty()
+        && !physical_devices.is_empty()
         && !any_ota_running
         && !selected_ids.is_empty()
         && has_firmware
@@ -461,7 +470,7 @@ pub fn render_ota_card(
             .text_color(pal.text_secondary)
             .child("Firmware updates are disabled while Virtual Test Mode is active. Connect a real Receiver Hub to update hardware boxes.")
             .into_any_element()
-    } else if snap.devices.is_empty() {
+    } else if physical_devices.is_empty() {
         div()
             .p_3()
             .rounded_lg()
@@ -477,7 +486,7 @@ pub fn render_ota_card(
             .flex()
             .flex_col()
             .gap_1p5()
-            .children(snap.devices.iter().map(|dev| {
+            .children(physical_devices.iter().copied().map(|dev| {
                 let id = dev.box_id;
                 let checked = view.ota_selected_boxes.contains(&id);
                 let fw = dev
@@ -607,14 +616,12 @@ pub fn render_ota_card(
         }
     });
 
-    let online_ids: Vec<u8> = snap
-        .devices
+    let online_ids: Vec<u8> = physical_devices
         .iter()
         .filter(|d| d.online)
         .map(|d| d.box_id)
         .collect();
-    let outdated_online_ids: Vec<u8> = snap
-        .devices
+    let outdated_online_ids: Vec<u8> = physical_devices
         .iter()
         .filter(|d| box_has_available_update(d, ota.latest_release.as_ref()))
         .map(|d| d.box_id)
@@ -764,7 +771,7 @@ pub fn render_ota_card(
                             .flex()
                             .items_center()
                             .gap_2()
-                            .when(!snap.devices.is_empty() && !snap.test_mode, |el| {
+                            .when(!physical_devices.is_empty() && !snap.test_mode, |el| {
                                 let disabled = select_ids.is_empty() || any_ota_running;
                                 el.child(hairline_button(
                                     "ota-select-all",

@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
 use quest_driver_protocol::{
-    AnimationMode, BoxStatus, ClientCommand, DeviceState, RgbColor, ServerMessage, SystemSeverity,
-    DEFAULT_BOX_BRIGHTNESS, MAX_DEVICES,
+    AnimationMode, BoxStatus, ClientCommand, DeviceSource, DeviceState, RgbColor, ServerMessage,
+    SystemSeverity, DEFAULT_BOX_BRIGHTNESS, MAX_DEVICES,
 };
 
 use crate::codec::{decode_hub_line, HubLine};
@@ -30,6 +30,36 @@ impl DeviceRegistry {
         self.expected_box_locks.clear();
         self.broadcast_lock_until = None;
         self.pending_locked_attempt = None;
+    }
+
+    /// Removes all devices except LAN smartphone buttons (used when USB/BLE disconnects).
+    pub fn clear_non_lan_phones(&mut self) {
+        self.devices
+            .retain(|_, dev| dev.source == DeviceSource::PhoneLan);
+        self.paused = false;
+        self.probing_box_id = None;
+        self.expected_box_locks.clear();
+        self.broadcast_lock_until = None;
+        self.pending_locked_attempt = None;
+    }
+
+    /// Sets the `DeviceSource` on a device slot and returns its updated clone if changed.
+    pub fn set_device_source(&mut self, box_id: u8, source: DeviceSource) -> Option<DeviceState> {
+        let dev = self.devices.get_mut(&box_id)?;
+        if dev.source == source {
+            return None;
+        }
+        dev.source = source;
+        Some(dev.clone())
+    }
+
+    /// Returns all currently tracked box IDs whose source is not `PhoneLan`.
+    pub fn external_box_ids(&self) -> std::collections::BTreeSet<u8> {
+        self.devices
+            .iter()
+            .filter(|(_, d)| d.source != DeviceSource::PhoneLan)
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     pub fn snapshot_devices(&self) -> Vec<DeviceState> {
@@ -132,6 +162,7 @@ impl DeviceRegistry {
         let entry = self.devices.entry(box_id).or_insert_with(|| DeviceState {
             box_id,
             name: None,
+            source: DeviceSource::Physical,
             online: true,
             status: BoxStatus::Idle,
             locked: false,
@@ -283,10 +314,28 @@ impl DeviceRegistry {
                 let _ = self.ensure_device(box_id, ts_ms, true);
                 events.push(ServerMessage::ButtonLongPress { ts_ms, box_id });
             }
+            HubLine::BoxSource { box_id, source } => {
+                let (dev, _) = self.ensure_device(box_id, ts_ms, false);
+                dev.source = source;
+                let snapshot = dev.clone();
+                events.push(ServerMessage::DeviceUpdated {
+                    ts_ms,
+                    device: snapshot,
+                });
+            }
+            HubLine::BoxName { box_id, name } => {
+                let (dev, _) = self.ensure_device(box_id, ts_ms, false);
+                dev.name = if name.is_empty() { None } else { Some(name) };
+                let snapshot = dev.clone();
+                events.push(ServerMessage::DeviceUpdated {
+                    ts_ms,
+                    device: snapshot,
+                });
+            }
             HubLine::SystemMsg { text } => {
                 self.handle_system_msg(&text, ts_ms, &mut events);
             }
-            HubLine::HubFirmware { .. } | HubLine::Other(_) => {}
+            HubLine::HubFirmware { .. } | HubLine::PhoneApStatus { .. } | HubLine::Other(_) => {}
         }
 
         events

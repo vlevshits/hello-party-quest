@@ -4,7 +4,8 @@ use std::sync::Arc;
 use gpui::{AnyElement, Context, SharedString, Window, div, prelude::*, px};
 use quest_driver_core::ota::{any_update_available, box_has_available_update, ButtonBoxRelease};
 use quest_driver_protocol::{
-    AnimationMode, BoxStatus, ClientCommand, DeviceState, RgbColor, StateSnapshot, TransportState,
+    AnimationMode, BoxStatus, ClientCommand, DeviceSource, DeviceState, RgbColor, StateSnapshot,
+    TransportState,
 };
 
 use crate::actions::OpenMiniWidget;
@@ -62,10 +63,17 @@ pub fn render_devices_home(
             snap.transport.reconnect_attempt
         ),
         TransportState::Connecting => "Connecting to Receiver Hub...".to_string(),
-        TransportState::Disconnected => "No Receiver Hub connected".to_string(),
+        TransportState::Disconnected => {
+            if dev_count > 0 {
+                let noun = if dev_count == 1 { "phone button" } else { "phone buttons" };
+                format!("{dev_count} {noun} · Wi-Fi Remote")
+            } else {
+                "No Receiver Hub connected".to_string()
+            }
+        }
     };
 
-    let primary_cta = if matches!(snap.transport.state, TransportState::Disconnected) {
+    let primary_cta = if matches!(snap.transport.state, TransportState::Disconnected) && dev_count == 0 {
         primary_button("cta-connect", "Connect Receiver", pal, false, cx.listener(|v, _, _, cx| {
             v.open_workspace(WorkspaceSection::Connection, cx);
         }))
@@ -149,6 +157,16 @@ pub fn render_devices_home(
                     cx.listener(move |v, _, _, cx| {
                         v.runtime.set_test_mode(!test_mode_active, None);
                         cx.notify();
+                    }),
+                ))
+                .child(hairline_button(
+                    "nav-phone-qr",
+                    "Phone QR",
+                    pal,
+                    false,
+                    false,
+                    cx.listener(|v, _, _, cx| {
+                        v.open_workspace(WorkspaceSection::Phones, cx);
                     }),
                 ))
                 .child(hairline_button(
@@ -347,6 +365,16 @@ pub fn render_devices_home(
                         ))
                     })
                     .child(hairline_button(
+                        "empty-phone-qr",
+                        "Use Smartphones (QR)",
+                        pal,
+                        false,
+                        false,
+                        cx.listener(|v, _, _, cx| {
+                            v.open_workspace(WorkspaceSection::Phones, cx);
+                        }),
+                    ))
+                    .child(hairline_button(
                         "empty-test-mode",
                         "Start Virtual Test Mode",
                         pal,
@@ -415,12 +443,17 @@ fn render_device_card(
     let box_id = dev.box_id;
     let locked = dev.locked;
     let (dot, status_text) = box_status_meta(dev, pal);
-    let has_update = !test_mode && box_has_available_update(dev, latest_box);
-    let fw_label = dev
-        .fw_version
-        .as_deref()
-        .map(|v| format!("v{v}"))
-        .unwrap_or_else(|| "Legacy".to_string());
+    let is_phone = matches!(dev.source, DeviceSource::PhoneLan | DeviceSource::PhoneHub);
+    let has_update = !test_mode && !is_phone && box_has_available_update(dev, latest_box);
+    let fw_label = match dev.source {
+        DeviceSource::PhoneLan => "Phone".to_string(),
+        DeviceSource::PhoneHub => "AP Phone".to_string(),
+        _ => dev
+            .fw_version
+            .as_deref()
+            .map(|v| format!("v{v}"))
+            .unwrap_or_else(|| "Legacy".to_string()),
+    };
 
     let can_emulate = dev.online || test_mode;
     let rt_down = Arc::clone(&view.runtime);
@@ -655,6 +688,8 @@ fn render_overflow_menu(
 ) -> AnyElement {
     let box_id = dev.box_id;
     let locked = dev.locked;
+    let is_phone = matches!(dev.source, DeviceSource::PhoneLan | DeviceSource::PhoneHub);
+    let source = dev.source;
     let item_btn = |id: String,
                     label: &'static str,
                     disabled: bool,
@@ -730,25 +765,31 @@ fn render_overflow_menu(
                 v.runtime.send_operator_command(cmd);
             }),
         ))
-        .child(item_btn(
-            format!("m-ota-{box_id}"),
-            "Update Firmware",
-            test_mode,
-            false,
-            Box::new(move |v, _, cx| {
-                v.ota_selected_boxes.insert(box_id);
-                v.open_workspace(WorkspaceSection::Connection, cx);
-            }),
-        ))
+        .when(!is_phone, |el| {
+            el.child(item_btn(
+                format!("m-ota-{box_id}"),
+                "Update Firmware",
+                test_mode,
+                false,
+                Box::new(move |v, _, cx| {
+                    v.ota_selected_boxes.insert(box_id);
+                    v.open_workspace(WorkspaceSection::Connection, cx);
+                }),
+            ))
+        })
         .child(item_btn(
             format!("m-forget-{box_id}"),
-            "Forget Device",
+            if is_phone { "Disconnect Phone" } else { "Forget Device" },
             false,
             true,
             Box::new(move |v, _, _| {
-                v.runtime
-                    .send_operator_command(ClientCommand::Unregister { box_id });
-                v.runtime.rename_box(box_id, None);
+                if source == DeviceSource::PhoneLan {
+                    v.runtime.kick_phone(box_id);
+                } else {
+                    v.runtime
+                        .send_operator_command(ClientCommand::Unregister { box_id });
+                    v.runtime.rename_box(box_id, None);
+                }
             }),
         ))
         .into_any_element()
