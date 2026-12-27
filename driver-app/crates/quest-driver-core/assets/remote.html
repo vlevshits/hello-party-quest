@@ -63,13 +63,13 @@ input:focus{border-color:#3b82f6}
 </head>
 <body>
 <div id="jv" class="card">
-  <h1>Quest Hub Button</h1>
-  <p class="sub">Enter your player or team name to join the game as a wireless button.</p>
+  <h1 id="jh">Quest Hub Button</h1>
+  <p class="sub" id="jsub">Enter your player or team name to join the game as a wireless button.</p>
   <form id="jf">
-    <label for="nm">Your Name / Team</label>
+    <label for="nm" id="lnm">Your Name / Team</label>
     <input id="nm" maxlength="32" autocomplete="off" placeholder="Player or team name">
     <div id="pinw" class="hide">
-      <label for="pn">Access PIN</label>
+      <label for="pn" id="lpn">Access PIN</label>
       <input id="pn" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="6-digit PIN">
     </div>
     <button class="btn" type="submit" id="jb">Join Button</button>
@@ -102,17 +102,32 @@ input:focus{border-color:#3b82f6}
 <script>
 (function(){
   const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search);
+  const T={
+    en:{title:'Quest Hub Button',sub:'Enter your player or team name to join the game as a wireless button.',lnm:'Your Name / Team',pnm:'Player or team name',lpn:'Access PIN',ppn:'6-digit PIN',jb:'Join Button',conn:'Connected',reconn:'Reconnecting...',lv:'Leave',box:'Box ',def:'Player',prompt:'Player or team name:',idSt:'Identify',idDt:'HERE',idDs:'Host probing',idHt:'This is Box #',paSt:'Paused',paDt:'PAUSED',paDs:'Wait for host',paHt:'Game paused',lkSt:'Locked',lkDt:'LOCKED',lkDs:'Tap disabled',lkHt:'Waiting for unlock',rdSt:'Ready',rdDt:'PRESS',rdDs:'Hold 1s for long',rdHt:'Tap to buzz in',eFull:'All button slots are full',eAuth:'Invalid access PIN',eKick:'Removed by host'},
+    ru:{title:'Кнопка Quest Hub',sub:'Введите имя игрока или команды, чтобы подключиться как беспроводная кнопка.',lnm:'Имя / Команда',pnm:'Имя игрока или команды',lpn:'PIN-код доступа',ppn:'6-значный PIN',jb:'Подключиться',conn:'Подключено',reconn:'Переподкл...',lv:'Выйти',box:'Кнопка ',def:'Игрок',prompt:'Имя игрока или команды:',idSt:'Поиск',idDt:'ЗДЕСЬ',idDs:'Проверка ведущим',idHt:'Это кнопка #',paSt:'Пауза',paDt:'ПАУЗА',paDs:'Ждите ведущего',paHt:'Игра на паузе',lkSt:'Блок',lkDt:'БЛОК',lkDs:'Нажатие выключено',lkHt:'Ожидание разблокировки',rdSt:'Готова',rdDt:'ЖМИ',rdDs:'Удерживайте 1 с',rdHt:'Нажмите для ответа',eFull:'Все слоты кнопок заняты',eAuth:'Неверный PIN-код',eKick:'Отключено ведущим'}
+  };
+  const normL=v=>(v&&String(v).trim().toLowerCase().indexOf('ru')===0)?'ru':'en';
+  let lang=qs.get('lang')?normL(qs.get('lang')):(localStorage.getItem('qh_phone_lang')?normL(localStorage.getItem('qh_phone_lang')):normL(navigator.language));
+  let tr=()=>T[lang]||T.en;
   let tok=localStorage.getItem('qh_phone_tok');
   if(!tok){const a=new Uint8Array(8);(crypto.getRandomValues?crypto.getRandomValues(a):a.forEach((_,i)=>a[i]=Math.random()*256|0));tok=[...a].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('qh_phone_tok',tok);}
   let name=localStorage.getItem('qh_phone_name')||'',pin=qs.get('pin')||'';
   let ws=null,joined=false,leaving=false,retry=1000,rt=null,pt=null,lt=null,held=false,fl=null,st={id:0,name:'',r:0,g:128,b:255,anim:'breathing',brt:200,param:0,locked:false,paused:false,probing:false};
   $('nm').value=name;$('pn').value=pin;
+  function setLang(v){
+    lang=normL(v);localStorage.setItem('qh_phone_lang',lang);
+    const s=tr();document.documentElement.lang=lang;document.title=s.title;
+    $('jh').textContent=s.title;$('jsub').textContent=s.sub;$('lnm').textContent=s.lnm;$('nm').placeholder=s.pnm;
+    $('lpn').textContent=s.lpn;$('pn').placeholder=s.ppn;$('jb').textContent=s.jb;$('lv').textContent=s.lv;
+    if(joined)apply();else $('st').textContent=s.conn;
+  }
+  function errTxt(code,msg){const s=tr();if(code==='full')return s.eFull;if(code==='unauthorized')return s.eAuth;if(code==='kicked')return s.eKick;return msg||code;}
   function showErr(m){const e=$('je');if(!m){e.classList.add('hide');return;}e.textContent=m;e.classList.remove('hide');}
   function vib(ms){try{if(navigator.vibrate)navigator.vibrate(ms);}catch(_){}}
   function wake(){try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').catch(()=>{});}catch(_){}}
   function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
   function apply(){
-    const w=$('wp'),d=$('dm'),fx=$('fx'),sd=$('sd'),stl=$('st'),ht=$('ht'),dt=$('dt'),ds=$('ds');
+    const s=tr(),w=$('wp'),d=$('dm'),fx=$('fx'),sd=$('sd'),stl=$('st'),ht=$('ht'),dt=$('dt'),ds=$('ds');
     let r=st.r,g=st.g,b=st.b,an=st.probing?'circle':st.anim||'still',br=Math.max(.18,Math.min(1,(st.brt||200)/255));
     if(st.probing){r=255;g=255;b=255;br=1;}
     else if(st.paused){r=217;g=159;b=38;an='still';br=.7;}
@@ -129,13 +144,13 @@ input:focus{border-color:#3b82f6}
     if(an==='progress'){const pct=Math.round(((st.param||0)/255)*100);fx.style.background='conic-gradient(rgba(255,255,255,.9) 0 '+pct+'%,transparent '+pct+'%)';}
     else if(an==='quadrants'){const m=st.param||15,c=(k)=>((m&(1<<k))?'rgba(255,255,255,.92)':'transparent');fx.style.background='conic-gradient('+c(0)+' 0 25%,'+c(1)+' 25% 50%,'+c(2)+' 50% 75%,'+c(3)+' 75% 100%)';}
     else fx.style.background='';
-    $('bid').textContent='Box #'+(st.id||'?');
-    $('nbtn').textContent=st.name||('Box '+st.id);
+    $('bid').textContent=s.box+'#'+(st.id||'?');
+    $('nbtn').textContent=st.name||(s.box+(st.id||''));
     d.classList.toggle('lk',!!st.locked&&!fl);
-    if(st.probing){sd.className='dot';stl.textContent='Identify';dt.textContent='HERE';ds.textContent='Host probing';ht.textContent='This is Box #'+st.id;}
-    else if(st.paused){sd.className='dot wait';stl.textContent='Paused';dt.textContent='PAUSED';ds.textContent='Wait for host';ht.textContent='Game paused';}
-    else if(st.locked){sd.className='dot lock';stl.textContent='Locked';dt.textContent='LOCKED';ds.textContent='Tap disabled';ht.textContent='Waiting for unlock';}
-    else{sd.className='dot';stl.textContent='Ready';dt.textContent='PRESS';ds.textContent='Hold 1s for long';ht.textContent='Tap to buzz in';}
+    if(st.probing){sd.className='dot';stl.textContent=s.idSt;dt.textContent=s.idDt;ds.textContent=s.idDs;ht.textContent=s.idHt+st.id;}
+    else if(st.paused){sd.className='dot wait';stl.textContent=s.paSt;dt.textContent=s.paDt;ds.textContent=s.paDs;ht.textContent=s.paHt;}
+    else if(st.locked){sd.className='dot lock';stl.textContent=s.lkSt;dt.textContent=s.lkDt;ds.textContent=s.lkDs;ht.textContent=s.lkHt;}
+    else{sd.className='dot';stl.textContent=s.rdSt;dt.textContent=s.rdDt;ds.textContent=s.rdDs;ht.textContent=s.rdHt;}
   }
   function flashFb(r,g,b,ms,rep){
     let n=Math.max(1,Math.min(10,rep||1)),on=true,dur=Math.max(80,Math.min(2550,ms||400));
@@ -155,8 +170,10 @@ input:focus{border-color:#3b82f6}
     };
     ws.onmessage=function(ev){
       let m;try{m=JSON.parse(ev.data);}catch(_){return;}
-      if(m.t==='joined'||m.t==='state'){
+      if(m.t==='lang'&&m.v){setLang(m.v);}
+      else if(m.t==='joined'||m.t==='state'){
         joined=true;Object.assign(st,m);
+        if(m.lang)setLang(m.lang);
         if(m.name!==undefined&&m.name!==''){name=m.name;localStorage.setItem('qh_phone_name',name);}
         $('jv').classList.add('hide');$('av').classList.remove('hide');apply();
       }else if(m.t==='flash'){flashFb(m.r,m.g,m.b,m.ms,m.rep);vib(35);}
@@ -165,12 +182,12 @@ input:focus{border-color:#3b82f6}
         joined=false;clearInterval(pt);
         if(m.code==='unauthorized')$('pinw').classList.remove('hide');
         if(m.code==='kicked'||m.code==='full'||m.code==='unauthorized'){leaving=true;if(ws)ws.close();}
-        $('av').classList.add('hide');$('jv').classList.remove('hide');showErr(m.msg||m.code);
+        $('av').classList.add('hide');$('jv').classList.remove('hide');showErr(errTxt(m.code,m.msg));
       }
     };
     ws.onclose=function(){
       clearInterval(pt);if(leaving)return;
-      if(joined){$('sd').className='dot off';$('st').textContent='Reconnecting...';}
+      if(joined){$('sd').className='dot off';$('st').textContent=tr().reconn;}
       sched();
     };
   }
@@ -180,7 +197,7 @@ input:focus{border-color:#3b82f6}
     localStorage.setItem('qh_phone_name',name);leaving=false;showErr('');wake();connect();
   };
   $('nbtn').onclick=function(){
-    const nxt=prompt('Player or team name:',name||'');
+    const nxt=prompt(tr().prompt,name||'');
     if(nxt===null)return;
     name=nxt.trim().replace(/:/g,'').slice(0,32);
     localStorage.setItem('qh_phone_name',name);
@@ -205,6 +222,7 @@ input:focus{border-color:#3b82f6}
   dm.addEventListener('pointerup',up,{passive:false});
   dm.addEventListener('pointercancel',up,{passive:false});
   dm.addEventListener('contextmenu',e=>e.preventDefault());
+  setLang(lang);
   if(name&&pin)connect();
 })();
 </script>

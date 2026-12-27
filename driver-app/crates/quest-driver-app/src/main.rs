@@ -220,7 +220,7 @@ fn main() {
     }
 
     let runtime = DriverRuntime::start();
-    let app = Application::new();
+    let app = Application::new().with_assets(quest_driver_app::ui::icons::IconAssets);
     let main_handle: MainWindowSlot = Rc::new(Cell::new(None));
     let mini_handle: MiniWindowSlot = Rc::new(Cell::new(None));
     let switching: SwitchFlag = Rc::new(Cell::new(false));
@@ -402,8 +402,11 @@ fn main() {
             .detach();
         }
 
-        let tray: Rc<RefCell<Option<TrayController>>> =
-            Rc::new(RefCell::new(TrayController::new(&runtime.engine.snapshot()).ok()));
+        let initial_lang =
+            quest_driver_app::i18n::Language::from_config_str(&runtime.config_snapshot().language);
+        let tray: Rc<RefCell<Option<TrayController>>> = Rc::new(RefCell::new(
+            TrayController::new(&runtime.engine.snapshot(), initial_lang).ok(),
+        ));
 
         // Poll tray menu actions + keep tray status synchronized on the main GPUI loop.
         let runtime_loop = Arc::clone(&runtime);
@@ -418,11 +421,14 @@ fn main() {
 
             let res = cx.update(|cx| {
                 let snap = runtime_loop.engine.snapshot();
+                let lang = quest_driver_app::i18n::Language::from_config_str(
+                    &runtime_loop.config_snapshot().language,
+                );
                 let mut actions = Vec::new();
                 {
                     let mut tray_ref = tray_loop.borrow_mut();
                     if let Some(tray) = tray_ref.as_mut() {
-                        tray.update_status(&snap);
+                        tray.update_status(&snap, lang);
                         while let Some(action) = tray.poll_action() {
                             actions.push(action);
                         }

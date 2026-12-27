@@ -426,12 +426,35 @@ async fn receiver_phone_ap_checks_minimum_firmware_version() {
     assert!(hw_rx.try_recv().is_err(), "PHONE_AP:ON must not be sent to FW 2.2");
     assert!(engine.phone_ap_status().error.as_deref().unwrap().contains("v2.3"));
 
-    // Firmware 2.3 clears error and sends PHONE_AP:ON
+    // Firmware 2.3 clears error and sends SET_LANG + PHONE_AP:ON
     engine.on_hub_line("SYSTEM_MSG:HUB_FW:2.3");
     engine.start_receiver_phone_ap().await.unwrap();
+    let lang_cmd = hw_rx.recv().await.unwrap();
+    assert_eq!(lang_cmd, "SET_LANG:en");
     let sent = hw_rx.recv().await.unwrap();
     assert!(sent.starts_with("PHONE_AP:ON:"));
     assert!(engine.phone_ap_status().error.is_none());
+
+    // Live language change broadcasts SET_LANG to Receiver Hub
+    engine.set_language("ru").await;
+    assert_eq!(hw_rx.recv().await.unwrap(), "SET_LANG:ru");
+}
+
+#[tokio::test]
+async fn language_sync_updates_lan_phones() {
+    let engine = DriverEngine::new(DriverConfig::default());
+    let (tx, mut rx) = mpsc::channel(8);
+    let (_box_id, _sid, joined) = engine
+        .phone_join("tok-lang-1", "Anna", tx)
+        .expect("join phone");
+    let joined_json = serde_json::to_value(&joined).unwrap();
+    assert_eq!(joined_json["lang"], "en");
+
+    engine.set_language("ru").await;
+    let msg = rx.recv().await.expect("lang push");
+    let json = serde_json::to_value(&msg).unwrap();
+    assert_eq!(json["t"], "lang");
+    assert_eq!(json["v"], "ru");
 }
 
 #[test]

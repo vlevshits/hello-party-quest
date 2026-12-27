@@ -115,10 +115,12 @@ impl DriverEngine {
         config.normalize();
         let port = config.server_port;
         let initial_names = config.box_names.clone();
-        let init_state = EngineState {
+        let initial_lang = config.language.clone();
+        let mut init_state = EngineState {
             box_names: initial_names,
             ..Default::default()
         };
+        init_state.phone_manager.set_language(&initial_lang);
         Arc::new(Self {
             config: RwLock::new(config),
             transport_op: tokio::sync::Mutex::new(()),
@@ -710,6 +712,15 @@ impl DriverEngine {
             Self::broadcast_locked(&st, &ServerMessage::StateSnapshot { ts_ms, state: snap });
             writer
         };
+        let lang = {
+            let cfg = self.config.read().await;
+            if cfg.language.trim().eq_ignore_ascii_case("ru") {
+                "ru"
+            } else {
+                "en"
+            }
+        };
+        let _ = tx_for_ap.send(format!("SET_LANG:{lang}")).await;
         let _ = tx_for_ap.send("LIST_DEVICES".to_string()).await;
         let _ = tx_for_ap.send("PHONE_AP:STATUS".to_string()).await;
         Ok(())
@@ -1926,10 +1937,41 @@ impl DriverEngine {
         }
     }
 
+    pub async fn set_language(&self, raw_lang: &str) {
+        let norm = if raw_lang.trim().eq_ignore_ascii_case("ru") {
+            "ru"
+        } else {
+            "en"
+        };
+        {
+            let mut cfg = self.config.write().await;
+            cfg.language = norm.to_string();
+        }
+        let hw_tx = {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.phone_manager.set_language(norm);
+            if st.transport_status.state == TransportState::Connected
+                && st.transport_status.kind == TransportKind::Serial
+            {
+                st.hardware_tx.clone()
+            } else {
+                None
+            }
+        };
+        if let Some(tx) = hw_tx {
+            let _ = tx.send(format!("SET_LANG:{norm}")).await;
+        }
+    }
+
     pub async fn start_receiver_phone_ap(&self) -> Result<(), String> {
-        let (ssid, pass) = {
+        let (ssid, pass, lang) = {
             let cfg = self.config.read().await;
-            (cfg.phone_ap_ssid.clone(), cfg.phone_ap_password.clone())
+            let lang = if cfg.language.trim().eq_ignore_ascii_case("ru") {
+                "ru"
+            } else {
+                "en"
+            };
+            (cfg.phone_ap_ssid.clone(), cfg.phone_ap_password.clone(), lang)
         };
         let hw_tx = {
             let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -1957,6 +1999,7 @@ impl DriverEngine {
             st.phone_ap_status.error = None;
             tx
         };
+        let _ = hw_tx.send(format!("SET_LANG:{lang}")).await;
         let cmd = format!("PHONE_AP:ON:{ssid}:{pass}");
         hw_tx
             .send(cmd)

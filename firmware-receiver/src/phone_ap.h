@@ -6,6 +6,7 @@
 void startPhoneAp(const char *ssid, const char *password);
 void stopPhoneAp();
 void emitPhoneApStatus();
+void setPhoneApLang(const char *lang);
 bool isPhoneApActive();
 void pollPhoneAp();
 

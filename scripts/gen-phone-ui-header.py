@@ -8,7 +8,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "driver-app" / "crates" / "quest-driver-core" / "assets" / "remote.html"
 DST = ROOT / "firmware-receiver" / "src" / "phone_ui.h"
-MAX_GZ_BYTES = 6144
+MAX_GZ_BYTES = 8192
 
 
 def main() -> int:

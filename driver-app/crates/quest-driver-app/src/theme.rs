@@ -115,9 +115,9 @@ impl Palette {
             dot_blue: rgb(0x2563eb),
             dot_red: rgb(0xdc2626),
             dot_neutral: rgb(0x6b7280),
-            chassis_bg: rgb(0x1b1d23),
-            chassis_ring_bg: rgb(0x14161b),
-            dome_bg: rgb(0x252832),
+            chassis_bg: rgb(0xf1f3f7),
+            chassis_ring_bg: rgb(0xe1e6f0),
+            dome_bg: rgb(0xffffff),
         }
     }
 

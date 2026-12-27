@@ -27,6 +27,8 @@ pub struct DriverConfig {
     pub last_transport: Option<LastTransportConfig>,
     pub test_mode_box_count: u8,
     pub theme: String,
+    #[serde(default = "default_language")]
+    pub language: String,
     pub check_updates_on_startup: bool,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub box_names: BTreeMap<u8, String>,
@@ -50,6 +52,10 @@ pub fn sanitize_box_name(raw: Option<&str>) -> Option<String> {
     }
 }
 
+fn default_language() -> String {
+    "en".to_string()
+}
+
 impl Default for DriverConfig {
     fn default() -> Self {
         Self {
@@ -60,6 +66,7 @@ impl Default for DriverConfig {
             last_transport: None,
             test_mode_box_count: 4,
             theme: "dark".to_string(),
+            language: default_language(),
             check_updates_on_startup: true,
             box_names: BTreeMap::new(),
             phone_lan_enabled: false,
@@ -120,6 +127,12 @@ impl DriverConfig {
             self.server_port = DEFAULT_SERVER_PORT;
         }
         self.test_mode_box_count = self.test_mode_box_count.clamp(1, MAX_DEVICES);
+        self.language = if self.language.trim().eq_ignore_ascii_case("ru") {
+            "ru"
+        } else {
+            "en"
+        }
+        .to_string();
         if self.lan_pin.trim().is_empty() {
             self.lan_pin = generate_pin();
         }

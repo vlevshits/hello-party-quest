@@ -4,11 +4,14 @@ use std::sync::Arc;
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 use quest_driver_protocol::{AnimationMode, ClientCommand, RgbColor, StateSnapshot};
 
+use crate::i18n::Language;
 use crate::theme::Palette;
 use crate::ui::components::{
-    hairline_button, human_animation_name, led_ring_widget, multi_color_palettes, rgb_u8,
-    section_card, standby_color_presets, ui_animation_modes, value_bar_control,
+    hairline_button, hairline_button_icon, human_animation_name_l10n, led_ring_widget,
+    multi_color_palettes, rgb_u8, section_card, standby_color_presets, ui_animation_modes,
+    value_bar_control,
 };
+use crate::ui::icons::UiIcon;
 use crate::ui::DriverAppView;
 
 fn apply_multi_palette(
@@ -34,6 +37,7 @@ pub fn render_lighting_section(
     pal: &Palette,
     cx: &mut Context<DriverAppView>,
 ) -> AnyElement {
+    let l = view.l10n();
     let sample = snap.devices.first().cloned();
     let active_anim = sample
         .as_ref()
@@ -83,15 +87,21 @@ pub fn render_lighting_section(
                 .child(
                     div()
                         .text_sm()
+                        .text_center()
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(pal.text_primary)
-                        .child(human_animation_name(active_anim)),
+                        .child(human_animation_name_l10n(active_anim, l)),
                 )
                 .child(
                     div()
                         .text_xs()
                         .text_color(pal.text_secondary)
-                        .child(format!("{} connected boxes", snap.devices.len())),
+                        .child(match l.lang() {
+                            Language::En => format!("{} connected boxes", snap.devices.len()),
+                            Language::Ru => {
+                                format!("Подключено: {}", l.plural_boxes(snap.devices.len()))
+                            }
+                        }),
                 ),
         );
 
@@ -103,7 +113,7 @@ pub fn render_lighting_section(
             let selected = mode == active_anim;
             hairline_button(
                 format!("anim-{}", mode.as_firmware_str()),
-                human_animation_name(mode),
+                human_animation_name_l10n(mode, l),
                 pal,
                 selected,
                 !connected,
@@ -127,7 +137,7 @@ pub fn render_lighting_section(
             let pct = ((active_param as f32 / 255.0) * 100.0).round() as u8;
             Some(value_bar_control(
                 "global-param",
-                "Fill level",
+                l.tr("Fill level", "Заполнение"),
                 active_param,
                 0,
                 255,
@@ -145,7 +155,7 @@ pub fn render_lighting_section(
             let rt = Arc::clone(&view.runtime);
             Some(value_bar_control(
                 "global-param",
-                "Animation speed",
+                l.tr("Animation speed", "Скорость анимации"),
                 active_param,
                 0,
                 255,
@@ -164,7 +174,7 @@ pub fn render_lighting_section(
     let rt_brt = Arc::clone(&view.runtime);
     let brt_bar = value_bar_control(
         "global-brightness",
-        "Global brightness",
+        l.tr("Global brightness", "Общая яркость"),
         active_brightness,
         1,
         255,
@@ -179,8 +189,14 @@ pub fn render_lighting_section(
     );
 
     let mode_card = section_card(
-        "Animation mode",
-        Some("Applied globally across every connected button box.".into()),
+        l.tr("Animation mode", "Режим подсветки"),
+        Some(
+            l.tr(
+                "Applied globally across every connected button box.",
+                "Применяется ко всем подключённым кнопкам.",
+            )
+            .into(),
+        ),
         pal,
         div()
             .flex()
@@ -206,8 +222,14 @@ pub fn render_lighting_section(
     let rt_sb = Arc::clone(&view.runtime);
 
     let standby_card = section_card(
-        "Standby palette",
-        Some("Default idle colors saved for all boxes when games release control.".into()),
+        l.tr("Standby palette", "Палитра ожидания"),
+        Some(
+            l.tr(
+                "Default idle colors saved for all boxes when games release control.",
+                "Цвета кнопок по умолчанию в режиме ожидания.",
+            )
+            .into(),
+        ),
         pal,
         div()
             .flex()
@@ -220,7 +242,7 @@ pub fn render_lighting_section(
                     .gap_2()
                     .child(hairline_button(
                         "pal-Multi",
-                        "Multi",
+                        l.tr("Multi", "Мульти"),
                         pal,
                         is_multi,
                         !connected,
@@ -237,7 +259,7 @@ pub fn render_lighting_section(
                     ))
                     .child(hairline_button(
                         "pal-Solid",
-                        "Solid",
+                        l.tr("Solid", "Один цвет"),
                         pal,
                         is_solid,
                         !connected,
@@ -253,7 +275,7 @@ pub fn render_lighting_section(
                     ))
                     .child(hairline_button(
                         "pal-Off",
-                        "Off",
+                        l.tr("Off", "Выкл"),
                         pal,
                         view.active_palette_preset == Some("Off"),
                         !connected,
@@ -324,7 +346,7 @@ pub fn render_lighting_section(
                                         } else {
                                             pal.text_primary
                                         })
-                                        .child(name),
+                                        .child(l.palette_name(name)),
                                 )
                                 .child(
                                     div()
@@ -386,7 +408,7 @@ pub fn render_lighting_section(
                                 .gap_3()
                                 .child(div().flex_1().min_w(px(0.0)).child(value_bar_control(
                                     "solid-r",
-                                    "Red",
+                                    l.tr("Red", "Красный"),
                                     solid_color.r,
                                     0,
                                     255,
@@ -402,7 +424,7 @@ pub fn render_lighting_section(
                                 )))
                                 .child(div().flex_1().min_w(px(0.0)).child(value_bar_control(
                                     "solid-g",
-                                    "Green",
+                                    l.tr("Green", "Зелёный"),
                                     solid_color.g,
                                     0,
                                     255,
@@ -418,7 +440,7 @@ pub fn render_lighting_section(
                                 )))
                                 .child(div().flex_1().min_w(px(0.0)).child(value_bar_control(
                                     "solid-b",
-                                    "Blue",
+                                    l.tr("Blue", "Синий"),
                                     solid_color.b,
                                     0,
                                     255,
@@ -438,16 +460,23 @@ pub fn render_lighting_section(
     );
 
     let quick_actions_card = section_card(
-        "Quick actions",
-        Some("Preview ready, active, locked, paused, or standby states across all boxes.".into()),
+        l.tr("Quick actions", "Быстрые действия"),
+        Some(
+            l.tr(
+                "Preview ready, active, locked, paused, or standby states across all boxes.",
+                "Проверка состояний «Готово», «Старт», «Блок», «Пауза» и ожидания на всех кнопках.",
+            )
+            .into(),
+        ),
         pal,
         div()
             .flex()
             .flex_wrap()
             .gap_2()
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 "qa-ready",
-                "Ready Stage",
+                UiIcon::Play,
+                l.tr("Ready Stage", "Этап «Готово»"),
                 pal,
                 false,
                 !connected,
@@ -456,9 +485,10 @@ pub fn render_lighting_section(
                         .send_operator_command(ClientCommand::StageReady { color: None });
                 }),
             ))
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 "qa-go",
-                "Go Stage",
+                UiIcon::Play,
+                l.tr("Go Stage", "Этап «Старт»"),
                 pal,
                 false,
                 !connected,
@@ -467,9 +497,10 @@ pub fn render_lighting_section(
                         .send_operator_command(ClientCommand::StageGo { color: None });
                 }),
             ))
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 "qa-lock-all",
-                "Lock All",
+                UiIcon::Lock,
+                l.tr("Lock All", "Заблокировать все"),
                 pal,
                 false,
                 !connected,
@@ -477,9 +508,10 @@ pub fn render_lighting_section(
                     v.runtime.send_operator_command(ClientCommand::LockAll);
                 }),
             ))
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 "qa-unlock-all",
-                "Unlock All",
+                UiIcon::Unlock,
+                l.tr("Unlock All", "Разблокировать все"),
                 pal,
                 false,
                 !connected,
@@ -487,9 +519,14 @@ pub fn render_lighting_section(
                     v.runtime.send_operator_command(ClientCommand::UnlockAll);
                 }),
             ))
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 "qa-pause",
-                if snap.paused { "Resume All" } else { "Pause All" },
+                if snap.paused { UiIcon::Play } else { UiIcon::Pause },
+                if snap.paused {
+                    l.tr("Resume All", "Возобновить все")
+                } else {
+                    l.tr("Pause All", "Пауза всех")
+                },
                 pal,
                 snap.paused,
                 !connected,
@@ -502,9 +539,10 @@ pub fn render_lighting_section(
                     v.runtime.send_operator_command(cmd);
                 }),
             ))
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 "qa-standby",
-                "Restore Standby",
+                UiIcon::Restore,
+                l.tr("Restore Standby", "Сброс в ожидание"),
                 pal,
                 false,
                 !connected,

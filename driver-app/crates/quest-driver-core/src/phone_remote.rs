@@ -66,6 +66,7 @@ pub enum PhoneServerMsg {
         locked: bool,
         paused: bool,
         probing: bool,
+        lang: String,
     },
     State {
         id: u8,
@@ -79,6 +80,10 @@ pub enum PhoneServerMsg {
         locked: bool,
         paused: bool,
         probing: bool,
+        lang: String,
+    },
+    Lang {
+        v: String,
     },
     Flash {
         r: u8,
@@ -156,7 +161,13 @@ struct PhoneSlot {
 }
 
 impl PhoneSlot {
-    fn to_state_msg(&self, paused: bool, probing: bool, override_name: Option<&str>) -> PhoneServerMsg {
+    fn to_state_msg(
+        &self,
+        paused: bool,
+        probing: bool,
+        override_name: Option<&str>,
+        lang: &str,
+    ) -> PhoneServerMsg {
         let name = override_name
             .or(self.player_name.as_deref())
             .unwrap_or("")
@@ -173,10 +184,17 @@ impl PhoneSlot {
             locked: self.locked,
             paused,
             probing,
+            lang: lang.to_string(),
         }
     }
 
-    fn to_joined_msg(&self, paused: bool, probing: bool, override_name: Option<&str>) -> PhoneServerMsg {
+    fn to_joined_msg(
+        &self,
+        paused: bool,
+        probing: bool,
+        override_name: Option<&str>,
+        lang: &str,
+    ) -> PhoneServerMsg {
         let name = override_name
             .or(self.player_name.as_deref())
             .unwrap_or("")
@@ -193,6 +211,7 @@ impl PhoneSlot {
             locked: self.locked,
             paused,
             probing,
+            lang: lang.to_string(),
         }
     }
 
@@ -207,7 +226,7 @@ impl PhoneSlot {
 ///
 /// Mirrors Hub v2 state transitions so physical, virtual, and smartphone buttons respond
 /// identically to every game-app WebSocket command.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct PhoneManager {
     slots: BTreeMap<u8, PhoneSlot>,
     next_session_id: u64,
@@ -215,9 +234,48 @@ pub struct PhoneManager {
     is_paused: bool,
     is_probing: bool,
     probing_box_id: Option<u8>,
+    lang: String,
+}
+
+impl Default for PhoneManager {
+    fn default() -> Self {
+        Self {
+            slots: BTreeMap::new(),
+            next_session_id: 0,
+            backup_states: Vec::new(),
+            is_paused: false,
+            is_probing: false,
+            probing_box_id: None,
+            lang: "en".to_string(),
+        }
+    }
 }
 
 impl PhoneManager {
+    pub fn current_lang(&self) -> &str {
+        if self.lang.eq_ignore_ascii_case("ru") {
+            "ru"
+        } else {
+            "en"
+        }
+    }
+
+    pub fn set_language(&mut self, raw_lang: &str) {
+        let norm = if raw_lang.trim().eq_ignore_ascii_case("ru") {
+            "ru"
+        } else {
+            "en"
+        };
+        self.lang = norm.to_string();
+        for slot in self.slots.values() {
+            if slot.online {
+                slot.send_msg(PhoneServerMsg::Lang {
+                    v: norm.to_string(),
+                });
+            }
+        }
+    }
+
     pub fn has_any_slot(&self) -> bool {
         !self.slots.is_empty()
     }
@@ -266,6 +324,7 @@ impl PhoneManager {
             .map(|(id, _)| *id);
 
         if let Some(box_id) = reclaim_id {
+            let lang = self.current_lang().to_string();
             let slot = self.slots.get_mut(&box_id).expect("slot exists");
             // Kick previous socket if still open
             if let Some(prev_tx) = slot.tx.take() {
@@ -289,6 +348,7 @@ impl PhoneManager {
                 self.is_paused,
                 self.probing_box_id == Some(box_id),
                 effective_name.as_deref(),
+                &lang,
             );
             let mut lines = emit_slot_full_state(slot);
             lines.push(format!("BOX_ID:{box_id}:CONNECTED"));
@@ -333,6 +393,7 @@ impl PhoneManager {
             self.is_paused,
             self.probing_box_id == Some(box_id),
             effective_name.as_deref(),
+            self.current_lang(),
         );
         let mut lines = emit_slot_full_state(&slot);
         lines.push(format!("BOX_ID:{box_id}:CONNECTED"));
@@ -347,6 +408,7 @@ impl PhoneManager {
         session_id: u64,
         raw_name: &str,
     ) -> Option<Option<String>> {
+        let lang = self.current_lang().to_string();
         let slot = self.slots.get_mut(&box_id)?;
         if slot.session_id != session_id {
             return None;
@@ -357,6 +419,7 @@ impl PhoneManager {
             self.is_paused,
             self.probing_box_id == Some(box_id),
             clean.as_deref(),
+            &lang,
         );
         slot.send_msg(msg);
         Some(clean)
@@ -364,12 +427,14 @@ impl PhoneManager {
 
     /// Pushes a host-side rename update to the connected phone.
     pub fn push_name_update(&mut self, box_id: u8, new_name: Option<&str>) {
+        let lang = self.current_lang().to_string();
         if let Some(slot) = self.slots.get_mut(&box_id) {
             slot.player_name = new_name.and_then(sanitize_phone_name);
             let msg = slot.to_state_msg(
                 self.is_paused,
                 self.probing_box_id == Some(box_id),
                 slot.player_name.as_deref(),
+                &lang,
             );
             slot.send_msg(msg);
         }
@@ -472,6 +537,7 @@ impl PhoneManager {
                     self.is_paused,
                     self.probing_box_id == Some(new_id),
                     effective_name.as_deref(),
+                    self.current_lang(),
                 );
                 slot.send_msg(joined);
                 let mut lines = emit_slot_full_state(&slot);
@@ -537,6 +603,7 @@ impl PhoneManager {
 
     fn restore_backup(&mut self) -> Vec<String> {
         let mut out = Vec::new();
+        let lang = self.current_lang().to_string();
         let backups = std::mem::take(&mut self.backup_states);
         for bk in backups {
             if let Some(s) = self.slots.get_mut(&bk.box_id) {
@@ -547,7 +614,7 @@ impl PhoneManager {
                 s.b = bk.b;
                 s.anim_mode = bk.anim_mode;
                 s.anim_param = bk.anim_param;
-                let msg = s.to_state_msg(false, false, s.player_name.as_deref());
+                let msg = s.to_state_msg(false, false, s.player_name.as_deref(), &lang);
                 s.send_msg(msg);
                 out.extend(emit_slot_full_state(s));
             }
@@ -561,6 +628,7 @@ impl PhoneManager {
                 self.is_paused,
                 self.probing_box_id == Some(box_id),
                 s.player_name.as_deref(),
+                self.current_lang(),
             );
             s.send_msg(msg);
         }

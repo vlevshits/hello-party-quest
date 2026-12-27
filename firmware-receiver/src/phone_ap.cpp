@@ -49,6 +49,7 @@ struct PhoneTxJob {
 bool apActive = false;
 char activeSsid[32] = "";
 char activePass[33] = "";
+char activeLang[4] = "en";
 httpd_handle_t phoneHttpd = nullptr;
 QueueHandle_t phoneRxQueue = nullptr;
 
@@ -338,6 +339,22 @@ void emitPhoneApStatus() {
     }
 }
 
+void setPhoneApLang(const char *lang) {
+    bool isRu = (lang != nullptr) && (lang[0] == 'r' || lang[0] == 'R') && (lang[1] == 'u' || lang[1] == 'U');
+    strncpy(activeLang, isRu ? "ru" : "en", sizeof(activeLang) - 1);
+    activeLang[sizeof(activeLang) - 1] = '\0';
+    if (!apActive) {
+        return;
+    }
+    char json[32];
+    snprintf(json, sizeof(json), "{\"t\":\"lang\",\"v\":\"%s\"}", activeLang);
+    for (int i = 0; i < MAX_DEVICES; i++) {
+        if (registry[i].active && registry[i].isVirtualPhone && registry[i].phoneWsFd >= 0) {
+            queueWsJson(registry[i].phoneWsFd, json);
+        }
+    }
+}
+
 void startPhoneAp(const char *ssid, const char *password) {
     if (!isValidAsciiField(ssid, 1, 31) || !isValidAsciiField(password, 8, 32)) {
         broadcastOutput("SYSTEM_MSG:PHONE_AP:ERROR:INVALID_CREDENTIALS");
@@ -542,7 +559,7 @@ void notifyPhoneState(int devIdx, bool isJoined) {
         json,
         sizeof(json),
         "{\"t\":\"%s\",\"id\":%u,\"name\":\"%s\",\"r\":%u,\"g\":%u,\"b\":%u,"
-        "\"anim\":\"%s\",\"brt\":%u,\"param\":%u,\"locked\":%s,\"paused\":%s,\"probing\":%s}",
+        "\"anim\":\"%s\",\"brt\":%u,\"param\":%u,\"locked\":%s,\"paused\":%s,\"probing\":%s,\"lang\":\"%s\"}",
         isJoined ? "joined" : "state",
         dev.box_id,
         escName,
@@ -554,7 +571,8 @@ void notifyPhoneState(int devIdx, bool isJoined) {
         dev.anim_param,
         dev.locked ? "true" : "false",
         isPaused ? "true" : "false",
-        isProbing ? "true" : "false"
+        isProbing ? "true" : "false",
+        activeLang
     );
     queueWsJson(dev.phoneWsFd, json);
 }

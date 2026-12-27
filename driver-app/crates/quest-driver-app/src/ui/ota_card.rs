@@ -6,10 +6,12 @@ use quest_driver_core::ota::{
 };
 use quest_driver_protocol::{ClientCommand, DeviceSource, DeviceState, StateSnapshot, TransportState};
 
+use crate::i18n::Language;
 use crate::theme::Palette;
 use crate::ui::components::{
-    hairline_button, primary_button, section_card, status_pill,
+    hairline_button, hairline_button_icon, primary_button_icon, section_card, status_pill,
 };
+use crate::ui::icons::UiIcon;
 use crate::ui::DriverAppView;
 
 pub fn render_ota_card(
@@ -18,6 +20,7 @@ pub fn render_ota_card(
     pal: &Palette,
     cx: &mut Context<DriverAppView>,
 ) -> AnyElement {
+    let l = view.l10n();
     let ota = view
         .runtime
         .ota_state
@@ -26,21 +29,42 @@ pub fn render_ota_card(
         .clone();
 
     let release_summary = if ota.checking {
-        "Checking vlevshits/hello-party-quest releases on GitHub...".to_string()
+        l.tr(
+            "Checking vlevshits/hello-party-quest releases on GitHub...",
+            "Проверка релизов vlevshits/hello-party-quest на GitHub...",
+        )
+        .to_string()
     } else if let Some(err) = &ota.check_error {
-        format!("GitHub check unavailable: {err}")
+        match l.lang() {
+            Language::En => format!("GitHub check unavailable: {err}"),
+            Language::Ru => format!("Проверка GitHub недоступна: {err}"),
+        }
     } else {
         match (&ota.latest_receiver_release, &ota.latest_release) {
-            (Some(rx), Some(bx)) => format!(
-                "GitHub releases synced · Hub v{} · Button Box v{}",
-                rx.version, bx.version
-            ),
-            (Some(rx), None) => format!("GitHub releases synced · Hub v{}", rx.version),
-            (None, Some(bx)) => format!("GitHub releases synced · Button Box v{}", bx.version),
-            (None, None) => {
-                "No release checked yet. Check GitHub or browse a local .bin firmware file."
-                    .to_string()
-            }
+            (Some(rx), Some(bx)) => match l.lang() {
+                Language::En => format!(
+                    "GitHub releases synced · Hub v{} · Button Box v{}",
+                    rx.version, bx.version
+                ),
+                Language::Ru => format!(
+                    "Релизы GitHub загружены · Приемник v{} · Кнопка v{}",
+                    rx.version, bx.version
+                ),
+            },
+            (Some(rx), None) => match l.lang() {
+                Language::En => format!("GitHub releases synced · Hub v{}", rx.version),
+                Language::Ru => format!("Релизы GitHub загружены · Приемник v{}", rx.version),
+            },
+            (None, Some(bx)) => match l.lang() {
+                Language::En => format!("GitHub releases synced · Button Box v{}", bx.version),
+                Language::Ru => format!("Релизы GitHub загружены · Кнопка v{}", bx.version),
+            },
+            (None, None) => l
+                .tr(
+                    "No release checked yet. Check GitHub or browse a local .bin firmware file.",
+                    "Релизы ещё не проверялись. Проверьте GitHub или выберите локальный файл .bin.",
+                )
+                .to_string(),
         }
     };
 
@@ -89,56 +113,126 @@ pub fn render_ota_card(
 
     let hub_status_pill = if let Some(phase) = &ota.receiver_phase {
         let (dot, txt) = match phase {
-            OtaBoxPhase::EnteringOta => (pal.dot_blue, "Entering update mode".to_string()),
-            OtaBoxPhase::JoiningWifi { ssid } => (pal.dot_blue, format!("Joining {ssid}")),
-            OtaBoxPhase::AwaitingManualWifi { ssid } => {
-                (pal.dot_amber, format!("Waiting for Wi-Fi: {ssid}"))
-            }
-            OtaBoxPhase::Uploading { percent } => (pal.dot_blue, format!("Uploading {percent}%")),
-            OtaBoxPhase::VerifyingReboot => (pal.dot_blue, "Verifying reboot".to_string()),
+            OtaBoxPhase::EnteringOta => (
+                pal.dot_blue,
+                l.tr("Entering update mode", "Вход в режим обновления")
+                    .to_string(),
+            ),
+            OtaBoxPhase::JoiningWifi { ssid } => (
+                pal.dot_blue,
+                match l.lang() {
+                    Language::En => format!("Joining {ssid}"),
+                    Language::Ru => format!("Подключение к {ssid}"),
+                },
+            ),
+            OtaBoxPhase::AwaitingManualWifi { ssid } => (
+                pal.dot_amber,
+                match l.lang() {
+                    Language::En => format!("Waiting for Wi-Fi: {ssid}"),
+                    Language::Ru => format!("Ожидание Wi-Fi: {ssid}"),
+                },
+            ),
+            OtaBoxPhase::Uploading { percent } => (
+                pal.dot_blue,
+                match l.lang() {
+                    Language::En => format!("Uploading {percent}%"),
+                    Language::Ru => format!("Загрузка {percent}%"),
+                },
+            ),
+            OtaBoxPhase::VerifyingReboot => (
+                pal.dot_blue,
+                l.tr("Verifying reboot", "Проверка перезагрузки")
+                    .to_string(),
+            ),
         };
         status_pill(dot, txt, pal)
     } else if let Some(outcome) = show_receiver_outcome {
         match outcome {
             OtaBoxOutcome::Updated { fw_version } => status_pill(
                 pal.dot_green,
-                format!("Updated ({})", fw_version.as_deref().unwrap_or("verified")),
+                match l.lang() {
+                    Language::En => {
+                        format!("Updated ({})", fw_version.as_deref().unwrap_or("verified"))
+                    }
+                    Language::Ru => {
+                        format!("Обновлено ({})", fw_version.as_deref().unwrap_or("ок"))
+                    }
+                },
                 pal,
             ),
-            OtaBoxOutcome::Failed { error } => {
-                status_pill(pal.dot_red, format!("Failed: {error}"), pal)
+            OtaBoxOutcome::Failed { error } => status_pill(
+                pal.dot_red,
+                match l.lang() {
+                    Language::En => format!("Failed: {error}"),
+                    Language::Ru => format!("Ошибка: {error}"),
+                },
+                pal,
+            ),
+            OtaBoxOutcome::Skipped => {
+                status_pill(pal.dot_neutral, l.tr("Cancelled", "Отменено"), pal)
             }
-            OtaBoxOutcome::Skipped => status_pill(pal.dot_neutral, "Cancelled", pal),
         }
     } else if snap.transport.state == TransportState::Disconnected {
-        status_pill(pal.dot_neutral, "Disconnected", pal)
+        status_pill(pal.dot_neutral, l.tr("Disconnected", "Отключено"), pal)
     } else if let Some(cur) = snap.transport.hub_fw_version.as_deref() {
         if hub_newer {
-            status_pill(pal.dot_blue, format!("v{cur} -> Update available"), pal)
+            status_pill(
+                pal.dot_blue,
+                match l.lang() {
+                    Language::En => format!("v{cur} -> Update available"),
+                    Language::Ru => format!("v{cur} -> Есть обновление"),
+                },
+                pal,
+            )
         } else if ota.latest_receiver_release.is_some() {
-            status_pill(pal.dot_green, format!("v{cur} · Up to date"), pal)
+            status_pill(
+                pal.dot_green,
+                match l.lang() {
+                    Language::En => format!("v{cur} · Up to date"),
+                    Language::Ru => format!("v{cur} · Актуально"),
+                },
+                pal,
+            )
         } else {
             status_pill(pal.dot_neutral, format!("v{cur}"), pal)
         }
     } else {
         status_pill(
             pal.dot_amber,
-            "Legacy (USB flash once for wireless OTA)",
+            l.tr(
+                "Legacy (USB flash once for wireless OTA)",
+                "Устаревшая (прошейте по USB)",
+            ),
             pal,
         )
     };
 
     let hub_release_summary = if let Some((name, bytes)) = &ota.local_receiver_bin {
-        format!("Local Hub firmware: {name} ({} KB)", bytes.len() / 1024)
+        match l.lang() {
+            Language::En => format!("Local Hub firmware: {name} ({} KB)", bytes.len() / 1024),
+            Language::Ru => format!("Локальный файл приемника: {name} ({} КБ)", bytes.len() / 1024),
+        }
     } else if let Some(rel) = &ota.latest_receiver_release {
-        format!(
-            "Latest Receiver Hub release: v{} ({}, {} KB)",
-            rel.version,
-            rel.asset_name,
-            rel.size_bytes / 1024
-        )
+        match l.lang() {
+            Language::En => format!(
+                "Latest Receiver Hub release: v{} ({}, {} KB)",
+                rel.version,
+                rel.asset_name,
+                rel.size_bytes / 1024
+            ),
+            Language::Ru => format!(
+                "Последний релиз приемника: v{} ({}, {} КБ)",
+                rel.version,
+                rel.asset_name,
+                rel.size_bytes / 1024
+            ),
+        }
     } else {
-        "Check GitHub or browse a Receiver Hub .bin file.".to_string()
+        l.tr(
+            "Check GitHub or browse a Receiver Hub .bin file.",
+            "Проверьте GitHub или выберите файл .bin для приемника.",
+        )
+        .to_string()
     };
 
     let hub_uploading_pct = if let Some(OtaBoxPhase::Uploading { percent }) = &ota.receiver_phase {
@@ -179,7 +273,7 @@ pub fn render_ota_card(
                         .text_xs()
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(pal.text_primary)
-                        .child("Receiver Hub Firmware"),
+                        .child(l.tr("Receiver Hub Firmware", "Прошивка приемника")),
                 )
                 .child(hub_status_pill),
         )
@@ -201,9 +295,14 @@ pub fn render_ota_card(
                     .border_color(pal.accent)
                     .text_xs()
                     .text_color(pal.text_secondary)
-                    .child(format!(
-                        "Connect your computer's Wi-Fi to '{ssid}' (open network). Upload starts once 192.168.4.1 responds."
-                    )),
+                    .child(match l.lang() {
+                        Language::En => format!(
+                            "Connect your computer's Wi-Fi to '{ssid}' (open network). Upload starts once 192.168.4.1 responds."
+                        ),
+                        Language::Ru => format!(
+                            "Подключите Wi-Fi компьютера к сети «{ssid}» (без пароля). Загрузка начнётся, когда ответит 192.168.4.1."
+                        ),
+                    }),
             )
         })
         .when_some(hub_uploading_pct, |el, pct| {
@@ -238,7 +337,7 @@ pub fn render_ota_card(
                         .gap_2()
                         .child(hairline_button(
                             "ota-browse-hub-bin",
-                            "Browse Hub .bin",
+                            l.tr("Browse Hub .bin", "Выбрать .bin приемника"),
                             pal,
                             false,
                             any_ota_running,
@@ -253,18 +352,21 @@ pub fn render_ota_card(
                                     if let Ok(Ok(Some(paths))) = rx.await {
                                         if let Some(path) = paths.into_iter().next() {
                                             let _ = this.update(cx, |v, cx| {
+                                                let l = v.l10n();
                                                 match v.runtime.load_local_receiver_firmware(path) {
                                                     Ok(name) => {
-                                                        v.set_toast(
-                                                            format!("Loaded Hub firmware: {name}"),
-                                                            cx,
-                                                        );
+                                                        let msg = match l.lang() {
+                                                            Language::En => format!("Loaded Hub firmware: {name}"),
+                                                            Language::Ru => format!("Загружена прошивка приемника: {name}"),
+                                                        };
+                                                        v.set_toast(msg, cx);
                                                     }
                                                     Err(err) => {
-                                                        v.set_toast(
-                                                            format!("Invalid Hub firmware: {err}"),
-                                                            cx,
-                                                        );
+                                                        let msg = match l.lang() {
+                                                            Language::En => format!("Invalid Hub firmware: {err}"),
+                                                            Language::Ru => format!("Неверная прошивка приемника: {err}"),
+                                                        };
+                                                        v.set_toast(msg, cx);
                                                     }
                                                 }
                                                 cx.notify();
@@ -278,7 +380,7 @@ pub fn render_ota_card(
                         .when(ota.local_receiver_bin.is_some(), |el| {
                             el.child(hairline_button(
                                 "ota-clear-hub-local",
-                                "Use GitHub Release",
+                                l.tr("Use GitHub Release", "Релиз с GitHub"),
                                 pal,
                                 false,
                                 any_ota_running,
@@ -297,7 +399,7 @@ pub fn render_ota_card(
                         .when(ota.receiver_running, |el| {
                             el.child(hairline_button(
                                 "ota-hub-cancel",
-                                "Cancel",
+                                l.tr("Cancel", "Отмена"),
                                 pal,
                                 false,
                                 false,
@@ -307,12 +409,13 @@ pub fn render_ota_card(
                                 }),
                             ))
                         })
-                        .child(primary_button(
+                        .child(primary_button_icon(
                             "ota-start-hub",
+                            UiIcon::Download,
                             if ota.receiver_running {
-                                "Updating Hub..."
+                                l.tr("Updating Hub...", "Обновление...")
                             } else {
-                                "Update Receiver Hub"
+                                l.tr("Update Receiver Hub", "Обновить приемник")
                             },
                             pal,
                             !can_start_receiver,
@@ -320,7 +423,13 @@ pub fn render_ota_card(
                                 let force = v.ota_confirm_takeover;
                                 v.ota_confirm_takeover = false;
                                 match v.runtime.start_receiver_ota(force) {
-                                    Ok(()) => v.set_toast("Started Receiver Hub OTA update", cx),
+                                    Ok(()) => {
+                                        let msg = v.l10n().tr(
+                                            "Started Receiver Hub OTA update",
+                                            "Запущено OTA-обновление приемника",
+                                        );
+                                        v.set_toast(msg, cx);
+                                    }
                                     Err(e) => v.set_toast(e, cx),
                                 }
                                 cx.notify();
@@ -346,12 +455,13 @@ pub fn render_ota_card(
                 .text_color(pal.text_primary)
                 .child(release_summary),
         )
-        .child(hairline_button(
+        .child(hairline_button_icon(
             "ota-check-gh",
+            UiIcon::Refresh,
             if ota.checking {
-                "Checking..."
+                l.tr("Checking...", "Проверка...")
             } else {
-                "Check for Updates"
+                l.tr("Check for Updates", "Проверить обновления")
             },
             pal,
             false,
@@ -366,20 +476,31 @@ pub fn render_ota_card(
         ));
 
     let box_release_summary = if let Some((name, bytes)) = &ota.local_bin {
-        format!(
-            "Local Button Box firmware: {} ({} KB)",
-            name,
-            bytes.len() / 1024
-        )
+        match l.lang() {
+            Language::En => format!("Local Button Box firmware: {name} ({} KB)", bytes.len() / 1024),
+            Language::Ru => format!("Локальный файл кнопки: {name} ({} КБ)", bytes.len() / 1024),
+        }
     } else if let Some(rel) = &ota.latest_release {
-        format!(
-            "Latest Button Box release: v{} ({}, {} KB)",
-            rel.version,
-            rel.asset_name,
-            rel.size_bytes / 1024
-        )
+        match l.lang() {
+            Language::En => format!(
+                "Latest Button Box release: v{} ({}, {} KB)",
+                rel.version,
+                rel.asset_name,
+                rel.size_bytes / 1024
+            ),
+            Language::Ru => format!(
+                "Последний релиз кнопки: v{} ({}, {} КБ)",
+                rel.version,
+                rel.asset_name,
+                rel.size_bytes / 1024
+            ),
+        }
     } else {
-        "Check GitHub or browse a Button Box .bin file.".to_string()
+        l.tr(
+            "Check GitHub or browse a Button Box .bin file.",
+            "Проверьте GitHub или выберите файл .bin для кнопки.",
+        )
+        .to_string()
     };
 
     let box_release_controls = div()
@@ -405,7 +526,7 @@ pub fn render_ota_card(
                 .gap_2()
                 .child(hairline_button(
                     "ota-browse-bin",
-                    "Browse Box .bin",
+                    l.tr("Browse Box .bin", "Выбрать .bin кнопки"),
                     pal,
                     false,
                     any_ota_running,
@@ -420,12 +541,21 @@ pub fn render_ota_card(
                             if let Ok(Ok(Some(paths))) = rx.await {
                                 if let Some(path) = paths.into_iter().next() {
                                     let _ = this.update(cx, |v, cx| {
+                                        let l = v.l10n();
                                         match v.runtime.load_local_firmware(path) {
                                             Ok(name) => {
-                                                v.set_toast(format!("Loaded firmware: {name}"), cx);
+                                                let msg = match l.lang() {
+                                                    Language::En => format!("Loaded firmware: {name}"),
+                                                    Language::Ru => format!("Загружена прошивка: {name}"),
+                                                };
+                                                v.set_toast(msg, cx);
                                             }
                                             Err(err) => {
-                                                v.set_toast(format!("Invalid firmware: {err}"), cx);
+                                                let msg = match l.lang() {
+                                                    Language::En => format!("Invalid firmware: {err}"),
+                                                    Language::Ru => format!("Неверная прошивка: {err}"),
+                                                };
+                                                v.set_toast(msg, cx);
                                             }
                                         }
                                         cx.notify();
@@ -439,7 +569,7 @@ pub fn render_ota_card(
                 .when(ota.local_bin.is_some(), |el| {
                     el.child(hairline_button(
                         "ota-clear-local",
-                        "Use GitHub Release",
+                        l.tr("Use GitHub Release", "Релиз с GitHub"),
                         pal,
                         false,
                         any_ota_running,
@@ -468,7 +598,10 @@ pub fn render_ota_card(
             .border_color(pal.border_subtle)
             .text_xs()
             .text_color(pal.text_secondary)
-            .child("Firmware updates are disabled while Virtual Test Mode is active. Connect a real Receiver Hub to update hardware boxes.")
+            .child(l.tr(
+                "Firmware updates are disabled while Virtual Test Mode is active. Connect a real Receiver Hub to update hardware boxes.",
+                "Обновление прошивок отключено в тестовом режиме. Подключите настоящий приемник для обновления кнопок.",
+            ))
             .into_any_element()
     } else if physical_devices.is_empty() {
         div()
@@ -479,7 +612,10 @@ pub fn render_ota_card(
             .border_color(pal.border_subtle)
             .text_xs()
             .text_color(pal.text_secondary)
-            .child("No paired hardware boxes detected yet.")
+            .child(l.tr(
+                "No paired hardware boxes detected yet.",
+                "Привязанные физические кнопки пока не обнаружены.",
+            ))
             .into_any_element()
     } else {
         div()
@@ -493,7 +629,7 @@ pub fn render_ota_card(
                     .fw_version
                     .as_deref()
                     .map(|v| format!("v{v}"))
-                    .unwrap_or_else(|| "Legacy".to_string());
+                    .unwrap_or_else(|| l.tr("Legacy", "Устаревшая").to_string());
                 let box_newer = box_has_available_update(dev, ota.latest_release.as_ref());
                 let show_box_outcome = ota
                     .result_by_box
@@ -502,40 +638,98 @@ pub fn render_ota_card(
 
                 let status_pill_el = if let Some(phase) = ota.phase_by_box.get(&id) {
                     let (dot, txt) = match phase {
-                        OtaBoxPhase::EnteringOta => (pal.dot_blue, "Entering update mode".to_string()),
-                        OtaBoxPhase::JoiningWifi { ssid } => (pal.dot_blue, format!("Joining {ssid}")),
-                        OtaBoxPhase::AwaitingManualWifi { ssid } => {
-                            (pal.dot_amber, format!("Waiting for Wi-Fi: {ssid}"))
-                        }
-                        OtaBoxPhase::Uploading { percent } => {
-                            (pal.dot_blue, format!("Uploading {percent}%"))
-                        }
-                        OtaBoxPhase::VerifyingReboot => (pal.dot_blue, "Verifying reboot".to_string()),
+                        OtaBoxPhase::EnteringOta => (
+                            pal.dot_blue,
+                            l.tr("Entering update mode", "Вход в режим обновления")
+                                .to_string(),
+                        ),
+                        OtaBoxPhase::JoiningWifi { ssid } => (
+                            pal.dot_blue,
+                            match l.lang() {
+                                Language::En => format!("Joining {ssid}"),
+                                Language::Ru => format!("Подключение к {ssid}"),
+                            },
+                        ),
+                        OtaBoxPhase::AwaitingManualWifi { ssid } => (
+                            pal.dot_amber,
+                            match l.lang() {
+                                Language::En => format!("Waiting for Wi-Fi: {ssid}"),
+                                Language::Ru => format!("Ожидание Wi-Fi: {ssid}"),
+                            },
+                        ),
+                        OtaBoxPhase::Uploading { percent } => (
+                            pal.dot_blue,
+                            match l.lang() {
+                                Language::En => format!("Uploading {percent}%"),
+                                Language::Ru => format!("Загрузка {percent}%"),
+                            },
+                        ),
+                        OtaBoxPhase::VerifyingReboot => (
+                            pal.dot_blue,
+                            l.tr("Verifying reboot", "Проверка перезагрузки")
+                                .to_string(),
+                        ),
                     };
                     status_pill(dot, txt, pal)
                 } else if let Some(res) = show_box_outcome {
                     match res {
                         OtaBoxOutcome::Updated { fw_version } => status_pill(
                             pal.dot_green,
-                            format!(
-                                "Updated ({})",
-                                fw_version.as_deref().unwrap_or("verified")
-                            ),
+                            match l.lang() {
+                                Language::En => {
+                                    format!("Updated ({})", fw_version.as_deref().unwrap_or("verified"))
+                                }
+                                Language::Ru => {
+                                    format!("Обновлено ({})", fw_version.as_deref().unwrap_or("ок"))
+                                }
+                            },
                             pal,
                         ),
-                        OtaBoxOutcome::Failed { error } => {
-                            status_pill(pal.dot_red, format!("Failed: {error}"), pal)
+                        OtaBoxOutcome::Failed { error } => status_pill(
+                            pal.dot_red,
+                            match l.lang() {
+                                Language::En => format!("Failed: {error}"),
+                                Language::Ru => format!("Ошибка: {error}"),
+                            },
+                            pal,
+                        ),
+                        OtaBoxOutcome::Skipped => {
+                            status_pill(pal.dot_neutral, l.tr("Skipped", "Пропущено"), pal)
                         }
-                        OtaBoxOutcome::Skipped => status_pill(pal.dot_neutral, "Skipped", pal),
                     }
                 } else if !dev.online {
-                    status_pill(pal.dot_amber, format!("{fw} · Connection Lost"), pal)
+                    status_pill(
+                        pal.dot_amber,
+                        match l.lang() {
+                            Language::En => format!("{fw} · Connection Lost"),
+                            Language::Ru => format!("{fw} · Связь потеряна"),
+                        },
+                        pal,
+                    )
                 } else if box_newer && dev.fw_version.is_none() {
-                    status_pill(pal.dot_amber, "Legacy / Unknown -> Update", pal)
+                    status_pill(
+                        pal.dot_amber,
+                        l.tr("Legacy / Unknown -> Update", "Устаревшая -> Обновить"),
+                        pal,
+                    )
                 } else if box_newer {
-                    status_pill(pal.dot_blue, format!("{fw} -> Update available"), pal)
+                    status_pill(
+                        pal.dot_blue,
+                        match l.lang() {
+                            Language::En => format!("{fw} -> Update available"),
+                            Language::Ru => format!("{fw} -> Есть обновление"),
+                        },
+                        pal,
+                    )
                 } else if ota.latest_release.is_some() {
-                    status_pill(pal.dot_green, format!("{fw} · Up to date"), pal)
+                    status_pill(
+                        pal.dot_green,
+                        match l.lang() {
+                            Language::En => format!("{fw} · Up to date"),
+                            Language::Ru => format!("{fw} · Актуально"),
+                        },
+                        pal,
+                    )
                 } else {
                     status_pill(pal.dot_neutral, fw, pal)
                 };
@@ -545,6 +739,7 @@ pub fn render_ota_card(
                     .flex()
                     .items_center()
                     .justify_between()
+                    .gap_2()
                     .px_3()
                     .py_2()
                     .rounded_lg()
@@ -596,9 +791,11 @@ pub fn render_ota_card(
                                     } else {
                                         pal.text_secondary
                                     })
-                                    .child(match &dev.name {
-                                        Some(custom) => format!("{custom} (Box {id})"),
-                                        None => format!("Box {id}"),
+                                    .child(match (&dev.name, l.lang()) {
+                                        (Some(custom), Language::En) => format!("{custom} (Box {id})"),
+                                        (Some(custom), Language::Ru) => format!("{custom} (Кнопка {id})"),
+                                        (None, Language::En) => format!("Box {id}"),
+                                        (None, Language::Ru) => format!("Кнопка {id}"),
                                     }),
                             ),
                     )
@@ -636,16 +833,22 @@ pub fn render_ota_card(
             .iter()
             .all(|id| view.ota_selected_boxes.contains(id));
     let select_label = if all_target_selected {
-        "Clear Selection"
+        l.tr("Clear Selection", "Снять выбор")
     } else if select_ids.len() < online_ids.len() {
-        "Select Outdated"
+        l.tr("Select Outdated", "Выбрать устаревшие")
     } else {
-        "Select Online"
+        l.tr("Select Online", "Выбрать в сети")
     };
 
     section_card(
-        "Firmware Updates",
-        Some("Sequential one-by-one updates over each box's temporary setup network, restoring your Wi-Fi afterward.".into()),
+        l.tr("Firmware Updates", "Обновление прошивок"),
+        Some(
+            l.tr(
+                "Sequential one-by-one updates over each box's temporary setup network, restoring your Wi-Fi afterward.",
+                "Поочерёдное обновление через временную Wi-Fi сеть устройства с возвратом к вашей сети после завершения.",
+            )
+            .into(),
+        ),
         pal,
         div()
             .flex()
@@ -672,17 +875,24 @@ pub fn render_ota_card(
                                 .min_w(px(0.0))
                                 .text_xs()
                                 .text_color(pal.text_secondary)
-                                .child(format!(
-                                    "'{}' currently holds hardware control. Confirm release before starting Receiver Hub or Button Box updates.",
-                                    ctrl.client_name
-                                )),
+                                .child(match l.lang() {
+                                    Language::En => format!(
+                                        "'{}' currently holds hardware control. Confirm release before starting Receiver Hub or Button Box updates.",
+                                        ctrl.client_name
+                                    ),
+                                    Language::Ru => format!(
+                                        "«{}» сейчас удерживает управление оборудованием. Подтвердите освобождение перед обновлением.",
+                                        ctrl.client_name
+                                    ),
+                                }),
                         )
-                        .child(hairline_button(
+                        .child(hairline_button_icon(
                             "ota-confirm-lease",
+                            UiIcon::Check,
                             if view.ota_confirm_takeover {
-                                "Takeover Confirmed"
+                                l.tr("Takeover Confirmed", "Освобождение подтверждено")
                             } else {
-                                "Confirm Release & Update"
+                                l.tr("Confirm Release & Update", "Освободить и обновить")
                             },
                             pal,
                             view.ota_confirm_takeover,
@@ -709,7 +919,7 @@ pub fn render_ota_card(
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(pal.text_primary)
-                            .child("Button Boxes"),
+                            .child(l.tr("Button Boxes", "Кнопки")),
                     )
                     .child(box_release_controls),
             )
@@ -730,15 +940,23 @@ pub fn render_ota_card(
                                 .text_xs()
                                 .font_weight(gpui::FontWeight::SEMIBOLD)
                                 .text_color(pal.text_primary)
-                                .child(format!("Manual Wi-Fi step for Box {box_id}")),
+                                .child(match l.lang() {
+                                    Language::En => format!("Manual Wi-Fi step for Box {box_id}"),
+                                    Language::Ru => format!("Ручное подключение Wi-Fi для кнопки {box_id}"),
+                                }),
                         )
                         .child(
                             div()
                                 .text_xs()
                                 .text_color(pal.text_secondary)
-                                .child(format!(
-                                    "Connect your computer's Wi-Fi to '{ssid}' (open network). The firmware upload starts automatically once 192.168.4.1 responds."
-                                )),
+                                .child(match l.lang() {
+                                    Language::En => format!(
+                                        "Connect your computer's Wi-Fi to '{ssid}' (open network). The firmware upload starts automatically once 192.168.4.1 responds."
+                                    ),
+                                    Language::Ru => format!(
+                                        "Подключите Wi-Fi компьютера к сети «{ssid}» (без пароля). Загрузка начнётся автоматически, когда ответит 192.168.4.1."
+                                    ),
+                                }),
                         ),
                 )
             })
@@ -764,8 +982,10 @@ pub fn render_ota_card(
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .justify_between()
+                    .gap_2()
                     .child(
                         div()
                             .flex()
@@ -802,7 +1022,7 @@ pub fn render_ota_card(
                             .when(ota.running, |el| {
                                 el.child(hairline_button(
                                     "ota-cancel",
-                                    "Cancel Queue",
+                                    l.tr("Cancel Queue", "Отменить очередь"),
                                     pal,
                                     false,
                                     false,
@@ -812,12 +1032,13 @@ pub fn render_ota_card(
                                     }),
                                 ))
                             })
-                            .child(primary_button(
+                            .child(primary_button_icon(
                                 "ota-start",
+                                UiIcon::Download,
                                 if ota.running {
-                                    "Updating..."
+                                    l.tr("Updating...", "Обновление...")
                                 } else {
-                                    "Update Selected Boxes"
+                                    l.tr("Update Selected Boxes", "Обновить выбранные")
                                 },
                                 pal,
                                 !can_start,
@@ -827,7 +1048,13 @@ pub fn render_ota_card(
                                     let force = v.ota_confirm_takeover;
                                     v.ota_confirm_takeover = false;
                                     match v.runtime.start_bulk_ota(ids, force) {
-                                        Ok(()) => v.set_toast("Started sequential firmware queue", cx),
+                                        Ok(()) => {
+                                            let msg = v.l10n().tr(
+                                                "Started sequential firmware queue",
+                                                "Запущена очередь обновления прошивок",
+                                            );
+                                            v.set_toast(msg, cx);
+                                        }
                                         Err(e) => v.set_toast(e, cx),
                                     }
                                     cx.notify();

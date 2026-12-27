@@ -6,8 +6,10 @@ use quest_driver_protocol::{CMD_MAX_PAYLOAD_BYTES, StateSnapshot};
 
 use crate::theme::Palette;
 use crate::ui::components::{
-    copy_to_clipboard, hairline_button, kv_row, primary_button, section_card, toggle_switch,
+    copy_to_clipboard, hairline_button_icon, kv_row, primary_button_icon, section_card,
+    toggle_switch,
 };
+use crate::ui::icons::UiIcon;
 use crate::ui::DriverAppView;
 
 pub fn render_developer_section(
@@ -16,6 +18,7 @@ pub fn render_developer_section(
     pal: &Palette,
     cx: &mut Context<DriverAppView>,
 ) -> AnyElement {
+    let l = view.l10n();
     let port = view.runtime.engine.bound_port();
     let health_url = format!("http://127.0.0.1:{port}/health");
     let state_url = format!("http://127.0.0.1:{port}/state");
@@ -33,31 +36,53 @@ pub fn render_developer_section(
             .justify_between()
             .gap_2()
             .child(kv_row(label, url, pal))
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 format!("copy-{id}"),
-                "Copy",
+                UiIcon::Copy,
+                l.tr("Copy", "Копировать"),
                 pal,
                 false,
                 false,
                 cx.listener(move |v, _, _, cx| {
                     copy_to_clipboard(url_copy.clone(), cx);
-                    v.set_toast("Copied endpoint URL", cx);
+                    let msg = v
+                        .l10n()
+                        .tr("Copied endpoint URL", "URL эндпоинта скопирован");
+                    v.set_toast(msg, cx);
                 }),
             ))
     };
 
     let endpoints_card = section_card(
-        "Discovery & Protocol Endpoints",
-        Some("Machine-readable schema, llms.txt briefing, and loopback-only MCP endpoint.".into()),
+        l.tr("Discovery & Protocol Endpoints", "Эндпоинты и протокол"),
+        Some(
+            l.tr(
+                "Machine-readable schema, llms.txt briefing, and loopback-only MCP endpoint.",
+                "Машиночитаемая схема, llms.txt и локальный MCP-эндпоинт.",
+            )
+            .into(),
+        ),
         pal,
         div()
             .flex()
             .flex_col()
             .gap_1p5()
-            .child(endpoint_row("health", "Health probe", health_url))
-            .child(endpoint_row("state", "State snapshot", state_url))
+            .child(endpoint_row(
+                "health",
+                l.tr("Health probe", "Проверка здоровья"),
+                health_url,
+            ))
+            .child(endpoint_row(
+                "state",
+                l.tr("State snapshot", "Снимок состояния"),
+                state_url,
+            ))
             .child(endpoint_row("schema", "JSON Schema", schema_url))
-            .child(endpoint_row("llms", "Agent guide (llms.txt)", llms_url))
+            .child(endpoint_row(
+                "llms",
+                l.tr("Agent guide (llms.txt)", "Гид агента (llms.txt)"),
+                llms_url,
+            ))
             .child(endpoint_row("mcp", "MCP Streamable HTTP", mcp_url)),
     );
 
@@ -74,8 +99,17 @@ pub fn render_developer_section(
     let mcp_copy = mcp_config.clone();
 
     let mcp_card = section_card(
-        "IDE & CLI Agent Setup (MCP Stdio Proxy)",
-        Some("Attaches to the running driver over loopback HTTP without opening a duplicate serial/BLE handle. Uses the full path to this installation's stdio proxy.".into()),
+        l.tr(
+            "IDE & CLI Agent Setup (MCP Stdio Proxy)",
+            "Настройка IDE / CLI агентов (MCP Stdio Proxy)",
+        ),
+        Some(
+            l.tr(
+                "Attaches to the running driver over loopback HTTP without opening a duplicate serial/BLE handle. Uses the full path to this installation's stdio proxy.",
+                "Подключается к работающему драйверу по локальному HTTP без повторного открытия USB/BLE порта.",
+            )
+            .into(),
+        ),
         pal,
         div()
             .flex()
@@ -95,17 +129,27 @@ pub fn render_developer_section(
                     .child(mcp_config),
             )
             .child(
-                div().w_full().min_w(px(0.0)).flex().justify_end().child(hairline_button(
-                    "copy-mcp-snippet",
-                    "Copy MCP Config JSON",
-                    pal,
-                    false,
-                    false,
-                    cx.listener(move |v, _, _, cx| {
-                        copy_to_clipboard(mcp_copy.clone(), cx);
-                        v.set_toast("Copied MCP stdio configuration", cx);
-                    }),
-                )),
+                div()
+                    .w_full()
+                    .min_w(px(0.0))
+                    .flex()
+                    .justify_end()
+                    .child(hairline_button_icon(
+                        "copy-mcp-snippet",
+                        UiIcon::Copy,
+                        l.tr("Copy MCP Config JSON", "Копировать конфиг MCP"),
+                        pal,
+                        false,
+                        false,
+                        cx.listener(move |v, _, _, cx| {
+                            copy_to_clipboard(mcp_copy.clone(), cx);
+                            let msg = v.l10n().tr(
+                                "Copied MCP stdio configuration",
+                                "Конфигурация MCP скопирована",
+                            );
+                            v.set_toast(msg, cx);
+                        }),
+                    )),
             ),
     );
 
@@ -142,7 +186,10 @@ pub fn render_developer_section(
             .p_3()
             .text_xs()
             .text_color(pal.text_muted)
-            .child("No Hub TX/RX frames recorded yet.")
+            .child(l.tr(
+                "No Hub TX/RX frames recorded yet.",
+                "Кадры TX/RX от приемника пока не зафиксированы.",
+            ))
             .into_any_element()
     } else {
         div()
@@ -167,8 +214,14 @@ pub fn render_developer_section(
     };
 
     let console_card = section_card(
-        "Raw Hub Console",
-        Some("Live ASCII wire traffic and diagnostic raw command escape hatch (max 127 payload bytes).".into()),
+        l.tr("Raw Hub Console", "Консоль приемника"),
+        Some(
+            l.tr(
+                "Live ASCII wire traffic and diagnostic raw command escape hatch (max 127 payload bytes).",
+                "Живой журнал ASCII-протокола и отправка прямых команд (до 127 байт).",
+            )
+            .into(),
+        ),
         pal,
         div()
             .flex()
@@ -197,12 +250,13 @@ pub fn render_developer_section(
                                 div()
                                     .text_xs()
                                     .text_color(pal.text_secondary)
-                                    .child("Show 3s Heartbeats"),
+                                    .child(l.tr("Show 3s Heartbeats", "Показывать пульс (3 с)")),
                             ),
                     )
-                    .child(hairline_button(
+                    .child(hairline_button_icon(
                         "clear-console",
-                        "Clear",
+                        UiIcon::Trash,
+                        l.tr("Clear", "Очистить"),
                         pal,
                         false,
                         false,
@@ -240,9 +294,10 @@ pub fn render_developer_section(
                             })
                             .child(format!("{byte_len} / {CMD_MAX_PAYLOAD_BYTES} B")),
                     )
-                    .child(primary_button(
+                    .child(primary_button_icon(
                         "send-raw-cmd",
-                        "Send",
+                        UiIcon::Send,
+                        l.tr("Send", "Отправить"),
                         pal,
                         !connected || too_long || byte_len == 0,
                         cx.listener(|v, _, _, cx| {

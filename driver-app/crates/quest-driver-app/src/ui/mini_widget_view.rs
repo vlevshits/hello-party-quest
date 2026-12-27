@@ -9,9 +9,11 @@ use gpui::{
 use quest_driver_protocol::{AnimationMode, BoxStatus, DeviceState, RgbColor, TransportState};
 
 use crate::actions::SwitchToFullWindow;
+use crate::i18n::{L10n, Language};
 use crate::runtime::DriverRuntime;
 use crate::theme::{Palette, ThemeMode};
 use crate::ui::components::{DomePressHandlers, led_ring_widget, rgb_u8};
+use crate::ui::icons::{ui_icon, UiIcon};
 use crate::window_level::configure_always_on_top;
 
 const TILE_WIDTH: f32 = 108.0;
@@ -41,29 +43,28 @@ pub fn mini_widget_initial_size(device_count: usize) -> Size<Pixels> {
     size(px(width), px(height))
 }
 
-fn mini_box_status_meta(dev: &DeviceState, pal: &Palette) -> (Rgba, &'static str) {
-    if !dev.online {
-        return (pal.dot_amber, "Offline");
-    }
-    if dev.status == BoxStatus::Pressed {
-        return (pal.dot_blue, "Pressed");
-    }
-    if dev.locked || dev.status == BoxStatus::Locked {
-        return (pal.dot_red, "Locked");
-    }
-    if dev.status == BoxStatus::Unregistered {
-        return (pal.dot_neutral, "Unreg.");
-    }
-    (pal.dot_green, "Unlocked")
+fn mini_box_status_meta(dev: &DeviceState, pal: &Palette, l: L10n) -> (Rgba, &'static str) {
+    let pressed = dev.status == BoxStatus::Pressed;
+    let locked = dev.locked || dev.status == BoxStatus::Locked;
+    let unregistered = dev.status == BoxStatus::Unregistered;
+    let dot = if !dev.online {
+        pal.dot_amber
+    } else if pressed {
+        pal.dot_blue
+    } else if locked {
+        pal.dot_red
+    } else if unregistered {
+        pal.dot_neutral
+    } else {
+        pal.dot_green
+    };
+    (dot, l.mini_status_label(dev.online, pressed, locked, unregistered))
 }
 
-fn mini_transport_label(state: TransportState) -> &'static str {
+fn mini_transport_label(state: TransportState, l: L10n) -> &'static str {
     match state {
-        TransportState::Connected => "Connected",
-        TransportState::TestMode => "Test Mode",
-        TransportState::Reconnecting => "Reconnecting",
-        TransportState::Connecting => "Connecting",
-        TransportState::Disconnected => "Offline",
+        TransportState::Reconnecting => l.tr("Reconnecting", "Переподкл."),
+        other => l.transport_label(other),
     }
 }
 
@@ -110,10 +111,10 @@ impl MiniWidgetView {
         }
     }
 
-    fn render_tile(&self, dev: &DeviceState, test_mode: bool, pal: &Palette) -> AnyElement {
+    fn render_tile(&self, dev: &DeviceState, test_mode: bool, pal: &Palette, l: L10n) -> AnyElement {
         let box_id = dev.box_id;
         let can_emulate = dev.online || test_mode;
-        let (dot_color, status_label) = mini_box_status_meta(dev, pal);
+        let (dot_color, status_label) = mini_box_status_meta(dev, pal, l);
 
         let rt_down = Arc::clone(&self.runtime);
         let rt_up = Arc::clone(&self.runtime);
@@ -128,8 +129,10 @@ impl MiniWidgetView {
 
         let ring_color = if dev.online {
             dev.color
-        } else {
+        } else if pal.is_dark {
             RgbColor::new(55, 62, 74)
+        } else {
+            RgbColor::new(148, 160, 181)
         };
         let ring_anim = if dev.online {
             dev.animation
@@ -148,10 +151,10 @@ impl MiniWidgetView {
             pal.border_subtle
         };
 
-        let label = dev
-            .name
-            .clone()
-            .unwrap_or_else(|| format!("Box {box_id}"));
+        let label = dev.name.clone().unwrap_or_else(|| match l.lang() {
+            Language::En => format!("Box {box_id}"),
+            Language::Ru => format!("Кнопка {box_id}"),
+        });
 
         div()
             .id(SharedString::from(format!("mini-tile-{box_id}")))
@@ -228,6 +231,7 @@ impl Render for MiniWidgetView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cfg = self.runtime.config_snapshot();
         let pal = Palette::resolve(ThemeMode::from_config_str(&cfg.theme), window.appearance());
+        let l = L10n(Language::from_config_str(&cfg.language));
         let snap = self.runtime.engine.snapshot();
         let device_count = snap.devices.len();
         if device_count != self.last_device_count {
@@ -247,7 +251,7 @@ impl Render for MiniWidgetView {
         }
         let _ = cx;
 
-        let transport_label = mini_transport_label(snap.transport.state);
+        let transport_label = mini_transport_label(snap.transport.state, l);
         let hover_bg = pal.card_hover;
 
         let left_pad = if cfg!(target_os = "macos") {
@@ -296,6 +300,9 @@ impl Render for MiniWidgetView {
                     .child(
                         div()
                             .id("mini-switch-full")
+                            .flex()
+                            .items_center()
+                            .gap_1()
                             .px_2()
                             .py(px(2.0))
                             .rounded_md()
@@ -310,7 +317,8 @@ impl Render for MiniWidgetView {
                             .on_click(|_, window, cx| {
                                 window.dispatch_action(Box::new(SwitchToFullWindow), cx);
                             })
-                            .child("Full"),
+                            .child(ui_icon(UiIcon::Expand, 12.0, pal.text_primary))
+                            .child(l.tr("Full", "Окно")),
                     )
                     .when(cfg!(not(target_os = "macos")), |el| {
                         el.child(
@@ -352,13 +360,17 @@ impl Render for MiniWidgetView {
                         .text_xs()
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(pal.text_primary)
-                        .child("No buttons"),
+                        .child(l.tr("No buttons", "Нет кнопок")),
                 )
                 .child(
                     div()
                         .text_xs()
+                        .text_center()
                         .text_color(pal.text_muted)
-                        .child("Connect hub or enable Test Mode"),
+                        .child(l.tr(
+                            "Connect hub or enable Test Mode",
+                            "Подключите приемник или включите тест",
+                        )),
                 )
                 .into_any_element()
         } else {
@@ -380,7 +392,7 @@ impl Render for MiniWidgetView {
                         .children(
                             snap.devices
                                 .iter()
-                                .map(|dev| self.render_tile(dev, snap.test_mode, &pal)),
+                                .map(|dev| self.render_tile(dev, snap.test_mode, &pal, l)),
                         ),
                 )
                 .into_any_element()
@@ -433,30 +445,36 @@ mod tests {
     #[test]
     fn status_meta_reports_expected_labels_and_colors() {
         let pal = Palette::dark();
+        let en = L10n(Language::En);
+        let ru = L10n(Language::Ru);
 
         assert_eq!(
-            mini_box_status_meta(&sample_device(false, BoxStatus::Idle, false), &pal),
+            mini_box_status_meta(&sample_device(false, BoxStatus::Idle, false), &pal, en),
             (pal.dot_amber, "Offline")
         );
         assert_eq!(
-            mini_box_status_meta(&sample_device(true, BoxStatus::Pressed, false), &pal),
+            mini_box_status_meta(&sample_device(true, BoxStatus::Pressed, false), &pal, en),
             (pal.dot_blue, "Pressed")
         );
         assert_eq!(
-            mini_box_status_meta(&sample_device(true, BoxStatus::Idle, true), &pal),
+            mini_box_status_meta(&sample_device(true, BoxStatus::Idle, true), &pal, en),
             (pal.dot_red, "Locked")
         );
         assert_eq!(
-            mini_box_status_meta(&sample_device(true, BoxStatus::Locked, false), &pal),
+            mini_box_status_meta(&sample_device(true, BoxStatus::Locked, false), &pal, en),
             (pal.dot_red, "Locked")
         );
         assert_eq!(
-            mini_box_status_meta(&sample_device(true, BoxStatus::Unregistered, false), &pal),
+            mini_box_status_meta(&sample_device(true, BoxStatus::Unregistered, false), &pal, en),
             (pal.dot_neutral, "Unreg.")
         );
         assert_eq!(
-            mini_box_status_meta(&sample_device(true, BoxStatus::Idle, false), &pal),
+            mini_box_status_meta(&sample_device(true, BoxStatus::Idle, false), &pal, en),
             (pal.dot_green, "Unlocked")
+        );
+        assert_eq!(
+            mini_box_status_meta(&sample_device(true, BoxStatus::Pressed, false), &pal, ru),
+            (pal.dot_blue, "Нажата")
         );
     }
 }

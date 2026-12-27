@@ -203,6 +203,26 @@ impl DriverRuntime {
         });
     }
 
+    pub fn set_language(self: &Arc<Self>, lang: &str) {
+        let norm = if lang.trim().eq_ignore_ascii_case("ru") {
+            "ru"
+        } else {
+            "en"
+        };
+        {
+            let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());
+            cached.language = norm.to_string();
+        }
+        let rt = Arc::clone(self);
+        self.tokio_rt.spawn(async move {
+            rt.engine.set_language(norm).await;
+            let cfg = rt.engine.config.read().await.clone();
+            if let Some(path) = &rt.config_path {
+                let _ = cfg.save_to_path(path);
+            }
+        });
+    }
+
     pub fn rename_box(self: &Arc<Self>, box_id: u8, name: Option<String>) {
         {
             let mut cached = self.config_cache.lock().unwrap_or_else(|e| e.into_inner());

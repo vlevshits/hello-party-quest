@@ -7,12 +7,14 @@ use quest_driver_protocol::{
     StateSnapshot,
 };
 
+use crate::i18n::{L10n, Language};
 use crate::theme::Palette;
 use crate::ui::components::{
-    DomePressHandlers, hairline_button, human_animation_name, kv_row, led_ring_widget,
-    primary_button, rgb_u8, section_card, sidebar_nav_item, standby_color_presets, status_pill,
-    value_bar_control,
+    hairline_button, hairline_button_icon, human_animation_name_l10n, kv_row, led_ring_widget,
+    locale_toggle_button, primary_button_icon, rgb_u8, section_card, sidebar_nav_item_icon,
+    standby_color_presets, status_pill, toolbar_divider, value_bar_control, DomePressHandlers,
 };
+use crate::ui::icons::UiIcon;
 use crate::ui::{DetailTab, DriverAppView, Route, WorkspaceSection};
 
 pub fn render_box_detail(
@@ -24,15 +26,17 @@ pub fn render_box_detail(
     viewport_width: gpui::Pixels,
     cx: &mut Context<DriverAppView>,
 ) -> AnyElement {
+    let l = view.l10n();
     let dev_opt = snap.devices.iter().find(|d| d.box_id == box_id).cloned();
     let cfg = view.runtime.config_snapshot();
     let custom_name = dev_opt
         .as_ref()
         .and_then(|d| d.name.clone())
         .or_else(|| cfg.box_names.get(&box_id).cloned());
-    let header_title = custom_name
-        .clone()
-        .unwrap_or_else(|| format!("Box {box_id}"));
+    let header_title = custom_name.clone().unwrap_or_else(|| match l.lang() {
+        Language::En => format!("Box {box_id}"),
+        Language::Ru => format!("Кнопка {box_id}"),
+    });
 
     let header = div()
         .w_full()
@@ -51,9 +55,10 @@ pub fn render_box_detail(
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(hairline_button(
+                .child(hairline_button_icon(
                     "back-devices",
-                    "< Devices",
+                    UiIcon::ArrowLeft,
+                    l.tr("Devices", "Устройства"),
                     pal,
                     false,
                     false,
@@ -74,43 +79,66 @@ pub fn render_box_detail(
                         div()
                             .text_xs()
                             .text_color(pal.text_muted)
-                            .child(format!("Box {box_id}")),
+                            .child(match l.lang() {
+                                Language::En => format!("Box {box_id}"),
+                                Language::Ru => format!("Кнопка {box_id}"),
+                            }),
                     )
                 }),
         )
-        .when_some(dev_opt.as_ref(), |el, dev| {
-            let fw = match dev.source {
-                DeviceSource::PhoneLan => "Smartphone (Wi-Fi)".to_string(),
-                DeviceSource::PhoneHub => "Smartphone (Receiver AP)".to_string(),
-                DeviceSource::Virtual => "Virtual Box".to_string(),
-                DeviceSource::Physical => dev
-                    .fw_version
-                    .as_deref()
-                    .map(|v| format!("Firmware v{v}"))
-                    .unwrap_or_else(|| "Legacy firmware".to_string()),
-            };
-            let (dot, st) = if !dev.online {
-                (pal.dot_amber, "Connection Lost")
-            } else if dev.locked {
-                (pal.dot_red, "Locked")
-            } else if dev.status == BoxStatus::Pressed {
-                (pal.dot_blue, "Pressed")
-            } else {
-                (pal.dot_green, "Ready")
-            };
-            el.child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(div().text_xs().text_color(pal.text_secondary).child(fw))
-                    .child(status_pill(dot, st, pal)),
-            )
-        });
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap_1p5()
+                .when_some(dev_opt.as_ref(), |el, dev| {
+                    let fw = match dev.source {
+                        DeviceSource::PhoneLan => l
+                            .tr("Smartphone (Wi-Fi)", "Смартфон (Wi-Fi)")
+                            .to_string(),
+                        DeviceSource::PhoneHub => l
+                            .tr("Smartphone (Receiver AP)", "Смартфон (AP приемника)")
+                            .to_string(),
+                        DeviceSource::Virtual => {
+                            l.tr("Virtual Box", "Виртуальная кнопка").to_string()
+                        }
+                        DeviceSource::Physical => dev
+                            .fw_version
+                            .as_deref()
+                            .map(|v| match l.lang() {
+                                Language::En => format!("Firmware v{v}"),
+                                Language::Ru => format!("Прошивка v{v}"),
+                            })
+                            .unwrap_or_else(|| {
+                                l.tr("Legacy firmware", "Устаревшая прошивка").to_string()
+                            }),
+                    };
+                    let (dot, st) = if !dev.online {
+                        (pal.dot_amber, l.tr("Connection Lost", "Связь потеряна"))
+                    } else if dev.locked {
+                        (pal.dot_red, l.tr("Locked", "Заблокирована"))
+                    } else if dev.status == BoxStatus::Pressed {
+                        (pal.dot_blue, l.tr("Pressed", "Нажата"))
+                    } else {
+                        (pal.dot_green, l.tr("Ready", "Готова"))
+                    };
+                    el.child(div().text_xs().text_color(pal.text_secondary).child(fw))
+                        .child(status_pill(dot, st, pal))
+                        .child(toolbar_divider(pal))
+                })
+                .child(locale_toggle_button(
+                    "detail-lang-toggle",
+                    l.lang(),
+                    pal,
+                    cx.listener(|v, _, _, cx| {
+                        v.toggle_language(cx);
+                    }),
+                )),
+        );
 
     let sidebar = div()
-        .w(px(156.0))
+        .w(px(164.0))
         .flex_none()
         .h_full()
         .p_3()
@@ -120,9 +148,10 @@ pub fn render_box_detail(
         .flex()
         .flex_col()
         .gap_1()
-        .child(sidebar_nav_item(
+        .child(sidebar_nav_item_icon(
             "detail-tab-overview",
-            "Overview",
+            UiIcon::Lighting,
+            l.tr("Overview", "Обзор"),
             tab == DetailTab::Overview,
             pal,
             cx.listener(move |v, _, _, cx| {
@@ -133,9 +162,10 @@ pub fn render_box_detail(
                 cx.notify();
             }),
         ))
-        .child(sidebar_nav_item(
+        .child(sidebar_nav_item_icon(
             "detail-tab-device",
-            "Device",
+            UiIcon::Settings,
+            l.tr("Device", "Устройство"),
             tab == DetailTab::Device,
             pal,
             cx.listener(move |v, _, _, cx| {
@@ -152,12 +182,19 @@ pub fn render_box_detail(
             .flex_1()
             .p_8()
             .child(section_card(
-                "Device not available",
-                Some("This button box is no longer active in the current session.".into()),
+                l.tr("Device not available", "Устройство недоступно"),
+                Some(
+                    l.tr(
+                        "This button box is no longer active in the current session.",
+                        "Эта кнопка больше не активна в текущей сессии.",
+                    )
+                    .into(),
+                ),
                 pal,
-                hairline_button(
+                hairline_button_icon(
                     "missing-back",
-                    "Return to Devices",
+                    UiIcon::ArrowLeft,
+                    l.tr("Return to Devices", "Вернуться к устройствам"),
                     pal,
                     false,
                     false,
@@ -170,10 +207,10 @@ pub fn render_box_detail(
             .into_any_element(),
         Some(dev) => match tab {
             DetailTab::Overview => {
-                let compact_stage = viewport_width < px(1020.0);
-                render_overview_tab(view, &dev, snap, pal, compact_stage, cx)
+                let compact_stage = viewport_width < px(1060.0);
+                render_overview_tab(view, &dev, snap, pal, l, compact_stage, cx)
             }
-            DetailTab::Device => render_device_tab(view, &dev, snap.test_mode, pal, cx),
+            DetailTab::Device => render_device_tab(view, &dev, snap.test_mode, pal, l, cx),
         },
     };
 
@@ -226,7 +263,7 @@ fn callout_box(
     if compact {
         base.flex_1().min_w(px(0.0)).into_any_element()
     } else {
-        base.w(px(152.0)).flex_none().into_any_element()
+        base.w(px(184.0)).flex_none().into_any_element()
     }
 }
 
@@ -235,6 +272,7 @@ fn render_overview_tab(
     dev: &DeviceState,
     snap: &StateSnapshot,
     pal: &Palette,
+    l: L10n,
     compact_stage: bool,
     cx: &mut Context<DriverAppView>,
 ) -> AnyElement {
@@ -255,8 +293,10 @@ fn render_overview_tab(
 
     let ring_color = if dev.online {
         dev.color
-    } else {
+    } else if pal.is_dark {
         RgbColor::new(55, 62, 74)
+    } else {
+        RgbColor::new(148, 160, 181)
     };
     let ring_anim = if dev.online {
         dev.animation
@@ -266,11 +306,11 @@ fn render_overview_tab(
     let ring_brightness = if dev.online { dev.brightness } else { 45 };
 
     let led_callout = callout_box(
-        "LED Ring",
+        l.tr("LED Ring", "LED-кольцо"),
         if dev.online {
             format!("RGB({}, {}, {})", dev.color.r, dev.color.g, dev.color.b)
         } else {
-            "Offline".to_string()
+            l.tr("Offline", "Офлайн").to_string()
         },
         pal,
         compact_stage,
@@ -278,13 +318,26 @@ fn render_overview_tab(
     );
 
     let lock_callout = callout_box(
-        "Lock State",
-        if dev.locked { "Locked" } else { "Unlocked" },
+        l.tr("Lock State", "Блокировка"),
+        if dev.locked {
+            l.tr("Locked", "Заблокирована")
+        } else {
+            l.tr("Unlocked", "Разблокирована")
+        },
         pal,
         compact_stage,
-        Some(hairline_button(
+        Some(hairline_button_icon(
             "detail-toggle-lock",
-            if dev.locked { "Unlock" } else { "Lock" },
+            if dev.locked {
+                UiIcon::Unlock
+            } else {
+                UiIcon::Lock
+            },
+            if dev.locked {
+                l.tr("Unlock", "Разблокировать")
+            } else {
+                l.tr("Lock", "Заблокировать")
+            },
             pal,
             false,
             false,
@@ -300,11 +353,11 @@ fn render_overview_tab(
     );
 
     let switch_callout = callout_box(
-        "Arcade Switch",
+        l.tr("Arcade Switch", "Нажатие"),
         if dev.status == BoxStatus::Pressed {
-            "Pressed"
+            l.tr("Pressed", "Нажата")
         } else {
-            "Released"
+            l.tr("Released", "Отпущена")
         },
         pal,
         compact_stage,
@@ -316,7 +369,7 @@ fn render_overview_tab(
                     .gap_1()
                     .child(hairline_button(
                         "emu-press",
-                        "Press",
+                        l.tr("Press", "Нажать"),
                         pal,
                         false,
                         false,
@@ -329,7 +382,7 @@ fn render_overview_tab(
                     ))
                     .child(hairline_button(
                         "emu-release",
-                        "Release",
+                        l.tr("Release", "Отпустить"),
                         pal,
                         false,
                         false,
@@ -342,7 +395,7 @@ fn render_overview_tab(
                     ))
                     .child(hairline_button(
                         "emu-long",
-                        "Long",
+                        l.tr("Long", "Долгое"),
                         pal,
                         false,
                         false,
@@ -358,17 +411,22 @@ fn render_overview_tab(
     );
 
     let identify_callout = callout_box(
-        "Identify",
+        l.tr("Identify", "Поиск кнопки"),
         if is_probing {
-            "Spotlight Active"
+            l.tr("Spotlight Active", "Подсвечивается")
         } else {
-            "Normal"
+            l.tr("Normal", "Обычный")
         },
         pal,
         compact_stage,
-        Some(hairline_button(
+        Some(hairline_button_icon(
             "detail-identify",
-            if is_probing { "Stop Identify" } else { "Identify Box" },
+            UiIcon::Identify,
+            if is_probing {
+                l.tr("Stop Identify", "Остановить")
+            } else {
+                l.tr("Identify Box", "Найти кнопку")
+            },
             pal,
             is_probing,
             false,
@@ -410,7 +468,7 @@ fn render_overview_tab(
             .child(
                 div()
                     .w_full()
-                    .max_w(px(380.0))
+                    .max_w(px(440.0))
                     .flex()
                     .gap_3()
                     .child(led_callout)
@@ -420,7 +478,7 @@ fn render_overview_tab(
             .child(
                 div()
                     .w_full()
-                    .max_w(px(380.0))
+                    .max_w(px(440.0))
                     .flex()
                     .gap_3()
                     .child(lock_callout)
@@ -476,12 +534,22 @@ fn render_overview_tab(
                 .text_xs()
                 .text_color(pal.text_muted)
                 .child(if !dev.online {
-                    "Connection lost — turn on or press this button box to reconnect.".to_string()
-                } else {
-                    format!(
-                        "Current animation is controlled globally ({}).",
-                        human_animation_name(dev.animation)
+                    l.tr(
+                        "Connection lost — turn on or press this button box to reconnect.",
+                        "Связь потеряна — включите или нажмите кнопку для переподключения.",
                     )
+                    .to_string()
+                } else {
+                    match l.lang() {
+                        Language::En => format!(
+                            "Current animation is controlled globally ({}).",
+                            human_animation_name_l10n(dev.animation, l)
+                        ),
+                        Language::Ru => format!(
+                            "Анимация управляется глобально ({}).",
+                            human_animation_name_l10n(dev.animation, l)
+                        ),
+                    }
                 }),
         );
 
@@ -521,7 +589,7 @@ fn render_overview_tab(
                         .text_sm()
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(pal.text_primary)
-                        .child("Standby Color"),
+                        .child(l.tr("Standby Color", "Цвет ожидания")),
                 )
                 .child(
                     div()
@@ -529,7 +597,10 @@ fn render_overview_tab(
                         .min_w(px(0.0))
                         .text_xs()
                         .text_color(pal.text_secondary)
-                        .child("Choose the default standby color saved for this button box. Animation stays shared across all boxes."),
+                        .child(l.tr(
+                            "Choose the default standby color saved for this button box. Animation stays shared across all boxes.",
+                            "Выберите цвет по умолчанию для этой кнопки. Анимация остаётся общей для всех кнопок.",
+                        )),
                 ),
         )
         .child(
@@ -562,7 +633,7 @@ fn render_overview_tab(
         )
         .child(value_bar_control(
             "rgb-red",
-            "Red",
+            l.tr("Red", "Красный"),
             cur_color.r,
             0,
             255,
@@ -579,7 +650,7 @@ fn render_overview_tab(
         ))
         .child(value_bar_control(
             "rgb-green",
-            "Green",
+            l.tr("Green", "Зелёный"),
             cur_color.g,
             0,
             255,
@@ -596,7 +667,7 @@ fn render_overview_tab(
         ))
         .child(value_bar_control(
             "rgb-blue",
-            "Blue",
+            l.tr("Blue", "Синий"),
             cur_color.b,
             0,
             255,
@@ -629,6 +700,7 @@ fn render_device_tab(
     dev: &DeviceState,
     test_mode: bool,
     pal: &Palette,
+    l: L10n,
     cx: &mut Context<DriverAppView>,
 ) -> AnyElement {
     let box_id = dev.box_id;
@@ -636,23 +708,29 @@ fn render_device_tab(
     let is_phone = matches!(dev.source, DeviceSource::PhoneLan | DeviceSource::PhoneHub);
     let source = dev.source;
     let source_str = match dev.source {
-        DeviceSource::Physical => "Physical Button Box",
-        DeviceSource::Virtual => "Virtual (Test Mode)",
-        DeviceSource::PhoneLan => "Smartphone (Wi-Fi)",
-        DeviceSource::PhoneHub => "Smartphone (Receiver AP)",
+        DeviceSource::Physical => l.tr("Physical Button Box", "Физическая кнопка"),
+        DeviceSource::Virtual => l.tr("Virtual (Test Mode)", "Виртуальная (тестовый режим)"),
+        DeviceSource::PhoneLan => l.tr("Smartphone (Wi-Fi)", "Смартфон (Wi-Fi)"),
+        DeviceSource::PhoneHub => l.tr("Smartphone (Receiver AP)", "Смартфон (AP приемника)"),
     };
     let fw_str = if is_phone {
-        "Web Remote".to_string()
+        l.tr("Web Remote", "Веб-пульт").to_string()
     } else {
         dev.fw_version
             .as_deref()
             .map(|v| format!("v{v}"))
-            .unwrap_or_else(|| "Legacy (v1)".to_string())
+            .unwrap_or_else(|| l.tr("Legacy (v1)", "Устаревшая (v1)").to_string())
     };
 
     let rename_card = section_card(
-        "Button Name",
-        Some("Shown in Devices, Firmware Updates, and shared with connected games (up to 32 characters).".into()),
+        l.tr("Button Name", "Имя кнопки"),
+        Some(
+            l.tr(
+                "Shown in Devices, Firmware Updates, and shared with connected games (up to 32 characters).",
+                "Отображается в списке устройств, обновлениях и передаётся в подключённые игры (до 32 символов).",
+            )
+            .into(),
+        ),
         pal,
         div()
             .w_full()
@@ -661,9 +739,10 @@ fn render_device_tab(
             .items_center()
             .gap_2()
             .child(view.rename_input.clone())
-            .child(primary_button(
+            .child(primary_button_icon(
                 "detail-rename-save",
-                "Save",
+                UiIcon::Check,
+                l.tr("Save", "Сохранить"),
                 pal,
                 false,
                 cx.listener(move |v, _, _, cx| {
@@ -671,9 +750,10 @@ fn render_device_tab(
                     v.submit_box_rename(box_id, raw, cx);
                 }),
             ))
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 "detail-rename-reset",
-                "Reset",
+                UiIcon::Restore,
+                l.tr("Reset", "Сбросить"),
                 pal,
                 false,
                 !has_custom_name,
@@ -684,32 +764,52 @@ fn render_device_tab(
     );
 
     let details_card = section_card(
-        "Device details",
+        l.tr("Device details", "Сведения об устройстве"),
         None,
         pal,
         div()
             .flex()
             .flex_col()
-            .child(kv_row("Hardware ID", format!("Box {box_id}"), pal))
-            .child(kv_row("Source", source_str, pal))
-            .when(!is_phone, |el| el.child(kv_row("Firmware", fw_str, pal)))
             .child(kv_row(
-                "Status",
-                if !dev.online {
-                    "Connection Lost"
-                } else if dev.locked {
-                    "Locked"
-                } else {
-                    "Ready"
+                l.tr("Hardware ID", "ID устройства"),
+                match l.lang() {
+                    Language::En => format!("Box {box_id}"),
+                    Language::Ru => format!("Кнопка {box_id}"),
                 },
                 pal,
             ))
-            .child(kv_row("Brightness", format!("{} / 255", dev.brightness), pal))
-            .child(kv_row("Last Seen", format!("{} ms", dev.last_seen_ms), pal)),
+            .child(kv_row(l.tr("Source", "Источник"), source_str, pal))
+            .when(!is_phone, |el| {
+                el.child(kv_row(l.tr("Firmware", "Прошивка"), fw_str, pal))
+            })
+            .child(kv_row(
+                l.tr("Status", "Статус"),
+                if !dev.online {
+                    l.tr("Connection Lost", "Связь потеряна")
+                } else if dev.locked {
+                    l.tr("Locked", "Заблокирована")
+                } else {
+                    l.tr("Ready", "Готова")
+                },
+                pal,
+            ))
+            .child(kv_row(
+                l.tr("Brightness", "Яркость"),
+                format!("{} / 255", dev.brightness),
+                pal,
+            ))
+            .child(kv_row(
+                l.tr("Last Seen", "Последний сигнал"),
+                match l.lang() {
+                    Language::En => format!("{} ms", dev.last_seen_ms),
+                    Language::Ru => format!("{} мс", dev.last_seen_ms),
+                },
+                pal,
+            )),
     );
 
     let actions_card = section_card(
-        "Maintenance",
+        l.tr("Maintenance", "Обслуживание"),
         None,
         pal,
         div()
@@ -721,9 +821,10 @@ fn render_device_tab(
             .justify_between()
             .gap_2()
             .when(!is_phone, |el| {
-                el.child(primary_button(
+                el.child(primary_button_icon(
                     "detail-update-fw",
-                    "Update Firmware",
+                    UiIcon::Download,
+                    l.tr("Update Firmware", "Обновить прошивку"),
                     pal,
                     test_mode || !dev.online,
                     cx.listener(move |v, _, _, cx| {
@@ -732,9 +833,18 @@ fn render_device_tab(
                     }),
                 ))
             })
-            .child(hairline_button(
+            .child(hairline_button_icon(
                 "detail-forget",
-                if is_phone { "Disconnect Phone" } else { "Forget Device" },
+                if is_phone {
+                    UiIcon::Unplug
+                } else {
+                    UiIcon::Trash
+                },
+                if is_phone {
+                    l.tr("Disconnect Phone", "Отключить смартфон")
+                } else {
+                    l.tr("Forget Device", "Забыть устройство")
+                },
                 pal,
                 false,
                 false,

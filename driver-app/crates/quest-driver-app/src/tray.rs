@@ -2,6 +2,8 @@ use quest_driver_protocol::{StateSnapshot, TransportState};
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
+use crate::i18n::{L10n, Language};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayAction {
     ToggleWindow,
@@ -15,25 +17,37 @@ pub enum TrayAction {
 pub struct TrayController {
     tray_icon: TrayIcon,
     status_item: MenuItem,
+    toggle_window_item: MenuItem,
+    toggle_mini_widget_item: MenuItem,
+    restore_standby_item: MenuItem,
+    toggle_test_mode_item: MenuItem,
+    quit_item: MenuItem,
     toggle_window_id: MenuId,
     toggle_mini_widget_id: MenuId,
     restore_standby_id: MenuId,
     toggle_test_mode_id: MenuId,
     quit_id: MenuId,
     last_status_label: String,
+    last_lang: Language,
 }
 
 impl TrayController {
-    pub fn new(initial: &StateSnapshot) -> Result<Self, String> {
+    pub fn new(initial: &StateSnapshot, lang: Language) -> Result<Self, String> {
         let menu = Menu::new();
-        let label = format_status_label(initial);
+        let l = L10n(lang);
+        let label = format_status_label(initial, l);
 
         let status_item = MenuItem::new(&label, false, None);
-        let toggle_window_item = MenuItem::new("Show / Hide Window", true, None);
-        let toggle_mini_widget_item = MenuItem::new("Mini Widget", true, None);
-        let restore_standby_item = MenuItem::new("Restore Standby", true, None);
-        let toggle_test_mode_item = MenuItem::new("Toggle Test Mode", true, None);
-        let quit_item = MenuItem::new("Quit Quest Hub Driver", true, None);
+        let toggle_window_item =
+            MenuItem::new(l.tr("Show / Hide Window", "Показать / скрыть окно"), true, None);
+        let toggle_mini_widget_item =
+            MenuItem::new(l.tr("Mini Widget", "Мини-виджет"), true, None);
+        let restore_standby_item =
+            MenuItem::new(l.tr("Restore Standby", "Сброс в ожидание"), true, None);
+        let toggle_test_mode_item =
+            MenuItem::new(l.tr("Toggle Test Mode", "Тестовый режим"), true, None);
+        let quit_item =
+            MenuItem::new(l.tr("Quit Quest Hub Driver", "Выйти из Quest Hub Driver"), true, None);
 
         let toggle_window_id = toggle_window_item.id().clone();
         let toggle_mini_widget_id = toggle_mini_widget_item.id().clone();
@@ -72,17 +86,37 @@ impl TrayController {
         Ok(Self {
             tray_icon,
             status_item,
+            toggle_window_item,
+            toggle_mini_widget_item,
+            restore_standby_item,
+            toggle_test_mode_item,
+            quit_item,
             toggle_window_id,
             toggle_mini_widget_id,
             restore_standby_id,
             toggle_test_mode_id,
             quit_id,
             last_status_label: label,
+            last_lang: lang,
         })
     }
 
-    pub fn update_status(&mut self, snap: &StateSnapshot) {
-        let next = format_status_label(snap);
+    pub fn update_status(&mut self, snap: &StateSnapshot, lang: Language) {
+        let l = L10n(lang);
+        if lang != self.last_lang {
+            self.toggle_window_item
+                .set_text(l.tr("Show / Hide Window", "Показать / скрыть окно"));
+            self.toggle_mini_widget_item
+                .set_text(l.tr("Mini Widget", "Мини-виджет"));
+            self.restore_standby_item
+                .set_text(l.tr("Restore Standby", "Сброс в ожидание"));
+            self.toggle_test_mode_item
+                .set_text(l.tr("Toggle Test Mode", "Тестовый режим"));
+            self.quit_item
+                .set_text(l.tr("Quit Quest Hub Driver", "Выйти из Quest Hub Driver"));
+            self.last_lang = lang;
+        }
+        let next = format_status_label(snap, l);
         if next != self.last_status_label {
             self.status_item.set_text(&next);
             let _ = self.tray_icon.set_tooltip(Some(&next));
@@ -108,26 +142,56 @@ impl TrayController {
     }
 }
 
-fn format_status_label(snap: &StateSnapshot) -> String {
+fn format_status_label(snap: &StateSnapshot, l: L10n) -> String {
     let base = match snap.transport.state {
         TransportState::Connected => {
             let total = snap.devices.len();
             let online = snap.devices.iter().filter(|d| d.online).count();
-            if online < total {
-                format!("Status: Connected ({online}/{total} online)")
-            } else {
-                format!("Status: Connected ({total} boxes)")
+            match l.lang() {
+                Language::En => {
+                    if online < total {
+                        format!("Status: Connected ({online}/{total} online)")
+                    } else {
+                        format!("Status: Connected ({total} boxes)")
+                    }
+                }
+                Language::Ru => {
+                    if online < total {
+                        format!("Статус: Подключено ({online}/{total} в сети)")
+                    } else {
+                        format!("Статус: Подключено ({})", l.plural_boxes(total))
+                    }
+                }
             }
         }
-        TransportState::TestMode => format!("Status: Test Mode ({} boxes)", snap.devices.len()),
-        TransportState::Reconnecting => {
-            format!("Status: Reconnecting (#{})", snap.transport.reconnect_attempt)
-        }
-        TransportState::Connecting => "Status: Connecting".to_string(),
-        TransportState::Disconnected => "Status: Disconnected".to_string(),
+        TransportState::TestMode => match l.lang() {
+            Language::En => format!("Status: Test Mode ({} boxes)", snap.devices.len()),
+            Language::Ru => format!(
+                "Статус: Тестовый режим ({})",
+                l.plural_boxes(snap.devices.len())
+            ),
+        },
+        TransportState::Reconnecting => match l.lang() {
+            Language::En => {
+                format!("Status: Reconnecting (#{})", snap.transport.reconnect_attempt)
+            }
+            Language::Ru => format!(
+                "Статус: Переподключение (#{})",
+                snap.transport.reconnect_attempt
+            ),
+        },
+        TransportState::Connecting => l
+            .tr("Status: Connecting", "Статус: Подключение")
+            .to_string(),
+        TransportState::Disconnected => l
+            .tr("Status: Disconnected", "Статус: Отключено")
+            .to_string(),
     };
     if let Some(ctrl) = &snap.controller {
-        format!("{base} · Controller: {}", ctrl.client_name)
+        match l.lang() {
+            Language::En => format!("{base} · Controller: {}", ctrl.client_name),
+            Language::Ru => format!("{base} · Контроллер: {}", ctrl.client_name),
+        }
     } else {
         base
     }

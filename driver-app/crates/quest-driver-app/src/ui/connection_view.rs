@@ -3,10 +3,13 @@ use std::sync::Arc;
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 use quest_driver_protocol::{StateSnapshot, TransportKind, TransportState};
 
+use crate::i18n::Language;
 use crate::theme::{Palette, ThemeMode};
 use crate::ui::components::{
-    hairline_button, kv_row, primary_button, section_card, status_pill, toggle_switch,
+    hairline_button, hairline_button_icon, kv_row, primary_button_icon, section_card, status_pill,
+    toggle_switch,
 };
+use crate::ui::icons::UiIcon;
 use crate::ui::ota_card::render_ota_card;
 use crate::ui::DriverAppView;
 
@@ -16,13 +19,16 @@ pub fn render_connection_section(
     pal: &Palette,
     cx: &mut Context<DriverAppView>,
 ) -> AnyElement {
+    let l = view.l10n();
     let cfg = view.runtime.config_snapshot();
     let is_connected = snap.transport.state == TransportState::Connected;
 
     let status_row = div()
         .flex()
+        .flex_wrap()
         .items_center()
         .justify_between()
+        .gap_2()
         .child(
             div()
                 .flex()
@@ -36,11 +42,15 @@ pub fn render_connection_section(
                         TransportState::Disconnected => pal.dot_neutral,
                     },
                     match snap.transport.state {
-                        TransportState::Connected => "USB / Bluetooth Connected",
-                        TransportState::TestMode => "Virtual Test Mode",
-                        TransportState::Connecting => "Connecting",
-                        TransportState::Reconnecting => "Reconnecting",
-                        TransportState::Disconnected => "Disconnected",
+                        TransportState::Connected => {
+                            l.tr("USB / Bluetooth Connected", "USB / Bluetooth подключён")
+                        }
+                        TransportState::TestMode => {
+                            l.tr("Virtual Test Mode", "Виртуальный тестовый режим")
+                        }
+                        TransportState::Connecting => l.tr("Connecting", "Подключение"),
+                        TransportState::Reconnecting => l.tr("Reconnecting", "Переподключение"),
+                        TransportState::Disconnected => l.tr("Disconnected", "Отключено"),
                     },
                     pal,
                 ))
@@ -51,9 +61,10 @@ pub fn render_connection_section(
         .when(
             snap.transport.state != TransportState::Disconnected,
             |el| {
-                el.child(hairline_button(
+                el.child(hairline_button_icon(
                     "conn-disconnect",
-                    "Disconnect",
+                    UiIcon::Unplug,
+                    l.tr("Disconnect", "Отключить"),
                     pal,
                     false,
                     false,
@@ -69,7 +80,10 @@ pub fn render_connection_section(
         div()
             .text_xs()
             .text_color(pal.text_muted)
-            .child("No USB serial ports detected. Click Refresh after plugging in the Receiver Hub.")
+            .child(l.tr(
+                "No USB serial ports detected. Click Refresh after plugging in the Receiver Hub.",
+                "USB-порты не обнаружены. Подключите приемник и нажмите «Обновить порты».",
+            ))
             .into_any_element()
     } else {
         div()
@@ -116,9 +130,10 @@ pub fn render_connection_section(
                             ),
                     )
                     .child(if active_this {
-                        hairline_button(
+                        hairline_button_icon(
                             SharedString::from(format!("ser-disc-{pname}")),
-                            "Disconnect",
+                            UiIcon::Unplug,
+                            l.tr("Disconnect", "Отключить"),
                             pal,
                             true,
                             false,
@@ -128,9 +143,10 @@ pub fn render_connection_section(
                             }),
                         )
                     } else {
-                        primary_button(
+                        primary_button_icon(
                             SharedString::from(format!("ser-conn-{pname}")),
-                            "Connect",
+                            UiIcon::Plug,
+                            l.tr("Connect", "Подключить"),
                             pal,
                             false,
                             cx.listener(move |v, _, _, cx| {
@@ -147,11 +163,13 @@ pub fn render_connection_section(
         div()
             .text_xs()
             .text_color(pal.text_muted)
-            .child(
-                view.ble_scan_error
-                    .clone()
-                    .unwrap_or_else(|| "Scan to discover nearby QuestHub-Receiver Bluetooth peripherals.".to_string()),
-            )
+            .child(view.ble_scan_error.clone().unwrap_or_else(|| {
+                l.tr(
+                    "Scan to discover nearby QuestHub-Receiver Bluetooth peripherals.",
+                    "Нажмите «Поиск Bluetooth», чтобы найти ближайшие приемники QuestHub-Receiver.",
+                )
+                .to_string()
+            }))
             .into_any_element()
     } else {
         div()
@@ -164,7 +182,7 @@ pub fn render_connection_section(
                 let rssi = dev
                     .rssi
                     .map(|r| format!("{r} dBm"))
-                    .unwrap_or_else(|| "Signal ready".to_string());
+                    .unwrap_or_else(|| l.tr("Signal ready", "Сигнал готов").to_string());
                 let active_this = is_connected
                     && snap.transport.kind == TransportKind::Ble
                     && snap.transport.target.as_deref() == Some(id.as_str());
@@ -197,9 +215,10 @@ pub fn render_connection_section(
                             .child(div().text_xs().text_color(pal.text_muted).child(rssi)),
                     )
                     .child(if active_this {
-                        hairline_button(
+                        hairline_button_icon(
                             SharedString::from(format!("ble-disc-{id}")),
-                            "Disconnect",
+                            UiIcon::Unplug,
+                            l.tr("Disconnect", "Отключить"),
                             pal,
                             true,
                             false,
@@ -209,9 +228,10 @@ pub fn render_connection_section(
                             }),
                         )
                     } else {
-                        primary_button(
+                        primary_button_icon(
                             SharedString::from(format!("ble-conn-{id}")),
-                            "Connect",
+                            UiIcon::Bluetooth,
+                            l.tr("Connect", "Подключить"),
                             pal,
                             false,
                             cx.listener(move |v, _, _, cx| {
@@ -227,8 +247,14 @@ pub fn render_connection_section(
     let tm_count = cfg.test_mode_box_count;
     let test_mode = snap.test_mode;
     let hardware_card = section_card(
-        "Hardware Connection",
-        Some("Switch cleanly between USB Serial, Bluetooth LE, and hardware-free Virtual Test Mode.".into()),
+        l.tr("Hardware Connection", "Подключение оборудования"),
+        Some(
+            l.tr(
+                "Switch cleanly between USB Serial, Bluetooth LE, and hardware-free Virtual Test Mode.",
+                "Переключайтесь между USB Serial, Bluetooth LE и тестовым режимом без железа.",
+            )
+            .into(),
+        ),
         pal,
         div()
             .flex()
@@ -253,7 +279,7 @@ pub fn render_connection_section(
                                     .text_xs()
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .text_color(pal.text_primary)
-                                    .child("USB Serial Receiver"),
+                                    .child(l.tr("USB Serial Receiver", "Приемник USB Serial")),
                             )
                             .child(
                                 div()
@@ -264,9 +290,9 @@ pub fn render_connection_section(
                                         el.child(hairline_button(
                                             "toggle-all-com",
                                             if view.show_all_com_ports {
-                                                "USB Ports Only"
+                                                l.tr("USB Ports Only", "Только USB-порты")
                                             } else {
-                                                "Show All COM Ports"
+                                                l.tr("Show All COM Ports", "Все COM-порты")
                                             },
                                             pal,
                                             view.show_all_com_ports,
@@ -277,9 +303,10 @@ pub fn render_connection_section(
                                             }),
                                         ))
                                     })
-                                    .child(hairline_button(
+                                    .child(hairline_button_icon(
                                         "refresh-serial",
-                                        "Refresh Ports",
+                                        UiIcon::Refresh,
+                                        l.tr("Refresh Ports", "Обновить порты"),
                                         pal,
                                         false,
                                         false,
@@ -307,14 +334,15 @@ pub fn render_connection_section(
                                     .text_xs()
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .text_color(pal.text_primary)
-                                    .child("Bluetooth LE Receiver"),
+                                    .child(l.tr("Bluetooth LE Receiver", "Приемник Bluetooth LE")),
                             )
-                            .child(hairline_button(
+                            .child(hairline_button_icon(
                                 "scan-ble",
+                                UiIcon::Bluetooth,
                                 if view.ble_scanning {
-                                    "Scanning (2s)..."
+                                    l.tr("Scanning (2s)...", "Поиск (2 с)...")
                                 } else {
-                                    "Scan Bluetooth"
+                                    l.tr("Scan Bluetooth", "Поиск Bluetooth")
                                 },
                                 pal,
                                 false,
@@ -337,7 +365,7 @@ pub fn render_connection_section(
                     .gap_3()
                     .child(
                         div()
-                            .flex_1()
+                            .flex_auto()
                             .min_w(px(0.0))
                             .flex()
                             .flex_col()
@@ -347,13 +375,21 @@ pub fn render_connection_section(
                                     .text_xs()
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .text_color(pal.text_primary)
-                                    .child("Virtual Test Mode"),
+                                    .child(l.tr("Virtual Test Mode", "Тестовый режим")),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(pal.text_secondary)
-                                    .child(format!("Simulate {tm_count} interactive button boxes without physical hardware.")),
+                                    .child(match l.lang() {
+                                        Language::En => format!(
+                                            "Simulate {tm_count} interactive button boxes without physical hardware."
+                                        ),
+                                        Language::Ru => format!(
+                                            "Имитация {} без физического оборудования.",
+                                            l.plural_boxes_genitive(tm_count as usize)
+                                        ),
+                                    }),
                             ),
                     )
                     .child(
@@ -375,10 +411,12 @@ pub fn render_connection_section(
                             ))
                             .child(
                                 div()
+                                    .flex_none()
                                     .px_2()
+                                    .whitespace_nowrap()
                                     .text_xs()
                                     .text_color(pal.text_primary)
-                                    .child(format!("{tm_count} boxes")),
+                                    .child(l.plural_boxes(tm_count as usize)),
                             )
                             .child(hairline_button(
                                 "tm-inc",
@@ -416,7 +454,7 @@ pub fn render_connection_section(
                     .gap_3()
                     .child(
                         div()
-                            .flex_1()
+                            .flex_auto()
                             .min_w(px(0.0))
                             .flex()
                             .flex_col()
@@ -426,13 +464,19 @@ pub fn render_connection_section(
                                     .text_xs()
                                     .font_weight(gpui::FontWeight::MEDIUM)
                                     .text_color(pal.text_primary)
-                                    .child("Auto-reconnect on cable or Bluetooth drop"),
+                                    .child(l.tr(
+                                        "Auto-reconnect on cable or Bluetooth drop",
+                                        "Автопереподключение при обрыве USB или Bluetooth",
+                                    )),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(pal.text_secondary)
-                                    .child("Automatically resumes the last Receiver Hub link with backoff."),
+                                    .child(l.tr(
+                                        "Automatically resumes the last Receiver Hub link with backoff.",
+                                        "Автоматически восстанавливает связь с последним приемником.",
+                                    )),
                             ),
                     )
                     .child(toggle_switch(
@@ -463,7 +507,7 @@ pub fn render_connection_section(
                     .gap_3()
                     .child(
                         div()
-                            .flex_1()
+                            .flex_auto()
                             .min_w(px(0.0))
                             .flex()
                             .flex_col()
@@ -473,16 +517,25 @@ pub fn render_connection_section(
                                     .text_xs()
                                     .font_weight(gpui::FontWeight::MEDIUM)
                                     .text_color(pal.text_primary)
-                                    .child("Forget all paired buttons"),
+                                    .child(l.tr(
+                                        "Forget all paired buttons",
+                                        "Забыть все привязанные кнопки",
+                                    )),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(pal.text_secondary)
                                     .child(if show_confirm {
-                                        "Removes all paired buttons and saved names from the Receiver Hub."
+                                        l.tr(
+                                            "Removes all paired buttons and saved names from the Receiver Hub.",
+                                            "Удалит все привязанные кнопки и их имена из приемника.",
+                                        )
                                     } else {
-                                        "Wipes paired boxes and custom names so you can re-pair from scratch."
+                                        l.tr(
+                                            "Wipes paired boxes and custom names so you can re-pair from scratch.",
+                                            "Очистит привязки и имена, чтобы привязать кнопки заново.",
+                                        )
                                     }),
                             ),
                     )
@@ -494,7 +547,7 @@ pub fn render_connection_section(
                             .gap_2()
                             .child(hairline_button(
                                 "conn-forget-cancel",
-                                "Cancel",
+                                l.tr("Cancel", "Отмена"),
                                 pal,
                                 false,
                                 false,
@@ -503,26 +556,29 @@ pub fn render_connection_section(
                                     cx.notify();
                                 }),
                             ))
-                            .child(primary_button(
+                            .child(primary_button_icon(
                                 "conn-forget-confirm",
-                                "Confirm Forget All",
+                                UiIcon::Trash,
+                                l.tr("Confirm Forget All", "Подтвердить очистку"),
                                 pal,
                                 false,
                                 cx.listener(|v, _, _, cx| {
                                     v.runtime.forget_all_devices();
                                     v.ota_selected_boxes.clear();
                                     v.confirm_forget_all = false;
-                                    v.set_toast(
+                                    let msg = v.l10n().tr(
                                         "Cleared all paired buttons — press any button to pair again",
-                                        cx,
+                                        "Все привязки очищены — нажмите любую кнопку для повторной привязки",
                                     );
+                                    v.set_toast(msg, cx);
                                 }),
                             ))
                             .into_any_element()
                     } else {
-                        hairline_button(
+                        hairline_button_icon(
                             "conn-forget-all",
-                            "Forget All",
+                            UiIcon::Trash,
+                            l.tr("Forget All", "Забыть все"),
                             pal,
                             false,
                             !can_forget_all,
@@ -538,15 +594,22 @@ pub fn render_connection_section(
     let ota_card = render_ota_card(view, snap, pal, cx);
 
     let current_theme = ThemeMode::from_config_str(&cfg.theme);
+    let current_lang = l.lang();
     let cfg_path_str = view
         .runtime
         .config_path
         .as_ref()
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|| "Default in-memory configuration".to_string());
+        .unwrap_or_else(|| {
+            l.tr(
+                "Default in-memory configuration",
+                "Конфигурация по умолчанию (в памяти)",
+            )
+            .to_string()
+        });
 
     let app_card = section_card(
-        "Application",
+        l.tr("Application", "Приложение"),
         None,
         pal,
         div()
@@ -556,37 +619,80 @@ pub fn render_connection_section(
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
                     .justify_between()
+                    .gap_2()
                     .child(
                         div()
                             .text_xs()
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .text_color(pal.text_primary)
-                            .child("Appearance"),
+                            .child(l.tr("Language", "Язык")),
                     )
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap_1p5()
-                            .children([ThemeMode::System, ThemeMode::Dark, ThemeMode::Light].into_iter().map(
-                                |mode| {
-                                    hairline_button(
-                                        format!("theme-{}", mode.as_config_str()),
-                                        mode.label(),
-                                        pal,
-                                        current_theme == mode,
-                                        false,
-                                        cx.listener(move |v, _, _, cx| {
-                                            v.runtime.update_config_async(move |c| {
-                                                c.theme = mode.as_config_str().to_string();
-                                            });
-                                            cx.notify();
-                                        }),
-                                    )
-                                },
-                            )),
+                            .children([Language::En, Language::Ru].into_iter().map(|lang_opt| {
+                                hairline_button_icon(
+                                    format!("lang-{}", lang_opt.as_config_str()),
+                                    UiIcon::Globe,
+                                    lang_opt.native_label(),
+                                    pal,
+                                    current_lang == lang_opt,
+                                    false,
+                                    cx.listener(move |v, _, _, cx| {
+                                        v.set_language(lang_opt, cx);
+                                    }),
+                                )
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_color(pal.text_primary)
+                            .child(l.tr("Appearance", "Тема")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .children(
+                                [ThemeMode::System, ThemeMode::Dark, ThemeMode::Light]
+                                    .into_iter()
+                                    .map(|mode| {
+                                        let label = match mode {
+                                            ThemeMode::System => l.tr("System", "Системная"),
+                                            ThemeMode::Dark => l.tr("Dark", "Тёмная"),
+                                            ThemeMode::Light => l.tr("Light", "Светлая"),
+                                        };
+                                        hairline_button(
+                                            format!("theme-{}", mode.as_config_str()),
+                                            label,
+                                            pal,
+                                            current_theme == mode,
+                                            false,
+                                            cx.listener(move |v, _, _, cx| {
+                                                v.runtime.update_config_async(move |c| {
+                                                    c.theme = mode.as_config_str().to_string();
+                                                });
+                                                cx.notify();
+                                            }),
+                                        )
+                                    }),
+                            ),
                     ),
             )
             .child(
@@ -604,7 +710,10 @@ pub fn render_connection_section(
                             .text_xs()
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .text_color(pal.text_primary)
-                            .child("Check for GitHub firmware releases on startup"),
+                            .child(l.tr(
+                                "Check for GitHub firmware releases on startup",
+                                "Проверять обновления прошивок на GitHub при запуске",
+                            )),
                     )
                     .child(toggle_switch(
                         "toggle-startup-updates",
@@ -619,7 +728,7 @@ pub fn render_connection_section(
                         }),
                     )),
             )
-            .child(kv_row("Settings file", cfg_path_str, pal)),
+            .child(kv_row(l.tr("Settings file", "Файл настроек"), cfg_path_str, pal)),
     );
 
     let _ = Arc::strong_count(&view.runtime);

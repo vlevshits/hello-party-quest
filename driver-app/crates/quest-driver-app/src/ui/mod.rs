@@ -4,6 +4,7 @@ pub mod components;
 pub mod connection_view;
 pub mod developer_view;
 pub mod devices_view;
+pub mod icons;
 pub mod lighting_view;
 pub mod mini_widget_view;
 pub mod ota_card;
@@ -21,14 +22,19 @@ use quest_driver_core::net_info::LanAddress;
 use quest_driver_core::transport::{BleDeviceInfo, SerialPortInfo};
 use quest_driver_protocol::{CMD_MAX_PAYLOAD_BYTES, ClientCommand, RgbColor, TransportState};
 
+use crate::i18n::{L10n, Language};
 use crate::runtime::DriverRuntime;
 use crate::theme::{Palette, ThemeMode};
 use crate::ui::api_view::render_api_section;
 use crate::ui::box_detail_view::render_box_detail;
-use crate::ui::components::{hairline_button, sidebar_nav_item, status_pill, InlineTextInput};
+use crate::ui::components::{
+    hairline_button_icon, locale_toggle_button, sidebar_nav_item_icon, status_pill,
+    toolbar_divider, InlineTextInput,
+};
 use crate::ui::connection_view::render_connection_section;
 use crate::ui::developer_view::render_developer_section;
 use crate::ui::devices_view::render_devices_home;
+use crate::ui::icons::UiIcon;
 use crate::ui::lighting_view::render_lighting_section;
 use crate::ui::phones_view::render_phones_section;
 
@@ -48,13 +54,33 @@ pub enum WorkspaceSection {
 }
 
 impl WorkspaceSection {
-    pub const fn title(self) -> &'static str {
+    pub const fn key(self) -> &'static str {
         match self {
-            Self::Lighting => "Lighting",
-            Self::Connection => "Connection & Hub",
-            Self::Phones => "Phone Buttons",
-            Self::Api => "API & Clients",
-            Self::Developer => "Developer & MCP",
+            Self::Lighting => "lighting",
+            Self::Connection => "connection",
+            Self::Phones => "phones",
+            Self::Api => "api",
+            Self::Developer => "developer",
+        }
+    }
+
+    pub const fn icon(self) -> UiIcon {
+        match self {
+            Self::Lighting => UiIcon::Lighting,
+            Self::Connection => UiIcon::Plug,
+            Self::Phones => UiIcon::Smartphone,
+            Self::Api => UiIcon::Api,
+            Self::Developer => UiIcon::Terminal,
+        }
+    }
+
+    pub fn title(self, l: L10n) -> &'static str {
+        match self {
+            Self::Lighting => l.tr("Lighting", "Подсветка"),
+            Self::Connection => l.tr("Connection & Hub", "Подключение и приемник"),
+            Self::Phones => l.tr("Phone Buttons", "Смартфоны-кнопки"),
+            Self::Api => l.tr("API & Clients", "API и клиенты"),
+            Self::Developer => l.tr("Developer & MCP", "Разработчику и MCP"),
         }
     }
 }
@@ -99,12 +125,16 @@ impl DriverAppView {
     pub fn new(runtime: Arc<DriverRuntime>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let cfg = runtime.config_snapshot();
         let pal = Palette::resolve(ThemeMode::from_config_str(&cfg.theme), window.appearance());
+        let l = L10n(Language::from_config_str(&cfg.language));
 
         let rt_raw = Arc::clone(&runtime);
         let raw_cmd_input = cx.new(|cx| {
             let mut input = InlineTextInput::new(
                 "",
-                "Type Hub command (e.g. LIST_DEVICES or STAGE_READY:0,255,0)",
+                l.tr(
+                    "Type Hub command (e.g. LIST_DEVICES or STAGE_READY:0,255,0)",
+                    "Команда приемнику (например LIST_DEVICES или STAGE_READY:0,255,0)",
+                ),
                 pal,
                 cx,
             );
@@ -127,7 +157,15 @@ impl DriverAppView {
         let rt_rename = Arc::clone(&runtime);
         let rename_target = Arc::clone(&rename_box_id);
         let rename_input = cx.new(|cx| {
-            let mut input = InlineTextInput::new("", "e.g. Red Team, Host, Player 1", pal, cx);
+            let mut input = InlineTextInput::new(
+                "",
+                l.tr(
+                    "e.g. Red Team, Host, Player 1",
+                    "например Красные, Ведущий, Игрок 1",
+                ),
+                pal,
+                cx,
+            );
             input.set_on_submit(move |text, _, _| {
                 if let Some(box_id) = *rename_target.lock().unwrap_or_else(|e| e.into_inner()) {
                     rt_rename.rename_box(box_id, Some(text));
@@ -250,7 +288,36 @@ impl DriverAppView {
         cx.notify();
     }
 
+    pub fn l10n(&self) -> L10n {
+        let cfg = self.runtime.config_snapshot();
+        L10n(Language::from_config_str(&cfg.language))
+    }
+
+    pub fn toggle_language(&mut self, cx: &mut Context<Self>) {
+        let next = self.l10n().lang().toggle();
+        self.set_language(next, cx);
+    }
+
+    pub fn set_language(&mut self, next: Language, cx: &mut Context<Self>) {
+        self.runtime.set_language(next.as_config_str());
+        let l = L10n(next);
+        self.raw_cmd_input.update(cx, |i, _| {
+            i.set_placeholder(l.tr(
+                "Type Hub command (e.g. LIST_DEVICES or STAGE_READY:0,255,0)",
+                "Команда приемнику (например LIST_DEVICES или STAGE_READY:0,255,0)",
+            ));
+        });
+        self.rename_input.update(cx, |i, _| {
+            i.set_placeholder(l.tr(
+                "e.g. Red Team, Host, Player 1",
+                "например Красные, Ведущий, Игрок 1",
+            ));
+        });
+        cx.notify();
+    }
+
     pub fn submit_box_rename(&mut self, box_id: u8, raw_name: String, cx: &mut Context<Self>) {
+        let l = self.l10n();
         let trimmed = raw_name.trim().to_string();
         let is_clear = trimmed.is_empty();
         self.runtime
@@ -259,9 +326,17 @@ impl DriverAppView {
             self.rename_input.update(cx, |input, cx| {
                 input.set_text(String::new(), cx);
             });
-            self.set_toast(format!("Reset Box {box_id} name"), cx);
+            let msg = match l.lang() {
+                Language::En => format!("Reset Box {box_id} name"),
+                Language::Ru => format!("Имя кнопки {box_id} сброшено"),
+            };
+            self.set_toast(msg, cx);
         } else {
-            self.set_toast(format!("Renamed Box {box_id} to '{trimmed}'"), cx);
+            let msg = match l.lang() {
+                Language::En => format!("Renamed Box {box_id} to '{trimmed}'"),
+                Language::Ru => format!("Кнопка {box_id} переименована в «{trimmed}»"),
+            };
+            self.set_toast(msg, cx);
         }
     }
 
@@ -300,16 +375,29 @@ impl DriverAppView {
     }
 
     pub fn submit_raw_command(&mut self, line: String, cx: &mut Context<Self>) {
+        let l = self.l10n();
         let trimmed = line.trim().to_string();
         if trimmed.is_empty() {
             return;
         }
         if trimmed.contains(['\r', '\n', '\0']) {
-            self.set_toast("Raw commands cannot contain newlines or control chars", cx);
+            self.set_toast(
+                l.tr(
+                    "Raw commands cannot contain newlines or control chars",
+                    "Команда не может содержать переводы строк или управляющие символы",
+                ),
+                cx,
+            );
             return;
         }
         if trimmed.len() > CMD_MAX_PAYLOAD_BYTES {
-            self.set_toast("Command exceeds 127-byte Hub limit", cx);
+            self.set_toast(
+                l.tr(
+                    "Command exceeds 127-byte Hub limit",
+                    "Команда превышает лимит приемника (127 байт)",
+                ),
+                cx,
+            );
             return;
         }
         self.runtime
@@ -321,18 +409,32 @@ impl DriverAppView {
     }
 
     pub fn apply_port_setting(&mut self, cx: &mut Context<Self>) {
+        let l = self.l10n();
         let raw = self.port_input.read(cx).text();
         let Ok(port) = raw.trim().parse::<u16>() else {
-            self.set_toast("Port must be a number between 1024 and 65535", cx);
+            self.set_toast(
+                l.tr(
+                    "Port must be a number between 1024 and 65535",
+                    "Порт должен быть числом от 1024 до 65535",
+                ),
+                cx,
+            );
             return;
         };
         if port < 1024 {
-            self.set_toast("Port must be 1024 or higher", cx);
+            self.set_toast(
+                l.tr("Port must be 1024 or higher", "Порт должен быть не ниже 1024"),
+                cx,
+            );
             return;
         }
         self.runtime.update_config_async(move |c| c.server_port = port);
         self.runtime.restart_server();
-        self.set_toast(format!("Restarted driver server on port {port}"), cx);
+        let msg = match l.lang() {
+            Language::En => format!("Restarted driver server on port {port}"),
+            Language::Ru => format!("Сервер драйвера перезапущен на порту {port}"),
+        };
+        self.set_toast(msg, cx);
     }
 
     fn render_workspace(
@@ -340,15 +442,16 @@ impl DriverAppView {
         section: WorkspaceSection,
         snap: &quest_driver_protocol::StateSnapshot,
         pal: &Palette,
+        l: L10n,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (dot, st_text) = match snap.transport.state {
-            TransportState::Connected => (pal.dot_green, "Connected"),
-            TransportState::TestMode => (pal.dot_amber, "Test Mode"),
-            TransportState::Reconnecting => (pal.dot_blue, "Reconnecting"),
-            TransportState::Connecting => (pal.dot_blue, "Connecting"),
-            TransportState::Disconnected => (pal.dot_neutral, "Disconnected"),
+        let dot = match snap.transport.state {
+            TransportState::Connected => pal.dot_green,
+            TransportState::TestMode => pal.dot_amber,
+            TransportState::Reconnecting | TransportState::Connecting => pal.dot_blue,
+            TransportState::Disconnected => pal.dot_neutral,
         };
+        let st_text = l.transport_label(snap.transport.state);
 
         let header = div()
             .flex()
@@ -364,9 +467,10 @@ impl DriverAppView {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .child(hairline_button(
+                    .child(hairline_button_icon(
                         "ws-back-devices",
-                        "< Devices",
+                        UiIcon::ArrowLeft,
+                        l.tr("Devices", "Устройства"),
                         pal,
                         false,
                         false,
@@ -381,18 +485,21 @@ impl DriverAppView {
                             .text_base()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(pal.text_primary)
-                            .child(section.title()),
+                            .child(section.title(l)),
                     ),
             )
             .child(
                 div()
+                    .flex_none()
                     .flex()
                     .items_center()
-                    .gap_2()
+                    .gap_1p5()
                     .child(status_pill(dot, st_text, pal))
-                    .child(hairline_button(
+                    .child(toolbar_divider(pal))
+                    .child(hairline_button_icon(
                         "ws-restore-standby",
-                        "Restore Standby",
+                        UiIcon::Restore,
+                        l.tr("Restore Standby", "Сброс в ожидание"),
                         pal,
                         false,
                         snap.transport.state == TransportState::Disconnected,
@@ -400,11 +507,20 @@ impl DriverAppView {
                             v.runtime
                                 .send_operator_command(ClientCommand::RestoreStandby);
                         }),
+                    ))
+                    .child(toolbar_divider(pal))
+                    .child(locale_toggle_button(
+                        "ws-lang-toggle",
+                        l.lang(),
+                        pal,
+                        cx.listener(|v, _, _, cx| {
+                            v.toggle_language(cx);
+                        }),
                     )),
             );
 
         let sidebar = div()
-            .w(px(192.0))
+            .w(px(240.0))
             .flex_none()
             .h_full()
             .p_3()
@@ -423,9 +539,10 @@ impl DriverAppView {
             ]
             .into_iter()
             .map(|sec| {
-                sidebar_nav_item(
-                    format!("ws-nav-{}", sec.title()),
-                    sec.title(),
+                sidebar_nav_item_icon(
+                    format!("ws-nav-{}", sec.key()),
+                    sec.icon(),
+                    sec.title(l),
                     sec == section,
                     pal,
                     cx.listener(move |v, _, _, cx| v.open_workspace(sec, cx)),
@@ -464,6 +581,7 @@ impl Render for DriverAppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cfg = self.runtime.config_snapshot();
         let pal = Palette::resolve(ThemeMode::from_config_str(&cfg.theme), window.appearance());
+        let l = L10n(Language::from_config_str(&cfg.language));
 
         self.raw_cmd_input.update(cx, |i, _| i.set_palette(pal));
         self.port_input.update(cx, |i, _| i.set_palette(pal));
@@ -476,7 +594,7 @@ impl Render for DriverAppView {
             Route::BoxDetail { box_id, tab } => {
                 render_box_detail(self, box_id, tab, &snap, &pal, viewport_width, cx)
             }
-            Route::Workspace(section) => self.render_workspace(section, &snap, &pal, cx),
+            Route::Workspace(section) => self.render_workspace(section, &snap, &pal, l, cx),
         };
 
         let toast_opt = self.toast.clone();

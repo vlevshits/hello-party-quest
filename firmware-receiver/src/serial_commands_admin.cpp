@@ -130,6 +130,13 @@ bool handleAdminCommand(const String &cmd, bool fromBle) {
         return true;
     }
 
+    if (cmd.startsWith("SET_LANG:")) {
+        String lang = cmd.substring(9);
+        lang.trim();
+        setPhoneApLang(lang.c_str());
+        return true;
+    }
+
     if (cmd.startsWith("PHONE_AP:ON:")) {
         if (fromBle) {
             broadcastOutput("SYSTEM_MSG:PHONE_AP:ERROR:USB_SERIAL_REQUIRED");

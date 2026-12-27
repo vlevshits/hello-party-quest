@@ -2,13 +2,14 @@ use std::f32::consts::TAU;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, BorderStyle, Bounds, ClickEvent, ClipboardItem, Context, FocusHandle,
-    Focusable, KeyDownEvent, PathBuilder, Rgba, SharedString, Window, canvas, div, fill, outline,
-    point, prelude::*, px, size,
+    AnyElement, App, Bounds, ClickEvent, ClipboardItem, Context, FocusHandle, Focusable,
+    KeyDownEvent, Rgba, SharedString, Window, canvas, div, fill, point, prelude::*, px, size,
 };
 use quest_driver_protocol::{AnimationMode, RgbColor};
 
+use crate::i18n::{L10n, Language};
 use crate::theme::Palette;
+use crate::ui::icons::{ui_icon, UiIcon};
 
 pub type DomeActionHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -31,19 +32,11 @@ pub fn rgb_u8(r: u8, g: u8, b: u8, a: f32) -> Rgba {
 }
 
 pub fn human_animation_name(mode: AnimationMode) -> &'static str {
-    match mode {
-        AnimationMode::Breathing => "Breathing",
-        AnimationMode::Still => "Still",
-        AnimationMode::Circle => "Rotating Ring",
-        AnimationMode::Rainbow => "Rainbow",
-        AnimationMode::Sparkle => "Sparkle",
-        AnimationMode::Pulse => "Heartbeat Pulse",
-        AnimationMode::Progress => "Progress Fill",
-        AnimationMode::Quadrants => "Quadrants",
-        AnimationMode::Strobe => "Strobe",
-        AnimationMode::ChaseDual => "Dual Chase",
-        AnimationMode::Confetti => "Confetti",
-    }
+    human_animation_name_l10n(mode, L10n(Language::En))
+}
+
+pub fn human_animation_name_l10n(mode: AnimationMode, l: L10n) -> &'static str {
+    l.animation_name(mode)
 }
 
 pub fn ui_animation_modes() -> [AnimationMode; 10] {
@@ -157,6 +150,7 @@ fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (u8, u8, u8) {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn compute_led_dot_color(
     index: usize,
     total: usize,
@@ -165,6 +159,7 @@ fn compute_led_dot_color(
     brightness: u8,
     anim_param: u8,
     tick: u64,
+    is_dark: bool,
 ) -> Rgba {
     let brt = (brightness as f32 / 255.0).clamp(0.18, 1.0);
     let t = tick as f32 * 0.08;
@@ -250,7 +245,8 @@ fn compute_led_dot_color(
         }
     };
 
-    let alpha = (0.24 + intensity * brt * 0.76).clamp(0.24, 1.0);
+    let min_alpha = if is_dark { 0.24 } else { 0.38 };
+    let alpha = (min_alpha + intensity * brt * (1.0 - min_alpha)).clamp(min_alpha, 1.0);
     rgb_u8(r, g, b, alpha)
 }
 
@@ -277,9 +273,19 @@ pub fn led_ring_widget(
 
     let mut dot_colors = [rgb_u8(0, 0, 0, 0.14); 32];
     for (i, slot) in dot_colors.iter_mut().enumerate() {
-        *slot = compute_led_dot_color(i, total, color, animation, brightness, anim_param, tick);
+        *slot = compute_led_dot_color(
+            i,
+            total,
+            color,
+            animation,
+            brightness,
+            anim_param,
+            tick,
+            pal.is_dark,
+        );
     }
 
+    let is_dark = pal.is_dark;
     let led_canvas = canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
@@ -319,6 +325,22 @@ pub fn led_ring_widget(
                     )
                     .corner_radii(px(dot_d * 0.5)),
                 );
+
+                // In light mode, give bright/white LED dots a hairline edge so they pop on the light channel
+                if !is_dark {
+                    window.paint_quad(
+                        gpui::outline(
+                            Bounds {
+                                origin: point(cx, cy),
+                                size: size(px(dot_d), px(dot_d)),
+                            },
+                            rgb_u8(17, 24, 39, 0.14),
+                            gpui::BorderStyle::Solid,
+                        )
+                        .corner_radii(px(dot_d * 0.5))
+                        .border_widths(px(0.5)),
+                    );
+                }
             }
         },
     )
@@ -337,6 +359,26 @@ pub fn led_ring_widget(
         pal.border
     };
 
+    let dome_bg = if pressed {
+        if pal.is_dark {
+            pal.card_hover
+        } else {
+            rgb_u8(226, 232, 244, 1.0)
+        }
+    } else {
+        pal.dome_bg
+    };
+    let dome_inner_border = if pal.is_dark {
+        rgb_u8(255, 255, 255, 0.06)
+    } else {
+        rgb_u8(17, 24, 39, 0.10)
+    };
+    let bezel_inner_border = if pal.is_dark {
+        rgb_u8(255, 255, 255, 0.04)
+    } else {
+        rgb_u8(17, 24, 39, 0.08)
+    };
+
     let dome_id = SharedString::from(format!("{}-dome", id.into()));
     let mut dome = div()
         .id(dome_id)
@@ -346,7 +388,7 @@ pub fn led_ring_widget(
         .w(px(dome_d))
         .h(px(dome_d))
         .rounded_full()
-        .bg(if pressed { pal.card_hover } else { pal.dome_bg })
+        .bg(dome_bg)
         .border_2()
         .border_color(dome_border)
         .flex()
@@ -358,7 +400,7 @@ pub fn led_ring_widget(
                 .h(px(dome_d * 0.62))
                 .rounded_full()
                 .border_1()
-                .border_color(rgb_u8(255, 255, 255, 0.06)),
+                .border_color(dome_inner_border),
         );
 
     if clickable_dome {
@@ -410,7 +452,7 @@ pub fn led_ring_widget(
                 .rounded_full()
                 .bg(pal.chassis_ring_bg)
                 .border_1()
-                .border_color(rgb_u8(255, 255, 255, 0.04)),
+                .border_color(bezel_inner_border),
         )
         .child(led_canvas)
         .child(dome)
@@ -424,6 +466,7 @@ pub fn status_pill(
     pal: &Palette,
 ) -> AnyElement {
     div()
+        .flex_none()
         .flex()
         .items_center()
         .gap_1p5()
@@ -434,14 +477,84 @@ pub fn status_pill(
         .border_1()
         .border_color(pal.border)
         .text_xs()
+        .whitespace_nowrap()
         .text_color(pal.text_secondary)
         .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(dot_color))
         .child(label.into())
         .into_any_element()
 }
 
+pub fn toolbar_divider(pal: &Palette) -> AnyElement {
+    div()
+        .flex_none()
+        .w(px(1.0))
+        .h(px(18.0))
+        .mx_1()
+        .bg(pal.border)
+        .into_any_element()
+}
+
+/// Fixed-width EN/RU switcher designed to stay anchored at the far right of headers.
+pub fn locale_toggle_button(
+    id: impl Into<SharedString>,
+    lang: Language,
+    pal: &Palette,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let hover_bg = pal.card_hover;
+    let text_c = pal.text_primary;
+
+    div()
+        .id(id.into())
+        .flex_none()
+        .w(px(56.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap_1()
+        .py(px(5.0))
+        .rounded_lg()
+        .bg(pal.card)
+        .border_1()
+        .border_color(pal.border)
+        .text_xs()
+        .whitespace_nowrap()
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .text_color(text_c)
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover_bg))
+        .on_click(on_click)
+        .child(ui_icon(UiIcon::Globe, 14.0, text_c))
+        .child(lang.short_label())
+        .into_any_element()
+}
+
 pub fn hairline_button(
     id: impl Into<SharedString>,
+    label: impl Into<SharedString>,
+    pal: &Palette,
+    active: bool,
+    disabled: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    hairline_button_inner(id, None, label, pal, active, disabled, on_click)
+}
+
+pub fn hairline_button_icon(
+    id: impl Into<SharedString>,
+    icon: UiIcon,
+    label: impl Into<SharedString>,
+    pal: &Palette,
+    active: bool,
+    disabled: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    hairline_button_inner(id, Some(icon), label, pal, active, disabled, on_click)
+}
+
+fn hairline_button_inner(
+    id: impl Into<SharedString>,
+    icon: Option<UiIcon>,
     label: impl Into<SharedString>,
     pal: &Palette,
     active: bool,
@@ -465,6 +578,7 @@ pub fn hairline_button(
         .flex()
         .items_center()
         .justify_center()
+        .gap_1p5()
         .px_3()
         .py(px(5.0))
         .rounded_lg()
@@ -472,8 +586,10 @@ pub fn hairline_button(
         .border_1()
         .border_color(border_c)
         .text_xs()
+        .whitespace_nowrap()
         .font_weight(gpui::FontWeight::MEDIUM)
         .text_color(text_c)
+        .when_some(icon, |d, ic| d.child(ui_icon(ic, 14.0, text_c)))
         .child(label.into());
 
     if !disabled {
@@ -493,14 +609,42 @@ pub fn primary_button(
     disabled: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    primary_button_inner(id, None, label, pal, disabled, on_click)
+}
+
+pub fn primary_button_icon(
+    id: impl Into<SharedString>,
+    icon: UiIcon,
+    label: impl Into<SharedString>,
+    pal: &Palette,
+    disabled: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    primary_button_inner(id, Some(icon), label, pal, disabled, on_click)
+}
+
+fn primary_button_inner(
+    id: impl Into<SharedString>,
+    icon: Option<UiIcon>,
+    label: impl Into<SharedString>,
+    pal: &Palette,
+    disabled: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
     let accent = pal.accent;
     let accent_hover = pal.accent_hover;
+    let text_c = if disabled {
+        pal.text_muted
+    } else {
+        rgb_u8(255, 255, 255, 1.0)
+    };
     let mut el = div()
         .id(id.into())
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
+        .gap_1p5()
         .px_3()
         .py(px(6.0))
         .rounded_lg()
@@ -508,8 +652,10 @@ pub fn primary_button(
         .border_1()
         .border_color(if disabled { pal.border } else { accent })
         .text_xs()
+        .whitespace_nowrap()
         .font_weight(gpui::FontWeight::SEMIBOLD)
-        .text_color(if disabled { pal.text_muted } else { rgb_u8(255, 255, 255, 1.0) })
+        .text_color(text_c)
+        .when_some(icon, |d, ic| d.child(ui_icon(ic, 14.0, text_c)))
         .child(label.into());
 
     if !disabled {
@@ -593,87 +739,12 @@ pub fn icon_action_button(
         (pal.surface_inset, pal.card_hover, pal.border, pal.text_secondary)
     };
 
-    let glyph = canvas(
-        |_, _, _| {},
-        move |bounds, _, window, _| {
-            let pt = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
-            match icon {
-                CardIconKind::Identify => {
-                    let mut pb = PathBuilder::stroke(px(1.35));
-                    // Outer target ring (r = 4.2 centered at 7,7)
-                    pb.move_to(pt(2.8, 7.0));
-                    pb.arc_to(point(px(4.2), px(4.2)), px(0.0), false, true, pt(11.2, 7.0));
-                    pb.arc_to(point(px(4.2), px(4.2)), px(0.0), false, true, pt(2.8, 7.0));
-                    // Cardinal crosshair ticks
-                    pb.move_to(pt(7.0, 0.8));
-                    pb.line_to(pt(7.0, 3.0));
-                    pb.move_to(pt(7.0, 11.0));
-                    pb.line_to(pt(7.0, 13.2));
-                    pb.move_to(pt(0.8, 7.0));
-                    pb.line_to(pt(3.0, 7.0));
-                    pb.move_to(pt(11.0, 7.0));
-                    pb.line_to(pt(13.2, 7.0));
-                    if let Ok(path) = pb.build() {
-                        window.paint_path(path, icon_c);
-                    }
-                    window.paint_quad(
-                        fill(
-                            Bounds {
-                                origin: pt(5.7, 5.7),
-                                size: size(px(2.6), px(2.6)),
-                            },
-                            icon_c,
-                        )
-                        .corner_radii(px(1.3)),
-                    );
-                }
-                CardIconKind::Lock | CardIconKind::Unlock => {
-                    // Padlock body
-                    window.paint_quad(
-                        outline(
-                            Bounds {
-                                origin: pt(2.5, 6.5),
-                                size: size(px(9.0), px(6.0)),
-                            },
-                            icon_c,
-                            BorderStyle::Solid,
-                        )
-                        .corner_radii(px(1.5))
-                        .border_widths(px(1.4)),
-                    );
-                    // Keyhole dot
-                    window.paint_quad(
-                        fill(
-                            Bounds {
-                                origin: pt(6.0, 8.5),
-                                size: size(px(2.0), px(2.0)),
-                            },
-                            icon_c,
-                        )
-                        .corner_radii(px(1.0)),
-                    );
-                    // Shackle arch
-                    let mut pb = PathBuilder::stroke(px(1.4));
-                    if icon == CardIconKind::Lock {
-                        pb.move_to(pt(4.4, 6.5));
-                        pb.line_to(pt(4.4, 4.3));
-                        pb.arc_to(point(px(2.6), px(2.6)), px(0.0), false, true, pt(9.6, 4.3));
-                        pb.line_to(pt(9.6, 6.5));
-                    } else {
-                        pb.move_to(pt(4.4, 6.5));
-                        pb.line_to(pt(4.4, 4.1));
-                        pb.arc_to(point(px(2.6), px(2.6)), px(0.0), false, true, pt(9.6, 4.1));
-                    }
-                    if let Ok(path) = pb.build() {
-                        window.paint_path(path, icon_c);
-                    }
-                }
-            }
-        },
-    )
-    .w(px(14.0))
-    .h(px(14.0))
-    .flex_none();
+    let ui_ic = match icon {
+        CardIconKind::Identify => UiIcon::Identify,
+        CardIconKind::Lock => UiIcon::Lock,
+        CardIconKind::Unlock => UiIcon::Unlock,
+    };
+    let glyph = ui_icon(ui_ic, 14.0, icon_c);
 
     div()
         .id(id.into())
@@ -874,6 +945,7 @@ pub fn section_card(
     }
 
     div()
+        .flex_none()
         .w_full()
         .min_w(px(0.0))
         .flex()
@@ -895,10 +967,11 @@ pub fn kv_row(label: &str, value: impl Into<SharedString>, pal: &Palette) -> Any
         .min_w(px(0.0))
         .flex()
         .items_center()
+        .gap_3()
         .py(px(3.0))
         .child(
             div()
-                .w(px(148.0))
+                .w(px(164.0))
                 .flex_none()
                 .text_xs()
                 .text_color(pal.text_muted)
@@ -923,15 +996,45 @@ pub fn sidebar_nav_item(
     pal: &Palette,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    sidebar_nav_item_inner(id, None, label, active, pal, on_click)
+}
+
+pub fn sidebar_nav_item_icon(
+    id: impl Into<SharedString>,
+    icon: UiIcon,
+    label: impl Into<SharedString>,
+    active: bool,
+    pal: &Palette,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    sidebar_nav_item_inner(id, Some(icon), label, active, pal, on_click)
+}
+
+fn sidebar_nav_item_inner(
+    id: impl Into<SharedString>,
+    icon: Option<UiIcon>,
+    label: impl Into<SharedString>,
+    active: bool,
+    pal: &Palette,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
     let hover_bg = if active {
         pal.sidebar_active_bg
     } else {
         pal.card_hover
     };
+    let text_c = if active {
+        pal.sidebar_active_text
+    } else {
+        pal.text_secondary
+    };
     div()
         .id(id.into())
+        .w_full()
+        .min_w(px(0.0))
         .flex()
         .items_center()
+        .gap_2()
         .px_3()
         .py(px(7.0))
         .rounded_lg()
@@ -946,15 +1049,19 @@ pub fn sidebar_nav_item(
         } else {
             gpui::FontWeight::MEDIUM
         })
-        .text_color(if active {
-            pal.sidebar_active_text
-        } else {
-            pal.text_secondary
-        })
+        .text_color(text_c)
         .cursor_pointer()
         .hover(move |s| s.bg(hover_bg))
         .on_click(on_click)
-        .child(label.into())
+        .when_some(icon, |d, ic| d.child(ui_icon(ic, 14.0, text_c)))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(label.into()),
+        )
         .into_any_element()
 }
 
@@ -994,6 +1101,10 @@ impl InlineTextInput {
 
     pub fn set_palette(&mut self, pal: Palette) {
         self.pal = pal;
+    }
+
+    pub fn set_placeholder(&mut self, placeholder: impl Into<String>) {
+        self.placeholder = placeholder.into();
     }
 
     pub fn text(&self) -> String {
