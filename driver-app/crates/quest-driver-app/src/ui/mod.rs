@@ -9,7 +9,11 @@ pub mod lighting_view;
 pub mod mini_widget_view;
 pub mod ota_card;
 pub mod phones_view;
+pub mod prop_cards;
 pub mod qr;
+pub mod quest_box_detail_view;
+pub mod quest_box_rfid_view;
+pub mod toy_bomb_detail_view;
 
 use std::collections::BTreeSet;
 use std::net::Ipv4Addr;
@@ -20,7 +24,9 @@ use gpui::{AnyElement, Context, Entity, Timer, Window, div, prelude::*, px};
 use quest_driver_core::discover_lan_ipv4_addresses;
 use quest_driver_core::net_info::LanAddress;
 use quest_driver_core::transport::{BleDeviceInfo, SerialPortInfo};
-use quest_driver_protocol::{CMD_MAX_PAYLOAD_BYTES, ClientCommand, RgbColor, TransportState};
+use quest_driver_protocol::{
+    CMD_MAX_PAYLOAD_BYTES, ClientCommand, DeviceKind, RgbColor, TransportState,
+};
 
 use crate::i18n::{L10n, Language};
 use crate::runtime::DriverRuntime;
@@ -37,10 +43,12 @@ use crate::ui::devices_view::render_devices_home;
 use crate::ui::icons::UiIcon;
 use crate::ui::lighting_view::render_lighting_section;
 use crate::ui::phones_view::render_phones_section;
+use crate::window_level::configure_window_appearance;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DetailTab {
     Overview,
+    Rfid,
     Device,
 }
 
@@ -113,18 +121,32 @@ pub struct DriverAppView {
     pub raw_cmd_input: Entity<InlineTextInput>,
     pub port_input: Entity<InlineTextInput>,
     pub rename_input: Entity<InlineTextInput>,
+    pub bomb_time_input: Entity<InlineTextInput>,
+    pub qbox_rfid_uid_input: Entity<InlineTextInput>,
+    pub qbox_rfid_label_input: Entity<InlineTextInput>,
+    pub qbox_rfid_lock_mask: u8,
+    pub qbox_lock_pulse_ms: u16,
+    pub qbox_motor_step_size: i32,
+    pub qbox_confirm_reset_cards: bool,
     rename_box_id: Arc<Mutex<Option<u8>>>,
     pub active_palette_preset: Option<&'static str>,
     pub standby_solid_color: RgbColor,
     pub selected_multi_palette: &'static str,
     pub lan_addresses: Vec<LanAddress>,
     pub selected_lan_ip: Option<Ipv4Addr>,
+    applied_theme_mode: Option<ThemeMode>,
 }
 
 impl DriverAppView {
     pub fn new(runtime: Arc<DriverRuntime>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let cfg = runtime.config_snapshot();
-        let pal = Palette::resolve(ThemeMode::from_config_str(&cfg.theme), window.appearance());
+        let initial_mode = ThemeMode::from_config_str(&cfg.theme);
+        configure_window_appearance(window, initial_mode);
+        cx.observe_window_appearance(window, |_, _, cx| {
+            cx.notify();
+        })
+        .detach();
+        let pal = Palette::resolve(initial_mode, window.appearance());
         let l = L10n(Language::from_config_str(&cfg.language));
 
         let rt_raw = Arc::clone(&runtime);
@@ -172,6 +194,18 @@ impl DriverAppView {
                 }
             });
             input
+        });
+
+        let bomb_time_input = cx.new(|cx| InlineTextInput::new("02:00", "MM:SS", pal, cx));
+        let qbox_rfid_uid_input =
+            cx.new(|cx| InlineTextInput::new("", "04 A1 B2 C3", pal, cx));
+        let qbox_rfid_label_input = cx.new(|cx| {
+            InlineTextInput::new(
+                "",
+                l.tr("Card label (max 15)", "Название карты"),
+                pal,
+                cx,
+            )
         });
 
         let serial_ports = runtime.list_serial_ports_sync(false);
@@ -248,12 +282,20 @@ impl DriverAppView {
             raw_cmd_input,
             port_input,
             rename_input,
+            bomb_time_input,
+            qbox_rfid_uid_input,
+            qbox_rfid_label_input,
+            qbox_rfid_lock_mask: 0x01,
+            qbox_lock_pulse_ms: 500,
+            qbox_motor_step_size: 500,
+            qbox_confirm_reset_cards: false,
             rename_box_id,
             active_palette_preset: None,
             standby_solid_color: RgbColor::new(0, 128, 255),
             selected_multi_palette: "Classic",
             lan_addresses: Vec::new(),
             selected_lan_ip: None,
+            applied_theme_mode: Some(initial_mode),
         }
     }
 
@@ -273,6 +315,7 @@ impl DriverAppView {
 
     pub fn open_box_detail(&mut self, box_id: u8, tab: DetailTab, cx: &mut Context<Self>) {
         self.confirm_forget_all = false;
+        self.qbox_confirm_reset_cards = false;
         *self.rename_box_id.lock().unwrap_or_else(|e| e.into_inner()) = Some(box_id);
         let existing = self
             .runtime
@@ -284,6 +327,25 @@ impl DriverAppView {
         self.rename_input.update(cx, |input, cx| {
             input.set_text(existing, cx);
         });
+        let snap = self.runtime.engine.snapshot();
+        if let Some(dev) = snap.devices.iter().find(|d| d.box_id == box_id) {
+            match dev.kind {
+                DeviceKind::ToyBomb => {
+                    let dur = dev.bomb.as_ref().map(|b| b.duration_sec).unwrap_or(120);
+                    let txt = crate::ui::prop_cards::format_mm_ss(dur);
+                    self.bomb_time_input.update(cx, |i, cx| i.set_text(txt, cx));
+                    self.runtime
+                        .send_operator_command(ClientCommand::BombGetStatus { box_id });
+                }
+                DeviceKind::QuestBox => {
+                    self.runtime
+                        .send_operator_command(ClientCommand::QuestBoxGetStatus { box_id });
+                    self.runtime
+                        .send_operator_command(ClientCommand::QuestBoxRfidListCards { box_id });
+                }
+                _ => {}
+            }
+        }
         self.route = Route::BoxDetail { box_id, tab };
         cx.notify();
     }
@@ -580,12 +642,20 @@ impl DriverAppView {
 impl Render for DriverAppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cfg = self.runtime.config_snapshot();
-        let pal = Palette::resolve(ThemeMode::from_config_str(&cfg.theme), window.appearance());
+        let mode = ThemeMode::from_config_str(&cfg.theme);
+        if self.applied_theme_mode != Some(mode) {
+            configure_window_appearance(window, mode);
+            self.applied_theme_mode = Some(mode);
+        }
+        let pal = Palette::resolve(mode, window.appearance());
         let l = L10n(Language::from_config_str(&cfg.language));
 
         self.raw_cmd_input.update(cx, |i, _| i.set_palette(pal));
         self.port_input.update(cx, |i, _| i.set_palette(pal));
         self.rename_input.update(cx, |i, _| i.set_palette(pal));
+        self.bomb_time_input.update(cx, |i, _| i.set_palette(pal));
+        self.qbox_rfid_uid_input.update(cx, |i, _| i.set_palette(pal));
+        self.qbox_rfid_label_input.update(cx, |i, _| i.set_palette(pal));
 
         let snap = self.runtime.engine.snapshot();
         let viewport_width = window.viewport_size().width;

@@ -12,6 +12,7 @@ void EspNowManager::onConnectedStatic(uint8_t deviceId, uint8_t channel) {
     Serial.printf("[QuestLink] QuestBox connected as ID %u on Channel %u\n", deviceId, channel);
     if (s_instance != nullptr) {
         s_instance->sendStatusState();
+        s_instance->sendCardList();
     }
 }
 
@@ -79,6 +80,35 @@ void EspNowManager::sendStatusState() {
     QuestBoxStatePayload state;
     buildStatePayload(state);
     _node.sendDeviceState(&state, sizeof(state));
+}
+
+void EspNowManager::sendCardList() {
+    const auto& cards = _rfid.getCards();
+    if (cards.empty()) {
+        QuestBoxRfidCardListEntryPayload entry;
+        memset(&entry, 0, sizeof(entry));
+        _node.sendDeviceState(&entry, sizeof(entry), QBOX_FLAG_RFID_CARD_ENTRY);
+        return;
+    }
+
+    uint8_t total = (cards.size() > 255) ? 255 : static_cast<uint8_t>(cards.size());
+    for (uint8_t i = 0; i < total; i++) {
+        QuestBoxRfidCardListEntryPayload entry;
+        memset(&entry, 0, sizeof(entry));
+        entry.index = i;
+        entry.total = total;
+        uint8_t uidLen = (cards[i].uidLen > 7) ? 7 : cards[i].uidLen;
+        entry.uid_len = uidLen;
+        if (uidLen > 0) {
+            memcpy(entry.uid, cards[i].uid, uidLen);
+        }
+        entry.lock_mask = cards[i].lockMask;
+        strncpy(entry.label, cards[i].label.c_str(), sizeof(entry.label) - 1);
+        _node.sendDeviceState(&entry, sizeof(entry), QBOX_FLAG_RFID_CARD_ENTRY);
+        if (i + 1 < total) {
+            delay(8);
+        }
+    }
 }
 
 void EspNowManager::sendRfidScanEvent(const RfidScanResult& scan, const uint8_t* uid, uint8_t uidLen) {
@@ -207,6 +237,7 @@ void EspNowManager::handleDeviceCommand(const uint8_t* payload, uint8_t len) {
             String uidStr = RfidManager::formatUid(cmd.uid, uidLen);
             _rfid.addOrUpdateCard(uidStr, String(labelBuf), cmd.lock_mask);
             sendStatusState();
+            sendCardList();
             break;
         }
 
@@ -218,12 +249,18 @@ void EspNowManager::handleDeviceCommand(const uint8_t* payload, uint8_t len) {
             String uidStr = RfidManager::formatUid(cmd.uid, uidLen);
             _rfid.deleteCard(uidStr);
             sendStatusState();
+            sendCardList();
             break;
         }
 
         case QBOX_CMD_RFID_RESET_CARDS:
             _rfid.resetToDefaults();
             sendStatusState();
+            sendCardList();
+            break;
+
+        case QBOX_CMD_RFID_LIST_CARDS:
+            sendCardList();
             break;
 
         default:

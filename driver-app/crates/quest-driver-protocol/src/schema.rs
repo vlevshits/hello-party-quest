@@ -119,8 +119,8 @@ mod tests {
                         );
                         assert_eq!(
                             field_schema.get("maximum").and_then(|v| v.as_u64()),
-                            Some(10),
-                            "Expected maximum: 10 on {key} in {variant}"
+                            Some(20),
+                            "Expected maximum: 20 on {key} in {variant}"
                         );
                     }
                 }
@@ -130,7 +130,7 @@ mod tests {
         // REQ-SCH-03: DeviceState.box_id bounds
         let dev_box_id = &defs["DeviceState"]["properties"]["box_id"];
         assert_eq!(dev_box_id["minimum"], 1);
-        assert_eq!(dev_box_id["maximum"], 10);
+        assert_eq!(dev_box_id["maximum"], 20);
 
         // Bug fix: ClientCommand::is_known_type includes enter_hub_ota
         assert!(ClientCommand::is_known_type("enter_hub_ota"));

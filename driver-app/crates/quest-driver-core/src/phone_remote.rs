@@ -5,6 +5,8 @@ use quest_driver_protocol::{
     AnimationMode, ClientCommand, EmulateEventKind, ErrorCode, RgbColor, DEFAULT_BOX_BRIGHTNESS,
     MAX_DEVICES,
 };
+
+const MAX_PHONE_SLOTS: u8 = 10;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
@@ -294,7 +296,8 @@ impl PhoneManager {
     }
 
     fn pick_free_id(&self, occupied_external_ids: &BTreeSet<u8>) -> Option<u8> {
-        (1..=MAX_DEVICES).find(|id| !occupied_external_ids.contains(id) && !self.slots.contains_key(id))
+        let _ = MAX_DEVICES;
+        (1..=MAX_PHONE_SLOTS).find(|id| !occupied_external_ids.contains(id) && !self.slots.contains_key(id))
     }
 
     /// Joins or reconnects a smartphone button into a slot `1..=10`.
@@ -359,7 +362,7 @@ impl PhoneManager {
         let Some(box_id) = self.pick_free_id(occupied_external_ids) else {
             return Err((
                 "full".to_string(),
-                format!("All {MAX_DEVICES} button slots are currently in use"),
+                format!("All {MAX_PHONE_SLOTS} button slots are currently in use"),
             ));
         };
 

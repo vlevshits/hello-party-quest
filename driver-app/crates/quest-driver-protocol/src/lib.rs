@@ -14,11 +14,11 @@ pub use types::*;
 /// Active protocol version (`v1`).
 pub const PROTOCOL_VERSION: u32 = 1;
 
-/// Maximum paired button boxes supported by Receiver Hub v2 (`MAX_DEVICES`).
-pub const MAX_DEVICES: u8 = 10;
+/// Maximum paired ESP-NOW devices supported by Receiver Hub v3.0 (`MAX_DEVICES`).
+pub const MAX_DEVICES: u8 = 20;
 
 /// Receiver Hub serial/BLE line buffer size including trailing `\n` (`CMD_LINE_MAX_LEN`).
-pub const CMD_LINE_MAX_LEN: usize = 128;
+pub const CMD_LINE_MAX_LEN: usize = 256;
 
 /// Maximum payload bytes allowed before `\n` in any Hub ASCII command.
 pub const CMD_MAX_PAYLOAD_BYTES: usize = CMD_LINE_MAX_LEN - 1;

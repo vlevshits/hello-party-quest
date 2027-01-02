@@ -165,6 +165,12 @@ async def main():
 asyncio.run(main())
 ```
 
+### Multi-Device Props (`quest_link` v2) & Hub Radio
+Devices expose `kind` (`"button_box"`, `"toy_bomb"`, `"quest_box"`, `"illumination"`) and `capabilities` (`u16` bitmask). `MAX_DEVICES = 20`.
+- **Hub Radio (v3.0):** `hub_info`, `set_channel` (`1..=11`), `scan_channel`, `set_pairing_mode` (`open: bool`), `identify_device`, `unpair_device`. Hub state appears in `transport.hub_radio`.
+- **ToyBomb (`device.bomb`):** `bomb_set_time`, `bomb_start`, `bomb_stop`, `bomb_reset`, `bomb_get_status`; Test Mode: `emulate_bomb_wire_cut` (`wire: "real"|"fake"`). Emits `bomb_event` (`armed`, `disarmed`, `exploded`, `stopped`, `reset`).
+- **QuestBox (`device.quest_box`):** `quest_box_get_status`, `quest_box_unlock_pulse` (`mask`, `duration_ms <= 800`), `quest_box_unlock_sequence`, `quest_box_lock_all`, `quest_box_motor_home`, `quest_box_motor_move`, `quest_box_motor_move_to`, `quest_box_motor_stop`, `quest_box_set_led`, `quest_box_rfid_set_auto_unlock`, `quest_box_rfid_upsert_card`, `quest_box_rfid_delete_card`, `quest_box_rfid_reset_cards`; Test Mode: `emulate_quest_box_rfid`. Emits `quest_box_rfid_scanned`.
+
 ### Rust (`tokio-tungstenite`)
 ```rust
 // Deserialize with `quest_driver_protocol::{{ClientMessage, ClientCommand, ServerMessage}}`.

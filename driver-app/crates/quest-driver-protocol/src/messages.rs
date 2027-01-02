@@ -2,8 +2,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::types::{
-    AnimationMode, ControllerInfo, ControlChangeReason, DeviceState, EmulateEventKind, RgbColor,
-    StateSnapshot, SystemSeverity, TransportStatus,
+    AnimationMode, BombEventKind, BombWireKind, ControlChangeReason, ControllerInfo, DeviceState,
+    EmulateEventKind, QuestBoxLedMode, QuestBoxRfidScan, RgbColor, StateSnapshot, SystemSeverity,
+    ToyBombState, TransportStatus,
 };
 
 /// Client -> Driver WebSocket message envelope.
@@ -50,7 +51,7 @@ pub enum ClientCommand {
     // --- Hardware LED, Lock, Scene & Power Commands ---
     /// Persists standby RGB color, `animation`, and optional `locked` state (`null` preserves lock) for a single box (`1..=10`) to Hub NVS.
     ConfigBox {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
         color: RgbColor,
         animation: AnimationMode,
@@ -66,7 +67,7 @@ pub enum ClientCommand {
     },
     /// Sets a transient live RGB color (and optional `animation`; `null` preserves current animation) on box `1..=10` without overwriting NVS standby config.
     SetColor {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
         color: RgbColor,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -74,7 +75,7 @@ pub enum ClientCommand {
     },
     /// Persists a standby LED `animation` mode for box `1..=10` in Hub NVS.
     SetAnimation {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
         animation: AnimationMode,
     },
@@ -87,43 +88,43 @@ pub enum ClientCommand {
         #[schemars(range(min = 1, max = 255))]
         brightness: u8,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: Option<u8>,
     },
     /// Sets transient animation parameter `param` (`0..=255`; speed, progress fill, or quadrant bitmask) on one box (`1..=10`) or all boxes when `box_id` is omitted/`null`.
     SetParam {
         param: u8,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: Option<u8>,
     },
     /// Plays a non-destructive transient flash burst on box `1..=10` (`duration_ms` `10..=2550` default `500`, `repeats` `1..=10` default `1`), then automatically restores prior LED state.
     Flash {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
         color: RgbColor,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[schemars(range(min = 10, max = 2550))]
         duration_ms: Option<u16>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         repeats: Option<u8>,
     },
     /// Hard-locks a single box (`1..=10`, persistent in Hub NVS; shows red lock feedback on press).
     Lock {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     /// Hard-locks all paired boxes (persistent in Hub NVS).
     LockAll,
     /// Hard-locks every paired box except `except_id` (`1..=10`, persistent in Hub NVS).
     LockOthers {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         except_id: u8,
     },
     /// Unlocks a single box (`1..=10`, persistent in Hub NVS).
     Unlock {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     /// Unlocks all paired boxes (persistent in Hub NVS).
@@ -146,21 +147,21 @@ pub enum ClientCommand {
     RestoreStandby,
     /// Highlights winner `box_id` (`1..=10`, unlocked `pulse`, defaults to `(0, 255, 0)` green when `color` omitted/`null`) and soft-locks all others in dim red `(50, 0, 0)` `still`.
     HighlightWinner {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         color: Option<RgbColor>,
     },
     /// Unlocks only `box_id` (`1..=10`) with custom `color` + `animation`, while blacking out `(0, 0, 0)` and soft-locking all other boxes.
     SoloActive {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
         color: RgbColor,
         animation: AnimationMode,
     },
     /// Isolates `box_id` (`1..=10`) with bright white `(255, 255, 255)` `circle` while soft-locking/blacking out others, saving a snapshot for `unprobe`.
     Probe {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     /// Restores the pre-probe LED and lock snapshot and clears `probing_box_id`.
@@ -168,19 +169,19 @@ pub enum ClientCommand {
     /// Commands one box (`1..=10`) or all boxes (`box_id` omitted/`null`) to enter deep sleep immediately.
     Sleep {
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: Option<u8>,
     },
     /// Sets inactivity deep-sleep timeout (`0..=255` minutes; `0` disables auto-sleep, default `10`) on one box (`1..=10`) or all boxes (`box_id` omitted/`null`).
     SetSleepTimeout {
         minutes: u8,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: Option<u8>,
     },
     /// Admin command: reboots box `1..=10` into Wi-Fi SoftAP OTA firmware update mode (disconnects it from ESP-NOW).
     EnterOta {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     /// Admin command: reboots the Receiver Hub into Wi-Fi SoftAP OTA mode (interrupts the active transport connection).
@@ -189,7 +190,7 @@ pub enum ClientCommand {
     ListDevices,
     /// Destructive admin command: removes box `1..=10` from the Receiver Hub NVS pairing table.
     Unregister {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     /// Destructive admin command: wipes all paired boxes and Hub NVS entries (`RESET_ALL`).
@@ -200,11 +201,175 @@ pub enum ClientCommand {
     RawCommand {
         line: String,
     },
-    /// Injects a virtual `pressed`, `released`, or `long_press` event for box `1..=10` (in Virtual Test Mode or on an active box of a connected Receiver Hub).
+    /// Injects a virtual `pressed`, `released`, or `long_press` event for box `1..=20` (in Virtual Test Mode or on an active box of a connected Receiver Hub).
     EmulateEvent {
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
         event: EmulateEventKind,
+    },
+
+    // --- Receiver Hub v3.0 Radio & Multi-Device System ---
+    /// Requests Receiver Hub firmware version and active radio info (channel, real MAC, pairing mode).
+    HubInfo,
+    /// Migrates Receiver Hub and paired v2 devices to Wi-Fi channel `1..=11`.
+    SetChannel {
+        #[schemars(range(min = 1, max = 11))]
+        channel: u8,
+    },
+    /// Scans Wi-Fi channels `1..=11` and migrates the Receiver Hub to the cleanest channel.
+    ScanChannel,
+    /// Opens or locks new-device pairing on Receiver Hub v3.0.
+    SetPairingMode {
+        open: bool,
+    },
+    /// Triggers the `IDENTIFY` indicator (flash/beep) on any v2 device (`1..=20`).
+    IdentifyDevice {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Unpairs any v2 device (`1..=20`) so it re-enters dynamic channel-hopping discovery.
+    UnpairDevice {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+
+    // --- ToyBomb Commands ---
+    /// Sets ToyBomb countdown duration in seconds (persisted in device NVS).
+    BombSetTime {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        duration_sec: u16,
+    },
+    /// Arms and starts (or resumes) ToyBomb countdown.
+    BombStart {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Pauses ToyBomb countdown.
+    BombStop {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Resets ToyBomb to `start` state.
+    BombReset {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Requests live ToyBomb state.
+    BombGetStatus {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Test Mode helper: simulates cutting the real defuse wire or fake trap wire on a virtual ToyBomb.
+    EmulateBombWireCut {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        wire: BombWireKind,
+    },
+
+    // --- QuestBox Commands ---
+    /// Requests live QuestBox state.
+    QuestBoxGetStatus {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Pulses one or more QuestBox solenoid locks (`mask` bit 0 = lock 1..bit 7 = lock 8, clamped `<= 800 ms` on firmware).
+    QuestBoxUnlockPulse {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        mask: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration_ms: Option<u16>,
+    },
+    /// Runs a safe sequential unlock across QuestBox locks matching `mask` (defaults to `0xFF`).
+    QuestBoxUnlockSequence {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mask: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pulse_ms: Option<u16>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        interval_ms: Option<u16>,
+    },
+    /// Immediately de-energizes all 8 QuestBox lock channels.
+    QuestBoxLockAll {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Homes the QuestBox stepper lift to the bottom limit switch.
+    QuestBoxMotorHome {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Moves the QuestBox stepper lift by a relative number of `steps`.
+    QuestBoxMotorMove {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        steps: i32,
+    },
+    /// Moves the QuestBox stepper lift to an absolute `position` (`200..=21200`).
+    QuestBoxMotorMoveTo {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        position: i32,
+    },
+    /// Emergency-stops QuestBox stepper motion.
+    QuestBoxMotorStop {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Sets QuestBox NeoPixel ring LED mode and optional solid RGB color / duration.
+    QuestBoxSetLed {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        mode: QuestBoxLedMode,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<RgbColor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration_ms: Option<u16>,
+    },
+    /// Enables or disables automatic local lock unlocking when an authorized RFID card is scanned on QuestBox.
+    QuestBoxRfidSetAutoUnlock {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        enabled: bool,
+    },
+    /// Adds or updates an authorized RFID card entry on QuestBox.
+    QuestBoxRfidUpsertCard {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        uid: String,
+        label: String,
+        lock_mask: u8,
+    },
+    /// Removes an authorized RFID card entry on QuestBox by UID.
+    QuestBoxRfidDeleteCard {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        uid: String,
+    },
+    /// Resets QuestBox authorized RFID cards to defaults.
+    QuestBoxRfidResetCards {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Requests the full authorized RFID card list from QuestBox.
+    QuestBoxRfidListCards {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+    },
+    /// Test Mode helper: simulates scanning an RFID card on a virtual QuestBox.
+    EmulateQuestBoxRfid {
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        uid: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        authorized: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lock_mask: Option<u8>,
     },
 }
 
@@ -252,6 +417,33 @@ impl ClientCommand {
             Self::ResetAll => "reset_all",
             Self::RawCommand { .. } => "raw_command",
             Self::EmulateEvent { .. } => "emulate_event",
+            Self::HubInfo => "hub_info",
+            Self::SetChannel { .. } => "set_channel",
+            Self::ScanChannel => "scan_channel",
+            Self::SetPairingMode { .. } => "set_pairing_mode",
+            Self::IdentifyDevice { .. } => "identify_device",
+            Self::UnpairDevice { .. } => "unpair_device",
+            Self::BombSetTime { .. } => "bomb_set_time",
+            Self::BombStart { .. } => "bomb_start",
+            Self::BombStop { .. } => "bomb_stop",
+            Self::BombReset { .. } => "bomb_reset",
+            Self::BombGetStatus { .. } => "bomb_get_status",
+            Self::EmulateBombWireCut { .. } => "emulate_bomb_wire_cut",
+            Self::QuestBoxGetStatus { .. } => "quest_box_get_status",
+            Self::QuestBoxUnlockPulse { .. } => "quest_box_unlock_pulse",
+            Self::QuestBoxUnlockSequence { .. } => "quest_box_unlock_sequence",
+            Self::QuestBoxLockAll { .. } => "quest_box_lock_all",
+            Self::QuestBoxMotorHome { .. } => "quest_box_motor_home",
+            Self::QuestBoxMotorMove { .. } => "quest_box_motor_move",
+            Self::QuestBoxMotorMoveTo { .. } => "quest_box_motor_move_to",
+            Self::QuestBoxMotorStop { .. } => "quest_box_motor_stop",
+            Self::QuestBoxSetLed { .. } => "quest_box_set_led",
+            Self::QuestBoxRfidSetAutoUnlock { .. } => "quest_box_rfid_set_auto_unlock",
+            Self::QuestBoxRfidUpsertCard { .. } => "quest_box_rfid_upsert_card",
+            Self::QuestBoxRfidDeleteCard { .. } => "quest_box_rfid_delete_card",
+            Self::QuestBoxRfidResetCards { .. } => "quest_box_rfid_reset_cards",
+            Self::QuestBoxRfidListCards { .. } => "quest_box_rfid_list_cards",
+            Self::EmulateQuestBoxRfid { .. } => "emulate_quest_box_rfid",
         }
     }
 
@@ -307,6 +499,33 @@ impl ClientCommand {
                 | "reset_all"
                 | "raw_command"
                 | "emulate_event"
+                | "hub_info"
+                | "set_channel"
+                | "scan_channel"
+                | "set_pairing_mode"
+                | "identify_device"
+                | "unpair_device"
+                | "bomb_set_time"
+                | "bomb_start"
+                | "bomb_stop"
+                | "bomb_reset"
+                | "bomb_get_status"
+                | "emulate_bomb_wire_cut"
+                | "quest_box_get_status"
+                | "quest_box_unlock_pulse"
+                | "quest_box_unlock_sequence"
+                | "quest_box_lock_all"
+                | "quest_box_motor_home"
+                | "quest_box_motor_move"
+                | "quest_box_motor_move_to"
+                | "quest_box_motor_stop"
+                | "quest_box_set_led"
+                | "quest_box_rfid_set_auto_unlock"
+                | "quest_box_rfid_upsert_card"
+                | "quest_box_rfid_delete_card"
+                | "quest_box_rfid_reset_cards"
+                | "quest_box_rfid_list_cards"
+                | "emulate_quest_box_rfid"
         )
     }
 }
@@ -332,7 +551,7 @@ pub enum AckData {
     /// Produced by `hello`: assigns `client_id` and delivers the initial `StateSnapshot`.
     Hello {
         client_id: String,
-        state: StateSnapshot,
+        state: Box<StateSnapshot>,
     },
     /// Produced by `ping`: returns `pong: true` and host Unix epoch milliseconds (`server_ts_ms`).
     Pong {
@@ -377,22 +596,22 @@ pub enum ServerMessage {
     },
     ButtonPressed {
         ts_ms: u64,
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     ButtonLockedAttempt {
         ts_ms: u64,
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     ButtonReleased {
         ts_ms: u64,
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     ButtonLongPress {
         ts_ms: u64,
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     DeviceConnected {
@@ -406,7 +625,7 @@ pub enum ServerMessage {
     },
     DeviceUnregistered {
         ts_ms: u64,
-        #[schemars(range(min = 1, max = 10))]
+        #[schemars(range(min = 1, max = 20))]
         box_id: u8,
     },
     TransportChanged {
@@ -430,6 +649,19 @@ pub enum ServerMessage {
     RawRx {
         ts_ms: u64,
         line: String,
+    },
+    BombEvent {
+        ts_ms: u64,
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        event: BombEventKind,
+        state: ToyBombState,
+    },
+    QuestBoxRfidScanned {
+        ts_ms: u64,
+        #[schemars(range(min = 1, max = 20))]
+        box_id: u8,
+        scan: QuestBoxRfidScan,
     },
 }
 

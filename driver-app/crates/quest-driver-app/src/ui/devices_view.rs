@@ -2,20 +2,24 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{AnyElement, Context, SharedString, Window, div, prelude::*, px};
-use quest_driver_core::ota::{any_update_available, box_has_available_update, ButtonBoxRelease};
+use quest_driver_core::ota::{
+    any_catalog_update_available, box_has_available_update, ButtonBoxRelease,
+};
 use quest_driver_protocol::{
-    AnimationMode, BoxStatus, ClientCommand, DeviceSource, DeviceState, RgbColor, StateSnapshot,
-    TransportState,
+    AnimationMode, BoxStatus, ClientCommand, DeviceKind, DeviceSource, DeviceState, RgbColor,
+    StateSnapshot, TransportState, MAX_DEVICES,
 };
 
 use crate::actions::OpenMiniWidget;
 use crate::i18n::{L10n, Language};
 use crate::theme::Palette;
 use crate::ui::components::{
-    hairline_button_icon, icon_action_button, led_ring_widget, locale_toggle_button,
-    primary_button_icon, rgb_u8, status_pill, toolbar_divider, CardIconKind, DomePressHandlers,
+    hairline_button, hairline_button_icon, icon_action_button, led_ring_widget,
+    locale_toggle_button, primary_button_icon, rgb_u8, status_pill, toolbar_divider,
+    CardIconKind, DomePressHandlers,
 };
 use crate::ui::icons::{ui_icon, UiIcon};
+use crate::ui::prop_cards::{render_quest_box_card, render_toy_bomb_card};
 use crate::ui::{DetailTab, DriverAppView, WorkspaceSection};
 
 fn box_status_meta(dev: &DeviceState, pal: &Palette, l: L10n) -> (gpui::Rgba, &'static str) {
@@ -58,11 +62,7 @@ pub fn render_devices_home(
                     v.open_workspace(WorkspaceSection::Connection, cx);
                 }),
             )
-        } else if any_update_available(
-            snap,
-            ota.latest_release.as_ref(),
-            ota.latest_receiver_release.as_ref(),
-        ) {
+        } else if any_catalog_update_available(snap, &ota.catalog()) {
             primary_button_icon(
                 "cta-updates",
                 UiIcon::Download,
@@ -242,18 +242,47 @@ pub fn render_devices_home(
                                 )),
                         ),
                 )
-                .child(hairline_button_icon(
-                    "banner-exit-tm",
-                    UiIcon::Exit,
-                    l.tr("Exit Test Mode", "Выйти из теста"),
-                    pal,
-                    false,
-                    false,
-                    cx.listener(|v, _, _, cx| {
-                        v.runtime.set_test_mode(false, None);
-                        cx.notify();
-                    }),
-                )),
+                .child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .gap_1p5()
+                        .child(hairline_button(
+                            "banner-add-toybomb",
+                            "+ ToyBomb",
+                            pal,
+                            false,
+                            snap.devices.len() >= MAX_DEVICES as usize,
+                            cx.listener(|v, _, _, cx| {
+                                v.runtime.spawn_virtual_prop(DeviceKind::ToyBomb);
+                                cx.notify();
+                            }),
+                        ))
+                        .child(hairline_button(
+                            "banner-add-questbox",
+                            "+ QuestBox",
+                            pal,
+                            false,
+                            snap.devices.len() >= MAX_DEVICES as usize,
+                            cx.listener(|v, _, _, cx| {
+                                v.runtime.spawn_virtual_prop(DeviceKind::QuestBox);
+                                cx.notify();
+                            }),
+                        ))
+                        .child(hairline_button_icon(
+                            "banner-exit-tm",
+                            UiIcon::Exit,
+                            l.tr("Exit Test Mode", "Выйти из теста"),
+                            pal,
+                            false,
+                            false,
+                            cx.listener(|v, _, _, cx| {
+                                v.runtime.set_test_mode(false, None);
+                                cx.notify();
+                            }),
+                        )),
+                ),
         );
     }
 
@@ -463,17 +492,35 @@ pub fn render_devices_home(
             .flex()
             .flex_wrap()
             .gap_4()
-            .children(snap.devices.iter().map(|dev| {
-                let is_probing = snap.probing_box_id == Some(dev.box_id);
-                render_device_card(
+            .children(snap.devices.iter().map(|dev| match dev.kind {
+                DeviceKind::ToyBomb => render_toy_bomb_card(
                     view,
                     dev,
                     snap.test_mode,
-                    is_probing,
-                    ota.latest_release.as_ref(),
+                    ota.latest_toy_bomb_release.as_ref(),
                     pal,
                     cx,
-                )
+                ),
+                DeviceKind::QuestBox => render_quest_box_card(
+                    view,
+                    dev,
+                    snap.test_mode,
+                    ota.latest_quest_box_release.as_ref(),
+                    pal,
+                    cx,
+                ),
+                _ => {
+                    let is_probing = snap.probing_box_id == Some(dev.box_id);
+                    render_device_card(
+                        view,
+                        dev,
+                        snap.test_mode,
+                        is_probing,
+                        ota.latest_release.as_ref(),
+                        pal,
+                        cx,
+                    )
+                }
             }))
             .into_any_element()
     };

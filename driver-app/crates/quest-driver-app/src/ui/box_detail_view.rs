@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
 use quest_driver_protocol::{
-    AnimationMode, BoxStatus, ClientCommand, DeviceSource, DeviceState, EmulateEventKind, RgbColor,
-    StateSnapshot,
+    AnimationMode, BoxStatus, ClientCommand, DeviceKind, DeviceSource, DeviceState,
+    EmulateEventKind, RgbColor, StateSnapshot,
 };
 
 use crate::i18n::{L10n, Language};
@@ -15,6 +15,10 @@ use crate::ui::components::{
     standby_color_presets, status_pill, toolbar_divider, value_bar_control, DomePressHandlers,
 };
 use crate::ui::icons::UiIcon;
+use crate::ui::prop_cards::{bomb_state_meta, quest_box_state_meta};
+use crate::ui::quest_box_detail_view::render_quest_box_overview;
+use crate::ui::quest_box_rfid_view::render_quest_box_rfid_tab;
+use crate::ui::toy_bomb_detail_view::render_toy_bomb_overview;
 use crate::ui::{DetailTab, DriverAppView, Route, WorkspaceSection};
 
 pub fn render_box_detail(
@@ -33,10 +37,19 @@ pub fn render_box_detail(
         .as_ref()
         .and_then(|d| d.name.clone())
         .or_else(|| cfg.box_names.get(&box_id).cloned());
-    let header_title = custom_name.clone().unwrap_or_else(|| match l.lang() {
-        Language::En => format!("Box {box_id}"),
-        Language::Ru => format!("Кнопка {box_id}"),
-    });
+    let dev_kind = dev_opt
+        .as_ref()
+        .map(|d| d.kind)
+        .unwrap_or(DeviceKind::ButtonBox);
+    let kind_id_label = match (dev_kind, l.lang()) {
+        (DeviceKind::ToyBomb, Language::En) => format!("ToyBomb {box_id}"),
+        (DeviceKind::ToyBomb, Language::Ru) => format!("Бомба {box_id}"),
+        (DeviceKind::QuestBox, Language::En) => format!("QuestBox {box_id}"),
+        (DeviceKind::QuestBox, Language::Ru) => format!("Квест-бокс {box_id}"),
+        (_, Language::En) => format!("Box {box_id}"),
+        (_, Language::Ru) => format!("Кнопка {box_id}"),
+    };
+    let header_title = custom_name.clone().unwrap_or_else(|| kind_id_label.clone());
 
     let header = div()
         .w_full()
@@ -79,10 +92,7 @@ pub fn render_box_detail(
                         div()
                             .text_xs()
                             .text_color(pal.text_muted)
-                            .child(match l.lang() {
-                                Language::En => format!("Box {box_id}"),
-                                Language::Ru => format!("Кнопка {box_id}"),
-                            }),
+                            .child(kind_id_label.clone()),
                     )
                 }),
         )
@@ -100,9 +110,15 @@ pub fn render_box_detail(
                         DeviceSource::PhoneHub => l
                             .tr("Smartphone (Receiver AP)", "Смартфон (AP приемника)")
                             .to_string(),
-                        DeviceSource::Virtual => {
-                            l.tr("Virtual Box", "Виртуальная кнопка").to_string()
-                        }
+                        DeviceSource::Virtual => match dev.kind {
+                            DeviceKind::ToyBomb => {
+                                l.tr("Virtual ToyBomb", "Виртуальная бомба").to_string()
+                            }
+                            DeviceKind::QuestBox => {
+                                l.tr("Virtual QuestBox", "Виртуальный квест-бокс").to_string()
+                            }
+                            _ => l.tr("Virtual Box", "Виртуальная кнопка").to_string(),
+                        },
                         DeviceSource::Physical => dev
                             .fw_version
                             .as_deref()
@@ -114,14 +130,31 @@ pub fn render_box_detail(
                                 l.tr("Legacy firmware", "Устаревшая прошивка").to_string()
                             }),
                     };
-                    let (dot, st) = if !dev.online {
-                        (pal.dot_amber, l.tr("Connection Lost", "Связь потеряна"))
-                    } else if dev.locked {
-                        (pal.dot_red, l.tr("Locked", "Заблокирована"))
-                    } else if dev.status == BoxStatus::Pressed {
-                        (pal.dot_blue, l.tr("Pressed", "Нажата"))
-                    } else {
-                        (pal.dot_green, l.tr("Ready", "Готова"))
+                    let (dot, st) = match dev.kind {
+                        DeviceKind::ToyBomb => {
+                            if !dev.online {
+                                (pal.dot_amber, l.tr("Connection Lost", "Связь потеряна"))
+                            } else {
+                                let st = dev
+                                    .bomb
+                                    .as_ref()
+                                    .map(|b| b.state)
+                                    .unwrap_or(quest_driver_protocol::BombGameState::Start);
+                                bomb_state_meta(st, pal, l.lang())
+                            }
+                        }
+                        DeviceKind::QuestBox => quest_box_state_meta(dev, pal, l),
+                        _ => {
+                            if !dev.online {
+                                (pal.dot_amber, l.tr("Connection Lost", "Связь потеряна"))
+                            } else if dev.locked {
+                                (pal.dot_red, l.tr("Locked", "Заблокирована"))
+                            } else if dev.status == BoxStatus::Pressed {
+                                (pal.dot_blue, l.tr("Pressed", "Нажата"))
+                            } else {
+                                (pal.dot_green, l.tr("Ready", "Готова"))
+                            }
+                        }
                     };
                     el.child(div().text_xs().text_color(pal.text_secondary).child(fw))
                         .child(status_pill(dot, st, pal))
@@ -162,6 +195,22 @@ pub fn render_box_detail(
                 cx.notify();
             }),
         ))
+        .when(dev_kind == DeviceKind::QuestBox, |el| {
+            el.child(sidebar_nav_item_icon(
+                "detail-tab-rfid",
+                UiIcon::Wifi,
+                l.tr("RFID Cards", "RFID-карты"),
+                tab == DetailTab::Rfid,
+                pal,
+                cx.listener(move |v, _, _, cx| {
+                    v.route = Route::BoxDetail {
+                        box_id,
+                        tab: DetailTab::Rfid,
+                    };
+                    cx.notify();
+                }),
+            ))
+        })
         .child(sidebar_nav_item_icon(
             "detail-tab-device",
             UiIcon::Settings,
@@ -206,9 +255,22 @@ pub fn render_box_detail(
             ))
             .into_any_element(),
         Some(dev) => match tab {
-            DetailTab::Overview => {
-                let compact_stage = viewport_width < px(1060.0);
-                render_overview_tab(view, &dev, snap, pal, l, compact_stage, cx)
+            DetailTab::Overview => match dev.kind {
+                DeviceKind::ToyBomb => {
+                    render_toy_bomb_overview(view, &dev, snap.test_mode, pal, l, cx)
+                }
+                DeviceKind::QuestBox => render_quest_box_overview(view, &dev, pal, l, cx),
+                _ => {
+                    let compact_stage = viewport_width < px(1060.0);
+                    render_overview_tab(view, &dev, snap, pal, l, compact_stage, cx)
+                }
+            },
+            DetailTab::Rfid => {
+                if dev.kind == DeviceKind::QuestBox {
+                    render_quest_box_rfid_tab(view, &dev, snap.test_mode, pal, l, cx)
+                } else {
+                    render_device_tab(view, &dev, snap.test_mode, pal, l, cx)
+                }
             }
             DetailTab::Device => render_device_tab(view, &dev, snap.test_mode, pal, l, cx),
         },
@@ -705,13 +767,28 @@ fn render_device_tab(
 ) -> AnyElement {
     let box_id = dev.box_id;
     let has_custom_name = dev.name.is_some();
+    let is_button_box = dev.kind == DeviceKind::ButtonBox;
     let is_phone = matches!(dev.source, DeviceSource::PhoneLan | DeviceSource::PhoneHub);
     let source = dev.source;
     let source_str = match dev.source {
-        DeviceSource::Physical => l.tr("Physical Button Box", "Физическая кнопка"),
-        DeviceSource::Virtual => l.tr("Virtual (Test Mode)", "Виртуальная (тестовый режим)"),
+        DeviceSource::Physical => match dev.kind {
+            DeviceKind::ToyBomb => l.tr("Physical ToyBomb", "Физическая бомба"),
+            DeviceKind::QuestBox => l.tr("Physical QuestBox", "Физический квест-бокс"),
+            _ => l.tr("Physical Button Box", "Физическая кнопка"),
+        },
+        DeviceSource::Virtual => l.tr("Virtual (Test Mode)", "Виртуальное (тестовый режим)"),
         DeviceSource::PhoneLan => l.tr("Smartphone (Wi-Fi)", "Смартфон (Wi-Fi)"),
         DeviceSource::PhoneHub => l.tr("Smartphone (Receiver AP)", "Смартфон (AP приемника)"),
+    };
+    let kind_label = dev.kind.display_label();
+    let caps_str = format!("0x{:04X}", dev.capabilities);
+    let id_str = match (dev.kind, l.lang()) {
+        (DeviceKind::ToyBomb, Language::En) => format!("ToyBomb {box_id}"),
+        (DeviceKind::ToyBomb, Language::Ru) => format!("Бомба {box_id}"),
+        (DeviceKind::QuestBox, Language::En) => format!("QuestBox {box_id}"),
+        (DeviceKind::QuestBox, Language::Ru) => format!("Квест-бокс {box_id}"),
+        (_, Language::En) => format!("Box {box_id}"),
+        (_, Language::Ru) => format!("Кнопка {box_id}"),
     };
     let fw_str = if is_phone {
         l.tr("Web Remote", "Веб-пульт").to_string()
@@ -723,7 +800,7 @@ fn render_device_tab(
     };
 
     let rename_card = section_card(
-        l.tr("Button Name", "Имя кнопки"),
+        l.tr("Device Name", "Имя устройства"),
         Some(
             l.tr(
                 "Shown in Devices, Firmware Updates, and shared with connected games (up to 32 characters).",
@@ -770,34 +847,48 @@ fn render_device_tab(
         div()
             .flex()
             .flex_col()
-            .child(kv_row(
-                l.tr("Hardware ID", "ID устройства"),
-                match l.lang() {
-                    Language::En => format!("Box {box_id}"),
-                    Language::Ru => format!("Кнопка {box_id}"),
-                },
-                pal,
-            ))
+            .child(kv_row(l.tr("Device Type", "Тип устройства"), kind_label, pal))
+            .child(kv_row(l.tr("Hardware ID", "ID устройства"), id_str, pal))
             .child(kv_row(l.tr("Source", "Источник"), source_str, pal))
             .when(!is_phone, |el| {
                 el.child(kv_row(l.tr("Firmware", "Прошивка"), fw_str, pal))
+                    .child(kv_row(l.tr("Capabilities", "Возможности"), caps_str, pal))
             })
             .child(kv_row(
                 l.tr("Status", "Статус"),
-                if !dev.online {
-                    l.tr("Connection Lost", "Связь потеряна")
-                } else if dev.locked {
-                    l.tr("Locked", "Заблокирована")
-                } else {
-                    l.tr("Ready", "Готова")
+                match dev.kind {
+                    DeviceKind::ToyBomb => {
+                        if !dev.online {
+                            l.tr("Connection Lost", "Связь потеряна")
+                        } else {
+                            let st = dev
+                                .bomb
+                                .as_ref()
+                                .map(|b| b.state)
+                                .unwrap_or(quest_driver_protocol::BombGameState::Start);
+                            bomb_state_meta(st, pal, l.lang()).1
+                        }
+                    }
+                    DeviceKind::QuestBox => quest_box_state_meta(dev, pal, l).1,
+                    _ => {
+                        if !dev.online {
+                            l.tr("Connection Lost", "Связь потеряна")
+                        } else if dev.locked {
+                            l.tr("Locked", "Заблокирована")
+                        } else {
+                            l.tr("Ready", "Готова")
+                        }
+                    }
                 },
                 pal,
             ))
-            .child(kv_row(
-                l.tr("Brightness", "Яркость"),
-                format!("{} / 255", dev.brightness),
-                pal,
-            ))
+            .when(is_button_box, |el| {
+                el.child(kv_row(
+                    l.tr("Brightness", "Яркость"),
+                    format!("{} / 255", dev.brightness),
+                    pal,
+                ))
+            })
             .child(kv_row(
                 l.tr("Last Seen", "Последний сигнал"),
                 match l.lang() {
@@ -833,6 +924,20 @@ fn render_device_tab(
                     }),
                 ))
             })
+            .when(!is_button_box && !is_phone, |el| {
+                el.child(hairline_button_icon(
+                    "detail-dev-identify",
+                    UiIcon::Identify,
+                    l.tr("Identify Device", "Найти устройство"),
+                    pal,
+                    false,
+                    !dev.online,
+                    cx.listener(move |v, _, _, _| {
+                        v.runtime
+                            .send_operator_command(ClientCommand::IdentifyDevice { box_id });
+                    }),
+                ))
+            })
             .child(hairline_button_icon(
                 "detail-forget",
                 if is_phone {
@@ -852,6 +957,10 @@ fn render_device_tab(
                     if source == DeviceSource::PhoneLan {
                         v.runtime.kick_phone(box_id);
                     } else {
+                        if !is_button_box {
+                            v.runtime
+                                .send_operator_command(ClientCommand::UnpairDevice { box_id });
+                        }
                         v.runtime
                             .send_operator_command(ClientCommand::Unregister { box_id });
                         v.runtime.rename_box(box_id, None);

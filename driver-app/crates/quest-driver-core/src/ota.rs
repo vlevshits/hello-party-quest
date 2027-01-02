@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -7,8 +8,8 @@ use std::time::Duration;
 use directories::ProjectDirs;
 use futures_util::Stream;
 use quest_driver_protocol::{
-    DeviceSource, DeviceState, ServerMessage, StateSnapshot, TransportState, TransportStatus,
-    ESP32_IMAGE_MAGIC, MAX_DEVICES, MAX_OTA_BINARY_BYTES,
+    DeviceKind, DeviceSource, DeviceState, ServerMessage, StateSnapshot, TransportState,
+    TransportStatus, ESP32_IMAGE_MAGIC, MAX_DEVICES, MAX_OTA_BINARY_BYTES,
 };
 use reqwest::header;
 use serde::{Deserialize, Serialize};
@@ -223,6 +224,42 @@ pub struct ButtonBoxRelease {
 pub struct ReleaseCatalog {
     pub button_box: Option<ButtonBoxRelease>,
     pub receiver: Option<ButtonBoxRelease>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toy_bomb: Option<ButtonBoxRelease>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest_box: Option<ButtonBoxRelease>,
+}
+
+impl ReleaseCatalog {
+    pub fn for_kind(&self, kind: DeviceKind) -> Option<&ButtonBoxRelease> {
+        match kind {
+            DeviceKind::ButtonBox => self.button_box.as_ref(),
+            DeviceKind::ToyBomb => self.toy_bomb.as_ref(),
+            DeviceKind::QuestBox => self.quest_box.as_ref(),
+            _ => None,
+        }
+    }
+}
+
+/// Returns `true` when an online physical device (Button Box, ToyBomb, or QuestBox)
+/// has a newer matching firmware release in `catalog`.
+pub fn device_has_available_update(dev: &DeviceState, catalog: &ReleaseCatalog) -> bool {
+    dev.source == DeviceSource::Physical
+        && dev.online
+        && catalog
+            .for_kind(dev.kind)
+            .is_some_and(|rel| is_newer_fw(dev.fw_version.as_deref(), (rel.major, rel.minor)))
+}
+
+/// Returns `true` when the connected hardware session has any available Hub or device update.
+pub fn any_catalog_update_available(snap: &StateSnapshot, catalog: &ReleaseCatalog) -> bool {
+    !snap.test_mode
+        && snap.transport.state == TransportState::Connected
+        && (receiver_has_available_update(&snap.transport, catalog.receiver.as_ref())
+            || snap
+                .devices
+                .iter()
+                .any(|d| device_has_available_update(d, catalog)))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -342,6 +379,8 @@ impl GitHubReleaseClient {
 
         let mut best_box: Option<ButtonBoxRelease> = None;
         let mut best_rx: Option<ButtonBoxRelease> = None;
+        let mut best_bomb: Option<ButtonBoxRelease> = None;
+        let mut best_qbox: Option<ButtonBoxRelease> = None;
         for rel in releases.into_iter().filter(|r| !r.draft) {
             if let Some(candidate) = Self::match_release_asset(&rel, |lower| {
                 lower.ends_with(".bin")
@@ -370,12 +409,40 @@ impl GitHubReleaseClient {
                     best_rx = Some(candidate);
                 }
             }
+
+            if let Some(candidate) = Self::match_release_asset(&rel, |lower| {
+                lower.ends_with(".bin")
+                    && !lower.contains("factory")
+                    && (lower.contains("toy-bomb") || lower.contains("toy_bomb"))
+            }) {
+                if best_bomb
+                    .as_ref()
+                    .is_none_or(|b| (candidate.major, candidate.minor) > (b.major, b.minor))
+                {
+                    best_bomb = Some(candidate);
+                }
+            }
+
+            if let Some(candidate) = Self::match_release_asset(&rel, |lower| {
+                lower.ends_with(".bin")
+                    && !lower.contains("factory")
+                    && (lower.contains("quest-box") || lower.contains("quest_box"))
+            }) {
+                if best_qbox
+                    .as_ref()
+                    .is_none_or(|b| (candidate.major, candidate.minor) > (b.major, b.minor))
+                {
+                    best_qbox = Some(candidate);
+                }
+            }
         }
 
         Ok(ReleaseCatalogCheckResult::Found {
             catalog: Box::new(ReleaseCatalog {
                 button_box: best_box,
                 receiver: best_rx,
+                toy_bomb: best_bomb,
+                quest_box: best_qbox,
             }),
             etag: new_etag,
         })
@@ -791,6 +858,9 @@ pub struct BulkOtaConfig {
     pub firmware_bytes: Vec<u8>,
     pub expected_sha256: Option<String>,
     pub target_version: Option<String>,
+    pub device_kinds: HashMap<u8, DeviceKind>,
+    pub firmware_by_kind: HashMap<DeviceKind, (String, Vec<u8>)>,
+    pub target_version_by_kind: HashMap<DeviceKind, String>,
     pub force_release_controller: bool,
     pub ota_base_url: String,
     pub softap_poll_interval: Duration,
@@ -806,6 +876,9 @@ impl BulkOtaConfig {
             firmware_bytes,
             expected_sha256: None,
             target_version: None,
+            device_kinds: HashMap::new(),
+            firmware_by_kind: HashMap::new(),
+            target_version_by_kind: HashMap::new(),
             force_release_controller: false,
             ota_base_url: DEFAULT_SOFTAP_BASE_URL.to_string(),
             softap_poll_interval: Duration::from_millis(500),
@@ -846,7 +919,12 @@ pub async fn run_bulk_ota(
         return Err(OtaError::NoBoxesSelected);
     }
 
-    validate_firmware_bytes(&cfg.firmware_bytes, cfg.expected_sha256.as_deref())?;
+    if !cfg.firmware_bytes.is_empty() {
+        validate_firmware_bytes(&cfg.firmware_bytes, cfg.expected_sha256.as_deref())?;
+    }
+    for bytes in cfg.firmware_by_kind.values().map(|(_, b)| b) {
+        validate_firmware_bytes(bytes, None)?;
+    }
 
     let original_ssid = wifi.current_ssid().await;
     let http = reqwest::Client::builder()
@@ -934,7 +1012,26 @@ async fn process_single_box_ota(
         return OtaBoxOutcome::Failed { error: err };
     }
 
-    let ssid = format!("QuestHub-Box-{box_id}");
+    let kind = cfg
+        .device_kinds
+        .get(&box_id)
+        .copied()
+        .unwrap_or(DeviceKind::ButtonBox);
+    let (fw_filename, fw_bytes): (&str, &[u8]) = match cfg.firmware_by_kind.get(&kind) {
+        Some((name, bytes)) => (name.as_str(), bytes.as_slice()),
+        None => (cfg.firmware_filename.as_str(), cfg.firmware_bytes.as_slice()),
+    };
+    if fw_bytes.is_empty() {
+        return OtaBoxOutcome::Failed {
+            error: format!("No firmware image provided for {}", kind.display_label()),
+        };
+    }
+    let target_ver = cfg
+        .target_version_by_kind
+        .get(&kind)
+        .or(cfg.target_version.as_ref());
+
+    let ssid = format!("{}-{box_id}", kind.ota_ssid_prefix());
     emit_phase(OtaBoxPhase::JoiningWifi { ssid: ssid.clone() }).await;
 
     if wifi.join_network(&ssid).await.is_err() {
@@ -969,8 +1066,8 @@ async fn process_single_box_ota(
     let upload_res = upload_firmware_to_box(
         http,
         &cfg.ota_base_url,
-        &cfg.firmware_filename,
-        &cfg.firmware_bytes,
+        fw_filename,
+        fw_bytes,
         |pct| {
             if let Some(tx) = progress_tx {
                 let _ = tx.try_send(OtaProgressEvent::BoxPhase {
@@ -994,7 +1091,7 @@ async fn process_single_box_ota(
     loop {
         let remaining = verify_deadline.saturating_duration_since(tokio::time::Instant::now());
         if remaining.is_zero() {
-            return if saw_connected && cfg.target_version.is_none() {
+            return if saw_connected && target_ver.is_none() {
                 OtaBoxOutcome::Updated { fw_version: None }
             } else {
                 OtaBoxOutcome::Failed {
@@ -1011,7 +1108,7 @@ async fn process_single_box_ota(
                     match msg {
                         ServerMessage::DeviceConnected { device, .. } if device.box_id == box_id => {
                             saw_connected = true;
-                            if let Some(target) = &cfg.target_version {
+                            if let Some(target) = target_ver {
                                 if device.fw_version.as_deref() == Some(target.as_str()) {
                                     return OtaBoxOutcome::Updated { fw_version: device.fw_version };
                                 }
@@ -1020,7 +1117,7 @@ async fn process_single_box_ota(
                             }
                         }
                         ServerMessage::DeviceUpdated { device, .. } if device.box_id == box_id => {
-                            if let Some(target) = &cfg.target_version {
+                            if let Some(target) = target_ver {
                                 if device.fw_version.as_deref() == Some(target.as_str()) {
                                     return OtaBoxOutcome::Updated { fw_version: device.fw_version };
                                 }

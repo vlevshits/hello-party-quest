@@ -105,7 +105,7 @@ async fn http_discovery_mcp_and_lan_security_boundaries() {
     assert!(schema["$defs"].get("HealthResponse").is_some());
     assert!(schema["properties"].get("health_response").is_some());
     assert_eq!(schema["$defs"]["DeviceState"]["properties"]["box_id"]["minimum"], 1);
-    assert_eq!(schema["$defs"]["DeviceState"]["properties"]["box_id"]["maximum"], 10);
+    assert_eq!(schema["$defs"]["DeviceState"]["properties"]["box_id"]["maximum"], 20);
 
     // 3. /llms.txt renders LAN PIN notice when enabled, loopback-only notice when disabled,
     // plus stage/anim_param/AckData/pacing guidance
@@ -872,4 +872,226 @@ async fn emulate_event_works_in_test_mode_and_on_connected_hardware() {
             ..
         }
     ));
+}
+
+#[tokio::test]
+async fn virtual_test_mode_toybomb_and_questbox_flows() {
+    use quest_driver_protocol::{
+        BombEventKind, BombGameState, BombWireKind, ClientCommand, DeviceKind, ServerMessage,
+    };
+
+    let engine = DriverEngine::new(DriverConfig::default());
+    engine.set_test_mode(true, Some(1)).await;
+    let mut events = engine.subscribe_events();
+
+    let bomb_id = engine.spawn_virtual_prop(DeviceKind::ToyBomb).await.unwrap();
+    let qbox_id = engine.spawn_virtual_prop(DeviceKind::QuestBox).await.unwrap();
+    while events.try_recv().is_ok() {}
+
+    // ToyBomb: set time -> start -> cut real wire -> Disarmed
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::BombSetTime {
+                box_id: bomb_id,
+                duration_sec: 90,
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::BombStart { box_id: bomb_id })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::EmulateBombWireCut {
+                box_id: bomb_id,
+                wire: BombWireKind::Real,
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+
+    let mut saw_disarmed = false;
+    while let Ok(msg) = events.try_recv() {
+        if matches!(
+            msg,
+            ServerMessage::BombEvent {
+                box_id,
+                event: BombEventKind::Disarmed,
+                ..
+            } if box_id == bomb_id
+        ) {
+            saw_disarmed = true;
+        }
+    }
+    assert!(saw_disarmed, "expected Disarmed BombEvent");
+
+    // ToyBomb: reset -> start -> cut fake wire -> Exploded
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::BombReset { box_id: bomb_id })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::BombStart { box_id: bomb_id })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::EmulateBombWireCut {
+                box_id: bomb_id,
+                wire: BombWireKind::Fake,
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    let mut saw_exploded = false;
+    while let Ok(msg) = events.try_recv() {
+        if matches!(
+            msg,
+            ServerMessage::BombEvent {
+                box_id,
+                event: BombEventKind::Exploded,
+                ..
+            } if box_id == bomb_id
+        ) {
+            saw_exploded = true;
+        }
+    }
+    assert!(saw_exploded, "expected Exploded BombEvent");
+    let bomb_state = engine
+        .snapshot()
+        .devices
+        .into_iter()
+        .find(|d| d.box_id == bomb_id)
+        .unwrap()
+        .bomb
+        .unwrap();
+    assert_eq!(bomb_state.state, BombGameState::Fail);
+
+    // QuestBox: unlock pulse, motor move, RFID auto-unlock toggle, RFID scan event
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::QuestBoxUnlockPulse {
+                box_id: qbox_id,
+                mask: 0x01,
+                duration_ms: Some(500),
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::QuestBoxMotorMoveTo {
+                box_id: qbox_id,
+                position: 5000,
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::QuestBoxRfidSetAutoUnlock {
+                box_id: qbox_id,
+                enabled: false,
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::EmulateQuestBoxRfid {
+                box_id: qbox_id,
+                uid: "A1B2C3D4".to_string(),
+                label: Some("Master".to_string()),
+                authorized: Some(true),
+                lock_mask: Some(0x01),
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+
+    let mut saw_rfid = false;
+    while let Ok(msg) = events.try_recv() {
+        if let ServerMessage::QuestBoxRfidScanned { box_id, scan, .. } = msg {
+            if box_id == qbox_id && scan.uid == "A1 B2 C3 D4" && scan.authorized {
+                saw_rfid = true;
+            }
+        }
+    }
+    assert!(saw_rfid, "expected QuestBoxRfidScanned event");
+    let qb_state = engine
+        .snapshot()
+        .devices
+        .into_iter()
+        .find(|d| d.box_id == qbox_id)
+        .unwrap()
+        .quest_box
+        .unwrap();
+    assert_eq!(qb_state.motor_pos, 5000);
+    assert!(!qb_state.rfid_auto_unlock);
+    assert_eq!(
+        qb_state.last_rfid.as_ref().map(|r| r.uid.as_str()),
+        Some("A1 B2 C3 D4")
+    );
+
+    // QuestBox RFID card list sync: default Master Key + upsert + list + delete
+    assert_eq!(qb_state.cards.len(), 1);
+    assert_eq!(qb_state.cards[0].uid, "04 A1 B2 C3");
+
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::QuestBoxRfidUpsertCard {
+                box_id: qbox_id,
+                uid: "11 22 33 44".to_string(),
+                label: "Lab Key".to_string(),
+                lock_mask: 0x03,
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::QuestBoxRfidListCards { box_id: qbox_id })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    let qb_after_upsert = engine
+        .snapshot()
+        .devices
+        .into_iter()
+        .find(|d| d.box_id == qbox_id)
+        .unwrap()
+        .quest_box
+        .unwrap();
+    assert_eq!(qb_after_upsert.cards.len(), 2);
+    assert!(qb_after_upsert
+        .cards
+        .iter()
+        .any(|c| c.uid == "11 22 33 44" && c.label == "Lab Key" && c.lock_mask == 0x03));
+
+    assert!(matches!(
+        engine
+            .execute_operator_command(ClientCommand::QuestBoxRfidDeleteCard {
+                box_id: qbox_id,
+                uid: "11 22 33 44".to_string(),
+            })
+            .await,
+        ServerMessage::Ack { .. }
+    ));
+    let qb_after_del = engine
+        .snapshot()
+        .devices
+        .into_iter()
+        .find(|d| d.box_id == qbox_id)
+        .unwrap()
+        .quest_box
+        .unwrap();
+    assert_eq!(qb_after_del.cards.len(), 1);
 }

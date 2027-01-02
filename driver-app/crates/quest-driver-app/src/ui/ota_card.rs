@@ -2,9 +2,11 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, Context, PathPromptOptions, SharedString, div, prelude::*, px};
 use quest_driver_core::ota::{
-    box_has_available_update, receiver_has_available_update, OtaBoxOutcome, OtaBoxPhase,
+    device_has_available_update, receiver_has_available_update, OtaBoxOutcome, OtaBoxPhase,
 };
-use quest_driver_protocol::{ClientCommand, DeviceSource, DeviceState, StateSnapshot, TransportState};
+use quest_driver_protocol::{
+    ClientCommand, DeviceKind, DeviceSource, DeviceState, StateSnapshot, TransportState,
+};
 
 use crate::i18n::Language;
 use crate::theme::Palette;
@@ -28,6 +30,7 @@ pub fn render_ota_card(
         .unwrap_or_else(|e| e.into_inner())
         .clone();
 
+    let catalog = ota.catalog();
     let release_summary = if ota.checking {
         l.tr(
             "Checking vlevshits/hello-party-quest releases on GitHub...",
@@ -40,37 +43,41 @@ pub fn render_ota_card(
             Language::Ru => format!("Проверка GitHub недоступна: {err}"),
         }
     } else {
-        match (&ota.latest_receiver_release, &ota.latest_release) {
-            (Some(rx), Some(bx)) => match l.lang() {
-                Language::En => format!(
-                    "GitHub releases synced · Hub v{} · Button Box v{}",
-                    rx.version, bx.version
-                ),
-                Language::Ru => format!(
-                    "Релизы GitHub загружены · Приемник v{} · Кнопка v{}",
-                    rx.version, bx.version
-                ),
-            },
-            (Some(rx), None) => match l.lang() {
-                Language::En => format!("GitHub releases synced · Hub v{}", rx.version),
-                Language::Ru => format!("Релизы GitHub загружены · Приемник v{}", rx.version),
-            },
-            (None, Some(bx)) => match l.lang() {
-                Language::En => format!("GitHub releases synced · Button Box v{}", bx.version),
-                Language::Ru => format!("Релизы GitHub загружены · Кнопка v{}", bx.version),
-            },
-            (None, None) => l
-                .tr(
-                    "No release checked yet. Check GitHub or browse a local .bin firmware file.",
-                    "Релизы ещё не проверялись. Проверьте GitHub или выберите локальный файл .bin.",
-                )
-                .to_string(),
+        let mut parts = Vec::new();
+        if let Some(rx) = &ota.latest_receiver_release {
+            parts.push(match l.lang() {
+                Language::En => format!("Hub v{}", rx.version),
+                Language::Ru => format!("Приемник v{}", rx.version),
+            });
+        }
+        if let Some(bx) = &ota.latest_release {
+            parts.push(match l.lang() {
+                Language::En => format!("Box v{}", bx.version),
+                Language::Ru => format!("Кнопка v{}", bx.version),
+            });
+        }
+        if let Some(tb) = &ota.latest_toy_bomb_release {
+            parts.push(format!("ToyBomb v{}", tb.version));
+        }
+        if let Some(qb) = &ota.latest_quest_box_release {
+            parts.push(format!("QuestBox v{}", qb.version));
+        }
+        if parts.is_empty() {
+            l.tr(
+                "No release checked yet. Check GitHub or browse a local .bin firmware file.",
+                "Релизы ещё не проверялись. Проверьте GitHub или выберите локальный файл .bin.",
+            )
+            .to_string()
+        } else {
+            match l.lang() {
+                Language::En => format!("GitHub releases synced · {}", parts.join(" · ")),
+                Language::Ru => format!("Релизы GitHub загружены · {}", parts.join(" · ")),
+            }
         }
     };
 
     let any_ota_running = ota.running || ota.receiver_running;
     let is_connected = snap.transport.state == TransportState::Connected;
-    let has_firmware = ota.local_bin.is_some() || ota.latest_release.is_some();
     let has_receiver_fw = ota.local_receiver_bin.is_some() || ota.latest_receiver_release.is_some();
 
     let physical_devices: Vec<&DeviceState> = snap
@@ -89,13 +96,19 @@ pub fn render_ota_card(
     }
 
     let selected_ids: Vec<u8> = view.ota_selected_boxes.iter().copied().collect();
+    let selected_all_have_fw = !selected_ids.is_empty()
+        && selected_ids.iter().all(|id| {
+            physical_devices
+                .iter()
+                .find(|d| d.box_id == *id)
+                .is_some_and(|d| ota.has_firmware_for(d.kind))
+        });
     let controller_blocks = snap.controller.is_some() && !view.ota_confirm_takeover;
     let can_start = !snap.test_mode
         && is_connected
         && !physical_devices.is_empty()
         && !any_ota_running
-        && !selected_ids.is_empty()
-        && has_firmware
+        && selected_all_have_fw
         && !controller_blocks;
     let can_start_receiver = !snap.test_mode
         && is_connected
@@ -581,6 +594,128 @@ pub fn render_ota_card(
                 }),
         );
 
+    let show_toy_bomb_fw = ota.local_toy_bomb_bin.is_some()
+        || ota.latest_toy_bomb_release.is_some()
+        || physical_devices.iter().any(|d| d.kind == DeviceKind::ToyBomb);
+    let show_quest_box_fw = ota.local_quest_box_bin.is_some()
+        || ota.latest_quest_box_release.is_some()
+        || physical_devices.iter().any(|d| d.kind == DeviceKind::QuestBox);
+
+    let prop_fw_row = |kind: DeviceKind,
+                       local_bin: Option<&(String, Vec<u8>)>,
+                       release: Option<&quest_driver_core::ota::ButtonBoxRelease>,
+                       cx: &mut Context<DriverAppView>| {
+        let label = kind.display_label();
+        let slug = match kind {
+            DeviceKind::ToyBomb => "toybomb",
+            DeviceKind::QuestBox => "questbox",
+            _ => "prop",
+        };
+        let summary = if let Some((name, bytes)) = local_bin {
+            format!("Local {label} firmware: {name} ({} KB)", bytes.len() / 1024)
+        } else if let Some(rel) = release {
+            format!(
+                "Latest {label} release: v{} ({}, {} KB)",
+                rel.version,
+                rel.asset_name,
+                rel.size_bytes / 1024
+            )
+        } else {
+            format!("Check GitHub or browse a {label} .bin file.")
+        };
+        let has_local = local_bin.is_some();
+        div()
+            .w_full()
+            .min_w(px(0.0))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .text_xs()
+                    .text_color(pal.text_secondary)
+                    .child(summary),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(hairline_button(
+                        format!("ota-browse-{slug}-bin"),
+                        format!("Browse {label} .bin"),
+                        pal,
+                        false,
+                        any_ota_running,
+                        cx.listener(move |_v, _, _, cx| {
+                            let rx = cx.prompt_for_paths(PathPromptOptions {
+                                files: true,
+                                directories: false,
+                                multiple: false,
+                                prompt: Some(format!("Select {label} Firmware (.bin)").into()),
+                            });
+                            cx.spawn(async move |this, cx| {
+                                if let Ok(Ok(Some(paths))) = rx.await {
+                                    if let Some(path) = paths.into_iter().next() {
+                                        let _ = this.update(cx, |v, cx| {
+                                            match v.runtime.load_local_prop_firmware(kind, path) {
+                                                Ok(name) => {
+                                                    v.set_toast(
+                                                        format!("Loaded {label} firmware: {name}"),
+                                                        cx,
+                                                    );
+                                                }
+                                                Err(err) => {
+                                                    v.set_toast(
+                                                        format!("Invalid {label} firmware: {err}"),
+                                                        cx,
+                                                    );
+                                                }
+                                            }
+                                            cx.notify();
+                                        });
+                                    }
+                                }
+                            })
+                            .detach();
+                        }),
+                    ))
+                    .when(has_local, |el| {
+                        el.child(hairline_button(
+                            format!("ota-clear-{slug}-local"),
+                            l.tr("Use GitHub Release", "Релиз с GitHub"),
+                            pal,
+                            false,
+                            any_ota_running,
+                            cx.listener(move |v, _, _, cx| {
+                                v.runtime.clear_local_prop_firmware(kind);
+                                cx.notify();
+                            }),
+                        ))
+                    }),
+            )
+    };
+    let toy_bomb_fw_controls = show_toy_bomb_fw.then(|| {
+        prop_fw_row(
+            DeviceKind::ToyBomb,
+            ota.local_toy_bomb_bin.as_ref(),
+            ota.latest_toy_bomb_release.as_ref(),
+            cx,
+        )
+    });
+    let quest_box_fw_controls = show_quest_box_fw.then(|| {
+        prop_fw_row(
+            DeviceKind::QuestBox,
+            ota.local_quest_box_bin.as_ref(),
+            ota.latest_quest_box_release.as_ref(),
+            cx,
+        )
+    });
+
     let active_guided_ssid = ota.phase_by_box.iter().find_map(|(id, ph)| {
         if let OtaBoxPhase::AwaitingManualWifi { ssid } = ph {
             Some((*id, ssid.clone()))
@@ -630,7 +765,8 @@ pub fn render_ota_card(
                     .as_deref()
                     .map(|v| format!("v{v}"))
                     .unwrap_or_else(|| l.tr("Legacy", "Устаревшая").to_string());
-                let box_newer = box_has_available_update(dev, ota.latest_release.as_ref());
+                let kind_rel = catalog.for_kind(dev.kind);
+                let box_newer = device_has_available_update(dev, &catalog);
                 let show_box_outcome = ota
                     .result_by_box
                     .get(&id)
@@ -721,7 +857,7 @@ pub fn render_ota_card(
                         },
                         pal,
                     )
-                } else if ota.latest_release.is_some() {
+                } else if kind_rel.is_some() {
                     status_pill(
                         pal.dot_green,
                         match l.lang() {
@@ -791,11 +927,25 @@ pub fn render_ota_card(
                                     } else {
                                         pal.text_secondary
                                     })
-                                    .child(match (&dev.name, l.lang()) {
-                                        (Some(custom), Language::En) => format!("{custom} (Box {id})"),
-                                        (Some(custom), Language::Ru) => format!("{custom} (Кнопка {id})"),
-                                        (None, Language::En) => format!("Box {id}"),
-                                        (None, Language::Ru) => format!("Кнопка {id}"),
+                                    .child(match (&dev.name, dev.kind, l.lang()) {
+                                        (Some(custom), DeviceKind::ButtonBox, Language::En) => {
+                                            format!("{custom} (Box {id})")
+                                        }
+                                        (Some(custom), DeviceKind::ButtonBox, Language::Ru) => {
+                                            format!("{custom} (Кнопка {id})")
+                                        }
+                                        (Some(custom), kind, _) => {
+                                            format!("{custom} ({} {id})", kind.display_label())
+                                        }
+                                        (None, DeviceKind::ButtonBox, Language::En) => {
+                                            format!("Box {id}")
+                                        }
+                                        (None, DeviceKind::ButtonBox, Language::Ru) => {
+                                            format!("Кнопка {id}")
+                                        }
+                                        (None, kind, _) => {
+                                            format!("{} {id}", kind.display_label())
+                                        }
                                     }),
                             ),
                     )
@@ -820,10 +970,13 @@ pub fn render_ota_card(
         .collect();
     let outdated_online_ids: Vec<u8> = physical_devices
         .iter()
-        .filter(|d| box_has_available_update(d, ota.latest_release.as_ref()))
+        .filter(|d| device_has_available_update(d, &catalog))
         .map(|d| d.box_id)
         .collect();
-    let select_ids = if ota.local_bin.is_none() && !outdated_online_ids.is_empty() {
+    let any_local_override = ota.local_bin.is_some()
+        || ota.local_toy_bomb_bin.is_some()
+        || ota.local_quest_box_bin.is_some();
+    let select_ids = if !any_local_override && !outdated_online_ids.is_empty() {
         outdated_online_ids
     } else {
         online_ids.clone()
@@ -919,9 +1072,11 @@ pub fn render_ota_card(
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(pal.text_primary)
-                            .child(l.tr("Button Boxes", "Кнопки")),
+                            .child(l.tr("Paired Devices", "Подключённые устройства")),
                     )
-                    .child(box_release_controls),
+                    .child(box_release_controls)
+                    .when_some(toy_bomb_fw_controls, |el, row| el.child(row))
+                    .when_some(quest_box_fw_controls, |el, row| el.child(row)),
             )
             .child(queue_list)
             .when_some(active_guided_ssid, |el, (box_id, ssid)| {
@@ -1038,7 +1193,7 @@ pub fn render_ota_card(
                                 if ota.running {
                                     l.tr("Updating...", "Обновление...")
                                 } else {
-                                    l.tr("Update Selected Boxes", "Обновить выбранные")
+                                    l.tr("Update Selected Devices", "Обновить выбранные")
                                 },
                                 pal,
                                 !can_start,

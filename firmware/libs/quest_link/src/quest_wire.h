@@ -241,7 +241,8 @@ enum QuestBoxCmd : uint8_t {
     QBOX_CMD_RFID_SET_AUTO_UNLOCK = 10,
     QBOX_CMD_RFID_UPSERT_CARD    = 11,
     QBOX_CMD_RFID_DELETE_CARD    = 12,
-    QBOX_CMD_RFID_RESET_CARDS    = 13
+    QBOX_CMD_RFID_RESET_CARDS    = 13,
+    QBOX_CMD_RFID_LIST_CARDS     = 14
 };
 
 enum QuestBoxEvent : uint8_t {
@@ -258,6 +259,9 @@ static const uint8_t QBOX_STATE_HOMING           = 0x04;
 static const uint8_t QBOX_STATE_MOVING           = 0x08;
 static const uint8_t QBOX_STATE_LIMIT_SWITCH     = 0x10;
 static const uint8_t QBOX_STATE_RFID_AUTO_UNLOCK = 0x20;
+
+// Frame flags bit for QuestBox RFID card list entry packets carried in QUEST_MSG_DEV_STATE
+static const uint8_t QBOX_FLAG_RFID_CARD_ENTRY = 0x10;
 
 typedef struct __attribute__((packed)) {
     uint8_t locks_energized_mask;
@@ -325,6 +329,15 @@ typedef struct __attribute__((packed)) {
     uint8_t uid[7];
 } QuestBoxRfidDeleteCmd;
 
+typedef struct __attribute__((packed)) {
+    uint8_t index;         // 0-based card index
+    uint8_t total;         // Total cards (0 = empty list)
+    uint8_t uid_len;       // 4 or 7 (0 when total == 0)
+    uint8_t uid[7];
+    uint8_t lock_mask;
+    char label[16];
+} QuestBoxRfidCardListEntryPayload;
+
 // --- Compile-Time Wire Size Assertions ---
 #ifdef __cplusplus
 #define QUEST_STATIC_ASSERT(cond, msg) static_assert(cond, msg)
@@ -352,6 +365,7 @@ QUEST_STATIC_ASSERT(sizeof(QuestBoxLedCmd) == 7, "QuestBoxLedCmd must be 7 bytes
 QUEST_STATIC_ASSERT(sizeof(QuestBoxRfidAutoCmd) == 2, "QuestBoxRfidAutoCmd must be 2 bytes");
 QUEST_STATIC_ASSERT(sizeof(QuestBoxRfidUpsertCmd) == 26, "QuestBoxRfidUpsertCmd must be 26 bytes");
 QUEST_STATIC_ASSERT(sizeof(QuestBoxRfidDeleteCmd) == 9, "QuestBoxRfidDeleteCmd must be 9 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxRfidCardListEntryPayload) == 27, "QuestBoxRfidCardListEntryPayload must be 27 bytes");
 
 #ifdef __cplusplus
 }

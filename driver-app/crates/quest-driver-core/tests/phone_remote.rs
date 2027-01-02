@@ -478,6 +478,8 @@ fn non_physical_buttons_never_request_firmware_updates() {
 
     let mk = |box_id: u8, source: DeviceSource| DeviceState {
         box_id,
+        kind: quest_driver_protocol::DeviceKind::ButtonBox,
+        capabilities: 0,
         name: None,
         source,
         online: true,
@@ -489,6 +491,8 @@ fn non_physical_buttons_never_request_firmware_updates() {
         anim_param: 0,
         fw_version: None,
         last_seen_ms: 100,
+        bomb: None,
+        quest_box: None,
     };
 
     let phone_lan = mk(1, DeviceSource::PhoneLan);

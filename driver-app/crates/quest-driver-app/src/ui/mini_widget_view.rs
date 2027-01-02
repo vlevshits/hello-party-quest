@@ -6,7 +6,10 @@ use gpui::{
     AnyElement, Context, Pixels, Rgba, SharedString, Size, Timer, Window, WindowControlArea, div,
     prelude::*, px, size,
 };
-use quest_driver_protocol::{AnimationMode, BoxStatus, DeviceState, RgbColor, TransportState};
+use quest_driver_protocol::{
+    AnimationMode, BombGameState, BoxStatus, ClientCommand, DeviceKind, DeviceState, RgbColor,
+    TransportState,
+};
 
 use crate::actions::SwitchToFullWindow;
 use crate::i18n::{L10n, Language};
@@ -14,7 +17,10 @@ use crate::runtime::DriverRuntime;
 use crate::theme::{Palette, ThemeMode};
 use crate::ui::components::{DomePressHandlers, led_ring_widget, rgb_u8};
 use crate::ui::icons::{ui_icon, UiIcon};
-use crate::window_level::configure_always_on_top;
+use crate::ui::prop_cards::{
+    bomb_display_colors, bomb_state_meta, format_mm_ss, quest_box_state_meta,
+};
+use crate::window_level::{configure_always_on_top, configure_window_appearance};
 
 const TILE_WIDTH: f32 = 108.0;
 const TILE_HEIGHT: f32 = 138.0;
@@ -73,11 +79,18 @@ pub struct MiniWidgetView {
     runtime: Arc<DriverRuntime>,
     tick: u64,
     last_device_count: usize,
+    applied_theme_mode: Option<ThemeMode>,
 }
 
 impl MiniWidgetView {
     pub fn new(runtime: Arc<DriverRuntime>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         configure_always_on_top(window);
+        let initial_mode = ThemeMode::from_config_str(&runtime.config_snapshot().theme);
+        configure_window_appearance(window, initial_mode);
+        cx.observe_window_appearance(window, |_, _, cx| {
+            cx.notify();
+        })
+        .detach();
         let last_device_count = runtime.engine.snapshot().devices.len();
 
         let mut events_rx = runtime.engine.subscribe_events();
@@ -108,10 +121,16 @@ impl MiniWidgetView {
             runtime,
             tick: 0,
             last_device_count,
+            applied_theme_mode: Some(initial_mode),
         }
     }
 
     fn render_tile(&self, dev: &DeviceState, test_mode: bool, pal: &Palette, l: L10n) -> AnyElement {
+        match dev.kind {
+            DeviceKind::ToyBomb => return self.render_toy_bomb_tile(dev, pal, l),
+            DeviceKind::QuestBox => return self.render_quest_box_tile(dev, pal, l),
+            _ => {}
+        }
         let box_id = dev.box_id;
         let can_emulate = dev.online || test_mode;
         let (dot_color, status_label) = mini_box_status_meta(dev, pal, l);
@@ -225,12 +244,264 @@ impl MiniWidgetView {
             )
             .into_any_element()
     }
+
+    fn render_toy_bomb_tile(&self, dev: &DeviceState, pal: &Palette, l: L10n) -> AnyElement {
+        let box_id = dev.box_id;
+        let bomb = dev.bomb.clone().unwrap_or_default();
+        let is_running = bomb.state == BombGameState::Running;
+        let (dot_color, status_label) = if !dev.online {
+            (pal.dot_amber, l.tr("Offline", "Офлайн"))
+        } else {
+            bomb_state_meta(bomb.state, pal, l.lang())
+        };
+        let dc = bomb_display_colors(bomb.state, dev.online, pal);
+        let label = dev.name.clone().unwrap_or_else(|| match l.lang() {
+            Language::En => format!("Bomb {box_id}"),
+            Language::Ru => format!("Бомба {box_id}"),
+        });
+        let rt = Arc::clone(&self.runtime);
+
+        div()
+            .id(SharedString::from(format!("mini-bomb-{box_id}")))
+            .w(px(TILE_WIDTH))
+            .h(px(TILE_HEIGHT))
+            .flex_none()
+            .p_2()
+            .rounded_xl()
+            .bg(pal.card)
+            .border_1()
+            .border_color(if is_running {
+                pal.dot_amber
+            } else if dev.online {
+                pal.border
+            } else {
+                pal.border_subtle
+            })
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_between()
+            .gap_1()
+            .when(dev.online, |el| {
+                el.cursor_pointer().on_click(move |_, _, _| {
+                    let cmd = if is_running {
+                        ClientCommand::BombStop { box_id }
+                    } else {
+                        ClientCommand::BombStart { box_id }
+                    };
+                    rt.send_operator_command(cmd);
+                })
+            })
+            .child(
+                div()
+                    .w_full()
+                    .h(px(78.0))
+                    .rounded_lg()
+                    .bg(dc.bg)
+                    .border_1()
+                    .border_color(dc.border)
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap_1p5()
+                    .child(
+                        div()
+                            .text_lg()
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .text_color(dc.digit)
+                            .child(format_mm_ss(bomb.remaining_sec)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(
+                                if bomb.wire_real_intact {
+                                    dc.wire_real_ok
+                                } else {
+                                    dc.wire_real_cut
+                                },
+                            ))
+                            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(
+                                if bomb.wire_fake_intact {
+                                    dc.wire_fake_ok
+                                } else {
+                                    dc.wire_fake_cut
+                                },
+                            )),
+                    ),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_0p5()
+                    .child(
+                        div()
+                            .w_full()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_center()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(pal.text_primary)
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap_1()
+                            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(dot_color))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(pal.text_secondary)
+                                    .child(status_label),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn render_quest_box_tile(&self, dev: &DeviceState, pal: &Palette, l: L10n) -> AnyElement {
+        let box_id = dev.box_id;
+        let qb = dev.quest_box.clone().unwrap_or_default();
+        let (dot_color, status_label) = quest_box_state_meta(dev, pal, l);
+        let lift_pct = ((qb.motor_pos - 200) as f32 / (21_200 - 200) as f32).clamp(0.0, 1.0);
+        let label = dev.name.clone().unwrap_or_else(|| match l.lang() {
+            Language::En => format!("QBox {box_id}"),
+            Language::Ru => format!("Бокс {box_id}"),
+        });
+
+        div()
+            .id(SharedString::from(format!("mini-qbox-{box_id}")))
+            .w(px(TILE_WIDTH))
+            .h(px(TILE_HEIGHT))
+            .flex_none()
+            .p_2()
+            .rounded_xl()
+            .bg(pal.card)
+            .border_1()
+            .border_color(if dev.online {
+                pal.border
+            } else {
+                pal.border_subtle
+            })
+            .cursor_pointer()
+            .on_click(|_, window, cx| {
+                window.dispatch_action(Box::new(SwitchToFullWindow), cx);
+            })
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_between()
+            .gap_1()
+            .child(
+                div()
+                    .w_full()
+                    .h(px(78.0))
+                    .p_2()
+                    .rounded_lg()
+                    .bg(pal.surface_inset)
+                    .border_1()
+                    .border_color(pal.border_subtle)
+                    .flex()
+                    .flex_col()
+                    .justify_between()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .justify_center()
+                            .gap_1()
+                            .children((0u8..8).map(|ch| {
+                                let mask = 1u8 << ch;
+                                let on = (qb.locks_energized_mask & mask) != 0;
+                                let cool = (qb.locks_cooldown_mask & mask) != 0;
+                                div()
+                                    .w(px(14.0))
+                                    .h(px(10.0))
+                                    .rounded_sm()
+                                    .bg(if on {
+                                        pal.dot_green
+                                    } else if cool {
+                                        pal.dot_amber
+                                    } else {
+                                        pal.card
+                                    })
+                                    .border_1()
+                                    .border_color(pal.border)
+                            })),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(5.0))
+                            .rounded_full()
+                            .bg(pal.card)
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(gpui::relative(lift_pct))
+                                    .rounded_full()
+                                    .bg(pal.accent),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .min_w(px(0.0))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_0p5()
+                    .child(
+                        div()
+                            .w_full()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_center()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(pal.text_primary)
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap_1()
+                            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(dot_color))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(pal.text_secondary)
+                                    .child(status_label),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
 }
 
 impl Render for MiniWidgetView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let cfg = self.runtime.config_snapshot();
-        let pal = Palette::resolve(ThemeMode::from_config_str(&cfg.theme), window.appearance());
+        let mode = ThemeMode::from_config_str(&cfg.theme);
+        if self.applied_theme_mode != Some(mode) {
+            configure_window_appearance(window, mode);
+            self.applied_theme_mode = Some(mode);
+        }
+        let pal = Palette::resolve(mode, window.appearance());
         let l = L10n(Language::from_config_str(&cfg.language));
         let snap = self.runtime.engine.snapshot();
         let device_count = snap.devices.len();
@@ -416,6 +687,8 @@ mod tests {
     fn sample_device(online: bool, status: BoxStatus, locked: bool) -> DeviceState {
         DeviceState {
             box_id: 1,
+            kind: quest_driver_protocol::DeviceKind::ButtonBox,
+            capabilities: 0,
             name: None,
             source: quest_driver_protocol::DeviceSource::Physical,
             online,
@@ -427,6 +700,8 @@ mod tests {
             anim_param: 0,
             fw_version: Some("2.0".to_string()),
             last_seen_ms: 0,
+            bomb: None,
+            quest_box: None,
         }
     }
 

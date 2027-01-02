@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use quest_driver_protocol::{protocol_json_schema, ClientCommand, EmulateEventKind, ServerMessage};
+use quest_driver_protocol::{
+    protocol_json_schema, ClientCommand, DeviceKind, EmulateEventKind, ServerMessage,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -121,8 +123,16 @@ pub async fn handle_mcp_request(engine: &Arc<DriverEngine>, body: &str) -> Optio
                                 "box_count": {
                                     "type": "integer",
                                     "minimum": 1,
-                                    "maximum": 10,
-                                    "description": "Number of virtual boxes (1..=10) when enabling Test Mode."
+                                    "maximum": 20,
+                                    "description": "Number of virtual button boxes (1..=20) when enabling Test Mode."
+                                },
+                                "include_toy_bomb": {
+                                    "type": "boolean",
+                                    "description": "When enabling Test Mode, also spawn a virtual ToyBomb prop."
+                                },
+                                "include_quest_box": {
+                                    "type": "boolean",
+                                    "description": "When enabling Test Mode, also spawn a virtual QuestBox prop."
                                 }
                             },
                             "required": ["enabled"]
@@ -260,8 +270,16 @@ async fn handle_tool_call(engine: &Arc<DriverEngine>, id: Value, params: &Value)
             let box_count = args
                 .get("box_count")
                 .and_then(|v| v.as_u64())
-                .map(|n| n.clamp(1, 10) as u8);
+                .map(|n| n.clamp(1, 20) as u8);
             engine.set_test_mode(enabled, box_count).await;
+            if enabled {
+                if args.get("include_toy_bomb").and_then(|v| v.as_bool()) == Some(true) {
+                    let _ = engine.spawn_virtual_prop(DeviceKind::ToyBomb).await;
+                }
+                if args.get("include_quest_box").and_then(|v| v.as_bool()) == Some(true) {
+                    let _ = engine.spawn_virtual_prop(DeviceKind::QuestBox).await;
+                }
+            }
             tool_text_result(id, serde_json::to_value(engine.snapshot()).unwrap_or(Value::Null), false)
         }
         "emulate_button_event" => {

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
-use quest_driver_protocol::{StateSnapshot, TransportKind, TransportState};
+use quest_driver_protocol::{ClientCommand, StateSnapshot, TransportKind, TransportState};
 
 use crate::i18n::Language;
 use crate::theme::{Palette, ThemeMode};
@@ -591,6 +591,89 @@ pub fn render_connection_section(
             }),
     );
 
+    let radio_card = if is_connected || snap.test_mode {
+        snap.transport.hub_radio.as_ref().map(|radio| {
+            let pairing_open = radio.pairing_open;
+            section_card(
+                l.tr("Hub Radio (ESP-NOW)", "Радиоканал приемника (ESP-NOW)"),
+                Some(
+                    l.tr(
+                        "Dynamic discovery uses the Receiver Hub's factory MAC and cleanest Wi-Fi channel.",
+                        "Динамическое обнаружение использует заводской MAC и самый свободный канал Wi-Fi.",
+                    )
+                    .into(),
+                ),
+                pal,
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2p5()
+                    .child(kv_row(
+                        l.tr("Real MAC", "MAC-адрес"),
+                        radio.mac.clone(),
+                        pal,
+                    ))
+                    .child(kv_row(
+                        l.tr("Active Channel", "Активный канал"),
+                        format!("CH {}", radio.channel),
+                        pal,
+                    ))
+                    .child(
+                        div()
+                            .pt_2()
+                            .border_t_1()
+                            .border_color(pal.border_subtle)
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(gpui::FontWeight::MEDIUM)
+                                            .text_color(pal.text_primary)
+                                            .child(l.tr("Open Pairing", "Разрешить привязку")),
+                                    )
+                                    .child(toggle_switch(
+                                        "hub-pairing-toggle",
+                                        pairing_open,
+                                        pal,
+                                        cx.listener(move |v, _, _, cx| {
+                                            v.runtime.send_operator_command(
+                                                ClientCommand::SetPairingMode {
+                                                    open: !pairing_open,
+                                                },
+                                            );
+                                            cx.notify();
+                                        }),
+                                    )),
+                            )
+                            .child(hairline_button_icon(
+                                "hub-scan-channel",
+                                UiIcon::Refresh,
+                                l.tr("Scan Clean Channel", "Найти чистый канал"),
+                                pal,
+                                false,
+                                false,
+                                cx.listener(|v, _, _, cx| {
+                                    v.runtime
+                                        .send_operator_command(ClientCommand::ScanChannel);
+                                    cx.notify();
+                                }),
+                            )),
+                    ),
+            )
+        })
+    } else {
+        None
+    };
+
     let ota_card = render_ota_card(view, snap, pal, cx);
 
     let current_theme = ThemeMode::from_config_str(&cfg.theme);
@@ -745,6 +828,7 @@ pub fn render_connection_section(
         .flex_col()
         .gap_4()
         .child(hardware_card)
+        .when_some(radio_card, |el, card| el.child(card))
         .child(ota_card)
         .child(app_card)
         .into_any_element()

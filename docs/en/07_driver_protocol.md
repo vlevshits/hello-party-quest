@@ -258,8 +258,20 @@ Maps Hub ASCII `BOX_ID:<id>:STATUS:<...>` tokens from `firmware-receiver/src/dev
 - `reconnect_attempt`: integer `>= 0`.
 - `last_rx_ms`: optional Unix epoch milliseconds of last Hub line (including `3000 ms` heartbeat).
 - `error`: optional last transport error message.
+- `hub_fw_version`: optional Receiver Hub firmware string (e.g. `"3.0"`).
+- `hub_radio`: optional `HubRadioInfo` (`{ channel: 1..11, mac: string, pairing_open: bool }`) reported by Receiver Hub `v3.0` or Virtual Test Mode.
 
-### 4.6. `ControllerInfo`
+### 4.6. `DeviceKind` & Multi-Device State Extensions
+
+`DeviceState` includes:
+- `kind`: `"button_box" | "toy_bomb" | "quest_box" | "illumination" | "unknown"` (defaults to `"button_box"`).
+- `capabilities`: `u16` capability bitmask mirrored from `quest_wire.h`.
+- `bomb`: optional `ToyBombState` (`state`, `duration_sec`, `remaining_sec`, `wire_real_intact`, `wire_fake_intact`).
+- `quest_box`: optional `QuestBoxState` (`locks_energized_mask`, `locks_cooldown_mask`, `sequence_running`, `motor_pos`, `motor_calibrated`, `motor_homing`, `motor_moving`, `limit_switch`, `rfid_auto_unlock`, `led_mode`, `led_color`, `card_count`, `last_rfid`).
+
+Device IDs (`box_id`) span `1..=20` across ESP-NOW `v2` devices (while legacy phone slots remain capped at `1..=10`).
+
+### 4.7. `ControllerInfo`
 
 ```json
 {
@@ -357,7 +369,50 @@ Every hardware command below requires an active transport (`not_connected` other
 | JSON `type` | Payload Fields | Rules & Behaviour |
 | :--- | :--- | :--- |
 | `raw_command` | `line: string` | Requires active transport and Active Controller lease. Strips optional single trailing `\n`; rejects embedded `\r`, `\n`, or NUL bytes (`invalid_params`); rejects lines `> 127` bytes (`payload_too_large`). Writes `<line>\n` to the transport (or virtual simulator) and logs the command in the driver **Console** view. |
-| `emulate_event` | `box_id: 1..10`, `event: "pressed" \| "released" \| "long_press"` | **Valid only when Test Mode is active** (returns `unsupported_command` on real hardware transports). Requires Active Controller lease (or unclaimed auto-claim) and valid `box_id` (`1..10`, `invalid_box_id` otherwise). Injects the simulated press/release/long-press into the Virtual Button Box engine so external apps exercise identical event flows (`button_pressed`, `button_locked_attempt`, `button_released`, `button_long_press`). |
+| `emulate_event` | `box_id: 1..20`, `event: "pressed" \| "released" \| "long_press"` | Injects simulated press/release/long-press for virtual buttons in Test Mode or active boxes on a connected Receiver Hub. |
+
+### 5.4. Hub v3.0 Radio & Multi-Device System Commands
+
+| JSON `type` | Payload Fields | Receiver Hub v3.0 Wire Format | Behaviour |
+| :--- | :--- | :--- | :--- |
+| `hub_info` | *(none)* | `HUB_INFO` | Queries Receiver Hub FW version, active channel, factory MAC, and pairing flag. |
+| `set_channel` | `channel: 1..11` | `SET_CHANNEL:<ch>` | Migrates Receiver Hub and paired `v2` devices to Wi-Fi channel `1..11`. |
+| `scan_channel` | *(none)* | `SCAN_CHANNEL` | Scans Wi-Fi channels `1..11` and migrates Hub to the cleanest channel. |
+| `set_pairing_mode` | `open: bool` | `PAIR_MODE:<ON\|OFF>` | Opens or locks new-device pairing on the Receiver Hub. |
+| `identify_device` | `box_id: 1..20` | `QL_SYS:<id>:IDENTIFY` | Triggers the identify flash/beep indicator on any `v2` device. |
+| `unpair_device` | `box_id: 1..20` | `QL_SYS:<id>:UNPAIR` | Unpairs a `v2` device so it re-enters dynamic channel-hopping discovery. |
+
+### 5.5. ToyBomb Commands & Virtual Emulation
+
+| JSON `type` | Payload Fields | Behaviour |
+| :--- | :--- | :--- |
+| `bomb_set_time` | `box_id: 1..20`, `duration_sec: u16` | Sets countdown duration in seconds (persisted in device NVS). |
+| `bomb_start` | `box_id: 1..20` | Arms and starts (or resumes) ToyBomb countdown. |
+| `bomb_stop` | `box_id: 1..20` | Pauses ToyBomb countdown. |
+| `bomb_reset` | `box_id: 1..20` | Resets ToyBomb to `start` state and restores wires. |
+| `bomb_get_status` | `box_id: 1..20` | Requests live `ToyBombState`. |
+| `emulate_bomb_wire_cut` | `box_id: 1..20`, `wire: "real" \| "fake"` | **Test Mode only:** cuts the real defuse wire (`disarmed`) or fake trap wire (`exploded`). |
+
+### 5.6. QuestBox Commands & Virtual Emulation
+
+| JSON `type` | Payload Fields | Behaviour |
+| :--- | :--- | :--- |
+| `quest_box_get_status` | `box_id: 1..20` | Requests live `QuestBoxState`. |
+| `quest_box_unlock_pulse` | `box_id: 1..20`, `mask: u8`, `duration_ms?: u16` | Pulses solenoid lock channels matching `mask` (bit 0 = lock 1..bit 7 = lock 8; clamped `<= 800 ms` on firmware). |
+| `quest_box_unlock_sequence` | `box_id: 1..20`, `mask?: u8`, `pulse_ms?: u16`, `interval_ms?: u16` | Runs safe sequential unlock across channels in `mask` (default `0xFF`). |
+| `quest_box_lock_all` | `box_id: 1..20` | Immediately de-energizes all 8 lock channels. |
+| `quest_box_motor_home` | `box_id: 1..20` | Homes the stepper lift to the bottom limit switch. |
+| `quest_box_motor_move` | `box_id: 1..20`, `steps: i32` | Relative stepper lift move. |
+| `quest_box_motor_move_to` | `box_id: 1..20`, `position: i32` | Absolute stepper lift move (`200..=21200`). |
+| `quest_box_motor_stop` | `box_id: 1..20` | Emergency-stops stepper motion. |
+| `quest_box_set_led` | `box_id: 1..20`, `mode: QuestBoxLedMode`, `color?: RgbColor`, `duration_ms?: u16` | Controls NeoPixel ring mode (`breathe`, `unlocked`, `denied`, `moving`, `calibrating`, `solid`). |
+| `quest_box_rfid_set_auto_unlock` | `box_id: 1..20`, `enabled: bool` | Toggles local automatic lock unlock on authorized RFID scan. |
+| `quest_box_rfid_upsert_card` | `box_id: 1..20`, `uid: string`, `label: string`, `lock_mask: u8` | Adds or updates an authorized RFID card on QuestBox. |
+| `quest_box_rfid_delete_card` | `box_id: 1..20`, `uid: string` | Removes an authorized RFID card by UID. |
+| `quest_box_rfid_reset_cards` | `box_id: 1..20` | Resets authorized RFID cards to defaults. |
+| `emulate_quest_box_rfid` | `box_id: 1..20`, `uid: string`, `label?: string`, `authorized?: bool`, `lock_mask?: u8` | **Test Mode only:** simulates scanning an RFID tag on a virtual QuestBox. |
+
+*(Additional events emitted by `quest_link` v2 devices: `bomb_event { box_id, event, state }` and `quest_box_rfid_scanned { box_id, scan }`.)*
 
 ---
 

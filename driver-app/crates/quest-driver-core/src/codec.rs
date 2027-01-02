@@ -1,7 +1,9 @@
 use quest_driver_protocol::{
-    AnimationMode, BoxStatus, ClientCommand, DeviceSource, ErrorCode, RgbColor,
-    CMD_MAX_PAYLOAD_BYTES, MAX_DEVICES,
+    AnimationMode, BoxStatus, ClientCommand, DeviceKind, DeviceSource, ErrorCode,
+    QuestBoxLedMode, RgbColor, CMD_MAX_PAYLOAD_BYTES, MAX_DEVICES,
 };
+
+use crate::wire_v2;
 
 /// Validates a firmware box ID (`1..=10`).
 pub fn validate_box_id(box_id: u8) -> Result<u8, (ErrorCode, String)> {
@@ -51,7 +53,9 @@ pub fn encode_hub_command(cmd: &ClientCommand) -> Result<Option<String>, (ErrorC
         | ClientCommand::GetState
         | ClientCommand::ClaimControl { .. }
         | ClientCommand::ReleaseControl { .. }
-        | ClientCommand::EmulateEvent { .. } => return Ok(None),
+        | ClientCommand::EmulateEvent { .. }
+        | ClientCommand::EmulateBombWireCut { .. }
+        | ClientCommand::EmulateQuestBoxRfid { .. } => return Ok(None),
 
         ClientCommand::ConfigBox {
             box_id,
@@ -232,6 +236,167 @@ pub fn encode_hub_command(cmd: &ClientCommand) -> Result<Option<String>, (ErrorC
         ClientCommand::Unregister { box_id } => format!("UNREGISTER:{}", validate_box_id(*box_id)?),
         ClientCommand::ResetAll => "RESET_ALL".to_string(),
         ClientCommand::RawCommand { line } => validate_raw_line(line)?,
+        ClientCommand::HubInfo => "HUB_INFO".to_string(),
+        ClientCommand::SetChannel { channel } => {
+            if !(1..=11).contains(channel) {
+                return Err((
+                    ErrorCode::InvalidParams,
+                    format!("channel {channel} is outside valid range 1..=11"),
+                ));
+            }
+            format!("SET_CHANNEL:{channel}")
+        }
+        ClientCommand::ScanChannel => "SCAN_CHANNEL".to_string(),
+        ClientCommand::SetPairingMode { open } => {
+            if *open {
+                "PAIR_MODE:OPEN".to_string()
+            } else {
+                "PAIR_MODE:LOCKED".to_string()
+            }
+        }
+        ClientCommand::IdentifyDevice { box_id } => {
+            format!("QL_SYS:{}:IDENTIFY", validate_box_id(*box_id)?)
+        }
+        ClientCommand::UnpairDevice { box_id } => {
+            format!("QL_SYS:{}:UNPAIR", validate_box_id(*box_id)?)
+        }
+        ClientCommand::BombSetTime {
+            box_id,
+            duration_sec,
+        } => {
+            let id = validate_box_id(*box_id)?;
+            if *duration_sec == 0 {
+                return Err((
+                    ErrorCode::InvalidParams,
+                    "duration_sec must be >= 1".to_string(),
+                ));
+            }
+            let hex = wire_v2::encode_bomb_cmd(wire_v2::BOMB_CMD_SET_TIME, *duration_sec);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::BombStart { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_bomb_cmd(wire_v2::BOMB_CMD_START, 0);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::BombStop { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_bomb_cmd(wire_v2::BOMB_CMD_STOP, 0);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::BombReset { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_bomb_cmd(wire_v2::BOMB_CMD_RESET, 0);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::BombGetStatus { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_bomb_cmd(wire_v2::BOMB_CMD_GET_STATUS, 0);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxGetStatus { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_op(wire_v2::QBOX_CMD_GET_STATUS);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxUnlockPulse {
+            box_id,
+            mask,
+            duration_ms,
+        } => {
+            let id = validate_box_id(*box_id)?;
+            let dur = duration_ms.unwrap_or(500).clamp(1, 800);
+            let hex = wire_v2::encode_quest_box_unlock_pulse(*mask, dur);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxUnlockSequence {
+            box_id,
+            mask,
+            pulse_ms,
+            interval_ms,
+        } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_unlock_seq(
+                mask.unwrap_or(0xFF),
+                pulse_ms.unwrap_or(500).clamp(1, 800),
+                interval_ms.unwrap_or(200),
+            );
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxLockAll { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_op(wire_v2::QBOX_CMD_LOCK_ALL);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxMotorHome { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_op(wire_v2::QBOX_CMD_MOTOR_HOME);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxMotorMove { box_id, steps } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_motor(wire_v2::QBOX_CMD_MOTOR_MOVE, *steps);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxMotorMoveTo { box_id, position } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_motor(wire_v2::QBOX_CMD_MOTOR_MOVE_TO, *position);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxMotorStop { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_op(wire_v2::QBOX_CMD_MOTOR_STOP);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxSetLed {
+            box_id,
+            mode,
+            color,
+            duration_ms,
+        } => {
+            let id = validate_box_id(*box_id)?;
+            let rgb = color.unwrap_or(RgbColor::new(0, 128, 255));
+            let resolved_mode = if color.is_some() && *mode == QuestBoxLedMode::Breathe {
+                QuestBoxLedMode::Solid
+            } else {
+                *mode
+            };
+            let hex =
+                wire_v2::encode_quest_box_led(resolved_mode, rgb, duration_ms.unwrap_or(0));
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxRfidSetAutoUnlock { box_id, enabled } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_rfid_auto(*enabled);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxRfidUpsertCard {
+            box_id,
+            uid,
+            label,
+            lock_mask,
+        } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_rfid_upsert(uid, label, *lock_mask)
+                .map_err(|msg| (ErrorCode::InvalidParams, msg))?;
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxRfidDeleteCard { box_id, uid } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_rfid_delete(uid)
+                .map_err(|msg| (ErrorCode::InvalidParams, msg))?;
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxRfidResetCards { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_op(wire_v2::QBOX_CMD_RFID_RESET_CARDS);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
+        ClientCommand::QuestBoxRfidListCards { box_id } => {
+            let id = validate_box_id(*box_id)?;
+            let hex = wire_v2::encode_quest_box_op(wire_v2::QBOX_CMD_RFID_LIST_CARDS);
+            format!("QL_TX:{id}:{:02X}:{hex}", wire_v2::QUEST_MSG_DEV_CMD)
+        }
     };
 
     if line.len() > CMD_MAX_PAYLOAD_BYTES {
@@ -288,6 +453,40 @@ pub enum HubLine {
     },
     HubFirmware {
         fw_version: String,
+    },
+    HubRadio {
+        channel: u8,
+        mac: String,
+        pairing_open: bool,
+    },
+    DevJoin {
+        box_id: u8,
+        kind: DeviceKind,
+        fw_version: String,
+        capabilities: u16,
+        name: String,
+    },
+    DevOnline {
+        box_id: u8,
+        kind: DeviceKind,
+        fw_version: String,
+        capabilities: u16,
+        name: String,
+    },
+    DevInfo {
+        box_id: u8,
+        kind: DeviceKind,
+        online: bool,
+        fw_version: String,
+        capabilities: u16,
+        name: String,
+    },
+    QuestLinkRx {
+        box_id: u8,
+        kind: DeviceKind,
+        msg_type: u8,
+        flags: u8,
+        payload: Vec<u8>,
     },
     PhoneApStatus {
         active: bool,
@@ -362,12 +561,107 @@ pub fn decode_hub_line(raw: &str) -> HubLine {
                 }
             }
         }
+    } else if let Some(rest) = line.strip_prefix("DEV_JOIN:") {
+        let parts: Vec<&str> = rest.splitn(5, ':').collect();
+        if parts.len() >= 4 {
+            if let (Ok(box_id), Ok(kind_u8)) = (parts[0].parse::<u8>(), parts[1].parse::<u8>()) {
+                if (1..=MAX_DEVICES).contains(&box_id) {
+                    let capabilities = u16::from_str_radix(parts[3], 16).unwrap_or(0);
+                    let name = parts.get(4).copied().unwrap_or("").trim().to_string();
+                    return HubLine::DevJoin {
+                        box_id,
+                        kind: DeviceKind::from_wire(kind_u8),
+                        fw_version: parts[2].trim().to_string(),
+                        capabilities,
+                        name,
+                    };
+                }
+            }
+        }
+    } else if let Some(rest) = line.strip_prefix("DEV_ONLINE:") {
+        let parts: Vec<&str> = rest.splitn(5, ':').collect();
+        if parts.len() >= 4 {
+            if let (Ok(box_id), Ok(kind_u8)) = (parts[0].parse::<u8>(), parts[1].parse::<u8>()) {
+                if (1..=MAX_DEVICES).contains(&box_id) {
+                    let capabilities = u16::from_str_radix(parts[3], 16).unwrap_or(0);
+                    let name = parts.get(4).copied().unwrap_or("").trim().to_string();
+                    return HubLine::DevOnline {
+                        box_id,
+                        kind: DeviceKind::from_wire(kind_u8),
+                        fw_version: parts[2].trim().to_string(),
+                        capabilities,
+                        name,
+                    };
+                }
+            }
+        }
+    } else if let Some(rest) = line.strip_prefix("DEV_INFO:") {
+        let parts: Vec<&str> = rest.splitn(6, ':').collect();
+        if parts.len() >= 5 {
+            if let (Ok(box_id), Ok(kind_u8)) = (parts[0].parse::<u8>(), parts[1].parse::<u8>()) {
+                if (1..=MAX_DEVICES).contains(&box_id) {
+                    let online = parts[2] == "1";
+                    let capabilities = u16::from_str_radix(parts[4], 16).unwrap_or(0);
+                    let name = parts.get(5).copied().unwrap_or("").trim().to_string();
+                    return HubLine::DevInfo {
+                        box_id,
+                        kind: DeviceKind::from_wire(kind_u8),
+                        online,
+                        fw_version: parts[3].trim().to_string(),
+                        capabilities,
+                        name,
+                    };
+                }
+            }
+        }
+    } else if let Some(rest) = line.strip_prefix("QL_RX:") {
+        let parts: Vec<&str> = rest.splitn(5, ':').collect();
+        if parts.len() == 5 {
+            if let (Ok(box_id), Ok(kind_u8), Ok(msg_type), Ok(flags), Ok(payload)) = (
+                parts[0].parse::<u8>(),
+                parts[1].parse::<u8>(),
+                u8::from_str_radix(parts[2], 16),
+                u8::from_str_radix(parts[3], 16),
+                hex::decode(parts[4].trim()),
+            ) {
+                if (1..=MAX_DEVICES).contains(&box_id) {
+                    return HubLine::QuestLinkRx {
+                        box_id,
+                        kind: DeviceKind::from_wire(kind_u8),
+                        msg_type,
+                        flags,
+                        payload,
+                    };
+                }
+            }
+        }
     } else if let Some(msg) = line.strip_prefix("SYSTEM_MSG:") {
         if let Some(ver) = msg.strip_prefix("HUB_FW:") {
             let trimmed = ver.trim();
             if !trimmed.is_empty() {
                 return HubLine::HubFirmware {
                     fw_version: trimmed.to_string(),
+                };
+            }
+        }
+        if let Some(radio) = msg.strip_prefix("HUB_RADIO:") {
+            let mut channel = 0u8;
+            let mut mac = String::new();
+            let mut pairing_open = true;
+            if let Some((ch_part, after_ch)) = radio.split_once(":MAC=") {
+                if let Some(ch_str) = ch_part.strip_prefix("CH=") {
+                    channel = ch_str.trim().parse::<u8>().unwrap_or(0);
+                }
+                if let Some((mac_part, pair_part)) = after_ch.split_once(":PAIR=") {
+                    mac = mac_part.trim().to_string();
+                    pairing_open = pair_part.trim().eq_ignore_ascii_case("OPEN");
+                }
+            }
+            if (1..=11).contains(&channel) && !mac.is_empty() {
+                return HubLine::HubRadio {
+                    channel,
+                    mac,
+                    pairing_open,
                 };
             }
         }
@@ -570,7 +864,7 @@ mod tests {
     }
 
     #[test]
-    fn enforces_box_id_and_raw_127_byte_bounds() {
+    fn enforces_box_id_and_raw_255_byte_bounds() {
         assert_eq!(
             encode_hub_command(&ClientCommand::Lock { box_id: 0 })
                 .unwrap_err()
@@ -578,25 +872,25 @@ mod tests {
             ErrorCode::InvalidBoxId
         );
         assert_eq!(
-            encode_hub_command(&ClientCommand::Lock { box_id: 11 })
+            encode_hub_command(&ClientCommand::Lock { box_id: 21 })
                 .unwrap_err()
                 .0,
             ErrorCode::InvalidBoxId
         );
 
-        let exact_127 = "A".repeat(127);
+        let exact_255 = "A".repeat(255);
         assert_eq!(
             encode_hub_command(&ClientCommand::RawCommand {
-                line: format!("{exact_127}\n")
+                line: format!("{exact_255}\n")
             })
             .unwrap()
             .as_deref(),
-            Some(exact_127.as_str())
+            Some(exact_255.as_str())
         );
 
-        let over_128 = "A".repeat(128);
+        let over_256 = "A".repeat(256);
         assert_eq!(
-            encode_hub_command(&ClientCommand::RawCommand { line: over_128 })
+            encode_hub_command(&ClientCommand::RawCommand { line: over_256 })
                 .unwrap_err()
                 .0,
             ErrorCode::PayloadTooLarge
@@ -609,6 +903,72 @@ mod tests {
             .unwrap_err()
             .0,
             ErrorCode::InvalidParams
+        );
+    }
+
+    #[test]
+    fn encodes_and_decodes_v2_hub_and_prop_lines() {
+        assert_eq!(
+            encode_hub_command(&ClientCommand::HubInfo).unwrap().as_deref(),
+            Some("HUB_INFO")
+        );
+        assert_eq!(
+            encode_hub_command(&ClientCommand::SetChannel { channel: 6 })
+                .unwrap()
+                .as_deref(),
+            Some("SET_CHANNEL:6")
+        );
+        assert_eq!(
+            encode_hub_command(&ClientCommand::ScanChannel)
+                .unwrap()
+                .as_deref(),
+            Some("SCAN_CHANNEL")
+        );
+        assert_eq!(
+            encode_hub_command(&ClientCommand::SetPairingMode { open: false })
+                .unwrap()
+                .as_deref(),
+            Some("PAIR_MODE:LOCKED")
+        );
+        assert_eq!(
+            encode_hub_command(&ClientCommand::IdentifyDevice { box_id: 12 })
+                .unwrap()
+                .as_deref(),
+            Some("QL_SYS:12:IDENTIFY")
+        );
+        assert_eq!(
+            encode_hub_command(&ClientCommand::BombStart { box_id: 5 })
+                .unwrap()
+                .as_deref(),
+            Some("QL_TX:5:10:020000")
+        );
+        assert_eq!(
+            decode_hub_line("SYSTEM_MSG:HUB_RADIO:CH=6:MAC=AA:BB:CC:DD:EE:FF:PAIR=OPEN"),
+            HubLine::HubRadio {
+                channel: 6,
+                mac: "AA:BB:CC:DD:EE:FF".to_string(),
+                pairing_open: true,
+            }
+        );
+        assert_eq!(
+            decode_hub_line("DEV_JOIN:5:2:2.0:0018:ToyBomb"),
+            HubLine::DevJoin {
+                box_id: 5,
+                kind: DeviceKind::ToyBomb,
+                fw_version: "2.0".to_string(),
+                capabilities: 0x0018,
+                name: "ToyBomb".to_string(),
+            }
+        );
+        assert_eq!(
+            decode_hub_line("QL_RX:5:2:12:00:0000780078000101"),
+            HubLine::QuestLinkRx {
+                box_id: 5,
+                kind: DeviceKind::ToyBomb,
+                msg_type: 0x12,
+                flags: 0x00,
+                payload: vec![0x00, 0x00, 0x78, 0x00, 0x78, 0x00, 0x01, 0x01],
+            }
         );
     }
 

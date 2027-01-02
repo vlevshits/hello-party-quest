@@ -88,3 +88,60 @@ pub fn configure_always_on_top(window: &Window) {
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub fn configure_always_on_top(_window: &Window) {}
+
+/// Synchronizes native macOS `NSWindow` chrome (titlebar, traffic-light backdrop) with `mode`
+/// so Light/Dark/System overrides match GPUI's rendered palette.
+#[cfg(target_os = "macos")]
+pub fn configure_window_appearance(window: &Window, mode: crate::theme::ThemeMode) {
+    use std::ffi::c_char;
+
+    use objc2::class;
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    use crate::theme::ThemeMode;
+
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::AppKit(appkit) = handle.as_raw() else {
+        return;
+    };
+
+    unsafe {
+        let ns_view = appkit.ns_view.as_ptr().cast::<AnyObject>();
+        if ns_view.is_null() {
+            return;
+        }
+        let ns_window: *mut AnyObject = msg_send![ns_view, window];
+        if ns_window.is_null() {
+            return;
+        }
+        let appearance: *mut AnyObject = match mode {
+            ThemeMode::System => std::ptr::null_mut(),
+            ThemeMode::Light => {
+                let name_ptr = c"NSAppearanceNameAqua".as_ptr() as *const c_char;
+                let ns_name: *mut AnyObject =
+                    msg_send![class!(NSString), stringWithUTF8String: name_ptr];
+                if ns_name.is_null() {
+                    return;
+                }
+                msg_send![class!(NSAppearance), appearanceNamed: ns_name]
+            }
+            ThemeMode::Dark => {
+                let name_ptr = c"NSAppearanceNameDarkAqua".as_ptr() as *const c_char;
+                let ns_name: *mut AnyObject =
+                    msg_send![class!(NSString), stringWithUTF8String: name_ptr];
+                if ns_name.is_null() {
+                    return;
+                }
+                msg_send![class!(NSAppearance), appearanceNamed: ns_name]
+            }
+        };
+        let _: () = msg_send![ns_window, setAppearance: appearance];
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn configure_window_appearance(_window: &Window, _mode: crate::theme::ThemeMode) {}

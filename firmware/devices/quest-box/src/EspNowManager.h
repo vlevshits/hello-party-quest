@@ -21,6 +21,7 @@ public:
     void clearPairing() { _node.clearPairing(); }
 
     void sendStatusState();
+    void sendCardList();
     void sendRfidScanEvent(const RfidScanResult& scan, const uint8_t* uid, uint8_t uidLen);
 
 private:

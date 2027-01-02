@@ -16,6 +16,7 @@ pub mod registry;
 pub mod server;
 pub mod simulator;
 pub mod transport;
+pub mod wire_v2;
 
 pub use config::DriverConfig;
 pub use engine::{ConnectedClientInfo, ConsoleCategory, ConsoleEntry, DriverEngine};

@@ -639,6 +639,8 @@ fn update_availability_respects_online_state_hub_version_and_test_mode() {
     };
     let make_box = |box_id: u8, online: bool, fw_version: Option<&str>| DeviceState {
         box_id,
+        kind: quest_driver_protocol::DeviceKind::ButtonBox,
+        capabilities: 0,
         name: None,
         source: quest_driver_protocol::DeviceSource::Physical,
         online,
@@ -650,6 +652,8 @@ fn update_availability_respects_online_state_hub_version_and_test_mode() {
         anim_param: 0,
         fw_version: fw_version.map(ToOwned::to_owned),
         last_seen_ms: 100,
+        bomb: None,
+        quest_box: None,
     };
     let make_transport = |state: TransportState, hub_fw: Option<&str>| TransportStatus {
         state,
@@ -660,6 +664,7 @@ fn update_availability_respects_online_state_hub_version_and_test_mode() {
         last_rx_ms: Some(100),
         error: None,
         hub_fw_version: hub_fw.map(ToOwned::to_owned),
+        hub_radio: None,
     };
 
     let rel_box_21 = make_rel("2.1", 2, 1);
@@ -757,4 +762,186 @@ fn update_availability_respects_online_state_hub_version_and_test_mode() {
         Some(&rel_box_21),
         Some(&rel_rx_22)
     ));
+}
+
+#[tokio::test]
+async fn multi_kind_release_catalog_and_per_kind_bulk_ota_ssids() {
+    use quest_driver_core::ota::{any_catalog_update_available, device_has_available_update};
+    use quest_driver_protocol::DeviceKind;
+    use std::collections::HashMap;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let base = format!("http://{addr}");
+    let base_srv = base.clone();
+
+    let app = Router::new().route(
+        "/repos/vlevshits/hello-party-quest/releases",
+        get(move || {
+            let b = base_srv.clone();
+            async move {
+                let body = json!([
+                    {
+                        "tag_name": "platform-v3.0",
+                        "draft": false,
+                        "assets": [
+                            { "name": "firmware-receiver-v3.0.bin", "size": 1000, "browser_download_url": format!("{b}/rx.bin") },
+                            { "name": "firmware-button-box-v3.0.bin", "size": 1000, "browser_download_url": format!("{b}/box.bin") },
+                            { "name": "firmware-toy-bomb-v2.0.bin", "size": 1000, "browser_download_url": format!("{b}/bomb.bin") },
+                            { "name": "firmware-quest-box-v2.0.bin", "size": 1000, "browser_download_url": format!("{b}/qbox.bin") }
+                        ]
+                    }
+                ]);
+                (StatusCode::OK, Json(body))
+            }
+        }),
+    );
+    let srv_task = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+
+    let cache_dir = std::env::temp_dir().join(format!("qh-ota-multi-{}", uuid::Uuid::new_v4()));
+    let client = GitHubReleaseClient::new(base, Some(cache_dir.clone()));
+    let ReleaseCatalogCheckResult::Found { catalog, .. } =
+        client.check_latest_releases(None).await.unwrap()
+    else {
+        panic!("expected Found");
+    };
+    let catalog = *catalog;
+    assert_eq!(catalog.receiver.as_ref().map(|r| r.version.as_str()), Some("3.0"));
+    assert_eq!(
+        catalog.for_kind(DeviceKind::ButtonBox).map(|r| r.asset_name.as_str()),
+        Some("firmware-button-box-v3.0.bin")
+    );
+    assert_eq!(
+        catalog.for_kind(DeviceKind::ToyBomb).map(|r| r.asset_name.as_str()),
+        Some("firmware-toy-bomb-v2.0.bin")
+    );
+    assert_eq!(
+        catalog.for_kind(DeviceKind::QuestBox).map(|r| r.asset_name.as_str()),
+        Some("firmware-quest-box-v2.0.bin")
+    );
+
+    let bomb_dev = DeviceState {
+        box_id: 5,
+        kind: DeviceKind::ToyBomb,
+        capabilities: 0,
+        name: None,
+        source: quest_driver_protocol::DeviceSource::Physical,
+        online: true,
+        status: BoxStatus::Idle,
+        locked: false,
+        color: RgbColor::new(0, 0, 0),
+        animation: AnimationMode::Still,
+        brightness: 0,
+        anim_param: 0,
+        fw_version: Some("1.9".to_string()),
+        last_seen_ms: 100,
+        bomb: None,
+        quest_box: None,
+    };
+    assert!(device_has_available_update(&bomb_dev, &catalog));
+    let snap = StateSnapshot {
+        protocol_version: PROTOCOL_VERSION,
+        driver_version: "0.1.5".to_string(),
+        transport: TransportStatus {
+            state: TransportState::Connected,
+            kind: TransportKind::Serial,
+            hub_fw_version: Some("3.0".to_string()),
+            ..Default::default()
+        },
+        controller: None,
+        test_mode: false,
+        paused: false,
+        probing_box_id: None,
+        devices: vec![bomb_dev],
+    };
+    assert!(any_catalog_update_available(&snap, &catalog));
+
+    // Per-kind BulkOtaConfig joins QuestHub-ToyBomb-<id> and QuestHub-QuestBox-<id>
+    let mut bomb_fw = sample_valid_firmware(1024);
+    bomb_fw[32] = 0xAA;
+    let mut qbox_fw = sample_valid_firmware(1024);
+    qbox_fw[32] = 0xBB;
+    let received_bodies = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
+    let bodies_srv = Arc::clone(&received_bodies);
+    let softap = Router::new()
+        .route("/", get(|| async { (StatusCode::OK, "OK") }))
+        .route(
+            "/update",
+            post(move |body: Bytes| {
+                let b = Arc::clone(&bodies_srv);
+                async move {
+                    b.lock().unwrap().push(body.to_vec());
+                    (StatusCode::OK, "OK")
+                }
+            }),
+        );
+    let ap_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ap_url = format!("http://{}", ap_listener.local_addr().unwrap());
+    let ap_task = tokio::spawn(async move {
+        let _ = axum::serve(ap_listener, softap).await;
+    });
+
+    let engine = DriverEngine::new(DriverConfig::default());
+    let (hw_tx, mut hw_rx) = mpsc::channel::<String>(32);
+    engine
+        .attach_hardware_transport(TransportKind::Serial, "MOCK".to_string(), None, hw_tx)
+        .await;
+    let eng_hub = Arc::clone(&engine);
+    let hub_task = tokio::spawn(async move {
+        while let Some(line) = hw_rx.recv().await {
+            if let Some(id_str) = line.strip_prefix("ENTER_OTA:") {
+                if let Ok(id) = id_str.trim().parse::<u8>() {
+                    let e = Arc::clone(&eng_hub);
+                    tokio::spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(120)).await;
+                        e.on_hub_line(&format!("BOX_ID:{id}:CONNECTED"));
+                        e.on_hub_line(&format!("BOX_ID:{id}:FW:2.0"));
+                    });
+                }
+            }
+        }
+    });
+
+    let wifi = MockWifi {
+        current: Some("Home".to_string()),
+        fail_join: false,
+        calls: Mutex::new(Vec::new()),
+    };
+    let mut cfg = BulkOtaConfig::new(vec![5, 6], String::new(), Vec::new());
+    cfg.device_kinds = HashMap::from([(5, DeviceKind::ToyBomb), (6, DeviceKind::QuestBox)]);
+    cfg.firmware_by_kind = HashMap::from([
+        (DeviceKind::ToyBomb, ("bomb.bin".to_string(), bomb_fw.clone())),
+        (DeviceKind::QuestBox, ("qbox.bin".to_string(), qbox_fw.clone())),
+    ]);
+    cfg.target_version_by_kind = HashMap::from([
+        (DeviceKind::ToyBomb, "2.0".to_string()),
+        (DeviceKind::QuestBox, "2.0".to_string()),
+    ]);
+    cfg.ota_base_url = ap_url;
+    cfg.softap_poll_interval = Duration::from_millis(20);
+    cfg.softap_wait_timeout = Duration::from_secs(2);
+    cfg.reboot_verify_timeout = Duration::from_secs(2);
+
+    let results = run_bulk_ota(engine, &wifi, cfg, CancellationToken::new(), None)
+        .await
+        .unwrap();
+    assert_eq!(results.len(), 2);
+    for r in results {
+        assert!(matches!(r.outcome, OtaBoxOutcome::Updated { .. }));
+    }
+
+    let calls = wifi.calls.lock().unwrap().clone();
+    assert!(calls.contains(&"join:QuestHub-ToyBomb-5".to_string()));
+    assert!(calls.contains(&"join:QuestHub-QuestBox-6".to_string()));
+    let bodies = received_bodies.lock().unwrap();
+    assert_eq!(bodies.len(), 2);
+    assert!(bodies[0].windows(bomb_fw.len()).any(|w| w == bomb_fw.as_slice()));
+    assert!(bodies[1].windows(qbox_fw.len()).any(|w| w == qbox_fw.as_slice()));
+
+    hub_task.abort();
+    ap_task.abort();
+    srv_task.abort();
+    let _ = std::fs::remove_dir_all(&cache_dir);
 }

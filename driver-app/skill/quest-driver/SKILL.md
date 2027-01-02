@@ -5,7 +5,7 @@ description: Integrate external games, quizzes, or stage tools with the standalo
 
 # Quest Hub Hardware Driver Integration (`v1`)
 
-Connect external game apps, web apps, and scripts to physical or virtual **Quest Hub** arcade button boxes (`1..=10`) over `ws://127.0.0.1:4777/ws` and `http://127.0.0.1:4777`.
+Connect external game apps, web apps, and scripts to physical or virtual **Quest Hub** multi-device hardware (`1..=20` ESP-NOW devices: **ButtonBox**, **ToyBomb**, **QuestBox**) over `ws://127.0.0.1:4777/ws` and `http://127.0.0.1:4777`.
 
 > Never open USB Serial (`/dev/cu.usb*` / `COM*`) or BLE GATT directly when building a game app — talk exclusively to the Quest Hub Driver so multiple viewers, hardware reconnects, and `RESTORE_STANDBY` crash-safety work automatically.
 
@@ -57,11 +57,12 @@ Multiple WebSocket clients can connect concurrently and receive every hardware/s
 
 Test every game state machine, buzzer race, and Playwright UI flow without physical ESP32 hardware:
 
-1. Enable Virtual Test Mode (`set_test_mode` via MCP or operator UI, e.g. `box_count: 4`).
+1. Enable Virtual Test Mode (`set_test_mode` via MCP or operator UI, e.g. `box_count: 4`, optionally `include_toy_bomb: true` and `include_quest_box: true`).
 2. Drive simulated presses over WebSocket or MCP (`emulate_event` / `emulate_button_event`):
    ```json
    { "type": "emulate_event", "req_id": "e1", "box_id": 2, "event": "pressed" }
    ```
+   You can also test multi-device props via `emulate_bomb_wire_cut` (`wire: "real" | "fake"`) and `emulate_quest_box_rfid`, and receive `bomb_event` / `quest_box_rfid_scanned` events.
 3. Verify locked boxes emit `button_locked_attempt` while unlocked boxes emit `button_pressed` and update `devices[]` identically to physical hardware.
 
 ## 5. Detailed References

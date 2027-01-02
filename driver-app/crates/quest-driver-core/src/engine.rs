@@ -3,9 +3,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use quest_driver_protocol::{
-    AckData, ClientCommand, ClientMessage, ControlChangeReason, ControllerInfo, DeviceSource,
-    EmulateEventKind, ErrorCode, HealthResponse, PhoneApStatus, ServerMessage, StateSnapshot,
-    TransportKind, TransportState, TransportStatus, PROTOCOL_VERSION,
+    AckData, BombWireKind, ClientCommand, ClientMessage, ControlChangeReason, ControllerInfo,
+    DeviceKind, DeviceSource, EmulateEventKind, ErrorCode, HealthResponse, HubRadioInfo,
+    PhoneApStatus, ServerMessage, StateSnapshot, TransportKind, TransportState, TransportStatus,
+    PROTOCOL_VERSION,
 };
 use tokio::sync::{broadcast, mpsc, RwLock};
 use tokio::task::JoinHandle;
@@ -97,6 +98,7 @@ pub struct DriverEngine {
     transport_op: tokio::sync::Mutex<()>,
     active_transport: tokio::sync::Mutex<ActiveTransportHandle>,
     reconnect_task: tokio::sync::Mutex<Option<JoinHandle<()>>>,
+    sim_tick_task: tokio::sync::Mutex<Option<JoinHandle<()>>>,
     state: Mutex<EngineState>,
     driver_version: String,
     bound_port: Mutex<u16>,
@@ -126,6 +128,7 @@ impl DriverEngine {
             transport_op: tokio::sync::Mutex::new(()),
             active_transport: tokio::sync::Mutex::new(ActiveTransportHandle::None),
             reconnect_task: tokio::sync::Mutex::new(None),
+            sim_tick_task: tokio::sync::Mutex::new(None),
             state: Mutex::new(init_state),
             driver_version: env!("CARGO_PKG_VERSION").to_string(),
             bound_port: Mutex::new(port),
@@ -420,6 +423,14 @@ impl DriverEngine {
         });
     }
 
+    fn broadcast_raw_locked(st: &EngineState, line: &str, ts_ms: u64) {
+        let msg = ServerMessage::RawRx {
+            ts_ms,
+            line: line.to_string(),
+        };
+        Self::broadcast_locked(st, &msg);
+    }
+
     fn broadcast_locked(st: &EngineState, msg: &ServerMessage) {
         let mut stamped = msg.clone();
         Self::stamp_server_message(&st.box_names, &mut stamped);
@@ -470,10 +481,11 @@ impl DriverEngine {
         prev.teardown().await;
     }
 
-    /// Enables or disables Virtual Test Mode (`1..=10` simulated boxes).
+    /// Enables or disables Virtual Test Mode (`1..=20` simulated boxes).
     pub async fn set_test_mode(self: &Arc<Self>, enabled: bool, box_count: Option<u8>) {
         let _op_guard = self.transport_op.lock().await;
         self.cancel_reconnect_task().await;
+        self.cancel_sim_tick_task().await;
         self.teardown_active_transport().await;
 
         let count = {
@@ -506,7 +518,12 @@ impl DriverEngine {
                     reconnect_attempt: 0,
                     last_rx_ms: Some(ts_ms),
                     error: None,
-                    hub_fw_version: Some("2.1".to_string()),
+                    hub_fw_version: Some("3.0".to_string()),
+                    hub_radio: Some(HubRadioInfo {
+                        channel: 6,
+                        mac: "02:00:00:00:00:01".to_string(),
+                        pairing_open: true,
+                    }),
                 };
                 Self::push_console(
                     &mut st,
@@ -550,6 +567,7 @@ impl DriverEngine {
                     last_rx_ms: None,
                     error: None,
                     hub_fw_version: None,
+                    hub_radio: None,
                 };
                 Self::push_console(
                     &mut st,
@@ -574,7 +592,169 @@ impl DriverEngine {
             }
         };
 
+        if enabled {
+            self.spawn_sim_tick_task().await;
+        }
         let _ = (init_lines, snapshot, transport_changed);
+    }
+
+    async fn cancel_sim_tick_task(&self) {
+        if let Some(handle) = self.sim_tick_task.lock().await.take() {
+            handle.abort();
+        }
+    }
+
+    async fn spawn_sim_tick_task(self: &Arc<Self>) {
+        self.cancel_sim_tick_task().await;
+        let weak = Arc::downgrade(self);
+        let handle = tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(1));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                interval.tick().await;
+                let Some(engine) = weak.upgrade() else {
+                    break;
+                };
+                let ts_ms = Self::now_ms();
+                let now = Instant::now();
+                let mut st = engine.state.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(sim) = st.simulator.as_mut() else {
+                    break;
+                };
+                let lines = sim.tick_1s();
+                for line in lines {
+                    Self::push_console(&mut st, ConsoleCategory::Rx, line.clone(), ts_ms);
+                    Self::broadcast_raw_locked(&st, &line, ts_ms);
+                    let events = st.registry.apply_hub_line(&line, ts_ms, now);
+                    for ev in &events {
+                        Self::broadcast_locked(&st, ev);
+                    }
+                }
+            }
+        });
+        *self.sim_tick_task.lock().await = Some(handle);
+    }
+
+    /// Spawns a virtual ToyBomb or QuestBox inside Virtual Test Mode.
+    pub async fn spawn_virtual_prop(&self, kind: DeviceKind) -> Result<u8, (ErrorCode, String)> {
+        let ts_ms = Self::now_ms();
+        let now = Instant::now();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(sim) = st.simulator.as_mut() else {
+            return Err((
+                ErrorCode::UnsupportedCommand,
+                "Virtual Test Mode must be enabled before adding virtual props".to_string(),
+            ));
+        };
+        let (id, lines) = sim.add_virtual_prop(kind)?;
+        for line in lines {
+            Self::push_console(&mut st, ConsoleCategory::Rx, line.clone(), ts_ms);
+            Self::broadcast_raw_locked(&st, &line, ts_ms);
+            let events = st.registry.apply_hub_line(&line, ts_ms, now);
+            for ev in &events {
+                Self::broadcast_locked(&st, ev);
+            }
+        }
+        if let Some(ev) = st.registry.set_device_source(id, DeviceSource::Virtual) {
+            Self::broadcast_locked(&st, &ServerMessage::DeviceUpdated { ts_ms, device: ev });
+        }
+        Ok(id)
+    }
+
+    fn dispatch_emulate_bomb_wire_cut(
+        &self,
+        req_id: Option<String>,
+        cmd_name: String,
+        box_id: u8,
+        wire: BombWireKind,
+        ts_ms: u64,
+    ) -> ServerMessage {
+        let now = Instant::now();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(sim) = st.simulator.as_mut() else {
+            return ServerMessage::Error {
+                req_id,
+                command: Some(cmd_name),
+                code: ErrorCode::UnsupportedCommand,
+                message: "emulate_bomb_wire_cut requires Virtual Test Mode".to_string(),
+                ts_ms,
+            };
+        };
+        match sim.emulate_bomb_wire_cut(box_id, wire) {
+            Ok(lines) => {
+                for line in lines {
+                    Self::push_console(&mut st, ConsoleCategory::Rx, line.clone(), ts_ms);
+                    Self::broadcast_raw_locked(&st, &line, ts_ms);
+                    let events = st.registry.apply_hub_line(&line, ts_ms, now);
+                    for ev in &events {
+                        Self::broadcast_locked(&st, ev);
+                    }
+                }
+                ServerMessage::Ack {
+                    req_id,
+                    command: cmd_name,
+                    ts_ms,
+                    data: None,
+                }
+            }
+            Err((code, message)) => ServerMessage::Error {
+                req_id,
+                command: Some(cmd_name),
+                code,
+                message,
+                ts_ms,
+            },
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn dispatch_emulate_quest_box_rfid(
+        &self,
+        req_id: Option<String>,
+        cmd_name: String,
+        box_id: u8,
+        uid: &str,
+        label: Option<&str>,
+        authorized: Option<bool>,
+        lock_mask: Option<u8>,
+        ts_ms: u64,
+    ) -> ServerMessage {
+        let now = Instant::now();
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(sim) = st.simulator.as_mut() else {
+            return ServerMessage::Error {
+                req_id,
+                command: Some(cmd_name),
+                code: ErrorCode::UnsupportedCommand,
+                message: "emulate_quest_box_rfid requires Virtual Test Mode".to_string(),
+                ts_ms,
+            };
+        };
+        match sim.emulate_quest_box_rfid(box_id, uid, label, authorized, lock_mask) {
+            Ok(lines) => {
+                for line in lines {
+                    Self::push_console(&mut st, ConsoleCategory::Rx, line.clone(), ts_ms);
+                    Self::broadcast_raw_locked(&st, &line, ts_ms);
+                    let events = st.registry.apply_hub_line(&line, ts_ms, now);
+                    for ev in &events {
+                        Self::broadcast_locked(&st, ev);
+                    }
+                }
+                ServerMessage::Ack {
+                    req_id,
+                    command: cmd_name,
+                    ts_ms,
+                    data: None,
+                }
+            }
+            Err((code, message)) => ServerMessage::Error {
+                req_id,
+                command: Some(cmd_name),
+                code,
+                message,
+                ts_ms,
+            },
+        }
     }
 
     /// Attaches a hardware writer channel (used by Serial/BLE transports and tests).
@@ -607,6 +787,7 @@ impl DriverEngine {
             last_rx_ms: Some(ts_ms),
             error: None,
             hub_fw_version: None,
+            hub_radio: None,
         };
         Self::broadcast_locked(
             &st,
@@ -694,6 +875,7 @@ impl DriverEngine {
                 last_rx_ms: Some(ts_ms),
                 error: None,
                 hub_fw_version: discovered_hub_fw,
+                hub_radio: None,
             };
             Self::push_console(
                 &mut st,
@@ -721,6 +903,7 @@ impl DriverEngine {
             }
         };
         let _ = tx_for_ap.send(format!("SET_LANG:{lang}")).await;
+        let _ = tx_for_ap.send("HUB_INFO".to_string()).await;
         let _ = tx_for_ap.send("LIST_DEVICES".to_string()).await;
         let _ = tx_for_ap.send("PHONE_AP:STATUS".to_string()).await;
         Ok(())
@@ -784,37 +967,42 @@ impl DriverEngine {
 
         let ts_ms = Self::now_ms();
         let now = Instant::now();
-        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let discovered_hub_fw = st.transport_status.hub_fw_version.clone();
-        st.simulator = None;
-        st.hardware_tx = Some(writer);
-        st.last_rx_at = Some(now);
-        st.auto_reconnect_paused = false;
-        st.transport_status = TransportStatus {
-            state: TransportState::Connected,
-            kind: TransportKind::Ble,
-            target: Some(device_id.to_string()),
-            display_name: Some(resolved_name.clone()),
-            reconnect_attempt: 0,
-            last_rx_ms: Some(ts_ms),
-            error: None,
-            hub_fw_version: discovered_hub_fw,
-        };
-        Self::push_console(
-            &mut st,
-            ConsoleCategory::System,
-            format!("Connected BLE NUS: {resolved_name} ({device_id})"),
-            ts_ms,
-        );
-        Self::broadcast_locked(
-            &st,
-            &ServerMessage::TransportChanged {
+        let writer_for_info = writer.clone();
+        {
+            let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            let discovered_hub_fw = st.transport_status.hub_fw_version.clone();
+            st.simulator = None;
+            st.hardware_tx = Some(writer);
+            st.last_rx_at = Some(now);
+            st.auto_reconnect_paused = false;
+            st.transport_status = TransportStatus {
+                state: TransportState::Connected,
+                kind: TransportKind::Ble,
+                target: Some(device_id.to_string()),
+                display_name: Some(resolved_name.clone()),
+                reconnect_attempt: 0,
+                last_rx_ms: Some(ts_ms),
+                error: None,
+                hub_fw_version: discovered_hub_fw,
+                hub_radio: None,
+            };
+            Self::push_console(
+                &mut st,
+                ConsoleCategory::System,
+                format!("Connected BLE NUS: {resolved_name} ({device_id})"),
                 ts_ms,
-                transport: st.transport_status.clone(),
-            },
-        );
-        let snap = Self::snapshot_locked(&self.driver_version, &st);
-        Self::broadcast_locked(&st, &ServerMessage::StateSnapshot { ts_ms, state: snap });
+            );
+            Self::broadcast_locked(
+                &st,
+                &ServerMessage::TransportChanged {
+                    ts_ms,
+                    transport: st.transport_status.clone(),
+                },
+            );
+            let snap = Self::snapshot_locked(&self.driver_version, &st);
+            Self::broadcast_locked(&st, &ServerMessage::StateSnapshot { ts_ms, state: snap });
+        }
+        let _ = writer_for_info.send("HUB_INFO".to_string()).await;
         Ok(())
     }
 
@@ -822,6 +1010,7 @@ impl DriverEngine {
     pub async fn disconnect(&self) {
         let _op_guard = self.transport_op.lock().await;
         self.cancel_reconnect_task().await;
+        self.cancel_sim_tick_task().await;
         self.teardown_active_transport().await;
 
         let ts_ms = Self::now_ms();
@@ -841,6 +1030,7 @@ impl DriverEngine {
             last_rx_ms: None,
             error: None,
             hub_fw_version: None,
+            hub_radio: None,
         };
         Self::push_console(
             &mut st,
@@ -906,6 +1096,7 @@ impl DriverEngine {
                     last_rx_ms: None,
                     error: Some(reason.clone()),
                     hub_fw_version: None,
+                    hub_radio: None,
                 };
             } else {
                 st.transport_status = TransportStatus {
@@ -917,6 +1108,7 @@ impl DriverEngine {
                     last_rx_ms: None,
                     error: Some(reason.clone()),
                     hub_fw_version: None,
+                    hub_radio: None,
                 };
             }
 
@@ -1154,7 +1346,7 @@ impl DriverEngine {
                     ts_ms,
                     data: Some(AckData::Hello {
                         client_id: client_id.to_string(),
-                        state: snap,
+                        state: Box::new(snap),
                     }),
                 }
             }
@@ -1387,6 +1579,30 @@ impl DriverEngine {
                     check_lease,
                 )
                 .await;
+        }
+
+        if let ClientCommand::EmulateBombWireCut { box_id, wire } = cmd {
+            return self.dispatch_emulate_bomb_wire_cut(req_id, cmd_name, box_id, wire, ts_ms);
+        }
+
+        if let ClientCommand::EmulateQuestBoxRfid {
+            box_id,
+            uid,
+            label,
+            authorized,
+            lock_mask,
+        } = cmd
+        {
+            return self.dispatch_emulate_quest_box_rfid(
+                req_id,
+                cmd_name,
+                box_id,
+                &uid,
+                label.as_deref(),
+                authorized,
+                lock_mask,
+                ts_ms,
+            );
         }
 
         let ascii_line = match encode_hub_command(&cmd) {
@@ -1745,6 +1961,27 @@ impl DriverEngine {
             HubLine::HubFirmware { fw_version } => {
                 if st.transport_status.hub_fw_version.as_deref() != Some(fw_version.as_str()) {
                     st.transport_status.hub_fw_version = Some(fw_version);
+                    Self::broadcast_locked(
+                        st,
+                        &ServerMessage::TransportChanged {
+                            ts_ms,
+                            transport: st.transport_status.clone(),
+                        },
+                    );
+                }
+            }
+            HubLine::HubRadio {
+                channel,
+                mac,
+                pairing_open,
+            } => {
+                let next = HubRadioInfo {
+                    channel,
+                    mac,
+                    pairing_open,
+                };
+                if st.transport_status.hub_radio.as_ref() != Some(&next) {
+                    st.transport_status.hub_radio = Some(next);
                     Self::broadcast_locked(
                         st,
                         &ServerMessage::TransportChanged {

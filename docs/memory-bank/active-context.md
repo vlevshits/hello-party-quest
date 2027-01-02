@@ -7,7 +7,14 @@
 - **ToyBomb (`firmware/devices/toy-bomb/include/EspNowProtocol.h`):** `v2.0`
 - **QuestBox (`firmware/devices/quest-box/include/config.h`):** `v2.0`
 
-## 2. Phase 2 — `quest_link` v2 Dynamic Discovery & Multi-Device Firmwares (2027-01-02)
+## 2. Phase 3 — Multi-Device `driver-app` (2027-01-02)
+- Extended `quest-driver-protocol` (`MAX_DEVICES = 20`, `CMD_LINE_MAX_LEN = 256`, `DeviceKind`, `HubRadioInfo`, `ToyBombState`/`BombEventKind`/`BombWireKind`, `QuestBoxState`/`QuestBoxLedMode`/`QuestBoxRfidScan`, Hub v3.0 radio commands, ToyBomb & QuestBox commands/events).
+- Extended `quest-driver-core` (`wire_v2.rs` packed LE codecs mirroring `quest_wire.h`, `codec.rs` v2 command/telemetry handling, `registry.rs` multi-device state & events, `simulator.rs` virtual Hub radio + ToyBomb/QuestBox + 1 s countdown tick, `engine.rs` `HUB_INFO` handshake + `spawn_virtual_prop`, `ota.rs` multi-kind `ReleaseCatalog` + per-kind `BulkOtaConfig`/SoftAP SSIDs, `mcp.rs` `include_toy_bomb`/`include_quest_box` on `set_test_mode`, `MAX_PHONE_SLOTS = 10` in `phone_remote.rs`).
+- Extended `quest-driver-app` GPUI UI (`ui/prop_cards.rs` ToyBomb & QuestBox interactive cards, `ui/devices_view.rs` dispatch by `DeviceKind` + `+ ToyBomb` / `+ QuestBox` buttons in Test Mode, `ui/connection_view.rs` Hub Radio ESP-NOW card, `runtime.rs` & `ui/ota_card.rs` multi-kind GitHub release tracking, local `.bin` per kind, kind labels & `any_catalog_update_available`).
+- Added Phase 3 tests covering multi-kind `ReleaseCatalog`, per-kind `BulkOtaConfig` SoftAP SSIDs, and E2E Virtual Test Mode ToyBomb/QuestBox flows.
+- Updated `docs/en/07_driver_protocol.md` and `driver-app/skill/quest-driver/SKILL.md`.
+
+## 3. Phase 2 — `quest_link` v2 Dynamic Discovery & Multi-Device Firmwares (2027-01-02)
 - Eliminated hardcoded Hub MAC (`DE:AD:BE:EF:32:01`) and hardcoded Wi-Fi Channel `1` across the entire firmware ecosystem.
 - Completed `firmware/libs/quest_link/src/quest_wire.h` (`0x51` v2 envelope, capability bitmask, system ops, and packed payloads for `ButtonBox`, `ToyBomb`, and `QuestBox` with `static_assert` checks).
 - Added reusable non-blocking `QuestNode` (`firmware/libs/quest_link/src/quest_node.{h,cpp}`) with `RTC_DATA_ATTR` fast-wake cache, NVS `"quest_link"` persistence, priority channel-hopping discovery, `CHANNEL_MIGRATE` handling, and `SYS_CMD` callbacks (`IDENTIFY`, `ENTER_OTA`, `SLEEP`, `SET_SLEEP`, `UNPAIR`).
@@ -30,7 +37,6 @@
 - Refocused `.agents/` around `driver-developer` (replacing `native-developer`), `firmware-developer`, `architect-reviewer`, `qa-analyst`, `spec-writer`, and `memory-bank-curator`.
 
 ## 4. Next Steps
-- **Phase 3 — Multi-Device `driver-app`:**
-  - Extend `quest-driver-protocol`, `quest-driver-core` (v2 `QL_RX`/`QL_TX`/`QL_SYS`/radio codecs, `ToyBomb` & `QuestBox` adapters and virtual simulators, MCP tools, per-kind OTA matching in `ota.rs`), and `quest-driver-app` (GPUI radio controls + cards for ToyBomb and QuestBox).
+- Optional follow-up: hardware integration smoke testing with physical Receiver Hub `v3.0`, Button Box `v3.0`, ToyBomb `v2.0`, and QuestBox `v2.0`; commit Phase 3 changes once approved.
 
-_Last curated: 2027-01-02 (Phase 1 monorepo cleanup & shared firmware libraries)_
+_Last curated: 2027-01-02 (Phase 3 multi-device driver-app complete)_

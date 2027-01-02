@@ -2,11 +2,13 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
 use quest_driver_protocol::{
-    AnimationMode, BoxStatus, ClientCommand, DeviceSource, DeviceState, RgbColor, ServerMessage,
-    SystemSeverity, DEFAULT_BOX_BRIGHTNESS, MAX_DEVICES,
+    AnimationMode, BoxStatus, ClientCommand, DeviceKind, DeviceSource, DeviceState,
+    QuestBoxState, RgbColor, ServerMessage, SystemSeverity, ToyBombState, DEFAULT_BOX_BRIGHTNESS,
+    MAX_DEVICES,
 };
 
 use crate::codec::{decode_hub_line, HubLine};
+use crate::wire_v2;
 
 const LOCK_BURST_WINDOW: Duration = Duration::from_millis(300);
 
@@ -161,6 +163,8 @@ impl DeviceRegistry {
         let is_new = !self.devices.contains_key(&box_id);
         let entry = self.devices.entry(box_id).or_insert_with(|| DeviceState {
             box_id,
+            kind: DeviceKind::ButtonBox,
+            capabilities: 0,
             name: None,
             source: DeviceSource::Physical,
             online: true,
@@ -172,6 +176,8 @@ impl DeviceRegistry {
             anim_param: 0,
             fw_version: None,
             last_seen_ms: ts_ms,
+            bomb: None,
+            quest_box: None,
         });
         if live_presence {
             entry.online = true;
@@ -332,10 +338,167 @@ impl DeviceRegistry {
                     device: snapshot,
                 });
             }
+            HubLine::DevJoin {
+                box_id,
+                kind,
+                fw_version,
+                capabilities,
+                name,
+            }
+            | HubLine::DevOnline {
+                box_id,
+                kind,
+                fw_version,
+                capabilities,
+                name,
+            } => {
+                let (dev, is_new) = self.ensure_device(box_id, ts_ms, true);
+                dev.kind = kind;
+                dev.capabilities = capabilities;
+                if !fw_version.is_empty() {
+                    dev.fw_version = Some(fw_version);
+                }
+                if dev.name.is_none() && !name.is_empty() {
+                    dev.name = Some(name);
+                }
+                if kind == DeviceKind::ToyBomb && dev.bomb.is_none() {
+                    dev.bomb = Some(ToyBombState::default());
+                } else if kind == DeviceKind::QuestBox && dev.quest_box.is_none() {
+                    dev.quest_box = Some(QuestBoxState::default());
+                }
+                let snapshot = dev.clone();
+                events.push(ServerMessage::DeviceConnected {
+                    ts_ms,
+                    device: snapshot,
+                    is_new,
+                });
+            }
+            HubLine::DevInfo {
+                box_id,
+                kind,
+                online,
+                fw_version,
+                capabilities,
+                name,
+            } => {
+                let (dev, _) = self.ensure_device(box_id, ts_ms, online);
+                dev.kind = kind;
+                dev.online = online;
+                dev.capabilities = capabilities;
+                if !fw_version.is_empty() {
+                    dev.fw_version = Some(fw_version);
+                }
+                if dev.name.is_none() && !name.is_empty() {
+                    dev.name = Some(name);
+                }
+                if kind == DeviceKind::ToyBomb && dev.bomb.is_none() {
+                    dev.bomb = Some(ToyBombState::default());
+                } else if kind == DeviceKind::QuestBox && dev.quest_box.is_none() {
+                    dev.quest_box = Some(QuestBoxState::default());
+                }
+                let snapshot = dev.clone();
+                events.push(ServerMessage::DeviceUpdated {
+                    ts_ms,
+                    device: snapshot,
+                });
+            }
+            HubLine::QuestLinkRx {
+                box_id,
+                kind,
+                msg_type,
+                flags,
+                payload,
+            } => {
+                let (dev, _) = self.ensure_device(box_id, ts_ms, true);
+                dev.kind = kind;
+                match kind {
+                    DeviceKind::ToyBomb => {
+                        if let Some((evt_kind, bomb_state)) = wire_v2::decode_bomb_state(&payload) {
+                            dev.bomb = Some(bomb_state.clone());
+                            let snapshot = dev.clone();
+                            events.push(ServerMessage::DeviceUpdated {
+                                ts_ms,
+                                device: snapshot,
+                            });
+                            if msg_type == wire_v2::QUEST_MSG_DEV_EVENT {
+                                events.push(ServerMessage::BombEvent {
+                                    ts_ms,
+                                    box_id,
+                                    event: evt_kind,
+                                    state: bomb_state,
+                                });
+                            }
+                        }
+                    }
+                    DeviceKind::QuestBox => {
+                        if msg_type == wire_v2::QUEST_MSG_DEV_STATE
+                            && (flags & wire_v2::QBOX_FLAG_RFID_CARD_ENTRY) != 0
+                        {
+                            if let Some((index, total, card_opt)) =
+                                wire_v2::decode_quest_box_rfid_card_entry(&payload)
+                            {
+                                let qb = dev.quest_box.get_or_insert_with(QuestBoxState::default);
+                                if total == 0 {
+                                    qb.cards.clear();
+                                } else if let Some(card) = card_opt {
+                                    if index == 0 {
+                                        qb.cards.clear();
+                                        qb.cards.push(card);
+                                    } else if let Some(existing) =
+                                        qb.cards.iter_mut().find(|c| c.uid == card.uid)
+                                    {
+                                        *existing = card;
+                                    } else {
+                                        qb.cards.push(card);
+                                    }
+                                }
+                                qb.card_count = qb.cards.len() as u8;
+                                let snapshot = dev.clone();
+                                events.push(ServerMessage::DeviceUpdated {
+                                    ts_ms,
+                                    device: snapshot,
+                                });
+                            }
+                        } else if msg_type == wire_v2::QUEST_MSG_DEV_STATE {
+                            if let Some(mut qb_state) = wire_v2::decode_quest_box_state(&payload) {
+                                if let Some(prev) = dev.quest_box.as_ref() {
+                                    qb_state.last_rfid = prev.last_rfid.clone();
+                                    qb_state.cards = prev.cards.clone();
+                                }
+                                dev.quest_box = Some(qb_state);
+                                let snapshot = dev.clone();
+                                events.push(ServerMessage::DeviceUpdated {
+                                    ts_ms,
+                                    device: snapshot,
+                                });
+                            }
+                        } else if msg_type == wire_v2::QUEST_MSG_DEV_EVENT {
+                            if let Some(scan) = wire_v2::decode_quest_box_rfid_event(&payload) {
+                                let qb = dev.quest_box.get_or_insert_with(QuestBoxState::default);
+                                qb.last_rfid = Some(scan.clone());
+                                let snapshot = dev.clone();
+                                events.push(ServerMessage::QuestBoxRfidScanned {
+                                    ts_ms,
+                                    box_id,
+                                    scan,
+                                });
+                                events.push(ServerMessage::DeviceUpdated {
+                                    ts_ms,
+                                    device: snapshot,
+                                });
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
             HubLine::SystemMsg { text } => {
                 self.handle_system_msg(&text, ts_ms, &mut events);
             }
-            HubLine::HubFirmware { .. } | HubLine::PhoneApStatus { .. } | HubLine::Other(_) => {}
+            HubLine::HubFirmware { .. }
+            | HubLine::HubRadio { .. }
+            | HubLine::PhoneApStatus { .. }
+            | HubLine::Other(_) => {}
         }
 
         events
