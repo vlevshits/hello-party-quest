@@ -49,7 +49,7 @@ Verified against current source code with exact `file:line` citations and cross-
 - **Resolution:** `TranslateFn` is strictly `(key: TranslationKey) => string`, EN/RU key parity is enforced by `useI18n.test.ts`, and `GuessPicture` default sets/items resolve localized titles via `tr(...)` in `defaults.ts`.
 
 ### GOT-012: Xcode DerivedData `debug-iphoneos` vs `release-iphoneos` & Hardcoded Node Path in `project.yml`
-- **Where:** `.agents/skills/release-ipad/SKILL.md:114-117`, `host-app/src-tauri/gen/apple/project.yml:113`
+- **Where:** `firmware/receiver/src/espnow_transport.cpp` *(legacy `host-app/` `release-ipad` skill removed in Phase 1)*
 - **Pitfall:** `npx tauri ios run` outputs to `DerivedData/.../Build/Products/debug-iphoneos/`, whereas `npx tauri ios build` outputs to `release-iphoneos/` — always check bundle `mtime` before `devicectl` install. Also `project.yml:113` prepends `$HOME/.nvm/versions/node/v24.14.0/bin` in Xcode's `Build Rust Code` phase.
 
 ### ~~GOT-013: `GuessPicture` Never Calls `savePictureSets()` on Edits & Duplicate `useEffect` Overwrites `activeItems`~~ *([`TD-004`](../technical-debt.md) Resolved)*
@@ -133,7 +133,7 @@ Verified against current source code with exact `file:line` citations and cross-
 - **Pitfall:** On the Receiver Hub, `CONFIG_BOX` (`serial_protocol.cpp:187`) and `CONFIG_ALL` (`serial_protocol.cpp:231`) overwrite `dev.standby_r/g/b` in NVS, whereas `SET_COLOR` (`serial_protocol.cpp:480-509`) updates transient RGB/animation without touching NVS standby defaults. Use `serialReceiver.setColor(...)` for transient mid-round updates such as `Choice` multi-select LED toggles (`quizHardwareSync.ts:340-346`), and always follow `serialReceiver.restoreStandby()` with `reapplyStandbyColors()` (`quizHardwareSync.ts:421-429`, `useModeSwitch.ts:54-55`) so host lighting preferences are restored.
 
 ### GOT-033: Colored `Button variant="primary"` CTAs Need `dark:text-white` & UI Gate / Vite Cache Pitfalls
-- **Where:** `host-app/src/components/ui/primitives/button.tsx:13-14`, `host-app/src/components/modes/quiz/QuizStagePanel.tsx:219-225`, `host-app/src/components/PictureManager/PictureForm.tsx:130`, `host-app/src/components/MovieManager/MovieForm.tsx:157`, `scripts/check-ui-gates.sh:48-62`
+- **Where:** `host-app/src/components/ui/primitives/button.tsx:13-14`, `host-app/src/components/modes/quiz/QuizStagePanel.tsx:219-225`, `host-app/src/components/PictureManager/PictureForm.tsx:130`, `host-app/src/components/MovieManager/MovieForm.tsx:157` *(UI gates script removed with `host-app/` in Phase 1)*
 - **Pitfall:** (1) `buttonVariants` (`button.tsx:13-14`) sets `dark:text-zinc-950` on `variant="primary"`, so adding a dark colored fill (`bg-indigo-600`, `bg-emerald-700`, `bg-cyan-700`, `bg-rose-700`) with only `text-white` yields dark-on-dark contrast in Dark Theme — always add explicit `dark:text-white`. (2) `./scripts/check-ui-gates.sh:60-62` (`G5_type_escape`) scans all non-test `.ts/.tsx` lines **including comments** for `: any`, and `G3_direct_storage` (`48-51`) requires `@/lib/storage` instead of `localStorage.*`. (3) After adding new i18n locale modules (`host-app/src/i18n/{en,ru}/quiz.ts`), Vite's dev HMR cache can serve stale translation keys until `en/quiz.ts`, `ru/quiz.ts`, and `host-app/src/i18n/index.ts` are touched or Vite restarts.
 
 ### GOT-034: `< lg` Split-View Collapse in `flex-col lg:flex-row` Fullscreen Modals (`UX-029`)

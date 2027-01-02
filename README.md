@@ -1,96 +1,72 @@
-# Hello Party Quest: Interactive Game Show & Buzzer Ecosystem
+# Quest Hub — Multi-Device ESP32 Platform & Hardware Driver
 
-[![Website](https://img.shields.io/badge/Website-hello--party--quest.levshitsvv.pro-gold?style=flat&logo=safari)](https://hello-party-quest.levshitsvv.pro/)
-[![Architecture](https://img.shields.io/badge/Docs-Architecture-blue?style=flat)](https://hello-party-quest.levshitsvv.pro/architecture.html)
-[![Language](https://img.shields.io/badge/Language-English%20%7C%20Русский-green?style=flat)](README.ru.md)
-[![Privacy Policy](https://img.shields.io/badge/Privacy-Policy-green?style=flat)](https://hello-party-quest.levshitsvv.pro/privacy.html)
-[![Support](https://img.shields.io/badge/Support-Help%20Center-cyan?style=flat)](https://hello-party-quest.levshitsvv.pro/support.html)
+**Quest Hub** is a driver-centered ESP32 hardware-software platform that connects interactive party/quest props (Arcade Button Boxes, ToyBomb countdown props, QuestBox puzzle chests, and future props) through a single wireless **ESP32 Receiver Hub** to the standalone **Quest Hub Driver App** (`driver-app/`).
 
-**Hello Party Quest (Quest Hub `v0.1.7`)** is an ultra-low-latency (< 5ms), zero-configuration hardware-software ecosystem that turns an **iPad** or **Mac** into an interactive game show host console and live spectator scoreboard — driving a dedicated external **USB-C / HDMI / AirPlay `UIWindowScene`** on iPadOS or a secondary **Tauri Projector Window** on macOS.
-
-It uses a dedicated wireless **ESP32 Receiver Hub** connected via BLE / USB Serial to bypass local Wi-Fi router latency, communicating over **ESP-NOW** directly with battery-powered **ESP32-C3 Wireless Button Boxes**.
-
-🌐 **Official Website & Documentation**: [https://hello-party-quest.levshitsvv.pro/](https://hello-party-quest.levshitsvv.pro/)  
-🇷🇺 **Русская версия документации**: [`README.ru.md`](README.ru.md)
+External games, web apps, stage tools, and AI agents integrate exclusively over the Driver App's typed **HTTP / WebSocket / MCP `v1`** API (`127.0.0.1:4777`) instead of managing USB Serial, BLE GATT, or raw ESP-NOW packets directly.
 
 ---
 
-## 📚 Technical Documentation Hub
+## Repository Layout
 
-Comprehensive, production-grade technical documentation is maintained in English and Russian:
-
-| Chapter | English Documentation | Russian Documentation | Key Topics Covered |
-| :---: | :--- | :--- | :--- |
-| **01** | [**System Architecture**](docs/en/01_architecture.md) | [**Архитектура системы**](docs/ru/01_architecture.md) | Three-tier hardware topology, 5-module FreeRTOS Hub, Rust/Tauri v2 IPC, iPadOS `UIWindowScene` external display, Web Audio synthesis. |
-| **02** | [**Gameplay Mechanics**](docs/en/02_gameplay_mechanics.md) | [**Игровые механики**](docs/ru/02_gameplay_mechanics.md) | 12 Game modes, Finite State Machine (FSM), Grand Prix scoring, hardware LED sync & lockouts. |
-| **03** | [**Serial & Radio Protocol**](docs/en/03_serial_protocol.md) | [**Протокол связи**](docs/ru/03_serial_protocol.md) | ESP-NOW C packed structs, BLE NUS chunking & FreeRTOS queues, Hard Red vs Custom-RGB Soft Lock opcodes. |
-| **04** | [**Setup & Compilation**](docs/en/04_setup_and_build.md) | [**Сборка и прошивка**](docs/ru/04_setup_and_build.md) | PlatformIO flashing, Tauri v2 + React 19 build, iPadOS multi-scene & physical `devicectl` deployment. |
-| **05** | [**Configuration & Tuning**](docs/en/05_configuration.md) | [**Конфигурация и профили**](docs/ru/05_configuration.md) | Game balance & Grand Prix tables, team roster presets, 8-cue audio sound packs, projector zoom & hardware timers. |
-| **06** | [**Troubleshooting**](docs/en/06_troubleshooting.md) | [**Диагностика неполадок**](docs/ru/06_troubleshooting.md) | BLE discovery, iPadOS external display scene routing, macOS Accessibility permissions, ESP-NOW channel lockouts. |
-| **Features** | [**Feature Specifications**](docs/en/features/README.md) | [**Спецификации функций**](docs/ru/features/README.md) | Per-feature specifications (`00`–`11` platform, `20`–`31` game modes). |
-
----
-
-## 🎮 12 Supported Game Formats
-
-| Mode | Name | Assignment Model | Description |
-| :---: | :--- | :--- | :--- |
-| **0** | **Direct Emulation** | `DIRECT_EMULATION` | Standalone macro triggers for OBS, PowerPoint, or vMix without lockouts. |
-| **1** | **Buzzer Duel** | `DEDICATED_PER_TEAM` | Jeopardy-style lockout duel with microsecond precision winner detection. |
-| **2** | **All-Press Challenge** | `SHARED_TEAM_ROTATION` | Speed relay requiring all participants to hit their button once. |
-| **3** | **Color Match** | `SHARED_TEAM_ROTATION` | Cognitive reaction battle matching screen colors with physical illuminated buttons. |
-| **4** | **Simon Says** | `SHARED_TEAM_ROTATION` | Progressive memory sequence playback with synthesized musical pitches. |
-| **5** | **Hot Potato** | `SOLO_INDIVIDUAL` | Russian roulette game avoiding the secretly armed "bomb" button. |
-| **6** | **Fastest Finger** | `DEDICATED_PER_TEAM` | High-stakes reaction test with strict false-start disqualification. |
-| **7** | **Whack-a-Mole** | `SHARED_TEAM_ROTATION` | High-energy physical reaction game tapping randomly lit boxes across the room. |
-| **8** | **Elimination** | `DEDICATED_PER_TEAM` | Battle Royale tournament where the slowest responder is eliminated each round. |
-| **9** | **Guess the Movie** | `DEDICATED_PER_TEAM` | 3-stage multimedia emoji quiz with progressive clues and team lockouts. |
-| **10** | **Guess the Picture** | `DEDICATED_PER_TEAM` | Visual deduction game with progressive reveals (Zoom, Blur, Random). |
-| **11** | **Quiz** | `DEDICATED_PER_TEAM` / `SHARED_TEAM_ROTATION` / `SOLO_INDIVIDUAL` | Slide-deck trivia with `BuzzerRun` & `Choice`, local rich media, `6` slide layouts, `.qhquiz` packs, and podium. |
+| Path | Description |
+| :--- | :--- |
+| [`driver-app/`](driver-app/Cargo.toml) | Centerpiece Rust workspace: `quest-driver-protocol`, `quest-driver-core` (Serial/BLE, codec, lease, simulator, OTA, Phone Remote, HTTP/WS/MCP), `quest-driver-app` (GPUI UI, tray, mini widget), packaging (`.dmg`/`.msi`), and portable `quest-driver` agent skill. |
+| [`firmware/platformio_common.ini`](firmware/platformio_common.ini) | Shared `pioarduino` (`55.03.39`) platform pin, Arduino framework, `115200` baud, and `min_spiffs.csv` dual-OTA partition layout. |
+| [`firmware/libs/quest_link/`](firmware/libs/quest_link/library.json) | Shared C/C++ wire protocol header (`quest_wire.h`: v1 Button Box + reserved v2 `0x51` multi-device envelope) and reusable SoftAP HTTP OTA service (`quest_ota.{h,cpp}`). |
+| [`firmware/libs/quest_led_fx/`](firmware/libs/quest_led_fx/library.json) | Shared FastLED WS2812 11-animation renderer used by LED-equipped devices. |
+| [`firmware/receiver/`](firmware/receiver/platformio.ini) | **ESP32-WROOM-32 Receiver Hub** — ESP-NOW radio, BLE NUS, USB Serial bridge, Phone Remote SoftAP, and wireless SoftAP OTA. |
+| [`firmware/devices/button-box/`](firmware/devices/button-box/platformio.ini) | **ESP32-C3 SuperMini Button Box** — arcade button input, 32-LED WS2812 ring, deep sleep, and SoftAP OTA. |
+| [`firmware/devices/toy-bomb/`](firmware/devices/toy-bomb/platformio.ini) | **ESP32-C3 SuperMini ToyBomb** — TM1637 4-digit countdown display, cut wires (real/trap), buzzer, status LEDs, and SoftAP OTA (`OTA` serial command or 5 s hold in `START`). |
+| [`firmware/devices/quest-box/`](firmware/devices/quest-box/platformio.ini) | **ESP32-S3 N16R8 QuestBox** — 8 solenoid locks (PCF8574, thermal-protected pulses), stepper lift (AccelStepper + limit switch), PN532 RFID reader, 2×7 NeoPixel rings, and SoftAP OTA (`o` serial command). |
+| [`examples/boop-bash/`](examples/boop-bash/README.md) | Standalone Vite web game (*BOOP! BASH*) demonstrating the Driver `v1` HTTP/WebSocket API and Virtual Test Mode. |
+| [`docs/en/`](docs/en/features/README.md) | English-only platform architecture, protocol, build, troubleshooting, and feature specifications. |
+| [`docs/memory-bank/`](docs/memory-bank/README.md) | Agent-facing implementation memory and glossary. |
 
 ---
 
-## ⚡ Quickstart Guide
+## Documentation Hub
 
-### 1. Flash Hardware Microcontrollers
+| Chapter | Document | Key Topics |
+| :---: | :--- | :--- |
+| **01** | [System Architecture](docs/en/01_architecture.md) | Hardware topology, FreeRTOS Receiver Hub, transport & IPC |
+| **03** | [Serial & Radio Protocol](docs/en/03_serial_protocol.md) | ESP-NOW packed structs, BLE NUS & USB Serial ASCII protocol |
+| **04** | [Setup & Build](docs/en/04_setup_and_build.md) | PlatformIO flashing and build toolchain |
+| **06** | [Troubleshooting](docs/en/06_troubleshooting.md) | Connectivity, radio, sleep, and OTA diagnostics |
+| **07** | [Driver Protocol (`v1`)](docs/en/07_driver_protocol.md) | HTTP/WebSocket/MCP contract, lease state machine, Virtual Test Mode |
+| **Features** | [Feature Specifications](docs/en/features/README.md) | Platform & hardware specs (`01`–`04`, `12`) |
+
+---
+
+## Quickstart
+
+### 1. Build & Test the Driver App
 ```bash
-# 1. Flash Receiver Hub (ESP32-WROOM-32)
-cd firmware-receiver
-pio run -t upload
-
-# 2. Flash Button Box Remotes (ESP32-C3 SuperMini)
-cd ../firmware-button-box
-pio run -t upload
+cargo clippy --all-targets --workspace --manifest-path driver-app/Cargo.toml -- -D warnings
+cargo test --workspace --manifest-path driver-app/Cargo.toml
+cargo run --manifest-path driver-app/Cargo.toml -p quest-driver-app
 ```
 
-### 2. Launch Host Application
+### 2. Build & Validate All ESP32 Firmwares
 ```bash
-cd host-app
+./scripts/build-all-firmware.sh
+```
+
+Or build/flash a single target:
+```bash
+pio run -d firmware/receiver -e esp32dev
+pio run -d firmware/devices/button-box -e esp32-c3-devkitm-1
+pio run -d firmware/devices/toy-bomb -e esp32-c3-supermini
+pio run -d firmware/devices/quest-box -e esp32-s3-devkitc1-n16r8
+```
+
+### 3. Run the Example Web Game
+```bash
+cd examples/boop-bash
 npm install
-
-# Run on macOS desktop
-npm run tauri dev
-
-# Run on iPad Simulator
-npx tauri ios dev "iPad Pro 13-inch (M5)"
+npm run dev
 ```
 
----
-
-## 🔌 Hardware Pin Mappings & Radio Link
-
-### 1. Receiver Hub (ESP32-WROOM-32)
-* **USB-UART / BLE NUS**: 115200 Baud (CP2102/CH340) & Nordic UART Service GATT (`6e400001-...`).
-* **ESP-NOW Radio**: Wi-Fi Station Mode on **Channel 1**, Custom MAC `DE:AD:BE:EF:32:01`.
-
-### 2. Wireless Button Box (ESP32-C3 SuperMini)
-* **Arcade Pushbutton**: **GPIO 3** (`INPUT_PULLUP`, active `LOW`, wake from deep sleep).
-* **WS2812B Smart LEDs**: **GPIO 4** (32 addressable RGB LEDs, 6 hardware animation modes, monochromatic team palettes, and table probe/identification).
-* **Power Management**: Auto deep-sleep after 10 min inactivity (< 15 µA consumption).
-
----
-
-## 📄 License & Legal
-* **Official Website**: [https://hello-party-quest.levshitsvv.pro/](https://hello-party-quest.levshitsvv.pro/)
-* **Privacy Policy**: [https://hello-party-quest.levshitsvv.pro/privacy.html](https://hello-party-quest.levshitsvv.pro/privacy.html)
-* **Support**: [https://hello-party-quest.levshitsvv.pro/support.html](https://hello-party-quest.levshitsvv.pro/support.html)
+### 4. Utility Scripts
+- `scripts/build-all-firmware.sh` — Builds and validates all 4 ESP32 firmware binaries (`0xE9` magic byte, `<= 1.9 MB` OTA limit).
+- `scripts/gen-phone-ui-header.py` — Regenerates `firmware/receiver/src/phone_ui.h` from `driver-app/crates/quest-driver-core/assets/remote.html`.
+- `scripts/check-memory-bank.sh` — Enforces relative Markdown links and valid repo-relative path references across `docs/memory-bank/`.

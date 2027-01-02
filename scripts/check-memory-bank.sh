@@ -46,7 +46,7 @@ while IFS= read -r file; do
       echo "MISSING  ${file#$ROOT/}: \`$ref\`"
       missing=$((missing + 1))
     fi
-  done < <(grep -oE '`(host-app|firmware-receiver|firmware-button-box|docs|pages|scripts|screenshots|\.agents|\.github)/[^` ]+`' "$file" | tr -d '`' || true)
+  done < <(grep -oE '`(driver-app|firmware|examples|docs|scripts|\.agents|\.github)/[^` ]+`' "$file" | tr -d '`' || true)
 
   # 2. relative markdown links
   while IFS= read -r target; do

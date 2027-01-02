@@ -1,6 +1,6 @@
 # 03 — Button Box Firmware — Implementation Memory
 
-**Docs:** [EN](../../en/features/03-button-box-firmware.md) · [RU](../../ru/features/03-button-box-firmware.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [03 Serial Protocol](../../en/03_serial_protocol.md) · [06 Troubleshooting](../../en/06_troubleshooting.md) · **Status:** implemented
+**Docs:** [EN](../../en/features/03-button-box-firmware.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [03 Serial Protocol](../../en/03_serial_protocol.md) · [06 Troubleshooting](../../en/06_troubleshooting.md) · **Status:** implemented
 
 ## 1. Summary
 Modular 4-unit Arduino/ESP-IDF (`>=5.1`) firmware (`FW v2.0`) for wireless **ESP32-C3 (`esp32-c3-devkitm-1`)** player button boxes (`firmware-button-box/`). Each box triggers on the instant leading edge of an active-LOW switch on `GPIO 3` (`< 1 ms` latency, `delay(1)` loop), drives 32 WS2812 LEDs on `GPIO 4` via `FastLED` (`5 V / 500 mA` power limit, `16 ms` ~60 FPS pacer) across 11 animations (`0..10`) and 5 transient states (`STATE_PRESSED`, `STATE_LOCKED`, `STATE_SUCCEEDED`, `STATE_FAILED`, `STATE_CUSTOM_FLASH`), exchanges FreeRTOS-queued `6`B / `12`B ESP-NOW frames on Wi-Fi Channel 1 with `DE:AD:BE:EF:32:01`, includes an on-demand SoftAP HTTP OTA portal on `min_spiffs.csv` dual `1.9 MB` partitions, and enters GPIO-wakeable deep sleep with `RTC_DATA_ATTR` state retention.

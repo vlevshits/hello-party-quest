@@ -603,7 +603,7 @@ impl VirtualHubSimulator {
                 }
             }
         } else if cmd.starts_with("FLASH:") {
-            // Mirror firmware-receiver/src/serial_protocol.cpp:744-789: silent on Serial/BLE
+            // Mirror firmware/receiver/src/serial_protocol.cpp: silent on Serial/BLE
         }
 
         out

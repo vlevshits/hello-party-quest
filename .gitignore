@@ -25,13 +25,9 @@ yarn-debug.log*
 yarn-error.log*
 .eslintcache
 
-# Tauri & Rust
-/host-app/src-tauri/target/
-/host-app/src-tauri/gen/apple/build/
+# Rust
 target/
 Cargo.lock
-**/tauri.conf.json.user
 
-.playwright-mcp/*
-playwright-report/
-test-results/
+# Local tool caches
+.impeccable/

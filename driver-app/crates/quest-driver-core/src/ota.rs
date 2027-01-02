@@ -662,7 +662,7 @@ async fn os_join_network(ssid: &str) -> Result<(), String> {
 }
 
 /// Streams a sized `multipart/form-data` payload (`Content-Length` explicitly set so
-/// `firmware-button-box/src/ota_mode.cpp:121,167` renders LED upload `%`).
+/// `firmware/devices/button-box/src/ota_mode.cpp` renders LED upload `%`).
 pub async fn upload_firmware_to_box<F>(
     http: &reqwest::Client,
     ota_base_url: &str,

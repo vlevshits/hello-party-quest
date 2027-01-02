@@ -5,15 +5,13 @@ on:
     branches:
       - main
     paths:
-      - 'firmware-button-box/**'
-      - 'firmware-receiver/**'
+      - 'firmware/**'
       - '.github/workflows/firmware-release.yml'
     tags:
       - 'firmware-v*'
   pull_request:
     paths:
-      - 'firmware-button-box/**'
-      - 'firmware-receiver/**'
+      - 'firmware/**'
       - '.github/workflows/firmware-release.yml'
   workflow_dispatch:
     inputs:
@@ -42,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: ${{ runner.os }}-pio-${{ hashFiles('firmware-button-box/platformio.ini', 'firmware-receiver/platformio.ini') }}
+          key: ${{ runner.os }}-pio-${{ hashFiles('firmware/platformio_common.ini', 'firmware/**/platformio.ini') }}
           restore-keys: |
             ${{ runner.os }}-pio-
 
@@ -51,21 +49,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install --upgrade platformio
 
-      - name: Extract firmware version and verify tag alignment
+      - name: Extract firmware versions and verify tag alignment
         run: |
-          BOX_MAJOR="$(awk '/^#define[[:space:]]+FW_VERSION_MAJOR[[:space:]]+/ { print $3; exit }' firmware-button-box/include/main.h)"
-          BOX_MINOR="$(awk '/^#define[[:space:]]+FW_VERSION_MINOR[[:space:]]+/ { print $3; exit }' firmware-button-box/include/main.h)"
-          HUB_MAJOR="$(awk '/^#define[[:space:]]+HUB_FW_VERSION_MAJOR[[:space:]]+/ { print $3; exit }' firmware-receiver/include/main.h)"
-          HUB_MINOR="$(awk '/^#define[[:space:]]+HUB_FW_VERSION_MINOR[[:space:]]+/ { print $3; exit }' firmware-receiver/include/main.h)"
-          if [ -z "$BOX_MAJOR" ] || [ -z "$BOX_MINOR" ] || [ -z "$HUB_MAJOR" ] || [ -z "$HUB_MINOR" ]; then
-            echo "Failed to extract FW versions from firmware-button-box/include/main.h or firmware-receiver/include/main.h" >&2
-            exit 1
-          fi
-          BOX_FW_VERSION="${BOX_MAJOR}.${BOX_MINOR}"
-          HUB_FW_VERSION="${HUB_MAJOR}.${HUB_MINOR}"
-          echo "BOX_FW_VERSION=$BOX_FW_VERSION" >> "$GITHUB_ENV"
+          extract_ver() {
+            local file="$1" maj_key="$2" min_key="$3"
+            local maj min
+            maj="$(awk -v k="$maj_key" '$1 == "#define" && $2 == k { print $3; exit }' "$file")"
+            min="$(awk -v k="$min_key" '$1 == "#define" && $2 == k { print $3; exit }' "$file")"
+            if [ -z "$maj" ] || [ -z "$min" ]; then
+              echo "Failed to extract $maj_key/$min_key from $file" >&2
+              exit 1
+            fi
+            echo "${maj}.${min}"
+          }
+
+          HUB_FW_VERSION="$(extract_ver firmware/receiver/include/main.h HUB_FW_VERSION_MAJOR HUB_FW_VERSION_MINOR)"
+          BOX_FW_VERSION="$(extract_ver firmware/devices/button-box/include/main.h FW_VERSION_MAJOR FW_VERSION_MINOR)"
+          BOMB_FW_VERSION="$(extract_ver firmware/devices/toy-bomb/include/EspNowProtocol.h FW_VERSION_MAJOR FW_VERSION_MINOR)"
+          QBOX_FW_VERSION="$(extract_ver firmware/devices/quest-box/include/config.h FW_VERSION_MAJOR FW_VERSION_MINOR)"
+
           echo "HUB_FW_VERSION=$HUB_FW_VERSION" >> "$GITHUB_ENV"
-          echo "Detected firmware versions: Button Box v${BOX_FW_VERSION}, Receiver Hub v${HUB_FW_VERSION}"
+          echo "BOX_FW_VERSION=$BOX_FW_VERSION" >> "$GITHUB_ENV"
+          echo "BOMB_FW_VERSION=$BOMB_FW_VERSION" >> "$GITHUB_ENV"
+          echo "QBOX_FW_VERSION=$QBOX_FW_VERSION" >> "$GITHUB_ENV"
+
+          echo "Detected firmware versions: Hub v${HUB_FW_VERSION}, Button Box v${BOX_FW_VERSION}, ToyBomb v${BOMB_FW_VERSION}, QuestBox v${QBOX_FW_VERSION}"
 
           if [[ "${GITHUB_REF:-}" == refs/tags/firmware-v* ]]; then
             TAG_VER="${GITHUB_REF_NAME#firmware-v}"
@@ -73,36 +81,41 @@ jobs:
               local v="$1"
               [[ "$TAG_VER" == "$v" || "$TAG_VER" == "${v}." || "$TAG_VER" == "${v}."* || "$TAG_VER" == "${v}-"* ]]
             }
-            if ! matches_ver "$BOX_FW_VERSION" && ! matches_ver "$HUB_FW_VERSION"; then
-              echo "Tag '$GITHUB_REF_NAME' matches neither Button Box v${BOX_FW_VERSION} nor Receiver Hub v${HUB_FW_VERSION}" >&2
+            if ! matches_ver "$HUB_FW_VERSION" && ! matches_ver "$BOX_FW_VERSION" && ! matches_ver "$BOMB_FW_VERSION" && ! matches_ver "$QBOX_FW_VERSION"; then
+              echo "Tag '$GITHUB_REF_NAME' matches none of Hub v${HUB_FW_VERSION}, Button Box v${BOX_FW_VERSION}, ToyBomb v${BOMB_FW_VERSION}, QuestBox v${QBOX_FW_VERSION}" >&2
               exit 1
             fi
           fi
 
-      - name: Build ESP32-C3 Button Box firmware
-        run: pio run -d firmware-button-box
-
       - name: Build ESP32 Receiver Hub firmware
-        run: pio run -d firmware-receiver
+        run: pio run -d firmware/receiver -e esp32dev
 
-      - name: Validate OTA binary and stage release assets
+      - name: Build ESP32-C3 Button Box firmware
+        run: pio run -d firmware/devices/button-box -e esp32-c3-devkitm-1
+
+      - name: Build ESP32-C3 ToyBomb firmware
+        run: pio run -d firmware/devices/toy-bomb -e esp32-c3-supermini
+
+      - name: Build ESP32-S3 QuestBox firmware
+        run: pio run -d firmware/devices/quest-box -e esp32-s3-devkitc1-n16r8
+
+      - name: Validate OTA binaries and stage release assets
         run: |
-          BOX_BIN="firmware-button-box/.pio/build/esp32-c3-devkitm-1/firmware.bin"
-          RX_BIN="firmware-receiver/.pio/build/esp32dev/firmware.bin"
-          RX_FACTORY_BIN="firmware-receiver/.pio/build/esp32dev/firmware.factory.bin"
+          RX_BIN="firmware/receiver/.pio/build/esp32dev/firmware.bin"
+          RX_FACTORY_BIN="firmware/receiver/.pio/build/esp32dev/firmware.factory.bin"
+          BOX_BIN="firmware/devices/button-box/.pio/build/esp32-c3-devkitm-1/firmware.bin"
+          BOMB_BIN="firmware/devices/toy-bomb/.pio/build/esp32-c3-supermini/firmware.bin"
+          QBOX_BIN="firmware/devices/quest-box/.pio/build/esp32-s3-devkitc1-n16r8/firmware.bin"
 
-          python3 - "$BOX_BIN" "$RX_BIN" <<'PY'
+          python3 - "$RX_BIN" "$BOX_BIN" "$BOMB_BIN" "$QBOX_BIN" <<'PY'
           import pathlib, sys
 
-          box_path = pathlib.Path(sys.argv[1])
-          rx_path = pathlib.Path(sys.argv[2])
-          if not box_path.is_file():
-              raise SystemExit(f"Missing Button Box firmware binary: {box_path}")
-          if not rx_path.is_file():
-              raise SystemExit(f"Missing Receiver Hub firmware binary: {rx_path}")
-
           max_ota = 1_966_080  # 1.9 MB min_spiffs.csv OTA limit
-          for label, p in [("Button Box", box_path), ("Receiver Hub", rx_path)]:
+          labels = ["Receiver Hub", "Button Box", "ToyBomb", "QuestBox"]
+          for label, p_str in zip(labels, sys.argv[1:]):
+              p = pathlib.Path(p_str)
+              if not p.is_file():
+                  raise SystemExit(f"Missing {label} firmware binary: {p}")
               data = p.read_bytes()
               size = len(data)
               if size < 32 or size > max_ota:
@@ -115,20 +128,25 @@ jobs:
           rm -rf firmware-dist
           mkdir -p firmware-dist
 
-          BOX_ASSET="firmware-button-box-v${BOX_FW_VERSION}.bin"
           RX_ASSET="firmware-receiver-v${HUB_FW_VERSION}.bin"
           RX_FACTORY_ASSET="firmware-receiver-v${HUB_FW_VERSION}-factory.bin"
+          BOX_ASSET="firmware-button-box-v${BOX_FW_VERSION}.bin"
+          BOMB_ASSET="firmware-toy-bomb-v${BOMB_FW_VERSION}.bin"
+          QBOX_ASSET="firmware-quest-box-v${QBOX_FW_VERSION}.bin"
 
-          cp "$BOX_BIN" "firmware-dist/${BOX_ASSET}"
           cp "$RX_BIN" "firmware-dist/${RX_ASSET}"
           if [ -f "$RX_FACTORY_BIN" ]; then
             cp "$RX_FACTORY_BIN" "firmware-dist/${RX_FACTORY_ASSET}"
           fi
+          cp "$BOX_BIN" "firmware-dist/${BOX_ASSET}"
+          cp "$BOMB_BIN" "firmware-dist/${BOMB_ASSET}"
+          cp "$QBOX_BIN" "firmware-dist/${QBOX_ASSET}"
 
           (
             cd firmware-dist
-            sha256sum "${BOX_ASSET}" > "${BOX_ASSET}.sha256"
-            sha256sum "${RX_ASSET}" > "${RX_ASSET}.sha256"
+            for asset in "$RX_ASSET" "$BOX_ASSET" "$BOMB_ASSET" "$QBOX_ASSET"; do
+              sha256sum "$asset" > "${asset}.sha256"
+            done
             sha256sum *.bin > SHA256SUMS.txt
             ls -lh
           )
@@ -155,6 +173,6 @@ jobs:
             gh release upload "$TAG_NAME" firmware-dist/* --clobber
           else
             gh release create "$TAG_NAME" firmware-dist/* \
-              --title "ESP32 Firmware (Box v${BOX_FW_VERSION} / Hub v${HUB_FW_VERSION})" \
+              --title "ESP32 Firmware (Hub v${HUB_FW_VERSION} / Box v${BOX_FW_VERSION} / Bomb v${BOMB_FW_VERSION} / QuestBox v${QBOX_FW_VERSION})" \
               --generate-notes
           fi

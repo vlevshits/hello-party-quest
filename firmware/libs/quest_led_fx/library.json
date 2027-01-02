@@ -1,0 +1,10 @@
+{
+  "name": "quest_led_fx",
+  "version": "0.1.0",
+  "description": "Shared FastLED WS2812 animation renderer for Quest Hub ESP32 devices",
+  "dependencies": {
+    "fastled/FastLED": "^3.6.0"
+  },
+  "frameworks": ["arduino"],
+  "platforms": ["espressif32"]
+}

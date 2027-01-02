@@ -1,6 +1,6 @@
 # 01 — Serial & BLE Transport — Implementation Memory
 
-**Docs:** [EN](../../en/features/01-serial-ble-transport.md) · [RU](../../ru/features/01-serial-ble-transport.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [03 Serial Protocol](../../en/03_serial_protocol.md) · [06 Troubleshooting](../../en/06_troubleshooting.md) · **Status:** implemented
+**Docs:** [EN](../../en/features/01-serial-ble-transport.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [03 Serial Protocol](../../en/03_serial_protocol.md) · [06 Troubleshooting](../../en/06_troubleshooting.md) · **Status:** implemented
 
 ## 1. Summary
 Unified host-to-hub transport layer supporting wired **USB Serial** (`115200` 8N1 on macOS/desktop) and wireless **Bluetooth Low Energy** via the Nordic UART Service (`6e400001-b5a3-f393-e0a9-e50e24dcca9e` on iPadOS and macOS). Both transports exchange identical `\n`-delimited ASCII lines, share `serial::handle_serial_line` in Rust, and expose a single `serialReceiver` TypeScript service (`host-app/src/services/serialReceiver.ts`) to hooks and game modes.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compress remote.html into a deterministic PROGMEM C header for firmware-receiver."""
+"""Compress remote.html into a deterministic PROGMEM C header for firmware/receiver."""
 
 import gzip
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "driver-app" / "crates" / "quest-driver-core" / "assets" / "remote.html"
-DST = ROOT / "firmware-receiver" / "src" / "phone_ui.h"
+DST = ROOT / "firmware" / "receiver" / "src" / "phone_ui.h"
 MAX_GZ_BYTES = 8192
 
 

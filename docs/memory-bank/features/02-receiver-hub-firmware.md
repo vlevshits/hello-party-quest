@@ -1,6 +1,6 @@
 # 02 — Receiver Hub Firmware — Implementation Memory
 
-**Docs:** [EN](../../en/features/02-receiver-hub-firmware.md) · [RU](../../ru/features/02-receiver-hub-firmware.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [03 Serial Protocol](../../en/03_serial_protocol.md) · [04 Setup & Build](../../en/04_setup_and_build.md) · **Status:** implemented
+**Docs:** [EN](../../en/features/02-receiver-hub-firmware.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [03 Serial Protocol](../../en/03_serial_protocol.md) · [04 Setup & Build](../../en/04_setup_and_build.md) · **Status:** implemented
 
 ## 1. Summary
 Modular 5-unit Arduino/ESP-IDF firmware (`v2` companion) for the central **ESP32 (`esp32dev`) Receiver Hub** (`firmware-receiver/`). It locks Wi-Fi Station mode to Channel 1 with custom MAC `DE:AD:BE:EF:32:01`, runs software Wi-Fi + BLE coexistence (`huge_app.csv` partition) to host **ESP-NOW** and the **BLE Nordic UART Service (`QuestHub-Receiver`, MTU `247`)** simultaneously alongside `115200` baud USB UART, decouples Wi-Fi/BLE callbacks from `loop()` via FreeRTOS queues, maintains an NVS-backed registry of up to 10 wireless button boxes (`1..10`), and supports bidirectional v1 (`2`B RX) and v2 (`6`B RX / `12`B TX) ESP-NOW coexistence with per-box brightness, animation parameters, sleep timeouts, custom flashes, and remote OTA triggers.

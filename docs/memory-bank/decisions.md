@@ -51,7 +51,7 @@ Stable sequential log of cross-cutting architectural decisions inferred from the
 
 ### ADR-010: shadcn/ui + Tailwind CSS v4 Design System & Six-File Version Lockstep
 - **Context:** Bespoke CSS and manual version edits caused visual inconsistency and Apple bundle version mismatches.
-- **Decision:** Standardize UI primitives on **shadcn/ui** (Radix UI + CVA + Tailwind v4 `@tailwindcss/vite` in `host-app/components.json` and `host-app/src/components/ui/`) and synchronize release versions across all 6 npm/Cargo/Tauri/Xcode manifests via `.agents/skills/release-ipad/scripts/bump-version.js` + `xcodegen generate`.
+- **Decision:** Standardize UI primitives on **shadcn/ui** (Radix UI + CVA + Tailwind v4 `@tailwindcss/vite` in `host-app/components.json` and `host-app/src/components/ui/`) and synchronize release versions across all 6 npm/Cargo/Tauri/Xcode manifests via legacy `bump-version.js` + `xcodegen generate` *(retired with `host-app/` in Phase 1)*.
 - **Consequences:** Consistent dark frosted-glass aesthetic across macOS and iPadOS, and reproducible `.ipa` / GitHub Actions notarized `.dmg` builds.
 
 ### ADR-011: Mount-Scoped Mode Plugin Hooks (`RoundControlCenter` + `GameStateSync`)

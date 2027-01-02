@@ -1,6 +1,6 @@
 # 04 — Device Registry, Backlight & Test Mode — Implementation Memory
 
-**Docs:** [EN](../../en/features/04-device-registry-and-test-mode.md) · [RU](../../ru/features/04-device-registry-and-test-mode.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [05 Configuration](../../en/05_configuration.md) · [06 Troubleshooting](../../en/06_troubleshooting.md) · **Status:** implemented
+**Docs:** [EN](../../en/features/04-device-registry-and-test-mode.md) · **Chapters:** [01 Architecture](../../en/01_architecture.md) · [06 Troubleshooting](../../en/06_troubleshooting.md) · **Status:** implemented
 
 ## 1. Summary
 Host-side device registry (`useButtonBox`), responsive 3-column Bento card grid (`DeviceGrid` / `DeviceCard`), global standby LED palette & animation synchronization, physical button probing (`PROBE` / `UNPROBE`), and hardware-free **Test Mode** (`isTestMode`) with 4 simulated button boxes. Newly discovered or reconnecting physical boxes automatically receive the active session's color palette and animation mode via `CONFIG_BOX`.

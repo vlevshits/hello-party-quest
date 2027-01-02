@@ -1,0 +1,7 @@
+{
+  "name": "quest_link",
+  "version": "0.1.0",
+  "description": "Shared wire protocol definitions and SoftAP HTTP OTA service for Quest Hub ESP32 devices",
+  "frameworks": ["arduino"],
+  "platforms": ["espressif32"]
+}
