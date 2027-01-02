@@ -62,4 +62,4 @@ Modular 4-unit Arduino/ESP-IDF (`>=5.1`) firmware (`FW v2.0`) for wireless **ESP
 - Add new idle LED shaders by appending to `ButtonAnimMode` in both `firmware-button-box/include/main.h` and `firmware-receiver/include/main.h`, `ButtonAnimationMode` in `host-app/src/types/enums.ts`, `parseAnimMode`/`getAnimName` in `firmware-receiver/src/device_registry.cpp`, and `renderIdleAnimation()` in `firmware-button-box/src/led_engine.cpp`.
 - Add PlatformIO unit tests in `firmware-button-box/test/` for `hasConfigChanged()` and input FSM debounce/cooldown edge cases.
 
-_Last curated: 2026-11-28 (Button Box v2.0 Lock-Ready modular firmware + OTA)_
+_Last curated: 2027-01-02 (Button Box v3.0: QuestNode dynamic discovery + RTC fast-wake cache + shared quest_ota/quest_led_fx)_

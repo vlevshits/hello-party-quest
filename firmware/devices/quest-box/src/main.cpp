@@ -18,7 +18,7 @@ RelayManager relayMgr;
 MotorManager motorMgr;
 LedManager   ledMgr;
 RfidManager  rfidMgr;
-EspNowManager espNowMgr;
+EspNowManager espNowMgr(relayMgr, motorMgr, ledMgr, rfidMgr);
 
 void enterQuestBoxOtaMode() {
     Serial.println(F("--> [OTA] Safely stopping motor and locking all relays before OTA..."));
@@ -26,7 +26,11 @@ void enterQuestBoxOtaMode() {
     relayMgr.lockAll();
 
     char apSsid[32];
-    questOtaFormatMacSsid(apSsid, sizeof(apSsid), "QuestHub-QuestBox");
+    if (espNowMgr.getDeviceId() > 0) {
+        snprintf(apSsid, sizeof(apSsid), "QuestHub-QuestBox-%u", espNowMgr.getDeviceId());
+    } else {
+        questOtaFormatMacSsid(apSsid, sizeof(apSsid), "QuestHub-QuestBox");
+    }
 
     char metaBuf[64];
     snprintf(metaBuf, sizeof(metaBuf), "QuestBox Firmware: v%u.%u",
@@ -145,15 +149,18 @@ void setup() {
 #endif
 
     Serial.println(F("=================================================="));
-    Serial.println(F("System Ready. Waiting for RFID cards, ESP-NOW, or Serial."));
-    Serial.println(F("  Serial cmds  : 'h' (home), 't' (top), 'b' (bottom), 's' (stop), 'p' (pulse doors), 'o' (OTA)"));
-    Serial.println(F("  ESP-NOW cmds : '0' (discover), '1' (start bomb), '2' (stop bomb), '3' (reset bomb), '4' (set 3m), '5' (status)"));
+    Serial.println(F("System Ready. Waiting for RFID cards, QuestLink v2, or Serial."));
+    Serial.println(F("  Serial cmds  : 'h' (home), 't' (top), 'b' (bottom), 's' (stop), 'p' (pulse doors), 'o' (OTA), 'x' (unpair)"));
     Serial.println(F("==================================================\n"));
 }
 
 void loop() {
-    // 1. Process ESP-NOW communication
+    // 1. Process QuestLink v2 communication
     espNowMgr.update();
+    if (espNowMgr.isOtaRequested()) {
+        espNowMgr.clearOtaRequested();
+        enterQuestBoxOtaMode();
+    }
 
     // 2. Process Stepper Motor (moves, homing, safety limit switch)
     motorMgr.update();
@@ -187,8 +194,17 @@ void loop() {
         RfidScanResult scan = rfidMgr.poll(50);
 
         if (scan.hasCard) {
+            uint8_t uidBytes[7] = {0};
+            uint8_t uidLen = 0;
+            RfidManager::parseUid(scan.uidString, uidBytes, uidLen);
+            espNowMgr.sendRfidScanEvent(scan, uidBytes, uidLen);
+
             if (scan.isAuthorized) {
-                if (!relayMgr.isAnyUnlocked()) {
+                if (!espNowMgr.isRfidAutoUnlockEnabled()) {
+                    ledMgr.setMode(LED_MODE_UNLOCKED, 1000);
+                    Serial.printf(">>> CARD SCANNED [%s] (auto-unlock disabled; forwarded to Hub).\n",
+                                  scan.cardLabel.c_str());
+                } else if (!relayMgr.isAnyUnlocked()) {
                     // Pulse whichever lock(s) are assigned to this specific card (or duplicate)
                     relayMgr.unlockMask(scan.lockMask, DEFAULT_LOCK_PULSE_MS);
                     ledMgr.setMode(LED_MODE_UNLOCKED, 1500);
@@ -261,40 +277,16 @@ void loop() {
                 ledMgr.setMode(LED_MODE_BREATHE);
                 break;
 
-            case '0':
-                Serial.println(F("--> [Serial] ESP-NOW Discovery Ping"));
-                espNowMgr.sendDiscover();
-                break;
-
-            case '1':
-                Serial.println(F("--> [Serial] ESP-NOW Start ToyBomb"));
-                espNowMgr.sendStart();
-                break;
-
-            case '2':
-                Serial.println(F("--> [Serial] ESP-NOW Stop ToyBomb"));
-                espNowMgr.sendStop();
-                break;
-
-            case '3':
-                Serial.println(F("--> [Serial] ESP-NOW Reset ToyBomb"));
-                espNowMgr.sendReset();
-                break;
-
-            case '4':
-                Serial.println(F("--> [Serial] ESP-NOW Set 3min (180s)"));
-                espNowMgr.sendSetTime(180);
-                break;
-
-            case '5':
-                Serial.println(F("--> [Serial] ESP-NOW Get Status"));
-                espNowMgr.sendGetStatus();
-                break;
-
             case 'o':
             case 'O':
                 Serial.println(F("--> [Serial] Entering SoftAP OTA Mode..."));
                 enterQuestBoxOtaMode();
+                break;
+
+            case 'x':
+            case 'X':
+                Serial.println(F("--> [Serial] Clearing QuestLink pairing and re-scanning..."));
+                espNowMgr.clearPairing();
                 break;
 
             default:

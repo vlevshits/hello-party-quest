@@ -16,14 +16,14 @@
 
 namespace {
 constexpr size_t BLE_RX_QUEUE_DEPTH = 16;
-constexpr size_t BLE_TX_QUEUE_DEPTH = 48;
-constexpr size_t BLE_TX_MAX_LINE    = 160;
+constexpr size_t BLE_TX_QUEUE_DEPTH = 32;
+constexpr size_t BLE_TX_MAX_LINE    = 256;
 constexpr uint32_t BLE_NOTIFY_INTERVAL_MS = 4;
 constexpr uint32_t BLE_READVERTISE_DELAY_MS = 500;
 
 struct BleTxItem {
     char data[BLE_TX_MAX_LINE];
-    uint8_t len;
+    uint16_t len;
 };
 
 BLEServer *pServer = nullptr;
@@ -42,7 +42,7 @@ bool bleOverflowing = false;
 
 // Active outgoing notification state (loop() task only)
 BleTxItem activeTxItem;
-uint8_t activeTxOffset = 0;
+uint16_t activeTxOffset = 0;
 bool hasActiveTxItem = false;
 uint32_t lastBleNotifyMs = 0;
 
@@ -186,7 +186,7 @@ void enqueueBleTx(const char *msg, size_t len) {
         memcpy(item.data, msg, copyLen);
     }
     item.data[copyLen] = '\n';
-    item.len = static_cast<uint8_t>(copyLen + 1);
+    item.len = static_cast<uint16_t>(copyLen + 1);
 
     xQueueSend(bleTxQueue, &item, 0);
 }
@@ -248,7 +248,7 @@ void drainBleTxQueue() {
     pTxCharacteristic->notify();
     lastBleNotifyMs = now;
 
-    activeTxOffset = static_cast<uint8_t>(activeTxOffset + chunkLen);
+    activeTxOffset = static_cast<uint16_t>(activeTxOffset + chunkLen);
     if (activeTxOffset >= activeTxItem.len) {
         hasActiveTxItem = false;
         activeTxOffset = 0;

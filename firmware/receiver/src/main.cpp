@@ -24,6 +24,7 @@ void setup() {
     loadRegistry();
     confirmHubOtaBootValid();
     broadcastPrintf("SYSTEM_MSG:HUB_FW:%u.%u", HUB_FW_VERSION_MAJOR, HUB_FW_VERSION_MINOR);
+    emitHubRadioStatus();
 }
 
 void loop() {

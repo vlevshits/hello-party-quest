@@ -8,17 +8,18 @@
 
 // Serial communication settings
 #define SERIAL_BAUD 115200
-#define HUB_FW_VERSION_MAJOR 2
-#define HUB_FW_VERSION_MINOR 4
+#define HUB_FW_VERSION_MAJOR 3
+#define HUB_FW_VERSION_MINOR 0
 
 extern bool hubOtaRequested;
 
-// ESP-NOW and Device Registry Configuration
-#define MAX_DEVICES 10
+// ESP-NOW and Device Registry Configuration (20 unencrypted peers max on ESP32)
+#define MAX_DEVICES 20
+#define MAX_LEGACY_BUTTON_ID 10
 #define INVALID_BOX_ID 0xFF
 
 // Bounded ASCII command framing limit (Serial & BLE NUS RX)
-#define CMD_LINE_MAX_LEN 128
+#define CMD_LINE_MAX_LEN 256
 
 // Fixed-size newline-framed command item queued from BLE RX to loop()
 struct CmdLineItem {

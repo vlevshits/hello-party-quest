@@ -6,7 +6,7 @@
  * ========================================================================== */
 
 // --- Firmware Metadata ---
-#define FW_VERSION_MAJOR 1
+#define FW_VERSION_MAJOR 2
 #define FW_VERSION_MINOR 0
 
 // --- ESP32-S3 I2C Bus Pins ---
@@ -72,67 +72,6 @@
 #define MOTOR_BOTTOM_POS      200      // Bottom safe position after calibration (steps)
 #define MOTOR_TOP_POS         21200    // Highest safe top position (steps)
 #define MOTOR_IDLE_HOLD_MS    300      // Keep holding torque for 300ms after move settles before disabling
-
-// --- Wi-Fi Access Point Configuration ---
-#define WIFI_AP_SSID "QuestBox-Control"
-#define WIFI_AP_PASS "questpassword" // Minimum 8 chars, or "" for open AP
-#define WIFI_AP_CHANNEL 1 // Must match ESP-NOW channel (Channel 1 per contract)
-#define MDNS_HOST_NAME "questbox" // Accessible at http://questbox.local
-
-// --- ESP-NOW Ecosystem Configuration (SmartThings Quest Ecosystem) ---
-#define ESPNOW_ENABLED true
-#define ESPNOW_CHANNEL                                                         \
-  1 // Wi-Fi Channel 1 required by SmartThings ESP-NOW contract
-#define ESPNOW_PACKET_MAGIC 0xBB
-#define ESPNOW_DEVICE_NAME "QuestBox" // 8-byte null-terminated identifier
-
-enum DeviceType : uint8_t {
-  DEV_UNKNOWN = 0x00,
-  DEV_TOY_BOMB = 0x01,  // ToyBomb countdown prop
-  DEV_REMOTE = 0x02,    // Game master / player handheld remote
-  DEV_QUEST_BOX = 0x03, // Detective quest box (locks, RFID, puzzles)
-  DEV_ANY = 0xFF        // Wildcard target (any device responds)
-};
-
-enum MessageType : uint8_t {
-  CMD_DISCOVER = 0x00,
-  CMD_SET_TIME = 0x01,
-  CMD_START = 0x02,
-  CMD_STOP = 0x03,
-  CMD_RESET = 0x04,
-  CMD_GET_STATUS = 0x05,
-
-  EVENT_ANNOUNCE = 0x09,
-  EVENT_STATUS = 0x10,
-  EVENT_ARMED = 0x11,
-  EVENT_DISARMED = 0x12,
-  EVENT_EXPLODED = 0x13,
-  EVENT_STOPPED = 0x14,
-  EVENT_RESET = 0x15
-};
-
-enum GameState : uint8_t {
-  STATE_START = 0,   // Device ready, waiting to start (STRT / REDY)
-  STATE_RUNNING = 1, // Bomb armed, countdown active, beeping every second
-  STATE_SUCCESS = 2, // Defused! Correct wire cut while booby trap intact
-  STATE_FAIL = 3,    // Exploded! Timer ran out (00:00) OR wrong wire cut
-  STATE_STOPPED = 4  // Countdown paused via CMD_STOP
-};
-
-struct __attribute__((packed)) BombPacket {
-  uint8_t magic;          // 0xBB (PACKET_MAGIC)
-  uint8_t senderType;     // DEV_TOY_BOMB, DEV_REMOTE, DEV_QUEST_BOX
-  uint8_t targetType;     // DEV_TOY_BOMB, DEV_QUEST_BOX, or DEV_ANY
-  uint8_t type;           // MessageType
-  uint8_t state;          // GameState
-  uint16_t durationSec;   // Configured duration (seconds, Little-Endian)
-  uint16_t remainingSec;  // Remaining countdown time (seconds, Little-Endian)
-  uint8_t wireRealIntact; // 1 = connected, 0 = cut (Defuse wire)
-  uint8_t wireFakeIntact; // 1 = connected, 0 = cut (Booby-trap wire)
-  char deviceName[8];     // Short string e.g. "ToyBomb"
-};
-
-using SmartThingsPacket = BombPacket;
 
 // --- Lock Bitmasks (bit 0 = Lock 1, bit 7 = Lock 8) ---
 #define LOCK_1 (1 << 0) // 0x01

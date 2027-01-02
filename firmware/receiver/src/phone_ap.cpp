@@ -16,7 +16,6 @@
 #include <string.h>
 
 namespace {
-constexpr uint8_t PHONE_AP_CHANNEL = 1;
 constexpr uint8_t PHONE_AP_MAX_CONN = 8;
 constexpr size_t PHONE_RX_QUEUE_DEPTH = 32;
 constexpr size_t PHONE_WS_MAX_RX_LEN = 256;
@@ -287,10 +286,8 @@ esp_err_t handleWsRequest(httpd_req_t *req) {
     return ESP_OK;
 }
 
-void restoreCustomStaMacAndChannel() {
-    uint8_t customMac[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0x32, 0x01};
-    esp_wifi_set_mac(WIFI_IF_STA, customMac);
-    esp_wifi_set_channel(PHONE_AP_CHANNEL, WIFI_SECOND_CHAN_NONE);
+void restoreStaChannel() {
+    esp_wifi_set_channel(getActiveChannel(), WIFI_SECOND_CHAN_NONE);
 }
 
 void registerHttpHandlers(httpd_handle_t server) {
@@ -381,14 +378,14 @@ void startPhoneAp(const char *ssid, const char *password) {
 
     WiFi.mode(WIFI_AP_STA);
     WiFi.softAPConfig(AP_IP, AP_IP, AP_MASK);
-    if (!WiFi.softAP(ssid, password, PHONE_AP_CHANNEL, 0, PHONE_AP_MAX_CONN)) {
+    if (!WiFi.softAP(ssid, password, getActiveChannel(), 0, PHONE_AP_MAX_CONN)) {
         WiFi.mode(WIFI_STA);
-        restoreCustomStaMacAndChannel();
+        restoreStaChannel();
         initBLE();
         broadcastOutput("SYSTEM_MSG:PHONE_AP:ERROR:AP_START_FAILED");
         return;
     }
-    restoreCustomStaMacAndChannel();
+    restoreStaChannel();
 
     // Configure SoftAP DHCP to omit Option 3 (Router / default gateway) and Option 6 (DNS)
     // so iOS/Android keep cellular internet active while talking to 192.168.4.1 on Wi-Fi.
@@ -438,7 +435,7 @@ void startPhoneAp(const char *ssid, const char *password) {
     if (httpd_start(&phoneHttpd, &config) != ESP_OK) {
         WiFi.softAPdisconnect(true);
         WiFi.mode(WIFI_STA);
-        restoreCustomStaMacAndChannel();
+        restoreStaChannel();
         initBLE();
         phoneHttpd = nullptr;
         broadcastOutput("SYSTEM_MSG:PHONE_AP:ERROR:HTTPD_START_FAILED");
@@ -480,7 +477,7 @@ void stopPhoneAp() {
 
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
-    restoreCustomStaMacAndChannel();
+    restoreStaChannel();
     initBLE();
 
     activeSsid[0] = '\0';

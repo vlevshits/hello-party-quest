@@ -3,7 +3,6 @@
 
 #include <Arduino.h>
 #include <esp_arduino_version.h>
-#include <esp_now.h>
 #include <FastLED.h>
 #include <stdint.h>
 #include <quest_wire.h>
@@ -14,11 +13,11 @@
 #define NUM_LEDS   32     // 4 blocks of 8 = 32 LEDs
 
 // Serial & Firmware Metadata
-#define SERIAL_BAUD             115200
-#define FW_VERSION_MAJOR        2
-#define FW_VERSION_MINOR        1
+#define SERIAL_BAUD               115200
+#define FW_VERSION_MAJOR          3
+#define FW_VERSION_MINOR          0
 #define DEFAULT_SLEEP_TIMEOUT_MIN 10
-#define DEFAULT_BRIGHTNESS      200
+#define DEFAULT_BRIGHTNESS        200
 
 // Visual Status Engine states
 enum LedState {
@@ -40,7 +39,6 @@ extern uint8_t animMode;
 extern uint8_t ledBrightness;
 extern uint8_t animParam;
 extern uint8_t sleepTimeoutMin;
-extern uint8_t packetSeq;
 
 // Runtime state (defined in main.cpp)
 extern LedState currentLedState;
@@ -50,7 +48,6 @@ extern bool expectingResponse;
 extern bool connectionEstablished;
 extern bool sleepRequested;
 extern bool otaRequested;
-extern uint8_t receiverMac[];
 
 void goToSleep();
 

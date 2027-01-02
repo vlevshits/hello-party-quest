@@ -2,12 +2,19 @@
 
 ## 1. Current Versions
 - **Driver App (`driver-app/Cargo.toml`):** `0.1.5`
-- **Receiver Hub (`firmware/receiver/include/main.h`):** `v2.4`
-- **Button Box (`firmware/devices/button-box/include/main.h`):** `v2.1`
-- **ToyBomb (`firmware/devices/toy-bomb/include/EspNowProtocol.h`):** `v1.0`
-- **QuestBox (`firmware/devices/quest-box/include/config.h`):** `v1.0`
+- **Receiver Hub (`firmware/receiver/include/main.h`):** `v3.0`
+- **Button Box (`firmware/devices/button-box/include/main.h`):** `v3.0`
+- **ToyBomb (`firmware/devices/toy-bomb/include/EspNowProtocol.h`):** `v2.0`
+- **QuestBox (`firmware/devices/quest-box/include/config.h`):** `v2.0`
 
-## 2. Phase 1 Reorganization (2027-01-02)
+## 2. Phase 2 — `quest_link` v2 Dynamic Discovery & Multi-Device Firmwares (2027-01-02)
+- Eliminated hardcoded Hub MAC (`DE:AD:BE:EF:32:01`) and hardcoded Wi-Fi Channel `1` across the entire firmware ecosystem.
+- Completed `firmware/libs/quest_link/src/quest_wire.h` (`0x51` v2 envelope, capability bitmask, system ops, and packed payloads for `ButtonBox`, `ToyBomb`, and `QuestBox` with `static_assert` checks).
+- Added reusable non-blocking `QuestNode` (`firmware/libs/quest_link/src/quest_node.{h,cpp}`) with `RTC_DATA_ATTR` fast-wake cache, NVS `"quest_link"` persistence, priority channel-hopping discovery, `CHANNEL_MIGRATE` handling, and `SYS_CMD` callbacks (`IDENTIFY`, `ENTER_OTA`, `SLEEP`, `SET_SLEEP`, `UNPAIR`).
+- Upgraded `firmware/receiver/` to `v3.0` (`MAX_DEVICES = 20`, `CMD_LINE_MAX_LEN = 256`, real factory MAC, auto clean-channel selection persisted in `"wifi_ch"`, `pairingOpen` lock, `QL_RX`/`QL_TX`/`QL_SYS`/`HUB_INFO`/`SET_CHANNEL`/`SCAN_CHANNEL`/`PAIR_MODE`, `isButtonBoxSlot()` scene guards, legacy `BOX_ID:*` bridge).
+- Migrated `button-box` (`v3.0`), `toy-bomb` (`v2.0`), and `quest-box` (`v2.0`, incl. `rfidAutoUnlock` toggle and `QBOX_EVT`/`QBOX_CMD`) onto `QuestNode` with remote SoftAP `ENTER_OTA` and `IDENTIFY` support.
+
+## 3. Phase 1 Reorganization (2027-01-02)
 - Removed the legacy Tauri/React/iOS host app, marketing site, Russian doc mirrors, UX reviews, host-app-only reviews/docs/memory-bank features, Tauri release workflow, UI ratchet scripts, iPad skills/rules, frontend/UX agents, and root clutter (Playwright logs, Impeccable cache, empty screenshots folder, empty root lockfile).
 - Reorganized repository into a clean, English-only, **`driver-app`-centered monorepo**:
   - `firmware/receiver/` (from `firmware-receiver/`)
@@ -22,11 +29,8 @@
 - Added `scripts/build-all-firmware.sh`, updated `scripts/gen-phone-ui-header.py`, `scripts/check-memory-bank.sh`, and `.github/workflows/firmware-release.yml` (4-firmware build & OTA validation).
 - Refocused `.agents/` around `driver-developer` (replacing `native-developer`), `firmware-developer`, `architect-reviewer`, `qa-analyst`, `spec-writer`, and `memory-bank-curator`.
 
-## 3. Next Steps
-- **Phase 2 — Multi-Device Protocol `v2` & Dynamic Discovery:**
-  - Implement `quest_link` v2 (`0x51`) envelope, real factory MAC on Receiver Hub, dynamic Wi-Fi channel selection + channel-hopping discovery, and thin Hub forwarding (`QL_RX` / `QL_TX`).
-  - Wire `button-box`, `toy-bomb`, and `quest-box` onto `quest_link` v2 with remote `ENTER_OTA` support.
+## 4. Next Steps
 - **Phase 3 — Multi-Device `driver-app`:**
-  - Extend `quest-driver-protocol`, `quest-driver-core` (codecs, simulators, MCP, per-kind OTA matching in `ota.rs`), and `quest-driver-app` (GPUI cards for ToyBomb and QuestBox).
+  - Extend `quest-driver-protocol`, `quest-driver-core` (v2 `QL_RX`/`QL_TX`/`QL_SYS`/radio codecs, `ToyBomb` & `QuestBox` adapters and virtual simulators, MCP tools, per-kind OTA matching in `ota.rs`), and `quest-driver-app` (GPUI radio controls + cards for ToyBomb and QuestBox).
 
 _Last curated: 2027-01-02 (Phase 1 monorepo cleanup & shared firmware libraries)_

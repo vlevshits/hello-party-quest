@@ -1,76 +1,51 @@
 #pragma once
 #include <Arduino.h>
-#include <WiFi.h>
-#include <esp_now.h>
-#include <esp_wifi.h>
+#include <quest_node.h>
 #include "config.h"
+#include "RelayManager.h"
+#include "MotorManager.h"
+#include "LedManager.h"
+#include "RfidManager.h"
 
 class EspNowManager {
 public:
-    EspNowManager();
+    EspNowManager(RelayManager& relay, MotorManager& motor, LedManager& led, RfidManager& rfid);
     bool init();
     void update();
 
-    bool isInitialized() const { return _initialized; }
-    bool isDiscovered() const { return _discovered; }
-    bool isOnline() const;
+    bool isConnected() const { return _node.isConnected(); }
+    bool isRfidAutoUnlockEnabled() const { return _rfidAutoUnlock; }
+    bool isOtaRequested() const { return _otaRequested; }
+    void clearOtaRequested() { _otaRequested = false; }
+    uint8_t getDeviceId() const { return _node.deviceId(); }
+    void clearPairing() { _node.clearPairing(); }
 
-    // Device telemetry getters
-    String getMacAddress() const { return _macAddress; }
-    String getDeviceName() const { return _deviceName; }
-    uint8_t getSenderType() const { return _senderType; }
-    uint8_t getState() const { return _state; }
-    String getStateName() const { return stateToString(_state); }
-    uint16_t getDurationSec() const { return _durationSec; }
-    uint16_t getRemainingSec() const { return _remainingSec; }
-    bool isWireRealIntact() const { return _wireRealIntact; }
-    bool isWireFakeIntact() const { return _wireFakeIntact; }
-    uint8_t getLastEventType() const { return _lastEventType; }
-    String getLastEventName() const { return eventToString(_lastEventType); }
-    unsigned long getLastSeenMs() const;
-
-    // Supported Actions per ESP_NOW_CONTRACT.md
-    bool sendDiscover();
-    bool sendStart();
-    bool sendStop();
-    bool sendReset();
-    bool sendSetTime(uint16_t durationSec);
-    bool sendGetStatus();
-    bool sendAsciiCommand(const String& cmd);
-
-    bool sendCommand(MessageType cmd, uint16_t durationSec = 0, DeviceType target = DEV_TOY_BOMB);
-
-    // JSON format for Web API
-    String getStatusJson() const;
-
-    // Static Helpers
-    static String stateToString(uint8_t state);
-    static String eventToString(uint8_t eventType);
-    static String formatMac(const uint8_t* mac);
+    void sendStatusState();
+    void sendRfidScanEvent(const RfidScanResult& scan, const uint8_t* uid, uint8_t uidLen);
 
 private:
     static EspNowManager* s_instance;
+    static void onConnectedStatic(uint8_t deviceId, uint8_t channel);
+    static void onDisconnectedStatic();
+    static void onDeviceCommandStatic(const uint8_t* payload, uint8_t len, uint8_t flags);
+    static void onIdentifyStatic();
+    static void onEnterOtaStatic();
 
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-    static void onDataRecvStatic(const esp_now_recv_info_t *info, const uint8_t *data, int len);
-#else
-    static void onDataRecvStatic(const uint8_t *mac_addr, const uint8_t *data, int len);
-#endif
+    void handleDeviceCommand(const uint8_t* payload, uint8_t len);
+    void buildStatePayload(QuestBoxStatePayload& out) const;
 
-    void handleReceivedPacket(const uint8_t* mac, const uint8_t* data, int len);
+    RelayManager& _relay;
+    MotorManager& _motor;
+    LedManager& _led;
+    RfidManager& _rfid;
+    QuestNode _node;
 
-    bool _initialized;
-    bool _discovered;
-    unsigned long _lastSeen;
-    String _macAddress;
-    String _deviceName;
-    uint8_t _senderType;
-    uint8_t _state;
-    uint16_t _durationSec;
-    uint16_t _remainingSec;
-    bool _wireRealIntact;
-    bool _wireFakeIntact;
-    uint8_t _lastEventType;
-
-    uint8_t _broadcastAddress[6];
+    bool _rfidAutoUnlock = true;
+    bool _otaRequested = false;
+    uint8_t _solidR = 0;
+    uint8_t _solidG = 128;
+    uint8_t _solidB = 255;
+    unsigned long _lastStateMs = 0;
+    uint8_t _lastEnergizedMask = 0;
+    bool _lastMoving = false;
 };

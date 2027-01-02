@@ -19,7 +19,6 @@ RTC_DATA_ATTR uint8_t animMode = ANIM_BREATHING;
 RTC_DATA_ATTR uint8_t ledBrightness = DEFAULT_BRIGHTNESS;
 RTC_DATA_ATTR uint8_t animParam = 0;
 RTC_DATA_ATTR uint8_t sleepTimeoutMin = DEFAULT_SLEEP_TIMEOUT_MIN;
-RTC_DATA_ATTR uint8_t packetSeq = 0;
 
 // Runtime state shared across modules
 LedState currentLedState = STATE_IDLE;
@@ -29,10 +28,8 @@ bool expectingResponse = false;
 bool connectionEstablished = false;
 bool sleepRequested = false;
 bool otaRequested = false;
-uint8_t receiverMac[] = {0xDE, 0xAD, 0xBE, 0xEF, 0x32, 0x01};
 
 namespace {
-constexpr uint32_t ANNOUNCE_INTERVAL_MS = 5000UL;
 constexpr uint32_t BOUNCE_LOCKOUT_MS = 50UL;
 constexpr uint32_t RAPID_TAP_COOLDOWN_MS = 150UL;
 constexpr uint32_t RELEASE_STABLE_MS = 30UL;
@@ -40,8 +37,6 @@ constexpr uint32_t LONG_PRESS_MS = 1000UL;
 constexpr uint32_t OTA_HOLD_START_MS = 3000UL;
 constexpr uint32_t OTA_HOLD_TRIGGER_MS = 10000UL;
 constexpr uint32_t WDT_TIMEOUT_MS = 10000UL;
-
-unsigned long lastAnnounceTime = 0;
 
 // Instant Leading-Edge Input FSM state
 bool btnActive = false;
@@ -199,7 +194,6 @@ void setup() {
         }
     } else {
         sendStatusEvent(BTN_STATUS_ANNOUNCE, false);
-        lastAnnounceTime = now;
     }
 
     confirmOtaBootValid();
@@ -216,11 +210,6 @@ void loop() {
     }
 
     uint32_t now = millis();
-
-    if (!expectingResponse && (uint32_t)(now - lastAnnounceTime) > ANNOUNCE_INTERVAL_MS) {
-        sendStatusEvent(BTN_STATUS_ANNOUNCE, false);
-        lastAnnounceTime = now;
-    }
 
     pollButtonFsm(now);
 

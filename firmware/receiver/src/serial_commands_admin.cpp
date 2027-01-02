@@ -10,6 +10,10 @@ bool handleAdminCommand(const String &cmd, bool fromBle) {
             if (!parseValidBoxId(cmd.substring(colon + 1), box_id)) {
                 return true;
             }
+            int idx = findDeviceIndex(box_id);
+            if (idx != -1 && registry[idx].active && registry[idx].isV2Node && !registry[idx].isVirtualPhone) {
+                sendSysCmdToDevice(idx, QUEST_SYS_UNPAIR);
+            }
             if (unregisterDevice(box_id)) {
                 broadcastPrintf("BOX_ID:%u:STATUS:UNREGISTERED", box_id);
                 broadcastPrintf("SYSTEM_MSG:Unregistered Box ID %u", box_id);
@@ -20,10 +24,22 @@ bool handleAdminCommand(const String &cmd, bool fromBle) {
 
     if (cmd == "LIST_DEVICES") {
         broadcastPrintf("SYSTEM_MSG:HUB_FW:%u.%u", HUB_FW_VERSION_MAJOR, HUB_FW_VERSION_MINOR);
+        emitHubRadioStatus();
         int reported = 0;
         for (int i = 0; i < MAX_DEVICES; i++) {
             if (registry[i].active) {
-                broadcastBoxState(registry[i]);
+                const RegisteredDevice &dev = registry[i];
+                broadcastPrintf("DEV_INFO:%u:%u:%u:%u.%u:%04X:%s",
+                                dev.box_id,
+                                dev.device_kind,
+                                dev.isOnline ? 1 : 0,
+                                dev.fw_major,
+                                dev.fw_minor,
+                                dev.capabilities,
+                                dev.isVirtualPhone ? dev.displayName : dev.deviceName);
+                if (isButtonBoxSlot(dev)) {
+                    broadcastBoxState(dev);
+                }
                 reported++;
             }
         }
@@ -42,7 +58,13 @@ bool handleAdminCommand(const String &cmd, bool fromBle) {
         for (int i = 0; i < MAX_DEVICES; i++) {
             if (registry[i].active && !registry[i].isVirtualPhone) {
                 RegisteredDevice &dev = registry[i];
-                sendPacketToBox(dev.mac, CMD_SLEEP, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+                if (dev.isV2Node) {
+                    if ((dev.capabilities & QUEST_CAP_DEEP_SLEEP) != 0) {
+                        sendSysCmdToDevice(i, QUEST_SYS_SLEEP);
+                    }
+                } else {
+                    sendPacketToBox(dev.mac, CMD_SLEEP, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+                }
             }
         }
         broadcastOutput("SYSTEM_MSG:SLEEP_ALL_SENT");
@@ -56,7 +78,11 @@ bool handleAdminCommand(const String &cmd, bool fromBle) {
             int idx = findDeviceIndex(box_id);
             if (idx != -1 && registry[idx].active && !registry[idx].isVirtualPhone) {
                 RegisteredDevice &dev = registry[idx];
-                sendPacketToBox(dev.mac, CMD_SLEEP, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+                if (dev.isV2Node) {
+                    sendSysCmdToDevice(idx, QUEST_SYS_SLEEP);
+                } else {
+                    sendPacketToBox(dev.mac, CMD_SLEEP, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+                }
                 broadcastPrintf("SYSTEM_MSG:SLEEP_SENT:%u", box_id);
             }
         }
@@ -73,9 +99,15 @@ bool handleAdminCommand(const String &cmd, bool fromBle) {
                     if (registry[i].active && !registry[i].isVirtualPhone) {
                         RegisteredDevice &dev = registry[i];
                         dev.sleep_timeout_min = minVal;
-                        sendPacketToBox(dev.mac, CMD_SET_SLEEP, dev.r, dev.g, dev.b,
-                                        dev.box_id, dev.anim_mode, dev.brightness,
-                                        dev.anim_param, 0, minVal, 0, 0);
+                        if (dev.isV2Node) {
+                            if ((dev.capabilities & QUEST_CAP_DEEP_SLEEP) != 0) {
+                                sendSysCmdToDevice(i, QUEST_SYS_SET_SLEEP, minVal);
+                            }
+                        } else {
+                            sendPacketToBox(dev.mac, CMD_SET_SLEEP, dev.r, dev.g, dev.b,
+                                            dev.box_id, dev.anim_mode, dev.brightness,
+                                            dev.anim_param, 0, minVal, 0, 0);
+                        }
                     }
                 }
                 broadcastPrintf("SYSTEM_MSG:SLEEP_TIMEOUT_ALL:%u", minVal);
@@ -90,9 +122,13 @@ bool handleAdminCommand(const String &cmd, bool fromBle) {
                     RegisteredDevice &dev = registry[idx];
                     dev.sleep_timeout_min = minVal;
                     if (dev.active && !dev.isVirtualPhone) {
-                        sendPacketToBox(dev.mac, CMD_SET_SLEEP, dev.r, dev.g, dev.b,
-                                        dev.box_id, dev.anim_mode, dev.brightness,
-                                        dev.anim_param, 0, minVal, 0, 0);
+                        if (dev.isV2Node) {
+                            sendSysCmdToDevice(idx, QUEST_SYS_SET_SLEEP, minVal);
+                        } else {
+                            sendPacketToBox(dev.mac, CMD_SET_SLEEP, dev.r, dev.g, dev.b,
+                                            dev.box_id, dev.anim_mode, dev.brightness,
+                                            dev.anim_param, 0, minVal, 0, 0);
+                        }
                     }
                     broadcastPrintf("SYSTEM_MSG:SLEEP_TIMEOUT:%u:%u", box_id, minVal);
                 }
@@ -108,7 +144,11 @@ bool handleAdminCommand(const String &cmd, bool fromBle) {
             int idx = findDeviceIndex(box_id);
             if (idx != -1 && registry[idx].active && !registry[idx].isVirtualPhone) {
                 RegisteredDevice &dev = registry[idx];
-                sendPacketToBox(dev.mac, CMD_ENTER_OTA, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+                if (dev.isV2Node) {
+                    sendSysCmdToDevice(idx, QUEST_SYS_ENTER_OTA);
+                } else {
+                    sendPacketToBox(dev.mac, CMD_ENTER_OTA, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode);
+                }
                 broadcastPrintf("SYSTEM_MSG:ENTER_OTA_SENT:%u", box_id);
             }
         }

@@ -99,7 +99,7 @@ void broadcastOutput(const String &msg) {
 }
 
 void broadcastPrintf(const char *format, ...) {
-    char buf[256];
+    char buf[280];
     va_list args;
     va_start(args, format);
     int written = vsnprintf(buf, sizeof(buf), format, args);
@@ -161,6 +161,9 @@ void processCommand(const String &rawInput, bool fromBle) {
         return;
     }
 
+    if (handleV2Command(cmd)) {
+        return;
+    }
     if (handleSceneCommand(cmd)) {
         return;
     }

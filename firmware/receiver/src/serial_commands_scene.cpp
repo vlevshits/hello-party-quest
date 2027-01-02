@@ -70,7 +70,7 @@ bool handleSceneCommand(const String &cmd) {
                 bool shouldLock = hasLock ? parseLockToken(lockStr) : false;
 
                 for (int i = 0; i < MAX_DEVICES; i++) {
-                    if (registry[i].active) {
+                    if (isButtonBoxSlot(registry[i])) {
                         RegisteredDevice &dev = registry[i];
                         dev.standby_r = r;
                         dev.standby_g = g;
@@ -124,7 +124,7 @@ bool handleSceneCommand(const String &cmd) {
         int c1 = cmd.indexOf(':');
         uint8_t anim = parseAnimMode(cmd.substring(c1 + 1));
         for (int i = 0; i < MAX_DEVICES; i++) {
-            if (registry[i].active) {
+            if (isButtonBoxSlot(registry[i])) {
                 registry[i].standby_anim = anim;
                 registry[i].anim_mode = anim;
                 saveDevice(i);
@@ -141,7 +141,7 @@ bool handleSceneCommand(const String &cmd) {
             isPaused = true;
         }
         for (int i = 0; i < MAX_DEVICES; i++) {
-            if (registry[i].active) {
+            if (isButtonBoxSlot(registry[i])) {
                 registry[i].locked = true;
                 registry[i].soft_locked = true;
                 registry[i].r = 60;
@@ -163,7 +163,7 @@ bool handleSceneCommand(const String &cmd) {
             broadcastOutput("SYSTEM_MSG:RESUME_ALL_COMPLETE");
         } else {
             for (int i = 0; i < MAX_DEVICES; i++) {
-                if (registry[i].active) {
+                if (isButtonBoxSlot(registry[i])) {
                     registry[i].locked = false;
                     registry[i].soft_locked = false;
                     saveDevice(i);
@@ -183,7 +183,7 @@ bool handleSceneCommand(const String &cmd) {
             parseRgbTuple(cmd.substring(colon + 1), r, g, b);
         }
         for (int i = 0; i < MAX_DEVICES; i++) {
-            if (registry[i].active) {
+            if (isButtonBoxSlot(registry[i])) {
                 registry[i].locked = false;
                 registry[i].soft_locked = false;
                 registry[i].r = r;
@@ -205,7 +205,7 @@ bool handleSceneCommand(const String &cmd) {
             parseRgbTuple(cmd.substring(colon + 1), r, g, b);
         }
         for (int i = 0; i < MAX_DEVICES; i++) {
-            if (registry[i].active) {
+            if (isButtonBoxSlot(registry[i])) {
                 registry[i].locked = false;
                 registry[i].soft_locked = false;
                 registry[i].r = r;
@@ -238,7 +238,7 @@ bool handleSceneCommand(const String &cmd) {
             parseRgbTuple(cmd.substring(c2 + 1), winR, winG, winB);
         }
         for (int i = 0; i < MAX_DEVICES; i++) {
-            if (registry[i].active) {
+            if (isButtonBoxSlot(registry[i])) {
                 RegisteredDevice &dev = registry[i];
                 if (dev.box_id == winner_id) {
                     dev.locked = false;
@@ -276,7 +276,7 @@ bool handleSceneCommand(const String &cmd) {
             if (parseRgbTuple(cmd.substring(c2 + 1, c3), r, g, b)) {
                 uint8_t anim = parseAnimMode(cmd.substring(c3 + 1));
                 for (int i = 0; i < MAX_DEVICES; i++) {
-                    if (registry[i].active) {
+                    if (isButtonBoxSlot(registry[i])) {
                         RegisteredDevice &dev = registry[i];
                         if (dev.box_id == active_id) {
                             dev.locked = false;
@@ -315,7 +315,7 @@ bool handleSceneCommand(const String &cmd) {
                 isProbing = true;
             }
             for (int i = 0; i < MAX_DEVICES; i++) {
-                if (registry[i].active) {
+                if (isButtonBoxSlot(registry[i])) {
                     RegisteredDevice &dev = registry[i];
                     if (dev.box_id == probe_id) {
                         dev.locked = false;
@@ -411,7 +411,7 @@ bool handleSceneCommand(const String &cmd) {
 
     if (cmd == "LOCK_ALL") {
         for (int i = 0; i < MAX_DEVICES; i++) {
-            if (registry[i].active) {
+            if (isButtonBoxSlot(registry[i])) {
                 registry[i].locked = true;
                 registry[i].soft_locked = false;
                 saveDevice(i);
@@ -430,7 +430,7 @@ bool handleSceneCommand(const String &cmd) {
                 return true;
             }
             for (int i = 0; i < MAX_DEVICES; i++) {
-                if (registry[i].active && registry[i].box_id != exceptBoxId) {
+                if (isButtonBoxSlot(registry[i]) && registry[i].box_id != exceptBoxId) {
                     registry[i].locked = true;
                     registry[i].soft_locked = false;
                     saveDevice(i);
@@ -444,7 +444,7 @@ bool handleSceneCommand(const String &cmd) {
 
     if (cmd == "UNLOCK_ALL") {
         for (int i = 0; i < MAX_DEVICES; i++) {
-            if (registry[i].active) {
+            if (isButtonBoxSlot(registry[i])) {
                 registry[i].locked = false;
                 registry[i].soft_locked = false;
                 saveDevice(i);
@@ -483,7 +483,7 @@ bool handleSceneCommand(const String &cmd) {
             uint8_t brt = 200;
             if (parseUintClamped(cmd.substring(c1 + 1), 1, 255, brt)) {
                 for (int i = 0; i < MAX_DEVICES; i++) {
-                    if (registry[i].active) {
+                    if (isButtonBoxSlot(registry[i])) {
                         registry[i].brightness = brt;
                         saveDevice(i);
                         sendConfigToBox(i);
@@ -515,7 +515,7 @@ bool handleSceneCommand(const String &cmd) {
         uint8_t param = 0;
         if (colon != -1 && parseUintClamped(cmd.substring(colon + 1), 0, 255, param)) {
             for (int i = 0; i < MAX_DEVICES; i++) {
-                if (registry[i].active) {
+                if (isButtonBoxSlot(registry[i])) {
                     registry[i].anim_param = param;
                     sendConfigToBox(i);
                 }
@@ -581,10 +581,14 @@ bool handleSceneCommand(const String &cmd) {
             if (dur10 > 255) dur10 = 255;
 
             int idx = findDeviceIndex(box_id);
-            if (idx != -1 && registry[idx].active) {
+            if (idx != -1 && isButtonBoxSlot(registry[idx])) {
                 RegisteredDevice &dev = registry[idx];
                 if (dev.isVirtualPhone) {
                     notifyPhoneFlash(idx, r, g, b, static_cast<uint16_t>(dur10 * 10), repeats);
+                } else if (dev.isV2Node) {
+                    sendButtonV2Cmd(idx, CMD_FLASH, r, g, b, dev.anim_mode,
+                                    dev.brightness, dev.anim_param,
+                                    static_cast<uint8_t>(dur10), repeats, 0);
                 } else {
                     sendPacketToBox(
                         dev.mac, CMD_FLASH, r, g, b, dev.box_id, dev.anim_mode,

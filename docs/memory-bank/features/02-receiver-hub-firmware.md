@@ -60,4 +60,4 @@ Modular 5-unit Arduino/ESP-IDF firmware (`v2` companion) for the central **ESP32
 ## 7. Extension Points
 - Split `firmware-receiver/src/serial_protocol.cpp` into command-group modules before extending the ASCII surface further, and add PlatformIO native unit tests in `firmware-receiver/test/` for `parseAnimMode`, `registerDevice`, and `processCommand`.
 
-_Last curated: 2026-11-28 (Button Box v2.0 + Receiver Hub v2 companion update)_
+_Last curated: 2027-01-02 (Receiver Hub v3.0: real factory MAC, dynamic channel, MAX_DEVICES=20, quest_link v2 router; see docs/en/03_serial_protocol.md)_

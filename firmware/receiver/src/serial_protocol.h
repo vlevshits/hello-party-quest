@@ -20,5 +20,8 @@ bool parseLockToken(String lockStr);
 
 bool handleSceneCommand(const String &cmd);
 bool handleAdminCommand(const String &cmd, bool fromBle);
+bool handleV2Command(const String &cmd);
+
+void emitHubRadioStatus();
 
 #endif // SERIAL_PROTOCOL_H

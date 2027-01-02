@@ -50,6 +50,12 @@ struct RegisteredDevice {
     char displayName[33];
     int phoneWsFd;
     uint32_t phoneDisconnectMs;
+
+    // v2 multi-device metadata (persisted in NVS as kind_<id>, v2_<id>, name_<id>)
+    uint8_t device_kind;   // QuestDeviceKind (default QUEST_DEV_BUTTON_BOX)
+    uint16_t capabilities; // QUEST_CAP_* bitmask
+    bool isV2Node;         // True if speaking quest_link v2 (0x51)
+    char deviceName[17];   // Short NUL-terminated name
 };
 
 using ButtonBoxDevice = RegisteredDevice;
@@ -57,6 +63,7 @@ using ButtonBoxDevice = RegisteredDevice;
 extern RegisteredDevice registry[MAX_DEVICES];
 extern bool isPaused;
 extern bool isProbing;
+extern bool pairingOpen;
 
 uint8_t parseAnimMode(String val);
 const char *getAnimName(uint8_t mode);
@@ -74,6 +81,31 @@ int findDeviceIndex(uint8_t box_id);
 int findDeviceByMac(const uint8_t *mac);
 int ensureDeviceSlot(uint8_t box_id);
 uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac);
+uint8_t registerV2Device(
+    uint8_t preferredId,
+    uint8_t kind,
+    uint16_t caps,
+    uint8_t fwMaj,
+    uint8_t fwMin,
+    const char *name,
+    const uint8_t *mac,
+    bool &outIsNew
+);
+bool sendSysCmdToDevice(int devIdx, uint8_t sysOp, uint8_t arg0 = 0, uint16_t arg1 = 0);
+bool sendButtonV2Cmd(
+    int devIdx,
+    uint8_t command,
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint8_t animMode,
+    uint8_t brightness,
+    uint8_t param,
+    uint8_t flashDur10ms,
+    uint8_t flashRepeats,
+    uint8_t flags
+);
+bool isButtonBoxSlot(const RegisteredDevice &dev);
 
 void sendConfigToBox(int devIdx, bool isPingEcho = false);
 void broadcastBoxState(const RegisteredDevice &dev);

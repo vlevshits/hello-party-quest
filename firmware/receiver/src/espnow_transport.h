@@ -9,11 +9,19 @@
 struct EspNowRxItem {
     uint8_t mac[6];
     uint8_t packetLen;
-    button_box_packet_t packet;
+    uint8_t raw[QUEST_MAX_FRAME_LEN];
 };
 
 void initWiFi();
 void initESPNow();
+
+// Dynamic Hub radio identity & channel management
+uint8_t getActiveChannel();
+uint32_t getHubNetworkId();
+const uint8_t *getHubMac();
+void getHubMacString(char *out, size_t len);
+uint8_t selectCleanestChannel();
+bool setActiveChannel(uint8_t newChannel, bool broadcastMigrate);
 
 // Pop next received ESP-NOW packet on loop() task; returns false when queue is empty
 bool dequeueEspNowPacket(EspNowRxItem &outItem);
@@ -23,7 +31,11 @@ bool isZeroMac(const uint8_t *mac);
 bool ensurePeerAdded(const uint8_t *mac);
 void removePeer(const uint8_t *mac);
 
-// Send 12-byte downstream receiver_packet_t to a target Button Box MAC
+// Send v2 quest_link frame (header + payload) unicast or broadcast
+bool sendQuestFrame(const uint8_t *mac, const QuestFrameHeader &hdr, const uint8_t *payload);
+bool broadcastQuestFrame(const QuestFrameHeader &hdr, const uint8_t *payload);
+
+// Send legacy 12-byte downstream receiver_packet_t to a v1 Button Box MAC
 void sendPacketToBox(
     const uint8_t *mac,
     uint8_t command,

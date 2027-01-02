@@ -12,7 +12,7 @@ extern "C" {
 // Kept 100% compatible with existing flashed v2.x Receiver & Button Boxes.
 // ============================================================================
 
-// Packet Flags
+// Packet Flags (v1)
 static const uint8_t PKT_FLAG_PING_ECHO      = 0x01;
 static const uint8_t PKT_FLAG_SUPPRESS_FLASH = 0x02;
 
@@ -45,14 +45,6 @@ typedef struct __attribute__((packed)) {
     uint8_t flags;               // Bit0=PKT_FLAG_PING_ECHO, Bit1=PKT_FLAG_SUPPRESS_FLASH
     uint8_t reserved;            // 0
 } receiver_packet_t;
-
-#ifdef __cplusplus
-static_assert(sizeof(button_box_packet_t) == 6, "button_box_packet_t must be 6 bytes");
-static_assert(sizeof(receiver_packet_t) == 12, "receiver_packet_t must be 12 bytes");
-#else
-_Static_assert(sizeof(button_box_packet_t) == 6, "button_box_packet_t must be 6 bytes");
-_Static_assert(sizeof(receiver_packet_t) == 12, "receiver_packet_t must be 12 bytes");
-#endif
 
 // Upstream status codes
 enum ButtonEventStatus : uint8_t {
@@ -93,14 +85,31 @@ enum ButtonAnimMode : uint8_t {
 };
 
 // ============================================================================
-// v2 Multi-Device ESP-NOW Envelope (reserved for Phase 2 dynamic discovery)
+// v2 Multi-Device ESP-NOW Envelope (Dynamic MAC + Channel Discovery)
 // Uses magic 0x51 ('Q') so it never collides with v1 Button Box (0..10) or
 // legacy ToyBomb (0xBB) packets.
 // ============================================================================
 
 static const uint8_t QUEST_WIRE_MAGIC      = 0x51; // 'Q'
 static const uint8_t QUEST_WIRE_PROTO_V2   = 2;
-static const uint8_t QUEST_MAX_PAYLOAD_LEN = 240;
+static const uint8_t QUEST_MAX_FRAME_LEN   = 128;
+static const uint8_t QUEST_MAX_PAYLOAD_LEN = 118;
+
+// Frame flags (QuestFrameHeader.flags)
+static const uint8_t QUEST_FLAG_PING_ECHO      = 0x01;
+static const uint8_t QUEST_FLAG_SUPPRESS_FLASH = 0x02;
+static const uint8_t QUEST_FLAG_WOKE_GPIO      = 0x04;
+static const uint8_t QUEST_FLAG_OTA_PENDING    = 0x08;
+
+// Capability bitmask (advertised in QuestDiscoverReqPayload.capabilities)
+static const uint16_t QUEST_CAP_BUTTON     = 0x0001;
+static const uint16_t QUEST_CAP_RGB_LED    = 0x0002;
+static const uint16_t QUEST_CAP_DEEP_SLEEP = 0x0004;
+static const uint16_t QUEST_CAP_OTA        = 0x0008;
+static const uint16_t QUEST_CAP_COUNTDOWN  = 0x0010;
+static const uint16_t QUEST_CAP_LOCKS      = 0x0020;
+static const uint16_t QUEST_CAP_MOTOR      = 0x0040;
+static const uint16_t QUEST_CAP_RFID       = 0x0080;
 
 enum QuestDeviceKind : uint8_t {
     QUEST_DEV_UNKNOWN      = 0,
@@ -121,6 +130,15 @@ enum QuestMsgType : uint8_t {
     QUEST_MSG_DEV_STATE       = 0x12
 };
 
+enum QuestSysOp : uint8_t {
+    QUEST_SYS_PING      = 1,
+    QUEST_SYS_IDENTIFY  = 2,
+    QUEST_SYS_ENTER_OTA = 3,
+    QUEST_SYS_SLEEP     = 4,
+    QUEST_SYS_SET_SLEEP = 5,
+    QUEST_SYS_UNPAIR    = 6
+};
+
 typedef struct __attribute__((packed)) {
     uint8_t magic;       // QUEST_WIRE_MAGIC (0x51)
     uint8_t proto_ver;   // QUEST_WIRE_PROTO_V2 (2)
@@ -128,17 +146,212 @@ typedef struct __attribute__((packed)) {
     uint8_t device_id;   // 0 = unassigned, 1..20 assigned by Hub
     uint8_t msg_type;    // QuestMsgType
     uint8_t seq;         // Monotonic sequence counter for dedup
-    uint8_t flags;       // Bitflags (ping_echo, ota_pending, etc.)
+    uint8_t flags;       // QUEST_FLAG_*
     uint8_t payload_len; // 0..QUEST_MAX_PAYLOAD_LEN
     uint8_t fw_major;    // Sender firmware major version
     uint8_t fw_minor;    // Sender firmware minor version
 } QuestFrameHeader;
 
+// --- System Payloads ---
+typedef struct __attribute__((packed)) {
+    uint16_t capabilities; // QUEST_CAP_*
+    char name[16];         // NUL-terminated short display name
+} QuestDiscoverReqPayload;
+
+typedef struct __attribute__((packed)) {
+    uint8_t channel;       // Active Wi-Fi channel (1..11)
+    uint8_t assigned_id;   // Assigned device slot (1..20)
+    uint32_t network_id;   // Hub network ID (lower 4 bytes of Hub STA MAC)
+} QuestDiscoverAckPayload;
+
+typedef struct __attribute__((packed)) {
+    uint8_t new_channel;   // Target Wi-Fi channel (1..11)
+    uint32_t network_id;   // Hub network ID
+} QuestChannelMigratePayload;
+
+typedef struct __attribute__((packed)) {
+    uint8_t sys_op;        // QuestSysOp
+    uint8_t arg0;          // Optional byte arg (e.g. sleep timeout minutes)
+    uint16_t arg1;         // Optional u16 arg
+} QuestSysCmdPayload;
+
+// --- Button Box Payloads (QUEST_DEV_BUTTON_BOX = 1) ---
+typedef struct __attribute__((packed)) {
+    uint8_t status;        // ButtonEventStatus (0..4)
+    uint8_t locked;        // 1 if box is currently locked
+} QuestButtonEventPayload;
+
+typedef struct __attribute__((packed)) {
+    uint8_t command;             // ReceiverPacketCmd (1..9)
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+    uint8_t anim_mode;           // ButtonAnimMode (0..10)
+    uint8_t brightness;          // 0 = keep current, 1..255
+    uint8_t param;               // 0..255
+    uint8_t flash_duration_10ms; // CMD_FLASH duration in 10ms units
+    uint8_t flash_repeats;       // CMD_FLASH repeats / CMD_SET_SLEEP minutes
+    uint8_t flags;               // QUEST_FLAG_*
+    uint8_t reserved;            // 0
+} QuestButtonCmdPayload;
+
+// --- ToyBomb Payloads (QUEST_DEV_TOY_BOMB = 2) ---
+enum QuestBombCmd : uint8_t {
+    BOMB_CMD_SET_TIME   = 1,
+    BOMB_CMD_START      = 2,
+    BOMB_CMD_STOP       = 3,
+    BOMB_CMD_RESET      = 4,
+    BOMB_CMD_GET_STATUS = 5
+};
+
+enum QuestBombEvent : uint8_t {
+    BOMB_EVT_STATUS   = 0,
+    BOMB_EVT_ARMED    = 1,
+    BOMB_EVT_DISARMED = 2,
+    BOMB_EVT_EXPLODED = 3,
+    BOMB_EVT_STOPPED  = 4,
+    BOMB_EVT_RESET    = 5
+};
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;            // QuestBombCmd
+    uint16_t duration_sec; // Used by BOMB_CMD_SET_TIME
+} QuestBombCmdPayload;
+
+typedef struct __attribute__((packed)) {
+    uint8_t event;            // QuestBombEvent
+    uint8_t state;            // 0=START, 1=RUNNING, 2=SUCCESS, 3=FAIL, 4=STOPPED
+    uint16_t duration_sec;    // Configured duration
+    uint16_t remaining_sec;   // Remaining countdown
+    uint8_t wire_real_intact; // 1=intact, 0=cut
+    uint8_t wire_fake_intact; // 1=intact, 0=cut
+} QuestBombStatePayload;
+
+// --- QuestBox Payloads (QUEST_DEV_QUEST_BOX = 3) ---
+enum QuestBoxCmd : uint8_t {
+    QBOX_CMD_GET_STATUS          = 1,
+    QBOX_CMD_UNLOCK_PULSE        = 2,
+    QBOX_CMD_UNLOCK_SEQ          = 3,
+    QBOX_CMD_LOCK_ALL            = 4,
+    QBOX_CMD_MOTOR_HOME          = 5,
+    QBOX_CMD_MOTOR_MOVE          = 6,
+    QBOX_CMD_MOTOR_MOVE_TO       = 7,
+    QBOX_CMD_MOTOR_STOP          = 8,
+    QBOX_CMD_SET_LED             = 9,
+    QBOX_CMD_RFID_SET_AUTO_UNLOCK = 10,
+    QBOX_CMD_RFID_UPSERT_CARD    = 11,
+    QBOX_CMD_RFID_DELETE_CARD    = 12,
+    QBOX_CMD_RFID_RESET_CARDS    = 13
+};
+
+enum QuestBoxEvent : uint8_t {
+    QBOX_EVT_STATUS        = 0,
+    QBOX_EVT_RFID_SCANNED  = 1,
+    QBOX_EVT_MOTOR_ARRIVED = 2,
+    QBOX_EVT_LOCK_CHANGED  = 3
+};
+
+// QuestBoxStatePayload.flags bits
+static const uint8_t QBOX_STATE_SEQ_RUNNING      = 0x01;
+static const uint8_t QBOX_STATE_CALIBRATED       = 0x02;
+static const uint8_t QBOX_STATE_HOMING           = 0x04;
+static const uint8_t QBOX_STATE_MOVING           = 0x08;
+static const uint8_t QBOX_STATE_LIMIT_SWITCH     = 0x10;
+static const uint8_t QBOX_STATE_RFID_AUTO_UNLOCK = 0x20;
+
+typedef struct __attribute__((packed)) {
+    uint8_t locks_energized_mask;
+    uint8_t locks_cooldown_mask;
+    uint8_t flags;         // QBOX_STATE_*
+    uint8_t led_mode;      // 0..5
+    int32_t motor_pos;
+    uint8_t card_count;
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+} QuestBoxStatePayload;
+
+typedef struct __attribute__((packed)) {
+    uint8_t uid_len;       // 4 or 7
+    uint8_t uid[7];
+    uint8_t authorized;    // 0 or 1
+    uint8_t lock_mask;
+    char label[16];
+} QuestBoxRfidEventPayload;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;            // QBOX_CMD_UNLOCK_PULSE
+    uint8_t mask;
+    uint16_t duration_ms;
+} QuestBoxUnlockPulseCmd;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;            // QBOX_CMD_UNLOCK_SEQ
+    uint8_t mask;
+    uint16_t pulse_ms;
+    uint16_t interval_ms;
+} QuestBoxUnlockSeqCmd;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;            // QBOX_CMD_MOTOR_MOVE / QBOX_CMD_MOTOR_MOVE_TO
+    int32_t value;
+} QuestBoxMotorCmd;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;            // QBOX_CMD_SET_LED
+    uint8_t mode;
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+    uint16_t duration_ms;
+} QuestBoxLedCmd;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;            // QBOX_CMD_RFID_SET_AUTO_UNLOCK
+    uint8_t enabled;       // 0 or 1
+} QuestBoxRfidAutoCmd;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;            // QBOX_CMD_RFID_UPSERT_CARD
+    uint8_t uid_len;
+    uint8_t uid[7];
+    uint8_t lock_mask;
+    char label[16];
+} QuestBoxRfidUpsertCmd;
+
+typedef struct __attribute__((packed)) {
+    uint8_t op;            // QBOX_CMD_RFID_DELETE_CARD
+    uint8_t uid_len;
+    uint8_t uid[7];
+} QuestBoxRfidDeleteCmd;
+
+// --- Compile-Time Wire Size Assertions ---
 #ifdef __cplusplus
-static_assert(sizeof(QuestFrameHeader) == 10, "QuestFrameHeader must be 10 bytes");
+#define QUEST_STATIC_ASSERT(cond, msg) static_assert(cond, msg)
 #else
-_Static_assert(sizeof(QuestFrameHeader) == 10, "QuestFrameHeader must be 10 bytes");
+#define QUEST_STATIC_ASSERT(cond, msg) _Static_assert(cond, msg)
 #endif
+
+QUEST_STATIC_ASSERT(sizeof(button_box_packet_t) == 6, "button_box_packet_t must be 6 bytes");
+QUEST_STATIC_ASSERT(sizeof(receiver_packet_t) == 12, "receiver_packet_t must be 12 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestFrameHeader) == 10, "QuestFrameHeader must be 10 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestDiscoverReqPayload) == 18, "QuestDiscoverReqPayload must be 18 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestDiscoverAckPayload) == 6, "QuestDiscoverAckPayload must be 6 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestChannelMigratePayload) == 5, "QuestChannelMigratePayload must be 5 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestSysCmdPayload) == 4, "QuestSysCmdPayload must be 4 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestButtonEventPayload) == 2, "QuestButtonEventPayload must be 2 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestButtonCmdPayload) == 11, "QuestButtonCmdPayload must be 11 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBombCmdPayload) == 3, "QuestBombCmdPayload must be 3 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBombStatePayload) == 8, "QuestBombStatePayload must be 8 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxStatePayload) == 12, "QuestBoxStatePayload must be 12 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxRfidEventPayload) == 26, "QuestBoxRfidEventPayload must be 26 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxUnlockPulseCmd) == 4, "QuestBoxUnlockPulseCmd must be 4 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxUnlockSeqCmd) == 6, "QuestBoxUnlockSeqCmd must be 6 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxMotorCmd) == 5, "QuestBoxMotorCmd must be 5 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxLedCmd) == 7, "QuestBoxLedCmd must be 7 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxRfidAutoCmd) == 2, "QuestBoxRfidAutoCmd must be 2 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxRfidUpsertCmd) == 26, "QuestBoxRfidUpsertCmd must be 26 bytes");
+QUEST_STATIC_ASSERT(sizeof(QuestBoxRfidDeleteCmd) == 9, "QuestBoxRfidDeleteCmd must be 9 bytes");
 
 #ifdef __cplusplus
 }

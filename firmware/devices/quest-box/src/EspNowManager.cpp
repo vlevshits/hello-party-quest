@@ -1,292 +1,255 @@
 #include "EspNowManager.h"
+#include <string.h>
 
 EspNowManager* EspNowManager::s_instance = nullptr;
 
-EspNowManager::EspNowManager()
-    : _initialized(false),
-      _discovered(false),
-      _lastSeen(0),
-      _macAddress(""),
-      _deviceName("ToyBomb"),
-      _senderType(DEV_UNKNOWN),
-      _state(STATE_START),
-      _durationSec(180),
-      _remainingSec(180),
-      _wireRealIntact(true),
-      _wireFakeIntact(true),
-      _lastEventType(0),
-      _broadcastAddress{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF} {
+EspNowManager::EspNowManager(RelayManager& relay, MotorManager& motor, LedManager& led, RfidManager& rfid)
+    : _relay(relay), _motor(motor), _led(led), _rfid(rfid) {
     s_instance = this;
 }
 
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-void EspNowManager::onDataRecvStatic(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
-    if (s_instance && info) {
-        s_instance->handleReceivedPacket(info->src_addr, data, len);
+void EspNowManager::onConnectedStatic(uint8_t deviceId, uint8_t channel) {
+    Serial.printf("[QuestLink] QuestBox connected as ID %u on Channel %u\n", deviceId, channel);
+    if (s_instance != nullptr) {
+        s_instance->sendStatusState();
     }
 }
-#else
-void EspNowManager::onDataRecvStatic(const uint8_t *mac_addr, const uint8_t *data, int len) {
-    if (s_instance) {
-        s_instance->handleReceivedPacket(mac_addr, data, len);
+
+void EspNowManager::onDisconnectedStatic() {
+    Serial.println(F("[QuestLink] QuestBox disconnected; scanning..."));
+}
+
+void EspNowManager::onDeviceCommandStatic(const uint8_t* payload, uint8_t len, uint8_t flags) {
+    (void)flags;
+    if (s_instance != nullptr) {
+        s_instance->handleDeviceCommand(payload, len);
     }
 }
-#endif
+
+void EspNowManager::onIdentifyStatic() {
+    if (s_instance != nullptr) {
+        s_instance->_led.setMode(LED_MODE_UNLOCKED, 1500);
+    }
+}
+
+void EspNowManager::onEnterOtaStatic() {
+    if (s_instance != nullptr) {
+        s_instance->_otaRequested = true;
+    }
+}
 
 bool EspNowManager::init() {
-#if !defined(ESPNOW_ENABLED) || !ESPNOW_ENABLED
-    Serial.println(F("[EspNowManager] ESP-NOW is disabled in configuration."));
-    return false;
-#endif
+    QuestNodeConfig cfg;
+    cfg.deviceKind = QUEST_DEV_QUEST_BOX;
+    cfg.capabilities = QUEST_CAP_LOCKS | QUEST_CAP_MOTOR | QUEST_CAP_RFID | QUEST_CAP_RGB_LED | QUEST_CAP_OTA;
+    cfg.fwMajor = FW_VERSION_MAJOR;
+    cfg.fwMinor = FW_VERSION_MINOR;
+    cfg.deviceName = "QuestBox";
+    cfg.announceIntervalMs = 5000UL;
+    cfg.onConnected = onConnectedStatic;
+    cfg.onDisconnected = onDisconnectedStatic;
+    cfg.onDeviceCommand = onDeviceCommandStatic;
+    cfg.onIdentify = onIdentifyStatic;
+    cfg.onEnterOta = onEnterOtaStatic;
+    return _node.begin(cfg);
+}
 
-    if (_initialized) {
-        return true;
+void EspNowManager::buildStatePayload(QuestBoxStatePayload& out) const {
+    memset(&out, 0, sizeof(out));
+    for (uint8_t ch = 0; ch < NUM_LOCK_CHANNELS; ch++) {
+        if (_relay.isUnlocked(ch)) out.locks_energized_mask |= (1U << ch);
+        if (_relay.isCoolingDown(ch)) out.locks_cooldown_mask |= (1U << ch);
     }
+    if (_relay.isSequenceRunning()) out.flags |= QBOX_STATE_SEQ_RUNNING;
+    if (_motor.isCalibrated()) out.flags |= QBOX_STATE_CALIBRATED;
+    if (_motor.isHoming()) out.flags |= QBOX_STATE_HOMING;
+    if (_motor.isMoving()) out.flags |= QBOX_STATE_MOVING;
+    if (_motor.isLimitSwitchPressed()) out.flags |= QBOX_STATE_LIMIT_SWITCH;
+    if (_rfidAutoUnlock) out.flags |= QBOX_STATE_RFID_AUTO_UNLOCK;
 
-    Serial.printf("[EspNowManager] Initializing ESP-NOW on Channel %d...\n", ESPNOW_CHANNEL);
-    WiFi.mode(WIFI_STA);
-    WiFi.disconnect();
-    esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+    out.led_mode = static_cast<uint8_t>(_led.getMode());
+    out.motor_pos = static_cast<int32_t>(_motor.getCurrentPosition());
+    out.card_count = static_cast<uint8_t>(_rfid.getCardCount());
+    out.r = _solidR;
+    out.g = _solidG;
+    out.b = _solidB;
+}
 
-    esp_err_t err = esp_now_init();
-    if (err != ESP_OK) {
-        Serial.printf("[EspNowManager] ERROR: esp_now_init() failed with code 0x%X\n", err);
-        return false;
+void EspNowManager::sendStatusState() {
+    QuestBoxStatePayload state;
+    buildStatePayload(state);
+    _node.sendDeviceState(&state, sizeof(state));
+}
+
+void EspNowManager::sendRfidScanEvent(const RfidScanResult& scan, const uint8_t* uid, uint8_t uidLen) {
+    QuestBoxRfidEventPayload evt;
+    memset(&evt, 0, sizeof(evt));
+    uint8_t clampedLen = (uidLen > 7) ? 7 : uidLen;
+    evt.uid_len = clampedLen;
+    if (uid != nullptr && clampedLen > 0) {
+        memcpy(evt.uid, uid, clampedLen);
     }
+    evt.authorized = scan.isAuthorized ? 1 : 0;
+    evt.lock_mask = scan.lockMask;
+    strncpy(evt.label, scan.cardLabel.c_str(), sizeof(evt.label) - 1);
+    _node.sendDeviceEvent(&evt, sizeof(evt));
+}
 
-#if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
-    err = esp_now_register_recv_cb(EspNowManager::onDataRecvStatic);
-#else
-    err = esp_now_register_recv_cb(EspNowManager::onDataRecvStatic);
-#endif
-    if (err != ESP_OK) {
-        Serial.printf("[EspNowManager] Warning: failed to register recv callback: 0x%X\n", err);
+void EspNowManager::handleDeviceCommand(const uint8_t* payload, uint8_t len) {
+    if (payload == nullptr || len < 1) {
+        return;
     }
+    uint8_t op = payload[0];
 
-    // Register broadcast peer (FF:FF:FF:FF:FF:FF)
-    esp_now_peer_info_t peerInfo = {};
-    memset(&peerInfo, 0, sizeof(peerInfo));
-    memcpy(peerInfo.peer_addr, _broadcastAddress, 6);
-    peerInfo.channel = ESPNOW_CHANNEL;
-    peerInfo.encrypt = false;
-    peerInfo.ifidx = WIFI_IF_STA;
+    switch (op) {
+        case QBOX_CMD_GET_STATUS:
+            sendStatusState();
+            break;
 
-    err = esp_now_add_peer(&peerInfo);
-    if (err != ESP_OK && err != ESP_ERR_ESPNOW_EXIST) {
-        // Fallback to AP interface if STA interface fails
-        peerInfo.ifidx = WIFI_IF_AP;
-        err = esp_now_add_peer(&peerInfo);
+        case QBOX_CMD_UNLOCK_PULSE: {
+            if (len < sizeof(QuestBoxUnlockPulseCmd)) return;
+            QuestBoxUnlockPulseCmd cmd;
+            memcpy(&cmd, payload, sizeof(cmd));
+            uint32_t durMs = (cmd.duration_ms == 0) ? DEFAULT_LOCK_PULSE_MS : cmd.duration_ms;
+            if (durMs > MAX_LOCK_PULSE_MS) durMs = MAX_LOCK_PULSE_MS;
+            _relay.unlockMask(cmd.mask, durMs);
+            _led.setMode(LED_MODE_UNLOCKED, 1500);
+            sendStatusState();
+            break;
+        }
+
+        case QBOX_CMD_UNLOCK_SEQ: {
+            if (len < sizeof(QuestBoxUnlockSeqCmd)) return;
+            QuestBoxUnlockSeqCmd cmd;
+            memcpy(&cmd, payload, sizeof(cmd));
+            uint32_t pulseMs = (cmd.pulse_ms == 0) ? STARTUP_DOOR_PULSE_MS : cmd.pulse_ms;
+            if (pulseMs > MAX_LOCK_PULSE_MS) pulseMs = MAX_LOCK_PULSE_MS;
+            uint32_t intervalMs = (cmd.interval_ms == 0) ? STARTUP_DOOR_INTERVAL_MS : cmd.interval_ms;
+            _relay.startSequence(pulseMs, intervalMs, cmd.mask);
+            _led.setMode(LED_MODE_UNLOCKED, 1500);
+            sendStatusState();
+            break;
+        }
+
+        case QBOX_CMD_LOCK_ALL:
+            _relay.lockAll();
+            sendStatusState();
+            break;
+
+        case QBOX_CMD_MOTOR_HOME:
+            _motor.startHoming();
+            _led.setMode(LED_MODE_CALIBRATING);
+            sendStatusState();
+            break;
+
+        case QBOX_CMD_MOTOR_MOVE: {
+            if (len < sizeof(QuestBoxMotorCmd)) return;
+            QuestBoxMotorCmd cmd;
+            memcpy(&cmd, payload, sizeof(cmd));
+            _motor.move(cmd.value);
+            _led.setMode(LED_MODE_MOVING);
+            sendStatusState();
+            break;
+        }
+
+        case QBOX_CMD_MOTOR_MOVE_TO: {
+            if (len < sizeof(QuestBoxMotorCmd)) return;
+            QuestBoxMotorCmd cmd;
+            memcpy(&cmd, payload, sizeof(cmd));
+            long target = cmd.value;
+            if (target < MOTOR_BOTTOM_POS) target = MOTOR_BOTTOM_POS;
+            if (target > MOTOR_TOP_POS) target = MOTOR_TOP_POS;
+            _motor.moveTo(target);
+            _led.setMode(LED_MODE_MOVING);
+            sendStatusState();
+            break;
+        }
+
+        case QBOX_CMD_MOTOR_STOP:
+            _motor.stop();
+            _led.setMode(LED_MODE_BREATHE);
+            sendStatusState();
+            break;
+
+        case QBOX_CMD_SET_LED: {
+            if (len < sizeof(QuestBoxLedCmd)) return;
+            QuestBoxLedCmd cmd;
+            memcpy(&cmd, payload, sizeof(cmd));
+            if (cmd.mode == static_cast<uint8_t>(LED_MODE_SOLID)) {
+                _solidR = cmd.r;
+                _solidG = cmd.g;
+                _solidB = cmd.b;
+                _led.setSolidColor(cmd.r, cmd.g, cmd.b);
+            } else if (cmd.mode <= static_cast<uint8_t>(LED_MODE_SOLID)) {
+                _led.setMode(static_cast<LedMode>(cmd.mode), cmd.duration_ms);
+            }
+            sendStatusState();
+            break;
+        }
+
+        case QBOX_CMD_RFID_SET_AUTO_UNLOCK: {
+            if (len < sizeof(QuestBoxRfidAutoCmd)) return;
+            QuestBoxRfidAutoCmd cmd;
+            memcpy(&cmd, payload, sizeof(cmd));
+            _rfidAutoUnlock = (cmd.enabled != 0);
+            sendStatusState();
+            break;
+        }
+
+        case QBOX_CMD_RFID_UPSERT_CARD: {
+            if (len < sizeof(QuestBoxRfidUpsertCmd)) return;
+            QuestBoxRfidUpsertCmd cmd;
+            memcpy(&cmd, payload, sizeof(cmd));
+            uint8_t uidLen = (cmd.uid_len == 7) ? 7 : 4;
+            char labelBuf[17];
+            memcpy(labelBuf, cmd.label, 16);
+            labelBuf[16] = '\0';
+            String uidStr = RfidManager::formatUid(cmd.uid, uidLen);
+            _rfid.addOrUpdateCard(uidStr, String(labelBuf), cmd.lock_mask);
+            sendStatusState();
+            break;
+        }
+
+        case QBOX_CMD_RFID_DELETE_CARD: {
+            if (len < sizeof(QuestBoxRfidDeleteCmd)) return;
+            QuestBoxRfidDeleteCmd cmd;
+            memcpy(&cmd, payload, sizeof(cmd));
+            uint8_t uidLen = (cmd.uid_len == 7) ? 7 : 4;
+            String uidStr = RfidManager::formatUid(cmd.uid, uidLen);
+            _rfid.deleteCard(uidStr);
+            sendStatusState();
+            break;
+        }
+
+        case QBOX_CMD_RFID_RESET_CARDS:
+            _rfid.resetToDefaults();
+            sendStatusState();
+            break;
+
+        default:
+            Serial.printf("[QuestLink] Unknown QuestBox op: %u\n", op);
+            break;
     }
-
-    if (err == ESP_OK || err == ESP_ERR_ESPNOW_EXIST) {
-        Serial.println(F("[EspNowManager] Broadcast peer registered successfully."));
-    } else {
-        Serial.printf("[EspNowManager] Warning: failed to add broadcast peer: 0x%X\n", err);
-    }
-
-    _initialized = true;
-
-    // Send discovery broadcast to locate any active devices (e.g. ToyBomb)
-    sendDiscover();
-
-    return true;
 }
 
 void EspNowManager::update() {
-    // Optional periodic tasks can be performed here
-}
+    unsigned long now = millis();
+    _node.update(now);
 
-bool EspNowManager::isOnline() const {
-    if (!_discovered) return false;
-    // ToyBomb sends heartbeat every 1s (running) or 5s (idle). Offline if no packet in 12s.
-    return (millis() - _lastSeen) < 12000;
-}
-
-unsigned long EspNowManager::getLastSeenMs() const {
-    if (!_discovered || _lastSeen == 0) return 0;
-    return millis() - _lastSeen;
-}
-
-void EspNowManager::handleReceivedPacket(const uint8_t* mac, const uint8_t* data, int len) {
-    if (!data || len <= 0) return;
-
-    if (len >= (int)sizeof(BombPacket)) {
-        const BombPacket* pkt = reinterpret_cast<const BombPacket*>(data);
-        if (pkt->magic == ESPNOW_PACKET_MAGIC) {
-            // Check target: accept DEV_ANY, DEV_QUEST_BOX, or general announcements/status from ToyBomb
-            if (pkt->targetType != DEV_ANY && pkt->targetType != DEV_QUEST_BOX &&
-                pkt->senderType != DEV_TOY_BOMB) {
-                return;
-            }
-
-            _discovered = true;
-            _lastSeen = millis();
-            _macAddress = formatMac(mac);
-            _senderType = pkt->senderType;
-            _state = pkt->state;
-            _durationSec = pkt->durationSec;
-            _remainingSec = pkt->remainingSec;
-            _wireRealIntact = (pkt->wireRealIntact != 0);
-            _wireFakeIntact = (pkt->wireFakeIntact != 0);
-            _lastEventType = pkt->type;
-
-            char buf[9] = {0};
-            memcpy(buf, pkt->deviceName, min((size_t)8, sizeof(pkt->deviceName)));
-            if (strlen(buf) > 0) {
-                _deviceName = String(buf);
-            }
-
-            Serial.printf("[ESP-NOW] Rx from %s (%s): type=0x%02X (%s), state=%d (%s), rem=%us, real=%d, fake=%d\n",
-                          _deviceName.c_str(), _macAddress.c_str(),
-                          _lastEventType, getLastEventName().c_str(),
-                          _state, getStateName().c_str(),
-                          _remainingSec, _wireRealIntact ? 1 : 0, _wireFakeIntact ? 1 : 0);
-            return;
-        }
+    if (!_node.isConnected()) {
+        return;
     }
 
-    // Handle ASCII string packets (e.g. debugging or legacy text responses)
-    char asciiBuf[64] = {0};
-    int copyLen = min(len, (int)sizeof(asciiBuf) - 1);
-    memcpy(asciiBuf, data, copyLen);
-    asciiBuf[copyLen] = '\0';
-    Serial.printf("[ESP-NOW] Rx ASCII from %s: %s\n", formatMac(mac).c_str(), asciiBuf);
-}
-
-bool EspNowManager::sendCommand(MessageType cmd, uint16_t durationSec, DeviceType target) {
-    if (!_initialized) {
-        if (!init()) return false;
+    uint8_t curEnergized = 0;
+    for (uint8_t ch = 0; ch < NUM_LOCK_CHANNELS; ch++) {
+        if (_relay.isUnlocked(ch)) curEnergized |= (1U << ch);
     }
+    bool curMoving = _motor.isMoving();
 
-    BombPacket packet = {};
-    packet.magic       = ESPNOW_PACKET_MAGIC;
-    packet.senderType  = DEV_QUEST_BOX;
-    packet.targetType  = (cmd == CMD_DISCOVER) ? DEV_ANY : target;
-    packet.type        = cmd;
-    packet.state       = _state;
-    packet.durationSec = durationSec;
-    packet.remainingSec = (durationSec > 0) ? durationSec : _remainingSec;
-    packet.wireRealIntact = 1;
-    packet.wireFakeIntact = 1;
-    strncpy(packet.deviceName, ESPNOW_DEVICE_NAME, sizeof(packet.deviceName) - 1);
-
-    esp_err_t res = esp_now_send(_broadcastAddress, reinterpret_cast<const uint8_t*>(&packet), sizeof(packet));
-    if (res == ESP_OK) {
-        Serial.printf("[ESP-NOW] Sent cmd 0x%02X (%s) target=0x%02X dur=%us\n",
-                      cmd, eventToString(cmd).c_str(), packet.targetType, durationSec);
-        return true;
-    } else {
-        Serial.printf("[ESP-NOW] Failed to send cmd 0x%02X: error 0x%X\n", cmd, res);
-        return false;
+    if (curEnergized != _lastEnergizedMask || curMoving != _lastMoving || (now - _lastStateMs >= 5000UL)) {
+        _lastEnergizedMask = curEnergized;
+        _lastMoving = curMoving;
+        _lastStateMs = now;
+        sendStatusState();
     }
-}
-
-bool EspNowManager::sendDiscover() {
-    Serial.println(F("[ESP-NOW] Sending CMD_DISCOVER ping..."));
-    return sendCommand(CMD_DISCOVER, 0, DEV_ANY);
-}
-
-bool EspNowManager::sendStart() {
-    Serial.println(F("[ESP-NOW] Sending CMD_START (Arm/Start countdown)..."));
-    return sendCommand(CMD_START, 0, DEV_TOY_BOMB);
-}
-
-bool EspNowManager::sendStop() {
-    Serial.println(F("[ESP-NOW] Sending CMD_STOP (Pause countdown)..."));
-    return sendCommand(CMD_STOP, 0, DEV_TOY_BOMB);
-}
-
-bool EspNowManager::sendReset() {
-    Serial.println(F("[ESP-NOW] Sending CMD_RESET (Reset to ready)..."));
-    return sendCommand(CMD_RESET, 0, DEV_TOY_BOMB);
-}
-
-bool EspNowManager::sendSetTime(uint16_t durationSec) {
-    Serial.printf("[ESP-NOW] Sending CMD_SET_TIME (%u seconds)...\n", durationSec);
-    return sendCommand(CMD_SET_TIME, durationSec, DEV_TOY_BOMB);
-}
-
-bool EspNowManager::sendGetStatus() {
-    Serial.println(F("[ESP-NOW] Sending CMD_GET_STATUS..."));
-    return sendCommand(CMD_GET_STATUS, 0, DEV_TOY_BOMB);
-}
-
-bool EspNowManager::sendAsciiCommand(const String& cmd) {
-    if (!_initialized) {
-        if (!init()) return false;
-    }
-
-    String trimmed = cmd;
-    trimmed.trim();
-    if (trimmed.length() == 0) return false;
-
-    esp_err_t res = esp_now_send(_broadcastAddress, (const uint8_t*)trimmed.c_str(), trimmed.length());
-    if (res == ESP_OK) {
-        Serial.printf("[ESP-NOW] Sent ASCII command: '%s'\n", trimmed.c_str());
-        return true;
-    } else {
-        Serial.printf("[ESP-NOW] Failed to send ASCII command: error 0x%X\n", res);
-        return false;
-    }
-}
-
-String EspNowManager::getStatusJson() const {
-    String json = "{";
-    json += "\"enabled\":" + String(_initialized ? "true" : "false") + ",";
-    json += "\"channel\":" + String(ESPNOW_CHANNEL) + ",";
-    json += "\"discovered\":" + String(_discovered ? "true" : "false") + ",";
-    bool online = isOnline();
-    json += "\"online\":" + String(online ? "true" : "false") + ",";
-    json += "\"lastSeenMs\":" + String(getLastSeenMs()) + ",";
-    json += "\"mac\":\"" + _macAddress + "\",";
-    json += "\"deviceName\":\"" + _deviceName + "\",";
-    json += "\"senderType\":" + String(_senderType) + ",";
-    json += "\"state\":" + String(_state) + ",";
-    json += "\"stateName\":\"" + getStateName() + "\",";
-    json += "\"durationSec\":" + String(_durationSec) + ",";
-    json += "\"remainingSec\":" + String(_remainingSec) + ",";
-    json += "\"wireRealIntact\":" + String(_wireRealIntact ? "true" : "false") + ",";
-    json += "\"wireFakeIntact\":" + String(_wireFakeIntact ? "true" : "false") + ",";
-    json += "\"lastEventType\":" + String(_lastEventType) + ",";
-    json += "\"lastEventName\":\"" + getLastEventName() + "\"";
-    json += "}";
-    return json;
-}
-
-String EspNowManager::stateToString(uint8_t state) {
-    switch (state) {
-        case STATE_START:   return "START";
-        case STATE_RUNNING: return "RUNNING";
-        case STATE_SUCCESS: return "SUCCESS";
-        case STATE_FAIL:    return "FAIL";
-        case STATE_STOPPED: return "STOPPED";
-        default:            return "UNKNOWN";
-    }
-}
-
-String EspNowManager::eventToString(uint8_t eventType) {
-    switch (eventType) {
-        case CMD_DISCOVER:   return "CMD_DISCOVER";
-        case CMD_SET_TIME:   return "CMD_SET_TIME";
-        case CMD_START:      return "CMD_START";
-        case CMD_STOP:       return "CMD_STOP";
-        case CMD_RESET:      return "CMD_RESET";
-        case CMD_GET_STATUS: return "CMD_GET_STATUS";
-        case EVENT_ANNOUNCE: return "EVENT_ANNOUNCE";
-        case EVENT_STATUS:   return "EVENT_STATUS";
-        case EVENT_ARMED:    return "EVENT_ARMED";
-        case EVENT_DISARMED: return "EVENT_DISARMED";
-        case EVENT_EXPLODED: return "EVENT_EXPLODED";
-        case EVENT_STOPPED:  return "EVENT_STOPPED";
-        case EVENT_RESET:    return "EVENT_RESET";
-        default:             return "UNKNOWN";
-    }
-}
-
-String EspNowManager::formatMac(const uint8_t* mac) {
-    if (!mac) return "";
-    char buf[18];
-    snprintf(buf, sizeof(buf), "%02X:%02X:%02X:%02X:%02X:%02X",
-             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
-    return String(buf);
 }

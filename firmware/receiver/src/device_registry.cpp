@@ -8,6 +8,7 @@
 RegisteredDevice registry[MAX_DEVICES];
 bool isPaused = false;
 bool isProbing = false;
+bool pairingOpen = true;
 
 namespace {
 constexpr uint32_t RECONNECT_SILENCE_MS = 8000;
@@ -65,6 +66,10 @@ void resetSlot(int idx) {
     registry[idx].displayName[0] = '\0';
     registry[idx].phoneWsFd = -1;
     registry[idx].phoneDisconnectMs = 0;
+    registry[idx].device_kind = QUEST_DEV_BUTTON_BOX;
+    registry[idx].capabilities = 0;
+    registry[idx].isV2Node = false;
+    registry[idx].deviceName[0] = '\0';
 }
 
 void removeNvsKeysForId(Preferences &prefs, uint8_t box_id) {
@@ -84,6 +89,12 @@ void removeNvsKeysForId(Preferences &prefs, uint8_t box_id) {
     snprintf(key, sizeof(key), "anim_%u", box_id);
     prefs.remove(key);
     snprintf(key, sizeof(key), "brt_%u", box_id);
+    prefs.remove(key);
+    snprintf(key, sizeof(key), "kind_%u", box_id);
+    prefs.remove(key);
+    snprintf(key, sizeof(key), "v2_%u", box_id);
+    prefs.remove(key);
+    snprintf(key, sizeof(key), "name_%u", box_id);
     prefs.remove(key);
 }
 
@@ -162,6 +173,15 @@ void saveDevice(int idx) {
     snprintf(key, sizeof(key), "brt_%u", dev.box_id);
     preferences.putUChar(key, dev.brightness);
 
+    snprintf(key, sizeof(key), "kind_%u", dev.box_id);
+    preferences.putUChar(key, dev.device_kind);
+
+    snprintf(key, sizeof(key), "v2_%u", dev.box_id);
+    preferences.putBool(key, dev.isV2Node);
+
+    snprintf(key, sizeof(key), "name_%u", dev.box_id);
+    preferences.putString(key, dev.deviceName);
+
     preferences.end();
 }
 
@@ -214,6 +234,17 @@ void loadRegistry() {
         snprintf(key, sizeof(key), "brt_%u", box_id);
         uint8_t savedBrt = preferences.getUChar(key, DEFAULT_BOX_BRIGHTNESS);
         dev.brightness = (savedBrt > 0) ? savedBrt : DEFAULT_BOX_BRIGHTNESS;
+
+        snprintf(key, sizeof(key), "kind_%u", box_id);
+        dev.device_kind = preferences.getUChar(key, QUEST_DEV_BUTTON_BOX);
+
+        snprintf(key, sizeof(key), "v2_%u", box_id);
+        dev.isV2Node = preferences.getBool(key, false);
+
+        snprintf(key, sizeof(key), "name_%u", box_id);
+        String savedName = preferences.getString(key, "");
+        strncpy(dev.deviceName, savedName.c_str(), sizeof(dev.deviceName) - 1);
+        dev.deviceName[sizeof(dev.deviceName) - 1] = '\0';
 
         dev.r = dev.standby_r;
         dev.g = dev.standby_g;
@@ -348,7 +379,7 @@ void restoreStandbyAll() {
     isProbing = false;
 
     for (int i = 0; i < MAX_DEVICES; i++) {
-        if (!registry[i].active) {
+        if (!isButtonBoxSlot(registry[i])) {
             continue;
         }
         RegisteredDevice &dev = registry[i];
@@ -515,6 +546,172 @@ uint8_t registerDevice(uint8_t client_box_id, const uint8_t *mac) {
     return assigned_id;
 }
 
+bool isButtonBoxSlot(const RegisteredDevice &dev) {
+    return dev.active && (dev.device_kind == QUEST_DEV_BUTTON_BOX || dev.isVirtualPhone);
+}
+
+bool sendSysCmdToDevice(int devIdx, uint8_t sysOp, uint8_t arg0, uint16_t arg1) {
+    if (devIdx < 0 || devIdx >= MAX_DEVICES || !registry[devIdx].active) {
+        return false;
+    }
+    const RegisteredDevice &dev = registry[devIdx];
+    if (dev.isVirtualPhone || !dev.isV2Node) {
+        return false;
+    }
+    QuestSysCmdPayload sys;
+    sys.sys_op = sysOp;
+    sys.arg0 = arg0;
+    sys.arg1 = arg1;
+
+    QuestFrameHeader hdr;
+    hdr.magic = QUEST_WIRE_MAGIC;
+    hdr.proto_ver = QUEST_WIRE_PROTO_V2;
+    hdr.device_kind = dev.device_kind;
+    hdr.device_id = dev.box_id;
+    hdr.msg_type = QUEST_MSG_SYS_CMD;
+    hdr.seq = 0;
+    hdr.flags = 0;
+    hdr.payload_len = sizeof(sys);
+    hdr.fw_major = HUB_FW_VERSION_MAJOR;
+    hdr.fw_minor = HUB_FW_VERSION_MINOR;
+
+    return sendQuestFrame(dev.mac, hdr, reinterpret_cast<const uint8_t *>(&sys));
+}
+
+bool sendButtonV2Cmd(
+    int devIdx,
+    uint8_t command,
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint8_t animMode,
+    uint8_t brightness,
+    uint8_t param,
+    uint8_t flashDur10ms,
+    uint8_t flashRepeats,
+    uint8_t flags
+) {
+    if (devIdx < 0 || devIdx >= MAX_DEVICES || !registry[devIdx].active) {
+        return false;
+    }
+    const RegisteredDevice &dev = registry[devIdx];
+    QuestButtonCmdPayload cmd;
+    cmd.command = command;
+    cmd.r = r;
+    cmd.g = g;
+    cmd.b = b;
+    cmd.anim_mode = animMode;
+    cmd.brightness = brightness;
+    cmd.param = param;
+    cmd.flash_duration_10ms = flashDur10ms;
+    cmd.flash_repeats = flashRepeats;
+    cmd.flags = flags;
+    cmd.reserved = 0;
+
+    QuestFrameHeader hdr;
+    hdr.magic = QUEST_WIRE_MAGIC;
+    hdr.proto_ver = QUEST_WIRE_PROTO_V2;
+    hdr.device_kind = QUEST_DEV_BUTTON_BOX;
+    hdr.device_id = dev.box_id;
+    hdr.msg_type = QUEST_MSG_DEV_CMD;
+    hdr.seq = 0;
+    hdr.flags = flags;
+    hdr.payload_len = sizeof(cmd);
+    hdr.fw_major = HUB_FW_VERSION_MAJOR;
+    hdr.fw_minor = HUB_FW_VERSION_MINOR;
+
+    return sendQuestFrame(dev.mac, hdr, reinterpret_cast<const uint8_t *>(&cmd));
+}
+
+uint8_t registerV2Device(
+    uint8_t preferredId,
+    uint8_t kind,
+    uint16_t caps,
+    uint8_t fwMaj,
+    uint8_t fwMin,
+    const char *name,
+    const uint8_t *mac,
+    bool &outIsNew
+) {
+    outIsNew = false;
+    if (isZeroMac(mac)) {
+        return INVALID_BOX_ID;
+    }
+
+    int idx = findDeviceByMac(mac);
+    if (idx != -1) {
+        RegisteredDevice &dev = registry[idx];
+        bool changed = !dev.active || !dev.isV2Node || dev.device_kind != kind || dev.capabilities != caps;
+        dev.active = true;
+        dev.isOnline = true;
+        dev.isV2Node = true;
+        dev.device_kind = kind;
+        dev.capabilities = caps;
+        dev.fw_major = fwMaj;
+        dev.fw_minor = fwMin;
+        if (name != nullptr && name[0] != '\0') {
+            strncpy(dev.deviceName, name, sizeof(dev.deviceName) - 1);
+            dev.deviceName[sizeof(dev.deviceName) - 1] = '\0';
+        }
+        if (changed) {
+            saveDevice(idx);
+        }
+        return dev.box_id;
+    }
+
+    if (!pairingOpen) {
+        return INVALID_BOX_ID;
+    }
+
+    uint8_t maxPref = (kind == QUEST_DEV_BUTTON_BOX) ? MAX_LEGACY_BUTTON_ID : MAX_DEVICES;
+    uint8_t assignedId = preferredId;
+    if (assignedId < 1 || assignedId > MAX_DEVICES || isBoxIdActive(assignedId)) {
+        assignedId = INVALID_BOX_ID;
+        for (uint8_t id = 1; id <= maxPref; id++) {
+            if (findDeviceIndex(id) == -1) {
+                assignedId = id;
+                break;
+            }
+        }
+        if (assignedId == INVALID_BOX_ID) {
+            for (uint8_t id = 1; id <= MAX_DEVICES; id++) {
+                if (findDeviceIndex(id) == -1 || !isBoxIdActive(id)) {
+                    assignedId = id;
+                    break;
+                }
+            }
+        }
+    }
+    if (assignedId == INVALID_BOX_ID) {
+        return INVALID_BOX_ID;
+    }
+
+    idx = ensureDeviceSlot(assignedId);
+    if (idx == -1) {
+        return INVALID_BOX_ID;
+    }
+
+    RegisteredDevice &dev = registry[idx];
+    if (!isZeroMac(dev.mac) && memcmp(dev.mac, mac, 6) != 0) {
+        removePeer(dev.mac);
+    }
+    memcpy(dev.mac, mac, 6);
+    dev.active = true;
+    dev.isOnline = true;
+    dev.isV2Node = true;
+    dev.device_kind = kind;
+    dev.capabilities = caps;
+    dev.fw_major = fwMaj;
+    dev.fw_minor = fwMin;
+    if (name != nullptr && name[0] != '\0') {
+        strncpy(dev.deviceName, name, sizeof(dev.deviceName) - 1);
+        dev.deviceName[sizeof(dev.deviceName) - 1] = '\0';
+    }
+    outIsNew = true;
+    saveDevice(idx);
+    return assignedId;
+}
+
 void sendConfigToBox(int devIdx, bool isPingEcho) {
     if (devIdx < 0 || devIdx >= MAX_DEVICES || !registry[devIdx].active) {
         return;
@@ -528,35 +725,176 @@ void sendConfigToBox(int devIdx, bool isPingEcho) {
         notifyPhoneState(devIdx, false);
         return;
     }
+    if (dev.device_kind != QUEST_DEV_BUTTON_BOX) {
+        return;
+    }
     uint8_t flags = isPingEcho ? PKT_FLAG_PING_ECHO : 0;
+
+    uint8_t cmd = CMD_UNLOCK;
+    uint8_t r = dev.r, g = dev.g, b = dev.b;
+    uint8_t anim = dev.anim_mode;
+    uint8_t param = dev.anim_param;
 
     if (!dev.locked) {
         dev.soft_locked = false;
-        sendPacketToBox(
-            dev.mac, CMD_UNLOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode,
-            dev.brightness, dev.anim_param, 0, 0, flags, 0
+    } else if (!dev.soft_locked) {
+        cmd = CMD_LOCK;
+        r = 255; g = 0; b = 0;
+        anim = ANIM_STILL;
+        param = 0;
+    } else {
+        cmd = CMD_LOCK;
+    }
+
+    if (dev.isV2Node) {
+        sendButtonV2Cmd(devIdx, cmd, r, g, b, anim, dev.brightness, param, 0, 0, flags);
+    } else {
+        sendPacketToBox(dev.mac, cmd, r, g, b, dev.box_id, anim, dev.brightness, param, 0, 0, flags, 0);
+    }
+}
+
+static void handleV2EspNowPacket(const EspNowRxItem &item) {
+    QuestFrameHeader hdr;
+    memcpy(&hdr, item.raw, sizeof(hdr));
+    if (sizeof(QuestFrameHeader) + hdr.payload_len > item.packetLen) {
+        return;
+    }
+    const uint8_t *payload = item.raw + sizeof(QuestFrameHeader);
+    uint32_t now = millis();
+
+    if (hdr.msg_type == QUEST_MSG_DISCOVER_REQ || hdr.msg_type == QUEST_MSG_ANNOUNCE) {
+        uint16_t caps = 0;
+        char nameBuf[17] = {0};
+        if (hdr.payload_len >= sizeof(QuestDiscoverReqPayload)) {
+            QuestDiscoverReqPayload req;
+            memcpy(&req, payload, sizeof(req));
+            caps = req.capabilities;
+            memcpy(nameBuf, req.name, 16);
+            nameBuf[16] = '\0';
+        }
+        bool isNew = false;
+        uint8_t id = registerV2Device(
+            hdr.device_id, hdr.device_kind, caps, hdr.fw_major, hdr.fw_minor, nameBuf, item.mac, isNew
         );
+        if (id == INVALID_BOX_ID) {
+            return;
+        }
+        int idx = findDeviceIndex(id);
+        if (idx == -1) {
+            return;
+        }
+        RegisteredDevice &dev = registry[idx];
+        bool reconnected = !dev.isOnline || dev.lastSeenMs == 0 || ((uint32_t)(now - dev.lastSeenMs) > RECONNECT_SILENCE_MS);
+        dev.isOnline = true;
+        dev.lastSeenMs = (now == 0) ? 1 : now;
+
+        if (hdr.msg_type == QUEST_MSG_DISCOVER_REQ) {
+            QuestDiscoverAckPayload ack;
+            ack.channel = getActiveChannel();
+            ack.assigned_id = id;
+            ack.network_id = getHubNetworkId();
+
+            QuestFrameHeader ackHdr;
+            ackHdr.magic = QUEST_WIRE_MAGIC;
+            ackHdr.proto_ver = QUEST_WIRE_PROTO_V2;
+            ackHdr.device_kind = dev.device_kind;
+            ackHdr.device_id = id;
+            ackHdr.msg_type = QUEST_MSG_DISCOVER_ACK;
+            ackHdr.seq = 0;
+            ackHdr.flags = 0;
+            ackHdr.payload_len = sizeof(ack);
+            ackHdr.fw_major = HUB_FW_VERSION_MAJOR;
+            ackHdr.fw_minor = HUB_FW_VERSION_MINOR;
+            sendQuestFrame(item.mac, ackHdr, reinterpret_cast<const uint8_t *>(&ack));
+
+            broadcastPrintf("DEV_JOIN:%u:%u:%u.%u:%04X:%s",
+                            id, dev.device_kind, dev.fw_major, dev.fw_minor, dev.capabilities, dev.deviceName);
+        } else if (reconnected || isNew) {
+            broadcastPrintf("DEV_ONLINE:%u:%u:%u.%u:%04X:%s",
+                            id, dev.device_kind, dev.fw_major, dev.fw_minor, dev.capabilities, dev.deviceName);
+        }
+
+        if (dev.device_kind == QUEST_DEV_BUTTON_BOX) {
+            if (isNew || reconnected || hdr.msg_type == QUEST_MSG_DISCOVER_REQ) {
+                broadcastPrintf("BOX_ID:%u:STATUS:%s", id, dev.locked ? "LOCKED" : "IDLE");
+                broadcastPrintf("BOX_ID:%u:CONNECTED", id);
+                broadcastPrintf("BOX_ID:%u:FW:%u.%u", id, dev.fw_major, dev.fw_minor);
+                dev.fwReported = true;
+            }
+            sendConfigToBox(idx, true);
+        }
         return;
     }
 
-    if (!dev.soft_locked) {
-        // Hard Red Lock: solid bright red without overwriting dev.r/g/b or dev.standby_*
-        sendPacketToBox(
-            dev.mac, CMD_LOCK, 255, 0, 0, dev.box_id, ANIM_STILL,
-            dev.brightness, 0, 0, 0, flags, 0
-        );
+    int idx = findDeviceByMac(item.mac);
+    if (idx == -1) {
         return;
     }
+    RegisteredDevice &dev = registry[idx];
+    dev.isOnline = true;
+    dev.lastSeenMs = (now == 0) ? 1 : now;
 
-    // Custom-RGB Lock: Button Box honors (r, g, b, anim_mode) directly on CMD_LOCK
-    sendPacketToBox(
-        dev.mac, CMD_LOCK, dev.r, dev.g, dev.b, dev.box_id, dev.anim_mode,
-        dev.brightness, dev.anim_param, 0, 0, flags, 0
-    );
+    if (hdr.msg_type == QUEST_MSG_DEV_EVENT || hdr.msg_type == QUEST_MSG_DEV_STATE) {
+        if (hdr.msg_type == QUEST_MSG_DEV_EVENT && dev.hasEventSeq &&
+            hdr.seq == dev.lastEventSeq &&
+            (uint32_t)(now - dev.lastEventMs) < EVENT_DEDUP_WINDOW_MS) {
+            return;
+        }
+        if (hdr.msg_type == QUEST_MSG_DEV_EVENT) {
+            dev.hasEventSeq = true;
+            dev.lastEventSeq = hdr.seq;
+            dev.lastEventMs = now;
+        }
+
+        char hexBuf[QUEST_MAX_PAYLOAD_LEN * 2 + 1];
+        static const char HEX_DIGITS[] = "0123456789ABCDEF";
+        for (uint8_t i = 0; i < hdr.payload_len; i++) {
+            hexBuf[i * 2] = HEX_DIGITS[(payload[i] >> 4) & 0x0F];
+            hexBuf[i * 2 + 1] = HEX_DIGITS[payload[i] & 0x0F];
+        }
+        hexBuf[hdr.payload_len * 2] = '\0';
+        broadcastPrintf("QL_RX:%u:%u:%02X:%02X:%s",
+                        dev.box_id, dev.device_kind, hdr.msg_type, hdr.flags, hexBuf);
+
+        // Legacy BOX_ID:* bridge for Button Box events
+        if (dev.device_kind == QUEST_DEV_BUTTON_BOX &&
+            hdr.msg_type == QUEST_MSG_DEV_EVENT &&
+            hdr.payload_len >= sizeof(QuestButtonEventPayload)) {
+            QuestButtonEventPayload evt;
+            memcpy(&evt, payload, sizeof(evt));
+            if (evt.status == BTN_STATUS_RELEASED) {
+                broadcastPrintf("BOX_ID:%u:EVENT:RELEASED", dev.box_id);
+            } else if (evt.status == BTN_STATUS_LONG_PRESS) {
+                broadcastPrintf("BOX_ID:%u:EVENT:LONG_PRESS", dev.box_id);
+            } else {
+                const char *statusStr = "IDLE";
+                if (dev.locked || evt.status == BTN_STATUS_LOCKED_ATTEMPT) {
+                    statusStr = "LOCKED";
+                } else if (evt.status == BTN_STATUS_PRESSED) {
+                    statusStr = "PRESSED";
+                }
+                broadcastPrintf("BOX_ID:%u:STATUS:%s", dev.box_id, statusStr);
+                sendConfigToBox(idx, false);
+            }
+        }
+    }
 }
 
 void handleEspNowPacket(const EspNowRxItem &item) {
-    uint8_t assigned_id = registerDevice(item.packet.box_id, item.mac);
+    if (item.packetLen >= sizeof(QuestFrameHeader) &&
+        item.raw[0] == QUEST_WIRE_MAGIC &&
+        item.raw[1] == QUEST_WIRE_PROTO_V2) {
+        handleV2EspNowPacket(item);
+        return;
+    }
+
+    // Legacy v1 Button Box fallback (2B/6B button_box_packet_t)
+    button_box_packet_t legacyPkt;
+    memset(&legacyPkt, 0, sizeof(legacyPkt));
+    size_t copyLen = (item.packetLen < sizeof(legacyPkt)) ? item.packetLen : sizeof(legacyPkt);
+    memcpy(&legacyPkt, item.raw, copyLen);
+
+    uint8_t assigned_id = registerDevice(legacyPkt.box_id, item.mac);
     if (assigned_id == INVALID_BOX_ID) {
         return;
     }
@@ -576,12 +914,12 @@ void handleEspNowPacket(const EspNowRxItem &item) {
     bool isV2Packet = (item.packetLen >= sizeof(button_box_packet_t));
     bool fwChanged = false;
     if (isV2Packet) {
-        fwChanged = (item.packet.fw_major != dev.fw_major) || (item.packet.fw_minor != dev.fw_minor);
-        dev.fw_major = item.packet.fw_major;
-        dev.fw_minor = item.packet.fw_minor;
+        fwChanged = (legacyPkt.fw_major != dev.fw_major) || (legacyPkt.fw_minor != dev.fw_minor);
+        dev.fw_major = legacyPkt.fw_major;
+        dev.fw_minor = legacyPkt.fw_minor;
     }
 
-    if (item.packet.status == BTN_STATUS_ANNOUNCE) {
+    if (legacyPkt.status == BTN_STATUS_ANNOUNCE) {
         if (isNewConnection) {
             broadcastPrintf("BOX_ID:%u:STATUS:%s", assigned_id, dev.locked ? "LOCKED" : "IDLE");
             broadcastPrintf("BOX_ID:%u:CONNECTED", assigned_id);
@@ -595,15 +933,14 @@ void handleEspNowPacket(const EspNowRxItem &item) {
         return;
     }
 
-    // Deduplicate v2 event packets within 100 ms
     if (isV2Packet && dev.fw_major >= 2) {
         if (dev.hasEventSeq &&
-            item.packet.seq == dev.lastEventSeq &&
+            legacyPkt.seq == dev.lastEventSeq &&
             (uint32_t)(now - dev.lastEventMs) < EVENT_DEDUP_WINDOW_MS) {
             return;
         }
         dev.hasEventSeq = true;
-        dev.lastEventSeq = item.packet.seq;
+        dev.lastEventSeq = legacyPkt.seq;
         dev.lastEventMs = now;
     }
 
@@ -616,20 +953,20 @@ void handleEspNowPacket(const EspNowRxItem &item) {
         broadcastPrintf("BOX_ID:%u:FW:%u.%u", assigned_id, dev.fw_major, dev.fw_minor);
     }
 
-    if (item.packet.status == BTN_STATUS_RELEASED) {
+    if (legacyPkt.status == BTN_STATUS_RELEASED) {
         broadcastPrintf("BOX_ID:%u:EVENT:RELEASED", assigned_id);
         return;
     }
 
-    if (item.packet.status == BTN_STATUS_LONG_PRESS) {
+    if (legacyPkt.status == BTN_STATUS_LONG_PRESS) {
         broadcastPrintf("BOX_ID:%u:EVENT:LONG_PRESS", assigned_id);
         return;
     }
 
     const char *statusStr = "IDLE";
-    if (dev.locked || item.packet.status == BTN_STATUS_LOCKED_ATTEMPT) {
+    if (dev.locked || legacyPkt.status == BTN_STATUS_LOCKED_ATTEMPT) {
         statusStr = "LOCKED";
-    } else if (item.packet.status == BTN_STATUS_PRESSED) {
+    } else if (legacyPkt.status == BTN_STATUS_PRESSED) {
         statusStr = "PRESSED";
     }
     broadcastPrintf("BOX_ID:%u:STATUS:%s", assigned_id, statusStr);
