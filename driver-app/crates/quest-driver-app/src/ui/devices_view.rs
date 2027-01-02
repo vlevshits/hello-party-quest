@@ -15,8 +15,8 @@ use crate::i18n::{L10n, Language};
 use crate::theme::Palette;
 use crate::ui::components::{
     hairline_button, hairline_button_icon, icon_action_button, led_ring_widget,
-    locale_toggle_button, primary_button_icon, rgb_u8, status_pill, toolbar_divider,
-    CardIconKind, DomePressHandlers,
+    locale_toggle_button, primary_button_icon, rgb_u8, status_pill, theme_toggle_button,
+    toolbar_divider, CardIconKind, DomePressHandlers,
 };
 use crate::ui::icons::{ui_icon, UiIcon};
 use crate::ui::prop_cards::{render_quest_box_card, render_toy_bomb_card};
@@ -70,7 +70,7 @@ pub fn render_devices_home(
                 pal,
                 false,
                 cx.listener(|v, _, _, cx| {
-                    v.open_workspace(WorkspaceSection::Connection, cx);
+                    v.open_workspace(WorkspaceSection::Firmware, cx);
                 }),
             )
         } else {
@@ -103,11 +103,7 @@ pub fn render_devices_home(
             )
         };
 
-    let settings_target = if matches!(snap.transport.state, TransportState::Disconnected) {
-        WorkspaceSection::Connection
-    } else {
-        WorkspaceSection::Lighting
-    };
+    let settings_target = WorkspaceSection::Connection;
     let test_mode_active = snap.test_mode;
     let ota_busy = ota.running || ota.receiver_running;
 
@@ -190,7 +186,16 @@ pub fn render_devices_home(
                 // Group 3: Primary contextual action
                 .child(primary_cta)
                 .child(toolbar_divider(pal))
-                // Pinned far-right: fixed-width locale toggle
+                // Pinned far-right: quick theme & locale toggles
+                .child(theme_toggle_button(
+                    "nav-theme-toggle",
+                    pal.is_dark,
+                    pal,
+                    cx.listener({
+                        let is_dark = pal.is_dark;
+                        move |v, _, _, cx| v.toggle_theme(is_dark, cx)
+                    }),
+                ))
                 .child(locale_toggle_button(
                     "nav-lang-toggle",
                     l.lang(),
@@ -913,7 +918,7 @@ fn render_overflow_menu(
                 false,
                 Box::new(move |v, _, cx| {
                     v.ota_selected_boxes.insert(box_id);
-                    v.open_workspace(WorkspaceSection::Connection, cx);
+                    v.open_workspace(WorkspaceSection::Firmware, cx);
                 }),
             ))
         })

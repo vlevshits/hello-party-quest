@@ -16,6 +16,28 @@ use crate::ui::components::{
 use crate::ui::icons::UiIcon;
 use crate::ui::DriverAppView;
 
+pub fn render_firmware_section(
+    view: &mut DriverAppView,
+    snap: &StateSnapshot,
+    pal: &Palette,
+    cx: &mut Context<DriverAppView>,
+) -> AnyElement {
+    let ota_card = render_ota_card(view, snap, pal, cx);
+    div()
+        .id("firmware-scroll")
+        .flex_1()
+        .w_full()
+        .min_w(px(0.0))
+        .overflow_y_scroll()
+        .overflow_x_hidden()
+        .p_6()
+        .flex()
+        .flex_col()
+        .gap_4()
+        .child(ota_card)
+        .into_any_element()
+}
+
 pub fn render_ota_card(
     view: &mut DriverAppView,
     snap: &StateSnapshot,

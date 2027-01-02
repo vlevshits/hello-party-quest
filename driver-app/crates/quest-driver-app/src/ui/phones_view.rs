@@ -497,7 +497,7 @@ pub fn render_phones_section(
                             false,
                             false,
                             cx.listener(|v, _, _, cx| {
-                                v.open_workspace(WorkspaceSection::Connection, cx);
+                                v.open_workspace(WorkspaceSection::Firmware, cx);
                             }),
                         )),
                 )

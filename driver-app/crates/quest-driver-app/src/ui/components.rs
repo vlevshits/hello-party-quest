@@ -529,6 +529,36 @@ pub fn locale_toggle_button(
         .into_any_element()
 }
 
+/// Compact square button matching `locale_toggle_button` height to flip Light / Dark theme.
+pub fn theme_toggle_button(
+    id: impl Into<SharedString>,
+    is_dark: bool,
+    pal: &Palette,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let hover_bg = pal.card_hover;
+    let text_c = pal.text_primary;
+    let icon = if is_dark { UiIcon::Sun } else { UiIcon::Moon };
+
+    div()
+        .id(id.into())
+        .flex_none()
+        .w(px(30.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .py(px(5.0))
+        .rounded_lg()
+        .bg(pal.card)
+        .border_1()
+        .border_color(pal.border)
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover_bg))
+        .on_click(on_click)
+        .child(ui_icon(icon, 14.0, text_c))
+        .into_any_element()
+}
+
 pub fn hairline_button(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,

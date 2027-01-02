@@ -192,8 +192,8 @@ pub fn render_lighting_section(
         l.tr("Animation mode", "Режим подсветки"),
         Some(
             l.tr(
-                "Applied globally across every connected button box.",
-                "Применяется ко всем подключённым кнопкам.",
+                "Applies to physical and virtual Button Boxes only (not ToyBomb, QuestBox, or Phone Buttons).",
+                "Применяется только к физическим и виртуальным кнопкам (не к ToyBomb, QuestBox или смартфонам).",
             )
             .into(),
         ),

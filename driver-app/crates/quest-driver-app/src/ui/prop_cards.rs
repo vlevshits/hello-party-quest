@@ -246,7 +246,7 @@ fn render_prop_overflow_menu(
             false,
             Box::new(move |v, _, cx| {
                 v.ota_selected_boxes.insert(box_id);
-                v.open_workspace(WorkspaceSection::Connection, cx);
+                v.open_workspace(WorkspaceSection::Firmware, cx);
             }),
         ))
         .child(item_btn(

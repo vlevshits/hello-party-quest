@@ -35,10 +35,12 @@ pub enum UiIcon {
     Lock,
     Unlock,
     Expand,
+    Sun,
+    Moon,
 }
 
 impl UiIcon {
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 30] = [
         Self::TestMode,
         Self::QrCode,
         Self::MiniWidget,
@@ -67,6 +69,8 @@ impl UiIcon {
         Self::Lock,
         Self::Unlock,
         Self::Expand,
+        Self::Sun,
+        Self::Moon,
     ];
 
     pub const fn asset_path(self) -> &'static str {
@@ -99,6 +103,8 @@ impl UiIcon {
             Self::Lock => "icons/lock.svg",
             Self::Unlock => "icons/unlock.svg",
             Self::Expand => "icons/expand.svg",
+            Self::Sun => "icons/sun.svg",
+            Self::Moon => "icons/moon.svg",
         }
     }
 
@@ -132,6 +138,8 @@ impl UiIcon {
             Self::Lock => br##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.2" fill="#000000"/></svg>"##,
             Self::Unlock => br##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.46-2"/><circle cx="12" cy="16" r="1.2" fill="#000000"/></svg>"##,
             Self::Expand => br##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M21 3l-7 7"/><path d="M9 21H3v-6"/><path d="M3 21l7-7"/></svg>"##,
+            Self::Sun => br##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>"##,
+            Self::Moon => br##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>"##,
         }
     }
 }

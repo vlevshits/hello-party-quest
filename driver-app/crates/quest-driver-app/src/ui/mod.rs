@@ -1,4 +1,5 @@
 pub mod api_view;
+pub mod application_view;
 pub mod box_detail_view;
 pub mod components;
 pub mod connection_view;
@@ -32,16 +33,18 @@ use crate::i18n::{L10n, Language};
 use crate::runtime::DriverRuntime;
 use crate::theme::{Palette, ThemeMode};
 use crate::ui::api_view::render_api_section;
+use crate::ui::application_view::render_application_section;
 use crate::ui::box_detail_view::render_box_detail;
 use crate::ui::components::{
     hairline_button_icon, locale_toggle_button, sidebar_nav_item_icon, status_pill,
-    toolbar_divider, InlineTextInput,
+    theme_toggle_button, toolbar_divider, InlineTextInput,
 };
 use crate::ui::connection_view::render_connection_section;
 use crate::ui::developer_view::render_developer_section;
 use crate::ui::devices_view::render_devices_home;
 use crate::ui::icons::UiIcon;
 use crate::ui::lighting_view::render_lighting_section;
+use crate::ui::ota_card::render_firmware_section;
 use crate::ui::phones_view::render_phones_section;
 use crate::window_level::configure_window_appearance;
 
@@ -54,41 +57,49 @@ pub enum DetailTab {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceSection {
-    Lighting,
     Connection,
+    Firmware,
+    Buttons,
     Phones,
     Api,
     Developer,
+    Application,
 }
 
 impl WorkspaceSection {
     pub const fn key(self) -> &'static str {
         match self {
-            Self::Lighting => "lighting",
             Self::Connection => "connection",
+            Self::Firmware => "firmware",
+            Self::Buttons => "buttons",
             Self::Phones => "phones",
             Self::Api => "api",
             Self::Developer => "developer",
+            Self::Application => "application",
         }
     }
 
     pub const fn icon(self) -> UiIcon {
         match self {
-            Self::Lighting => UiIcon::Lighting,
             Self::Connection => UiIcon::Plug,
+            Self::Firmware => UiIcon::Download,
+            Self::Buttons => UiIcon::Lighting,
             Self::Phones => UiIcon::Smartphone,
             Self::Api => UiIcon::Api,
             Self::Developer => UiIcon::Terminal,
+            Self::Application => UiIcon::Settings,
         }
     }
 
     pub fn title(self, l: L10n) -> &'static str {
         match self {
-            Self::Lighting => l.tr("Lighting", "Подсветка"),
             Self::Connection => l.tr("Connection & Hub", "Подключение и приемник"),
+            Self::Firmware => l.tr("Firmware Updates", "Обновление прошивок"),
+            Self::Buttons => l.tr("Buttons Control", "Управление кнопками"),
             Self::Phones => l.tr("Phone Buttons", "Смартфоны-кнопки"),
             Self::Api => l.tr("API & Clients", "API и клиенты"),
             Self::Developer => l.tr("Developer & MCP", "Разработчику и MCP"),
+            Self::Application => l.tr("Application", "Приложение"),
         }
     }
 }
@@ -360,6 +371,14 @@ impl DriverAppView {
         self.set_language(next, cx);
     }
 
+    pub fn toggle_theme(&mut self, currently_dark: bool, cx: &mut Context<Self>) {
+        let next = if currently_dark { "light" } else { "dark" };
+        self.runtime.update_config_async(move |c| {
+            c.theme = next.to_string();
+        });
+        cx.notify();
+    }
+
     pub fn set_language(&mut self, next: Language, cx: &mut Context<Self>) {
         self.runtime.set_language(next.as_config_str());
         let l = L10n(next);
@@ -571,6 +590,15 @@ impl DriverAppView {
                         }),
                     ))
                     .child(toolbar_divider(pal))
+                    .child(theme_toggle_button(
+                        "ws-theme-toggle",
+                        pal.is_dark,
+                        pal,
+                        cx.listener({
+                            let is_dark = pal.is_dark;
+                            move |v, _, _, cx| v.toggle_theme(is_dark, cx)
+                        }),
+                    ))
                     .child(locale_toggle_button(
                         "ws-lang-toggle",
                         l.lang(),
@@ -581,6 +609,24 @@ impl DriverAppView {
                     )),
             );
 
+        let nav_divider = |pal: &Palette| {
+            div()
+                .my_1p5()
+                .mx_2()
+                .h(px(1.0))
+                .bg(pal.border_subtle)
+                .into_any_element()
+        };
+        let nav_item = |sec: WorkspaceSection, cx: &mut Context<Self>| {
+            sidebar_nav_item_icon(
+                format!("ws-nav-{}", sec.key()),
+                sec.icon(),
+                sec.title(l),
+                sec == section,
+                pal,
+                cx.listener(move |v, _, _, cx| v.open_workspace(sec, cx)),
+            )
+        };
         let sidebar = div()
             .w(px(240.0))
             .flex_none()
@@ -592,31 +638,25 @@ impl DriverAppView {
             .flex()
             .flex_col()
             .gap_1()
-            .children([
-                WorkspaceSection::Lighting,
-                WorkspaceSection::Connection,
-                WorkspaceSection::Phones,
-                WorkspaceSection::Api,
-                WorkspaceSection::Developer,
-            ]
-            .into_iter()
-            .map(|sec| {
-                sidebar_nav_item_icon(
-                    format!("ws-nav-{}", sec.key()),
-                    sec.icon(),
-                    sec.title(l),
-                    sec == section,
-                    pal,
-                    cx.listener(move |v, _, _, cx| v.open_workspace(sec, cx)),
-                )
-            }));
+            .child(nav_item(WorkspaceSection::Connection, cx))
+            .child(nav_item(WorkspaceSection::Firmware, cx))
+            .child(nav_divider(pal))
+            .child(nav_item(WorkspaceSection::Buttons, cx))
+            .child(nav_item(WorkspaceSection::Phones, cx))
+            .child(nav_divider(pal))
+            .child(nav_item(WorkspaceSection::Api, cx))
+            .child(nav_item(WorkspaceSection::Developer, cx))
+            .child(nav_divider(pal))
+            .child(nav_item(WorkspaceSection::Application, cx));
 
         let content = match section {
-            WorkspaceSection::Lighting => render_lighting_section(self, snap, pal, cx),
+            WorkspaceSection::Connection => render_connection_section(self, snap, pal, cx),
+            WorkspaceSection::Firmware => render_firmware_section(self, snap, pal, cx),
+            WorkspaceSection::Buttons => render_lighting_section(self, snap, pal, cx),
             WorkspaceSection::Phones => render_phones_section(self, snap, pal, cx),
             WorkspaceSection::Api => render_api_section(self, snap, pal, cx),
             WorkspaceSection::Developer => render_developer_section(self, snap, pal, cx),
-            WorkspaceSection::Connection => render_connection_section(self, snap, pal, cx),
+            WorkspaceSection::Application => render_application_section(self, pal, cx),
         };
 
         div()

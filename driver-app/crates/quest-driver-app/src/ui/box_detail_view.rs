@@ -12,7 +12,8 @@ use crate::theme::Palette;
 use crate::ui::components::{
     hairline_button, hairline_button_icon, human_animation_name_l10n, kv_row, led_ring_widget,
     locale_toggle_button, primary_button_icon, rgb_u8, section_card, sidebar_nav_item_icon,
-    standby_color_presets, status_pill, toolbar_divider, value_bar_control, DomePressHandlers,
+    standby_color_presets, status_pill, theme_toggle_button, toolbar_divider, value_bar_control,
+    DomePressHandlers,
 };
 use crate::ui::icons::UiIcon;
 use crate::ui::prop_cards::{bomb_state_meta, quest_box_state_meta};
@@ -160,6 +161,15 @@ pub fn render_box_detail(
                         .child(status_pill(dot, st, pal))
                         .child(toolbar_divider(pal))
                 })
+                .child(theme_toggle_button(
+                    "detail-theme-toggle",
+                    pal.is_dark,
+                    pal,
+                    cx.listener({
+                        let is_dark = pal.is_dark;
+                        move |v, _, _, cx| v.toggle_theme(is_dark, cx)
+                    }),
+                ))
                 .child(locale_toggle_button(
                     "detail-lang-toggle",
                     l.lang(),
@@ -920,7 +930,7 @@ fn render_device_tab(
                     test_mode || !dev.online,
                     cx.listener(move |v, _, _, cx| {
                         v.ota_selected_boxes.insert(box_id);
-                        v.open_workspace(WorkspaceSection::Connection, cx);
+                        v.open_workspace(WorkspaceSection::Firmware, cx);
                     }),
                 ))
             })
